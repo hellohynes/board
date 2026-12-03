@@ -31,7 +31,7 @@ function keys(e) {
     <h3>Mode</h3>
     <dt-button-group role="group" aria-label="Color mode">
       <dt-button v-for="[id, name, icon] in MODES" :key="id" importance="outlined" size="200" :data-theme-mode="id" :aria-pressed="String(themeNow.mode === id)" :active="themeNow.mode === id" @click="setMode(id)">
-        <template #startIcon><component :is="icon" size="200" /></template>{{ name }}
+        <template #startIcon><component :is="icon" size="200" /><dt-icon-check-circle-filled v-if="themeNow.mode === id" size="200" class="panel-mode__check" /></template>{{ name }}
       </dt-button>
     </dt-button-group>
     <p class="settings-note">System follows your device. Showing {{ themeNow.shown }} now.</p>
