@@ -97,10 +97,6 @@
   .pr--merged { --pr-color: var(--dt-color-surface-brand-strong); }
   .pr--closed { --pr-color: var(--dt-color-surface-critical-strong); }
   .pr--draft { --pr-color: var(--dt-color-foreground-tertiary); }
-  .pr__checks { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-100); }
-  .pr__checks--pass { color: var(--dt-color-foreground-positive); }
-  .pr__checks--fail { color: var(--dt-color-foreground-critical); }
-  .pr__checks--pending { color: var(--dt-color-foreground-warning); }
   .pr, .ref-link, .card__foot .agent { position: relative; z-index: 1; }
   a.ref-link { color: var(--dt-color-foreground-info, inherit); text-decoration: underline dotted; }
   .need { margin: 0; line-height: var(--dt-font-line-height-200); }

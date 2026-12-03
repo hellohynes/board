@@ -14,21 +14,14 @@ const ICONS = {
   draft: 'M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 14a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM14 7.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm0-4.25a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z',
 };
 const stateIcon = computed(() => (props.pr.draft ? 'draft' : ['merged', 'closed'].includes(props.pr.state) ? props.pr.state : 'open'));
-const checks = computed(() => {
-  const k = props.pr.checks;
-  if (!k) return null;
-  const t = k.fail ? ['fail', '✕', `${k.fail} failing`] : k.pending ? ['pending', '…', `${k.pending} running`] : k.pass ? ['pass', '✓', `${k.pass} passing`] : null;
-  if (!t) return null;
-  return { kind: t[0], glyph: t[1], text: t[2], title: `Checks: ${t[2]}${k.pass && t[0] !== 'pass' ? `, ${k.pass} passing` : ''}` };
-});
 const title = computed(() => (props.pr.url ? `${props.pr.repo || ''} #${props.pr.n} · ${props.pr.draft ? 'draft' : props.pr.state}` : (props.pr.draft ? 'draft' : props.pr.state)));
 </script>
 
 <template>
   <dt-link v-if="pr.url" tone="unstyled" :underline="false" class="pr" :class="[`pr--${pr.state}`, { 'pr--draft': pr.draft }]" :href="pr.url" target="_blank" rel="noopener noreferrer" :title="title">
-    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span v-if="checks" class="pr__checks" :class="`pr__checks--${checks.kind}`" :title="checks.title" :aria-label="`checks ${checks.text}`">{{ checks.glyph }}</span><span class="sr-only"><hl :text="' ' + pr.state" /></span>
+    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span class="sr-only"><hl :text="' ' + pr.state" /></span>
   </dt-link>
   <span v-else class="pr" :class="[`pr--${pr.state}`, { 'pr--draft': pr.draft }]" :title="title">
-    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span v-if="checks" class="pr__checks" :class="`pr__checks--${checks.kind}`" :title="checks.title" :aria-label="`checks ${checks.text}`">{{ checks.glyph }}</span><span class="sr-only"><hl :text="' ' + pr.state" /></span>
+    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span class="sr-only"><hl :text="' ' + pr.state" /></span>
   </span>
 </template>
