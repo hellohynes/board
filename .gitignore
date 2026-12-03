@@ -22,3 +22,6 @@ next/dist/
 
 # Scratch
 *.tmp
+
+# Transition archive (kept on disk, not part of the product)
+_archive-old-page/

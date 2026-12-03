@@ -1,6 +1,6 @@
 # Working in this folder
 
-Read `README.md` first: it is the spec for the board (columns, cards, drafts, header, drawer, routing, safety). `next/DATA-FLOW.md` covers the payload contract.
+Read `SPEC.md` first for the exact behavior: it is the spec for the board (columns, cards, drafts, header, drawer, routing, safety). `README.md` covers setup and the product view. `next/DATA-FLOW.md` covers the payload contract.
 
 - **Run:** `npm start` (server on 4177); `npm run dev` is the Vite dev server on 4178 for editing the page only, never a second board. `npm run build` writes `next/dist`, which the server serves.
 - **Check:** `npm test` (root then `next/`), `npm run lint`.
