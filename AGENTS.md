@@ -1,0 +1,10 @@
+# Working in this folder
+
+Read `README.md` first: it is the spec for the board (columns, cards, drafts, header, drawer, routing, safety). `next/DATA-FLOW.md` covers the payload contract.
+
+- **Run:** `npm start` (server on 4177); `npm run dev` is the Vite dev server on 4178 for editing the page only, never a second board. `npm run build` writes `next/dist`, which the server serves.
+- **Check:** `npm test` (root then `next/`), `npm run lint`.
+- **Data is the contract:** `board.json`, `cards/*.json`, `replies.json`, `archive.json` and the `inbox/` payloads are read by other agents and the decision-surface skill. Extend backward-compatibly; never hand-edit `live.json`.
+- **Scribe:** `bin/scribe.mjs` writes card text; `scribe.off` stops every model call. Only slug card ids can have a `cards/` file.
+- **Safety:** the server listens on 127.0.0.1 only; state-changing calls need the board's Origin and `X-Board-Request` header.
+- **No agent attribution** in commits, PRs or comments. Do not merge PRs.

@@ -1,0 +1,101 @@
+// The drawer's state machine: which view is open, where focus goes on open and close, the #card= address, toasts, archive and restore.
+// Ported from app/src/board.js (openView, closeDrawer, syncHash, openFromHash, toast, setArchived).
+import { computed, nextTick, ref } from 'vue';
+import { cardById, postJson, reloadState, ui } from '../store.js';
+import { format, parse } from './hash.js';
+
+// Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at a third
+// of the window, kept inside the same min and max; the old fixed default was 420. A width the user dragged and saved (localStorage board.layout) always wins.
+export const DRAWER_MIN = 320, DRAWER_SHARE = 0.33;
+export const winW = ref(window.innerWidth);
+window.addEventListener('resize', () => { winW.value = window.innerWidth; });
+const clampW = (n, max) => Math.max(DRAWER_MIN, Math.min(max, n));
+export const defaultWidth = max => clampW(Math.round(winW.value * DRAWER_SHARE), max);
+export const drawerWidth = max => (ui.drawerW > 0 ? clampW(ui.drawerW, max) : defaultWidth(max));
+
+// The phone layout (up to 760 px) shows the drawer full screen over the page, like Over.
+const mq = window.matchMedia('(max-width: 760px)');
+export const mobile = ref(mq.matches);
+mq.addEventListener('change', e => { mobile.value = e.matches; });
+// While an Over drawer (or the phone's full-screen drawer) covers the page, the page behind it is inert: no hover, clicks or focus.
+export const overlayActive = computed(() => !!ui.view && (ui.mode === 'overlay' || mobile.value));
+
+let returnEl = null; // where focus goes back to when a view opened from a header button or a Streams row closes
+
+// ---------- toast ----------
+let toastTimer = null;
+export function toast(text, undoId) {
+  clearTimeout(toastTimer);
+  ui.toast = { text, undoId: undoId || null };
+  toastTimer = setTimeout(() => { ui.toast = null; }, undoId ? 10000 : 5000);
+}
+export function hideToast() { clearTimeout(toastTimer); ui.toast = null; }
+
+// ---------- open and close ----------
+// The address bar names the open card so it can be copied. replaceState: no history entry and no hashchange.
+function syncHash() {
+  const cur = ui.view && ui.view.type === 'card' ? ui.view.id : '';
+  if (parse(location.hash) === cur) return;
+  try { history.replaceState(null, '', location.pathname + location.search + (cur ? format(cur) : '')); } catch { /* sandboxed frame */ }
+}
+const focusEl = (el, opts) => { if (el && el.focus) el.focus({ preventScroll: true, ...opts }); };
+
+export async function openView(view, from) {
+  ui.view = view; ui.sel = view.type === 'card' ? view.id : null;
+  returnEl = from || null;
+  syncHash();
+  await nextTick();
+  // the title is the first focus target; chat and new effort open on their text field
+  focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer-title'));
+}
+export const openCard = id => openView({ type: 'card', id }, null);
+
+export async function closeDrawer() {
+  if (!ui.view) return;
+  const id = ui.sel, ret = returnEl;
+  ui.view = null; ui.sel = null; returnEl = null;
+  syncHash();
+  await nextTick(); // the page must be live again (not inert) before focus goes back
+  const back = id ? document.querySelector(`#board [data-open="${CSS.escape(id)}"]`) : ret;
+  focusEl(back);
+}
+
+// Opens the card a link names. An unknown id only shows a notice; the board stays as it is.
+// setPage is passed in by App (it owns the page switch).
+export function openFromHash(setPage) {
+  const id = parse(location.hash); if (!id || !ui.loaded) return;
+  const c = cardById.value[id];
+  if (!c) { toast('No card with this id: ' + id); return; }
+  if (ui.sel === id && ui.view && ui.view.type === 'card') return;
+  if (c.archived) setPage('archived'); else if (ui.page !== 'board') setPage('board');
+  openCard(id);
+}
+
+// ---------- archive and restore ----------
+export async function setArchived(id, on) {
+  const c = cardById.value[id], title = c ? c.title : id, col = c && c.col;
+  const cardsIn = () => (col ? [...document.querySelectorAll(`#board [data-col="${col}"] .card`)] : []);
+  const idx = cardsIn().findIndex(el => el.getAttribute('data-id') === id);
+  let j;
+  try { j = await postJson('/api/archive', { cardId: id, archived: on }); } catch { toast('Could not reach the board server.'); return; }
+  if (!j.ok) { toast('Could not ' + (on ? 'archive' : 'restore') + ' the card. ' + (j.error || 'Try again.')); return; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
+  if (!on) { toast('Restored "' + title + '"'); return; }
+  if (ui.sel === id) await closeDrawer();
+  toast('Archived "' + title + '"', id);
+  await nextTick();
+  if (ui.page === 'board') {
+    const opens = col ? [...document.querySelectorAll(`#board [data-col="${col}"] .card__open`)] : [];
+    focusEl(opens[Math.min(Math.max(idx, 0), opens.length - 1)] || document.getElementById('search'));
+  }
+}
+
+// ---------- lightbox ----------
+// Closes the image preview and puts focus back on the thumbnail that opened it. Returns false when none was open (Esc then goes on to the next layer).
+export function closeZoom() {
+  const z = ui.lightbox; if (!z) return false;
+  ui.lightbox = null;
+  nextTick(() => { if (z.from && document.contains(z.from)) focusEl(z.from); });
+  return true;
+}
+export function openChat(streamId, from) { if (streamId) ui.chatTo = streamId; return openView({ type: 'chat' }, from); }

@@ -1,0 +1,61 @@
+/* Streams table. Dialtone's .d-table supplies the table, header and row borders, header type and caption; its cell padding is sized for a page, so this tightens it with tokens. */
+@layer board {
+  .sgroup { display: flex; flex-direction: column; border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); }
+  .sgroup__head { margin: 0; padding: var(--dt-spacing-50) var(--dt-spacing-200); font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .sgroup .count { margin-left: var(--dt-spacing-50); color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
+  .sgroup > .d-collapsible__anchor, .sgroup > div:first-child > .d-btn { padding: var(--dt-spacing-50) var(--dt-spacing-200); font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .sbar { display: flex; justify-content: flex-end; }
+  .stbl-wrap { overflow-x: auto; container-type: inline-size; }
+  .stbl { table-layout: fixed; min-inline-size: var(--dt-layout-1600); font-size: var(--dt-font-size-100); }
+  .stbl th, .stbl td { padding: var(--dt-spacing-50) var(--dt-spacing-100); vertical-align: top; overflow-wrap: anywhere; }
+  .stbl th, .stbl td { background: var(--dt-color-surface-primary); }
+  .stbl td { color: var(--dt-color-foreground-secondary); }
+  .stbl thead th { background: var(--dt-color-surface-secondary); color: var(--dt-color-foreground-secondary); }
+  .scol--stream { inline-size: 20%; }
+  .scol--wait { inline-size: 18%; }
+  .scol--status { inline-size: 7%; }
+  .scol--now { inline-size: 14%; }
+  .scol--next { inline-size: 16%; }
+  .scol--up { inline-size: 15%; }
+  .scol--date { inline-size: 10%; }
+  /* the first column stays put while the table scrolls sideways; the opaque surface keeps scrolled text from showing through */
+  .stbl tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--dt-color-surface-primary); }
+  .stbl thead tr > :first-child { background: var(--dt-color-surface-secondary); }
+  .stbl tr.srow--open > * { background: var(--dt-color-surface-secondary); }
+  .srow__name { color: var(--dt-color-foreground-primary); font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .srow__head { display: flex; align-items: flex-start; gap: var(--dt-spacing-50); min-inline-size: 0; }
+  .srow__more { flex: none; }
+  .srow__id { display: flex; flex-direction: column; align-items: flex-start; min-inline-size: 0; max-inline-size: 100%; padding-block-start: var(--dt-spacing-25); }
+  .srow__open { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; overflow-wrap: anywhere; }
+  .srow__open:hover { text-decoration: underline; }
+  .srow__group { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-normal); color: var(--dt-color-foreground-secondary); }
+  .srow__tldr { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-normal); color: var(--dt-color-foreground-secondary); max-inline-size: 100%; }
+  .srow__missing { display: inline-block; margin-top: var(--dt-spacing-25); padding: 0 var(--dt-spacing-50); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-normal); color: var(--dt-color-foreground-secondary); }
+  /* one-line previews: the cell is fixed width, so the truncated span needs a block box and min-width 0 inside a flex row */
+  .spv { display: block; min-inline-size: 0; max-inline-size: 100%; }
+  .spv--none { color: var(--dt-color-foreground-tertiary); }
+  .spv-row { display: flex; align-items: baseline; gap: var(--dt-spacing-50); min-inline-size: 0; }
+  .spv-row .spv { flex: 1 1 auto; }
+  .spv-more { flex: none; white-space: nowrap; color: var(--dt-color-foreground-secondary); font-variant-numeric: tabular-nums; }
+  .cnt { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cnt--wait { color: var(--dt-color-foreground-warning-strong); font-weight: var(--dt-font-weight-semi-bold); }
+  .srow__date { white-space: nowrap; }
+  .srow__stale { color: var(--dt-color-foreground-warning); }
+  .srow__date.srow__stale--warn { color: var(--dt-color-foreground-warning); }
+  .srow__date.srow__stale--bad, .srow__date.srow__stale--bad .srow__stale { color: var(--dt-color-foreground-critical); font-weight: var(--dt-font-weight-semi-bold); }
+  /* the detail cell is as wide as the whole table; this box is pinned to the scroller's own width so the text never needs sideways scrolling */
+  .srow__detail { position: sticky; inset-inline-start: 0; inline-size: 100cqw; box-sizing: border-box; padding-inline: var(--dt-spacing-100); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .stbl .srow__detailrow > td { padding: var(--dt-spacing-100) 0; color: var(--dt-color-foreground-primary); }
+  .stbl .srow__detailrow > td:first-child { position: static; }
+  .srow__detail .facts { max-inline-size: var(--dt-layout-1600); }
+  .srow__detail .facts dd .md > * + * { margin-top: var(--dt-spacing-50); }
+  .srow__detail .send-row { display: flex; align-items: center; gap: var(--dt-spacing-100); flex-wrap: wrap; }
+  .srow__list { margin: 0; padding-inline-start: var(--dt-spacing-200); display: flex; flex-direction: column; gap: var(--dt-spacing-25); }
+  .srow__kind, .srow__needs { color: var(--dt-color-foreground-tertiary); }
+  @media (max-width: 760px) {
+    .streams { padding: var(--dt-spacing-100); }
+    .scol--stream { inline-size: 16%; }
+    .srow__detail .facts { grid-template-columns: minmax(0, 1fr); gap: var(--dt-spacing-25); }
+    .srow__detail .facts dd { margin-block-end: var(--dt-spacing-100); }
+  }
+}

@@ -1,0 +1,705 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "board.schema.json",
+  "title": "Board data",
+  "description": "board.json is kept by hand by the chief of staff and the leads. live.json is derived by the server; nobody edits it. validate with lib/validate.mjs (a small checker for exactly this subset of JSON Schema). Root has no type: validate against #/$defs/boardFile or #/$defs/liveFile.",
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "minLength": 1
+    },
+    "terminal": {
+      "type": "string",
+      "pattern": "^([A-Za-z0-9_-]+/)?[A-Za-z0-9_-]+$",
+      "description": "hc address or name, e.g. t13 or lead-ryte"
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "pr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "n",
+        "state"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "description": "owner/name; needed for live state and links"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "approved",
+            "changes",
+            "merged",
+            "closed"
+          ],
+          "description": "hand value; live.json overrides it when available"
+        }
+      }
+    },
+    "stream": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "group",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/slug"
+        },
+        "group": {
+          "enum": [
+            "Dialpad",
+            "Personal"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lead": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "terminal": {
+              "$ref": "#/$defs/terminal"
+            }
+          }
+        },
+        "slug": {
+          "type": "string",
+          "description": "Optional. The name of the stream file in ~/notes/memory/streams when it differs from the id."
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "drawer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "All text fields are Markdown. summary/link/steps/options/recommended are for cards waiting on the user; changed/waitingOn/next for the others.",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "link": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "url"
+          ],
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https?://"
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "recommended": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changed": {
+          "type": "string"
+        },
+        "waitingOn": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "who",
+        "at",
+        "text"
+      ],
+      "properties": {
+        "who": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "description": "Free text for hand-written comments (e.g. 'Today 16:50'). An ISO date-time (what bin/reply.mjs writes) lets the board order the thread and decide whether a card is Responding."
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "col",
+        "title",
+        "stream",
+        "status",
+        "drawer"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/slug"
+        },
+        "col": {
+          "enum": [
+            "building",
+            "waiting",
+            "review",
+            "needs",
+            "ready",
+            "idle",
+            "done"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stream": {
+          "$ref": "#/$defs/slug"
+        },
+        "ref": {
+          "type": "string",
+          "description": "ticket key such as DDT-2604; linked and enriched from Jira when it matches a key"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "prs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pr"
+          }
+        },
+        "status": {
+          "enum": [
+            "Working",
+            "Idle",
+            "Blocked",
+            "Awaiting you",
+            "Awaiting review",
+            "Approved, waiting for checks",
+            "Approved, not mergeable yet",
+            "Changes requested",
+            "Conflicts",
+            "Checks failing",
+            "Mergeable",
+            "Closed, not merged",
+            "Done"
+          ]
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/dateTime",
+          "description": "when the card last changed; the page shows it as a relative age"
+        },
+        "age": {
+          "type": "string",
+          "description": "fallback when there is no updatedAt, e.g. 2h"
+        },
+        "need": {
+          "type": "string",
+          "description": "one line: what the user must do"
+        },
+        "terminal": {
+          "$ref": "#/$defs/terminal",
+          "description": "hc terminal working on this card; its state is shown as an agent chip"
+        },
+        "drawer": {
+          "$ref": "#/$defs/drawer"
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/comment"
+          }
+        },
+        "pin": {
+          "type": "boolean",
+          "description": "true keeps the hand-set col: the column is not derived from PR and agent state."
+        },
+        "line": {
+          "type": "string",
+          "description": "one short status line shown on the card face (written by the scribe)"
+        },
+        "scribed": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "set by the scribe: when and by which model the text was written",
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "model": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "boardFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "streams",
+        "cards"
+      ],
+      "properties": {
+        "version": {
+          "enum": [
+            1
+          ]
+        },
+        "asOf": {
+          "type": "string"
+        },
+        "streams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stream"
+          }
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/card"
+          }
+        },
+        "decisionStreams": {
+          "type": "object",
+          "description": "Optional. Maps a decision folder (or date/folder) to a stream id when its name does not start with the stream id.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "ok"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "at": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "staleSince": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nextTry": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "liveFile": {
+      "type": "object",
+      "required": [
+        "generatedAt",
+        "sources",
+        "prs",
+        "jira",
+        "agents",
+        "inbox"
+      ],
+      "properties": {
+        "generatedAt": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "sources": {
+          "type": "object",
+          "required": [
+            "github",
+            "jira",
+            "hc"
+          ],
+          "properties": {
+            "github": {
+              "$ref": "#/$defs/source"
+            },
+            "jira": {
+              "$ref": "#/$defs/source"
+            },
+            "hc": {
+              "$ref": "#/$defs/source"
+            }
+          }
+        },
+        "prs": {
+          "type": "object",
+          "description": "key is repo#number",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "open",
+                  "approved",
+                  "changes",
+                  "merged",
+                  "closed"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "checks": {
+                "type": "object"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "jira": {
+          "type": "object",
+          "description": "key is the ticket key",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "assignee": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "agents": {
+          "type": "object",
+          "description": "key is the hc address",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "working",
+                  "idle",
+                  "blocked",
+                  "done",
+                  "gone"
+                ]
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "inbox": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "at"
+            ]
+          }
+        }
+      }
+    },
+    "reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "who",
+        "at",
+        "text"
+      ],
+      "properties": {
+        "who": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "text": {
+          "type": "string",
+          "description": "Markdown"
+        }
+      }
+    },
+    "repliesFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "replies"
+      ],
+      "description": "replies.json, owned by the chief of staff (written by bin/reply.mjs): replies on cards that are not in board.json (decision, agent and other auto cards), keyed by card id. The server merges them into the drawer thread.",
+      "properties": {
+        "version": {
+          "enum": [
+            1
+          ]
+        },
+        "replies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/reply"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "card",
+        "kind",
+        "facts"
+      ],
+      "description": "One line of events.jsonl, appended by bin/event.mjs: a raw fact the chief or a lead reports. The scribe writes card text from these.",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "card": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9:._/#-]{0,89}$",
+          "description": "card id (a cards/<slug>.json or board.json card, or a new slug)"
+        },
+        "kind": {
+          "enum": [
+            "pr",
+            "ticket",
+            "agent",
+            "decision",
+            "note",
+            "blocked",
+            "done"
+          ]
+        },
+        "facts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "one or two plain sentences of raw facts, at most 600 characters"
+        },
+        "refs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pr": {
+              "type": "string",
+              "pattern": "^[\\w.-]+/[\\w.-]+#\\d+$"
+            },
+            "jira": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{1,9}-\\d+$"
+            },
+            "terminal": {
+              "type": "string",
+              "pattern": "^t[0-9a-z]{1,6}$"
+            },
+            "stream": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,60}$"
+            }
+          }
+        }
+      }
+    },
+    "scribeConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "scribe.config.json: which model writes the card text",
+      "properties": {
+        "provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "command"
+          ],
+          "description": "claude = claude -p (no tools); codex = codex exec (read-only sandbox); command = a test stand-in"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "provider command only (tests): argv that reads the prompt on stdin and prints the JSON"
+        },
+        "maxCallsPerHour": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "perCardMinutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sweepMinutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 5
+        },
+        "retryDelaySeconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "archiveFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "cards"
+      ],
+      "description": "archive.json, written only by the board server when you archive or restore a card: cards you are not moving forward with, keyed by card id. The page hides them from every column and the Waiting total and lists them in the Archived view.",
+      "properties": {
+        "version": {
+          "enum": [
+            1
+          ]
+        },
+        "cards": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-dt-mode="light" data-dt-contrast="default" data-dt-material="sandstone" data-dt-brand="dp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Board</title>
+<link rel="stylesheet" href="vendor/dialtone.min.css">
+<link rel="stylesheet" href="vendor/tokens/tokens-core.css">
+<link rel="stylesheet" href="vendor/tokens/tokens-base-colors.css">
+<link rel="stylesheet" href="vendor/tokens/tokens-dp-colors.css">
+<style>/*CSS*/</style>
+<script>/*THEMEBOOT*/</script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <h1 class="brand"><span class="brand__mark" aria-hidden="true"></span><span class="brand__name">Board</span></h1>
+    <div class="d-tab-neux view-tabs">
+      <div class="d-tablist d-tablist--xs d-tablist--no-border" id="view-tabs" role="tablist" aria-label="View">
+        <button type="button" class="d-btn d-btn--xs d-tablist__item d-tab--is-selected" id="view-board" role="tab" aria-selected="true" aria-controls="board" tabindex="0"><span class="d-btn__label">Board</span></button>
+        <button type="button" class="d-btn d-btn--xs d-btn--muted d-tablist__item" id="view-streams" role="tab" aria-selected="false" aria-controls="streams" tabindex="-1"><span class="d-btn__label">Streams</span></button>
+        <button type="button" class="d-btn d-btn--xs d-btn--muted d-tablist__item" id="view-archived" role="tab" aria-selected="false" aria-controls="archived" tabindex="-1" title="Cards you chose not to move forward with"><span class="d-btn__label">Archived</span></button>
+      </div>
+    </div>
+    <div class="search">
+      <span class="d-input-icon d-input-icon--left" aria-hidden="true"><span class="ico">/*ICON:search*/</span></span>
+      <input id="search" class="d-input d-input--sm" type="search" placeholder="Search cards and details ( / )" aria-label="Search cards and their details" autocomplete="off">
+    </div>
+    <div class="sfilter" id="sfilter">
+      <div class="d-split-btn" role="group" aria-label="Stream filter">
+        <button id="sfilter-main" class="d-btn d-btn--outlined d-btn--muted d-btn--sm d-split-btn__alpha" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sfilter-pop">All streams</button>
+        <button id="sfilter-chev" class="d-btn d-btn--outlined d-btn--muted d-btn--sm d-btn--icon-only d-split-btn__omega" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sfilter-pop" aria-label="Choose streams"><span class="ico" aria-hidden="true" id="sfilter-ico">/*ICON:chevron-down*/</span></button>
+      </div>
+      <div id="sfilter-pop" class="d-popover__dialog sfilter-pop" role="group" aria-label="Streams" hidden>
+        <div class="sfilter-pop__head"><span>Streams</span><button class="d-btn d-btn--muted d-btn--xs" type="button" id="sfilter-clear">Clear</button></div>
+        <div class="sfilter-list" id="sfilter-list"></div>
+      </div>
+    </div>
+    <span class="top__spacer"></span>
+    <span class="shown" id="shown" aria-live="polite"></span>
+    <div class="fresh" id="fresh" data-state="connecting">
+      <span class="fresh__status" id="fresh-status"><span class="ico" id="fresh-ico" aria-hidden="true">/*ICON:refresh*/</span><span class="fresh__text" id="fresh-text">Connecting…</span></span>
+      <span class="d-vi-visible-sr" id="fresh-say" role="status" aria-live="polite"></span>
+      <button type="button" id="refresh-btn" class="d-btn d-btn--outlined d-btn--xs refresh" hidden><span class="ico" aria-hidden="true">/*ICON:refresh*/</span><span class="refresh__text" id="refresh-label">&nbsp;Refresh</span></button>
+    </div>
+    <span class="waiting-count"><span class="d-badge d-badge--warning" aria-live="polite"><span class="d-badge__label"><span id="waiting-count">0</span><span class="wc-word">&nbsp;waiting</span></span></span></span>
+    <button id="settings-btn" class="d-btn d-btn--muted d-btn--sm d-btn--icon-only" type="button" aria-label="Settings" aria-expanded="false" aria-controls="drawer"><span class="ico" aria-hidden="true">/*ICON:settings*/</span></button>
+    <button id="chat-btn" class="d-btn d-btn--primary d-btn--sm" type="button" aria-expanded="false" aria-controls="drawer"><span class="ico" aria-hidden="true">/*ICON:message*/</span><span class="task-label">&nbsp;New chat</span></button>
+  </header>
+  <div class="work" id="work" data-mode="push">
+    <main class="board" id="board" role="tabpanel" aria-labelledby="view-board"></main>
+    <main class="streams" id="streams" role="tabpanel" aria-labelledby="view-streams" hidden></main>
+    <main class="archived" id="archived" role="tabpanel" aria-labelledby="view-archived" hidden></main>
+    <aside class="drawer" id="drawer" role="complementary" aria-label="Card details" hidden>
+      <div class="d-resizable-handle d-resizable-handle--row drawer__handle" id="drawer-handle" data-resize="drawer" role="separator" aria-orientation="vertical" aria-label="Resize drawer" tabindex="0"><div class="d-resizable-handle__indicator"></div></div>
+      <div class="drawer__body" id="drawer-body"></div>
+    </aside>
+    <div class="notices" id="notices" aria-label="Notices" hidden></div>
+  </div>
+  <footer class="foot" id="foot" aria-label="Card writer status"></footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Image preview" hidden>
+  <button type="button" class="d-btn d-btn--muted d-btn--sm d-btn--icon-only lightbox__close" id="lightbox-close" aria-label="Close preview"><span class="ico" aria-hidden="true">/*ICON:close*/</span></button>
+  <img id="lightbox-img" alt="">
+  <p id="lightbox-name"></p>
+</div>
+<script type="application/json" id="board-themes">/*THEMES*/</script>
+<script type="application/json" id="board-data">/*DATA*/</script>
+<script type="application/json" id="board-icons">/*ICONS*/</script>
+<script src="vendor/marked.min.js"></script>
+<script>/*JS*/</script>
+</body>
+</html>

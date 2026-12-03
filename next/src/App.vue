@@ -1,0 +1,83 @@
+<script setup>
+import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { cardById, connect, markSeen, server, ui } from './store.js';
+import { clock } from './lib/clock.js';
+import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, setArchived } from './lib/drawer.js';
+import { installAttachmentListeners } from './lib/attachments.js';
+import * as registry from './views-registry.js';
+import './styles/drawer.css';
+import AppHeader from './components/AppHeader.vue';
+import BoardView from './components/BoardView.vue';
+import DrawerShell from './components/drawer/DrawerShell.vue';
+import CardDrawer from './components/drawer/CardDrawer.vue';
+import ToastHost from './components/drawer/ToastHost.vue';
+import NoticeHost from './components/NoticeHost.vue';
+import Lightbox from './components/lightbox/Lightbox.vue';
+
+const archivedCount = computed(() => server.value.board.cards.filter(c => c.archived).length);
+const fmtTok = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n));
+const foot = computed(() => {
+  const s = server.value.scribe; if (!s) return { text: '', warn: false };
+  const state = !s.on ? 'OFF (scribe.off exists)' : s.running ? 'running' : 'not running';
+  return {
+    warn: !s.on || !s.running,
+    text: `Card writer ${state} · ${s.model} (${s.effort}) · ${s.callsLastHour} of ${s.maxCallsPerHour} calls this hour · ${fmtTok(s.tokensLastHour)} tokens${s.costLastHour != null ? ' · $' + s.costLastHour.toFixed(4) : ''}${s.lastCallAt ? ' · last ' + clock(s.lastCallAt) : ''}`,
+  };
+});
+
+// ---------- the page and the drawer ----------
+const setPage = p => { ui.page = p; };
+const pageView = computed(() => (registry.PAGE_VIEWS || {})[ui.page]);
+const drawerViews = computed(() => registry.DRAWER_VIEWS || {}); // { settings, chat, effort }: each renders its own DrawerHead inside the shell
+const card = computed(() => (ui.view && ui.view.type === 'card' ? cardById.value[ui.view.id] || null : null));
+const other = computed(() => (ui.view && ui.view.type !== 'card' ? drawerViews.value[ui.view.type] || null : null));
+
+// The open card follows every state push: it closes if the card is gone, and its replies count as seen.
+watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } });
+watch(card, c => { if (c) markSeen(c); });
+watch(() => ui.loaded, ok => { if (ok) openFromHash(setPage); });
+
+const onHash = () => openFromHash(setPage);
+// Esc closes the topmost layer: the image preview, then the stream filter (which closes itself and returns focus), then the drawer.
+function onEscape(e) {
+  if (e.key !== 'Escape') return;
+  if (closeZoom()) { e.stopPropagation(); return; }
+  if (document.querySelector('.d-popover__dialog[aria-label="Streams"]:not([aria-hidden="true"])')) return; // the stream filter is open: it closes itself on this Esc, the drawer stays
+  closeDrawer();
+}
+const slash = e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') { e.preventDefault(); document.getElementById('search')?.focus(); }
+};
+let stopAtt = null;
+onMounted(() => {
+  connect(); stopAtt = installAttachmentListeners();
+  document.addEventListener('keydown', slash); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
+});
+onUnmounted(() => {
+  if (stopAtt) stopAtt();
+  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
+});
+const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDrawer(); else openView({ type }, el); };
+</script>
+
+<template>
+  <div id="app-shell" class="app">
+    <app-header :archived-count="archivedCount" :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" />
+    <div id="work" class="work" :data-mode="ui.mode">
+      <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
+        <board-view v-if="ui.page === 'board'" @open="openCard" />
+        <component :is="pageView" v-else-if="pageView" @open="openCard" @restore="id => setArchived(id, false)" @chat="openChat" />
+        <main v-else class="pending-view" :aria-label="ui.page"><p>The {{ ui.page }} view is not ported yet. Open the current board at 127.0.0.1:4177 for it.</p></main>
+      </div>
+      <drawer-shell v-if="ui.view" :chat="ui.view.type === 'chat'">
+        <card-drawer v-if="card" :key="card.id" :card="card" />
+        <component :is="other" v-else-if="other" />
+      </drawer-shell>
+      <notice-host />
+    </div>
+    <footer id="foot" class="foot" :class="{ 'foot--warn': foot.warn }" aria-label="Card writer status">{{ foot.text }}</footer>
+    <toast-host />
+    <lightbox />
+  </div>
+</template>

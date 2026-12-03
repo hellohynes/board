@@ -1,0 +1,20 @@
+/* Header pieces that Dialtone has no component for: the freshness indicator and the tab list spacing. Tokens only. */
+@layer board {
+  .view-tabs { flex: none; inline-size: auto; margin-block-start: var(--dt-spacing-75); } /* the tab list keeps room under it for the selected underline; this evens it out so the labels line up with the search box */
+  .fresh { display: inline-flex; align-items: center; gap: var(--dt-spacing-100); flex: none; min-width: 0; }
+  .fresh__status { display: inline-flex; align-items: center; gap: var(--dt-spacing-50); min-width: 0; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); white-space: nowrap; }
+  .fresh__text { overflow: hidden; text-overflow: ellipsis; }
+  .fresh__ico { flex: none; color: var(--dt-color-foreground-positive); }
+  .fresh--warn .fresh__status { font-weight: var(--dt-font-weight-semi-bold); }
+  .fresh--warn .fresh__ico { color: var(--dt-color-foreground-warning); }
+  .fresh[data-state="connecting"] .fresh__ico { color: var(--dt-color-foreground-tertiary); }
+  .refresh { flex: none; white-space: nowrap; }
+  .panel-mode__check { display: inline-flex; margin-inline-end: var(--dt-spacing-50); }
+
+  @media (max-width: 760px) {
+    .view-tabs { order: 1; }
+    .fresh, .waiting-count, #settings-btn, #chat-btn { order: 2; }
+    .fresh__when { display: none; }
+    .panel-mode { display: none; } /* Beside and Over mean nothing on a phone: the panel is full screen */
+  }
+}

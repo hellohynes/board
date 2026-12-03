@@ -1,0 +1,24 @@
+# Data written while the board runs (not app code)
+board.json
+board.json.bak
+cards/
+inbox/
+replies.json
+replies.json.bak
+archive.json
+archive.json.bak
+events.jsonl
+live.json
+scribe-state.json
+*.bak
+*.bak-*
+board.bak-token*
+scribe.off
+
+# Build output and dependencies
+node_modules/
+next/node_modules/
+next/dist/
+
+# Scratch
+*.tmp

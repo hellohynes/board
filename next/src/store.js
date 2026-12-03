@@ -1,0 +1,226 @@
+// The board's state and the rules the page applies on top of what the server sends (see DATA-FLOW.md).
+// Pure rules are ported unchanged from app/src/board.js; rendering lives in the components.
+import { computed, nextTick, reactive, shallowRef } from 'vue';
+import { COLS } from './lib/columns.js';
+import { stamp, span } from './lib/clock.js';
+import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
+
+export const HDR = { 'x-board-request': '1' };
+
+// ---------- saved layout (same key and shape as the current page: localStorage first, sessionStorage if that is blocked) ----------
+function sget(k) { try { return window.sessionStorage.getItem(k); } catch { return null; } }
+function sput(k, v) { try { window.sessionStorage.setItem(k, v); } catch { /* storage unavailable */ } }
+function lget(k) { try { return window.localStorage.getItem(k); } catch { return sget(k); } }
+function lput(k, v) { try { window.localStorage.setItem(k, v); } catch { sput(k, v); } }
+const saved = (() => { try { return JSON.parse(lget('board.layout')) || {}; } catch { return {}; } })();
+const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('board.seen')) || {}; } catch { return {}; } })();
+
+export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
+
+// ---------- state ----------
+export const server = shallowRef({
+  board: { streams: [], cards: [], asOf: '' }, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
+});
+export const ui = reactive({
+  loaded: false, online: false, q: '', streams: {}, page: 'board', sel: null, earlierOpen: false, now: Date.now(),
+  mode: saved.mode === 'overlay' ? 'overlay' : 'push',
+  drawerW: saved.drawerW || 0, // 0 = no width saved yet: the drawer opens at a third of the window (lib/drawer.js)
+  colW: saved.colW || {},
+  // columns you opened (true) or closed (false) by hand; a column not listed follows its default (open when it has cards)
+  cols: Object.fromEntries(COLS.filter(c => typeof (saved.cols || {})[c.id] === 'boolean').map(c => [c.id, saved.cols[c.id]])),
+  pending: [], seen: seenMap, lastTotals: null, refreshNote: '', refreshWarn: false, refreshing: false,
+  skew: 0, everFailed: false, // server clock minus this page's clock (ms), and whether the live stream has ever dropped: both feed the freshness indicator (lib/fresh.js)
+  // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
+  view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
+});
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, cols: ui.cols })); }
+export function saveChatTo(id) { ui.chatTo = id; lput('board.chat.to', id); }
+setInterval(() => { ui.now = Date.now(); }, 15000); // ages and waiting timers tick every 15 s
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ui.now = Date.now(); }); // a backgrounded tab's timers are throttled: catch up when it returns
+
+const board = computed(() => server.value.board);
+export const live = computed(() => server.value.live);
+export const streamById = computed(() => Object.fromEntries(board.value.streams.map(s => [s.id, s])));
+export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
+// Archived cards are hidden from every column, count and filter; they only show in the Archived view.
+export const activeCards = computed(() => board.value.cards.filter(c => !c.archived));
+
+// ---------- live data ----------
+export const agentOf = c => (c.terminal && live.value.agents ? live.value.agents[c.terminal] : null);
+export const jiraOf = c => { const j = c.ref && live.value.jira ? live.value.jira[c.ref] : null; return j && !j.missing ? j : null; };
+export function prsOf(c) {
+  return (c.prs || []).map(p => {
+    const l = p.repo ? (live.value.prs || {})[p.repo + '#' + p.n] : null;
+    return { n: p.n, repo: p.repo, state: l ? l.state : p.state, url: l ? l.url : (p.repo ? `https://github.com/${p.repo}/pull/${p.n}` : null), checks: l ? l.checks : null, stale: !!(l && l.stale) };
+  });
+}
+export function ageMs(c) {
+  let t = c.updatedAt ? Date.parse(c.updatedAt) : NaN;
+  if (isNaN(t) && c.age) { const m = /^(\d+)(m|h|d)$/.exec(c.age); if (m) t = Date.now() - m[1] * ({ m: 6e4, h: 36e5, d: 864e5 }[m[2]]); }
+  const ag = agentOf(c); if (ag && ag.since && Date.parse(ag.since) > (t || 0)) t = Date.parse(ag.since);
+  return t;
+}
+export function rel(ms) { const s = Math.max(0, (ui.now - ms) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'; }
+
+// ---------- inbox: what was sent (answers, comments, chat), kept by the server and shown back ----------
+export function inboxAll(kind) {
+  const seen = {}, out = [];
+  (live.value.inbox || []).forEach(r => {
+    if (r.kind !== kind) return;
+    seen[r.clientId] = 1;
+    out.push({ clientId: r.clientId, kind: r.kind, cardId: r.cardId, option: r.option, answers: r.answers, text: r.text, to: r.to, files: r.files || [], at: r.at, deliveredTo: r.delivery && r.delivery.label, status: r.delivery && r.delivery.status === 'failed' ? 'failed' : r.delivery && r.delivery.status === 'sent' ? 'sent' : 'sending', error: r.delivery && r.delivery.error });
+  });
+  ui.pending.forEach(p => { if (p.kind === kind && !seen[p.clientId]) out.push(p); });
+  return out.sort((a, b) => (String(a.at) < String(b.at) ? -1 : 1));
+}
+// One conversation: the card's comments (chief replies, hand-written notes) and what you sent, in time order.
+// Hand-written comments whose time is free text ("Today 16:50") cannot be ordered: they stay first, as written.
+export function thread(id) {
+  const legacy = [], timed = [];
+  ((cardById.value[id] || {}).comments || []).forEach(m => {
+    const t = Date.parse(m.at), item = { who: m.who, at: isNaN(t) ? m.at : stamp(m.at), text: m.text, files: [], status: 'seed', reply: m.who !== 'You' };
+    if (isNaN(t)) legacy.push(item); else { item.t = t; timed.push(item); }
+  });
+  inboxAll('comment').filter(r => r.cardId === id).forEach(r => { const t = Date.parse(r.at); timed.push({ t: isNaN(t) ? Date.now() : t, who: 'You', at: stamp(r.at), text: r.text, files: r.files, deliveredTo: r.deliveredTo, status: r.status, error: r.error, clientId: r.clientId, kind: 'comment' }); });
+  timed.sort((a, b) => a.t - b.t);
+  let lastYou = null; // a reply says how long it took after the comment it answers
+  timed.forEach(m => { if (m.kind === 'comment' && m.status === 'sent') lastYou = m.t; else if (m.reply && lastYou !== null) { m.after = span(m.t - lastYou); lastYou = null; } });
+  return legacy.concat(timed);
+}
+// Sends that cover the card as it is now: sent for this version of the page and not refused by the terminal (the server sets `counts`).
+export const countedSends = c => ((c.decision && c.decision.answered && c.decision.answered.sends) || []).filter(s => s.counts !== false);
+function lastAnswer(id) { const a = inboxAll('answer').filter(r => r.cardId === id && r.status !== 'failed'); return a.length ? a[a.length - 1] : null; }
+// The Answered mark: every open question has an answer (decision cards), or an answer went out (other cards).
+export const isAnswered = c => !!(c && (c.decision ? countedSends(c).length && !(c.decision.open || []).length : lastAnswer(c.id)));
+// Same count the page header shows: decisions already decided, plus the open ones answered from the board.
+export function decProgress(c) {
+  const dec = c.decision, ids = {};
+  let total = dec.total || dec.items.length;
+  countedSends(c).forEach(s => { (s.answers || []).forEach(a => { ids[a.id] = 1; }); });
+  total -= (dec.optionalIds || []).filter(id => !ids[id]).length; // the optional free-text "notes" question does not hold the count back
+  return { n: Math.min(total, (dec.decided || 0) + dec.items.filter(it => ids[it.id]).length), total };
+}
+export const hasNewReply = c => !!(c && c.lastReplyAt && (ui.seen[c.id] || '') < c.lastReplyAt);
+export function markSeen(c) {
+  if (!c || !c.lastReplyAt || !hasNewReply(c)) return;
+  ui.seen[c.id] = c.lastReplyAt;
+  try { window.localStorage.setItem('board.seen', JSON.stringify(ui.seen)); } catch { /* storage unavailable: the dot just comes back after a reload */ }
+}
+
+// ---------- search ----------
+const blockText = b => [b.title, b.label, b.path, b.text].concat(b.items || []).filter(Boolean).join(' ');
+function cardText(c) {
+  const s = streamById.value[c.stream] || {};
+  return [c.title, s.name, c.ref, c.branch, c.status, c.need].concat((c.prs || []).map(p => '#' + p.n + ' ' + p.state)).join(' \n ');
+}
+function drawerText(c) {
+  const d = c.drawer || {};
+  const dec = c.decision ? [c.decision.summary].concat(c.decision.blocks.map(blockText), c.decision.items.reduce((acc, it) => acc.concat([it.title, it.question], (it.options || []).map(o => o.label + ' ' + o.detail), it.blocks.map(blockText)), [])) : [];
+  const parts = dec.concat([d.summary, d.changed, d.waitingOn, d.next, d.link && d.link.label], d.steps || [], (d.options || []).map(o => o.label + ' ' + o.detail));
+  return parts.concat(thread(c.id).map(m => m.who + ' ' + m.text + ' ' + (m.files || []).map(f => f.name).join(' '))).join(' \n ');
+}
+export const terms = computed(() => (ui.q ? ui.q.split(/\s+/).filter(Boolean) : []));
+const hasAll = (text, ts) => { const t = text.toLowerCase(); return ts.every(x => t.indexOf(x) !== -1); };
+export function matchKind(c) { // 'card', 'detail' or ''
+  const ts = terms.value; if (!ts.length) return 'card';
+  const ct = cardText(c);
+  if (hasAll(ct, ts)) return 'card';
+  return hasAll(ct + ' \n ' + drawerText(c), ts) ? 'detail' : '';
+}
+const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || ui.streams[c.stream]; };
+export const visible = c => streamOk(c) && matchKind(c) !== '';
+export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0);
+
+// text split into plain and matched parts, for the highlight
+export function highlightParts(text) {
+  const ts = terms.value, s = String(text == null ? '' : text);
+  if (!ts.length || !s) return [{ text: s, hit: false }];
+  const re = new RegExp('(' + ts.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  return s.split(re).map((part, i) => ({ text: part, hit: i % 2 === 1 })).filter(p => p.text);
+}
+
+// ---------- columns ----------
+const totals = computed(() => { const n = {}; COLS.forEach(c => { n[c.id] = 0; }); activeCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
+export const colTotal = id => totals.value[id];
+export const colOpen = col => { const o = ui.cols[col.id]; return typeof o === 'boolean' ? o : !col.closedByDefault && colTotal(col.id) > 0; };
+export function toggleCol(col) { ui.cols[col.id] = !colOpen(col); persist(); }
+export const colWidth = id => Math.max(COL_MIN, Math.min(COL_MAX, ui.colW[id] || COL_DEFAULT));
+// A card arrives when a column's total goes from 0 to more on a later update (never on the first load). That open wins over a hand-closed column once:
+// the hand choice is dropped, so the column follows its cards again (Done, which never follows them, is opened).
+function openArrivals() {
+  if (!ui.loaded) return;
+  const now = { ...totals.value };
+  let changed = false;
+  if (ui.lastTotals) COLS.forEach(col => {
+    if (ui.lastTotals[col.id] !== 0 || !(now[col.id] > 0)) return;
+    if (col.closedByDefault) { if (ui.cols[col.id] !== true) { ui.cols[col.id] = true; changed = true; } }
+    else if (ui.cols[col.id] === false) { delete ui.cols[col.id]; changed = true; }
+  });
+  ui.lastTotals = now;
+  if (changed) persist();
+}
+// cards that match the search and the stream filter, whether or not their column is open
+export const shownCount = computed(() => activeCards.value.filter(c => COLS.some(col => col.id === c.col) && visible(c)).length);
+export const waitingCount = computed(() => activeCards.value.filter(c => c.col === 'waiting').length);
+
+// ---------- applying the server's state ----------
+// A push can legitimately move a card or row (another column, a new position). Vue moves the DOM node, and the browser drops focus
+// from a moved node to BODY. Remember which control had focus and put it back on the same control, only when focus fell to BODY.
+const FOCUS_KEYS = ['data-open', 'data-archive', 'data-restore', 'data-sshow', 'data-smore', 'data-schat'];
+function focusedControl() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  const attr = FOCUS_KEYS.find(k => el.hasAttribute(k));
+  return attr ? { attr, value: el.getAttribute(attr) } : null;
+}
+function restoreFocus(ctl) {
+  if (!ctl || (document.activeElement && document.activeElement !== document.body)) return;
+  const el = document.querySelector(`[${ctl.attr}="${CSS.escape(ctl.value)}"]`);
+  if (el) el.focus({ preventScroll: true });
+}
+export function applyState(p) {
+  const cur = server.value;
+  const focused = focusedControl();
+  if (p.serverTime) ui.skew = Date.parse(p.serverTime) - Date.now() || 0;
+  const next = {
+    scribe: p.scribe || null, chatReplies: p.chatReplies || {}, live: p.live || cur.live, error: p.error || null, warnings: p.warnings || [], boardAt: p.boardAt || cur.boardAt,
+    board: cur.board,
+  };
+  if (p.board) {
+    // A server started before the Blocked and With chief columns still sends both inside Idle: place them here too.
+    p.board.cards.forEach(c => { if (c.col === 'idle' && c.status === 'With chief') c.col = 'chief'; else if (c.col === 'idle' && c.status === 'Blocked') c.col = 'blocked'; });
+    next.board = p.board;
+    ui.loaded = true;
+    // drafts follow the card as it is now; a card that is gone takes its drafts with it, but only after a clean read
+    const byId = Object.fromEntries(p.board.cards.map(c => [c.id, c]));
+    fitDrafts(id => byId[id]);
+    if (!next.error) pruneDrafts(id => !!byId[id]);
+  }
+  server.value = next;
+  if (focused) nextTick(() => restoreFocus(focused));
+  // sends the server now lists are no longer pending
+  const gone = ui.pending.filter(e => (next.live.inbox || []).some(r => r.clientId === e.clientId));
+  gone.forEach(e => { confirmSend(e.clientId); (e.files || []).forEach(f => { if (f.url && /^blob:/.test(f.url)) URL.revokeObjectURL(f.url); }); });
+  ui.pending = ui.pending.filter(e => !gone.includes(e));
+  openArrivals();
+}
+export const reloadState = () => fetch('/api/state').then(r => r.json()).then(applyState);
+export function postJson(url, body) {
+  return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...HDR }, body: JSON.stringify(body) })
+    .then(r => r.json().catch(() => ({})).then(j => ({ ...j, ok: r.ok && j.ok !== false })));
+}
+// The live stream. reconnectNow (the notices' "Retry now") reads the state once and opens a fresh stream, like the first connect.
+let es = null;
+function open() {
+  if (es) es.close();
+  es = new EventSource('/api/events');
+  es.addEventListener('state', e => { ui.online = true; applyState(JSON.parse(e.data)); });
+  es.onerror = () => { ui.online = false; ui.everFailed = true; };
+}
+export function connect() {
+  fetch('/api/state').then(r => r.json()).then(p => { ui.online = true; applyState(p); }).catch(() => { ui.online = false; ui.everFailed = true; }).then(open);
+}
+export function reconnectNow() {
+  return fetch('/api/state').then(r => r.json()).then(p => { ui.online = true; applyState(p); open(); }).catch(() => { ui.online = false; ui.everFailed = true; open(); });
+}

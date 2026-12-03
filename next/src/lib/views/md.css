@@ -1,0 +1,24 @@
+/* Markdown output of md.js (card text, stream text, chat bubbles). Shared by every view that shows it. Dialtone tokens only. */
+@layer board {
+  .md { min-width: 0; overflow-wrap: anywhere; }
+  .md > * + * { margin-top: var(--dt-spacing-100); }
+  .md ul, .md ol { margin: 0; padding-left: var(--dt-spacing-800); display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .md ul { list-style: disc outside; }
+  .md ol { list-style: decimal outside; }
+  .md li { display: list-item; list-style-type: inherit; }
+  .md li > * + * { margin-top: var(--dt-spacing-50); }
+  .md blockquote { margin: 0; padding: var(--dt-spacing-50) var(--dt-spacing-200); border-left: var(--dt-size-border-300) solid var(--dt-color-border-bold); color: var(--dt-color-foreground-secondary); }
+  .md code { padding: var(--dt-spacing-1) var(--dt-spacing-50); border-radius: var(--dt-size-radius-200); background: var(--dt-color-surface-moderate); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); color: var(--dt-color-foreground-primary); overflow-wrap: anywhere; }
+  .md kbd { font: var(--dt-typography-code-sm); padding: var(--dt-spacing-1) var(--dt-spacing-75); border-radius: var(--dt-size-radius-200); border: var(--dt-size-border-100) solid var(--dt-color-border-bold); border-bottom-width: var(--dt-size-border-200); background: var(--dt-color-surface-primary-opaque); white-space: nowrap; }
+  .md a { color: var(--dt-color-link-primary); }
+  .md .md-h { margin: 0; font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-200); font-size: var(--dt-font-size-200); }
+  .md .md-h + * { margin-top: var(--dt-spacing-50); }
+  .md > * + .md-h { margin-top: var(--dt-spacing-200); }
+  .md-scroll { max-width: 100%; overflow-x: auto; }
+  .md-scroll:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .md table { border-collapse: collapse; width: 100%; min-width: var(--dt-layout-1000); }
+  .md th, .md td { border: var(--dt-size-border-100) solid var(--dt-color-border-default); padding: var(--dt-spacing-25) var(--dt-spacing-50); text-align: start; vertical-align: top; min-width: var(--dt-layout-175); overflow-wrap: normal; word-break: normal; }
+  .md th:first-child, .md td:first-child { min-width: var(--dt-layout-250); }
+  .md th { background: var(--dt-color-surface-moderate); font-weight: var(--dt-font-weight-semi-bold); }
+  .md td code, .md th code { overflow-wrap: anywhere; }
+}

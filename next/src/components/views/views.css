@@ -1,0 +1,57 @@
+/* Streams and Archived views (and later Settings and Chat). Layout and row chrome only; Dialtone supplies components, tokens and colors. */
+@layer board {
+  .streams, .archived { position: relative; z-index: 0; isolation: isolate; flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: var(--dt-spacing-200); display: flex; flex-direction: column; }
+  .streams { gap: var(--dt-spacing-100); }
+  .archived { gap: var(--dt-spacing-50); }
+  .stream-tag { color: inherit; }
+
+  /* archived */
+  .archived__intro { margin: 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .arow { display: flex; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-50) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); }
+  .arow--selected { border-color: var(--dt-color-border-brand); }
+  .arow__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-25); }
+  .arow__title { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-medium); }
+  .arow__open { all: unset; cursor: pointer; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arow__open:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .arow__meta { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50); align-items: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .arow .d-btn { flex: none; }
+  /* brand-tinted label next to the brand dot; link-primary is under 4.5:1 on 47 of 98 theme/mode pairs, the -hover value passes all of them */
+  .newact { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-link-primary-hover); }
+  .newact::before { content: ""; inline-size: var(--dt-layout-8px); block-size: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-brand-strong); }
+
+  /* settings drawer */
+  .settings-note { margin: var(--dt-spacing-100) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dt-spacing-50); }
+  .tchip { display: flex; flex-direction: column; gap: var(--dt-spacing-50); padding: var(--dt-spacing-50); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+  .tchip:hover { background: var(--dt-color-surface-moderate); }
+  .tchip--on { border-color: var(--dt-color-border-brand); box-shadow: 0 0 0 var(--dt-size-border-100) var(--dt-color-border-brand); }
+  .tchip__sw { position: relative; display: block; height: var(--dt-layout-75); border-radius: var(--dt-size-radius-200); background: var(--sf); border: var(--dt-size-border-100) solid var(--dt-color-border-default); }
+  .tchip__ac { position: absolute; left: var(--dt-spacing-100); bottom: var(--dt-spacing-100); width: 40%; height: var(--dt-layout-8px); border-radius: var(--dt-size-radius-pill); background: var(--ac); }
+  .tchip__row { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-25); min-width: 0; font-size: var(--dt-font-size-100); }
+  .tchip__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tchip__check { display: inline-flex; color: var(--dt-color-foreground-secondary); }
+
+  /* chat drawer */
+  .chat__to { display: flex; align-items: center; gap: var(--dt-spacing-100); }
+  .chat__to > div { flex: 1; min-width: 0; }
+  .chat__to label { display: flex; align-items: center; gap: var(--dt-spacing-100); }
+  .chat__to .d-select { flex: 1; min-width: 0; }
+  .chat__to select { width: 100%; }
+  .chat__thread { list-style: none; margin: 0; padding: var(--dt-spacing-50) 0; flex: 1; min-height: var(--dt-layout-200); overflow-y: auto; display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+  .msg { align-self: flex-end; max-width: 92%; display: flex; flex-direction: column; align-items: flex-end; gap: var(--dt-spacing-25); }
+  .msg__bubble { padding: var(--dt-spacing-100) var(--dt-spacing-200); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-brand-subtle-opaque); border: var(--dt-size-border-100) solid var(--dt-color-border-brand-subtle); min-width: 0; overflow-wrap: anywhere; }
+  .msg__meta { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50); justify-content: flex-end; align-items: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .msg--reply { align-self: flex-start; align-items: flex-start; }
+  .msg--reply .msg__bubble { background: var(--dt-color-surface-secondary); }
+  .msg--wait { align-self: flex-start; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); display: flex; flex-direction: row; gap: var(--dt-spacing-50); align-items: center; }
+  .chat__composer { flex: none; border-top: var(--dt-size-border-100) solid var(--dt-color-border-subtle); padding-top: var(--dt-spacing-100); }
+
+  /* new effort drawer */
+  .effort { display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+  .effort__composer { border-top: 0; padding-top: 0; }
+  .effort__sent { overflow: visible; flex: none; }
+
+  @media (max-width: 760px) {
+    .streams, .archived { overflow: visible; }
+  }
+}

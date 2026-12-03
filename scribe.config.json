@@ -1,0 +1,1 @@
+{ "provider": "claude", "model": "claude-haiku-5-5", "effort": "low", "maxCallsPerHour": 120, "perCardMinutes": 5, "sweepMinutes": 10 }

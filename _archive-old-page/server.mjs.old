@@ -1,0 +1,369 @@
+// Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
+// Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1), BOARD_ADA_CHIEF (default t19b),
+// BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls), BOARD_NO_BUILD=1.
+import http from 'node:http';
+import { createServer } from 'node:http';
+import { readFileSync, writeFileSync, renameSync, watch, createWriteStream, mkdirSync, existsSync, statSync, createReadStream, unlinkSync, readdirSync } from 'node:fs';
+import { join, resolve, extname, sep } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
+import { loadStreamFiles, mergeStreams } from './lib/streams.mjs';
+import { applyColumns, agentCards } from './lib/columns.mjs';
+import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards } from './lib/decisions.mjs';
+import { parseBoard } from './lib/validate.mjs';
+import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs';
+import { applyAnswered } from './lib/answered.mjs';
+import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
+import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
+import { scribeStatus } from './lib/scribestate.mjs';
+import { checkRequest } from './lib/origin.mjs';
+import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
+import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
+import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
+import { createDeriver, INTERVAL } from './lib/derive.mjs';
+import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+export function startBoard(opts = {}) {
+  const PORT = Number(opts.port ?? process.env.BOARD_PORT ?? 4177);
+  const DIR = resolve(opts.dir ?? process.env.BOARD_DIR ?? HERE);
+  const CHIEF = opts.chief ?? process.env.BOARD_CHIEF ?? 't1';
+  const ADA_CHIEF = opts.adaChief ?? process.env.BOARD_ADA_CHIEF ?? 't19b';
+  const NO_DERIVE = opts.noDerive ?? process.env.BOARD_NO_DERIVE === '1';
+  const SESSIONS = resolve(opts.sessions ?? process.env.BOARD_SESSIONS ?? join(homedir(), 'notes', 'sessions'));
+  const STREAMS_DIR = resolve(opts.streamsDir ?? process.env.BOARD_STREAMS ?? join(homedir(), 'notes', 'memory', 'streams'));
+  const APP = join(HERE, 'app'), INBOX = join(DIR, 'inbox'), UPLOADS = join(INBOX, '.uploads');
+  const BOARD_FILE = join(DIR, 'board.json'), LIVE_FILE = join(DIR, 'live.json');
+  mkdirSync(UPLOADS, { recursive: true });
+  if (!opts.noBuild && process.env.BOARD_NO_BUILD !== '1') execFileSync(process.execPath, [join(APP, 'build.mjs')], { stdio: 'inherit' });
+
+  const REPLIES_FILE = join(DIR, 'replies.json'), CARDS_DIR = join(DIR, 'cards');
+  mkdirSync(CARDS_DIR, { recursive: true });
+  const S = { board: null, error: null, boardAt: null, inbox: readInbox(INBOX).map(r => ({ ...r })) , derived: null, decisions: { cards: [], errors: [] }, streamFiles: { streams: [], errors: [] }, replies: {}, repliesError: null, archive: {}, archiveError: null, cardFiles: { cards: new Map(), errors: [] }, scribe: null };
+  // replies.json (the chief's replies on cards that are not in board.json): a broken file keeps the last good replies and shows a banner
+  function reloadReplies() {
+    const before = JSON.stringify([S.replies, S.repliesError]), r = loadReplies(REPLIES_FILE);
+    if (r.error) S.repliesError = r.error; else { S.replies = r.replies; S.repliesError = null; }
+    return JSON.stringify([S.replies, S.repliesError]) !== before;
+  }
+  reloadReplies();
+  // archive.json (cards you are not moving forward with): same rule, a broken file keeps the last good map and shows a banner
+  const ARCHIVE_FILE = join(DIR, 'archive.json');
+  function reloadArchive() {
+    const before = JSON.stringify([S.archive, S.archiveError]), r = loadArchive(ARCHIVE_FILE);
+    if (r.error) S.archiveError = r.error; else { S.archive = r.cards; S.archiveError = null; }
+    return JSON.stringify([S.archive, S.archiveError]) !== before;
+  }
+  reloadArchive();
+  // cards/ (one file per card: written by the scribe or by hand) and the scribe's own status (scribe-state.json, scribe.off)
+  function reloadCardFiles() { const before = JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors); S.cardFiles = loadCardFiles(CARDS_DIR, S.cardFiles.cards); return JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors) !== before; }
+  function reloadScribe() { const before = JSON.stringify(S.scribe); S.scribe = scribeStatus(DIR); return JSON.stringify(S.scribe) !== before; }
+  reloadCardFiles(); reloadScribe();
+  const clients = new Set();
+  const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+  // ---- board.json
+  function loadBoard() {
+    let text;
+    try { text = readFileSync(BOARD_FILE, 'utf8'); } catch (e) { S.error = 'board.json cannot be read: ' + e.message; return; }
+    const r = parseBoard(text);
+    if (r.error) { S.error = r.error; return; }
+    S.board = r.board; S.error = null; S.boardAt = new Date().toISOString();
+  }
+  loadBoard();
+  // ---- streams (from the memory stream files; board.json keeps the lead and terminal)
+  function reloadStreams() { const before = JSON.stringify(S.streamFiles); S.streamFiles = loadStreamFiles(STREAMS_DIR); return JSON.stringify(S.streamFiles) !== before; }
+  reloadStreams();
+  const baseStreams = () => (S.board ? (S.streamFiles.streams.length ? mergeStreams(S.board.streams, S.streamFiles.streams) : S.board.streams) : []);
+  // ---- decision cards (auto cards built from the session decision folders)
+  function rescanDecisions() {
+    const before = JSON.stringify(S.decisions);
+    S.decisions = scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams });
+    return JSON.stringify(S.decisions) !== before;
+  }
+  rescanDecisions();
+  const OTHER = { id: 'other', group: 'Dialpad', name: 'Other', description: 'Cards and agents that match no stream.', noFile: true };
+  function mergedBoard() {
+    if (!S.board) return null;
+    const streams = baseStreams().slice();
+    if (S.decisions.cards.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
+    const ids = new Set(streams.map(s => s.id));
+    let own = mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]).map(c => (ids.has(c.stream) ? c : { ...c, stream: 'other' }));
+    if (own.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
+    const hidden = hiddenHandCards(own, S.decisions.cards);
+    const live = S.derived || {};
+    const hand = applyColumns(own.filter(c => !hidden.has(c.id)), live);
+    const agents = agentCards(live.terminals || [], own, streams);
+    if (agents.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
+    // replies first (they are part of a card's thread), then Responding from the inbox: a card is Responding while the user's newest comment or answer is newer than the newest reply
+    const withLive = cs => cs.map(c => (c.prs && c.prs.length ? { ...c, prs: c.prs.map(p => { const v = p.repo && live.prs && live.prs[`${p.repo}#${p.n}`]; return v && v.state !== p.state ? { ...p, state: v.state } : p; }) } : c)); // a stored PR state never outranks live
+    const cards = applyArchive(withLive(applyAnswered(applyResponding(mergeReplies([...hand, ...S.decisions.cards, ...agents], S.replies), S.inbox), S.inbox, live)), S.archive);
+    const rctx = { streams, parents: live.parents || {}, chief: CHIEF, adaChief: ADA_CHIEF };
+    return { ...S.board, streams, cards: cards.map(c => { const r = routeFor(c, rctx); return { ...c, route: { owner: r.owner, label: r.label, note: r.note } }; }) };
+  }
+  const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
+  // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
+  const deriver = createDeriver({ getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) } });
+
+  function liveObject() {
+    const base = S.derived || { generatedAt: new Date().toISOString(), sources: { github: { ok: true }, jira: { ok: true }, hc: { ok: true } }, prs: {}, jira: {}, agents: {} };
+    return { ...base, inbox: S.inbox.map(summary) };
+  }
+  // The footer's "board updated": newest of board.json load, the newest event, and the scribe's last card write
+  // (board.json alone is rarely edited now, so it showed the server start time and looked stale).
+  function lastActivityAt() {
+    let t = Date.parse(S.boardAt) || 0;
+    try { t = Math.max(t, statSync(join(DIR, 'events.jsonl')).mtimeMs); } catch (e) { /* no ledger yet */ }
+    const sc = S.scribe && Date.parse(S.scribe.lastCallAt); if (sc) t = Math.max(t, sc);
+    return t ? new Date(t).toISOString() : S.boardAt;
+  }
+  // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
+  const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
+  function statePayload() { return { board: mergedBoard(), error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  function persistLive() { try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
+  function broadcast() {
+    const data = JSON.stringify(statePayload());
+    for (const res of clients) res.write(`event: state\ndata: ${data}\n\n`);
+  }
+
+  let watchTimer = null;
+  function onBoardChange() {
+    clearTimeout(watchTimer);
+    watchTimer = setTimeout(() => { const before = S.board && JSON.stringify(S.board); loadBoard(); rescanDecisions(); broadcast(); if (!S.error && JSON.stringify(S.board) !== before) refreshLive(false); }, 250);
+  }
+  const watcher = watch(DIR, (ev, name) => { if (name === 'board.json') onBoardChange(); else if (name === 'replies.json') onRepliesChange(); else if (name === 'archive.json') onArchiveChange(); else if (/^scribe(-state\.json|\.off)$/.test(String(name))) onScribeChange(); });
+  let cardsTimer = null, scribeTimer = null, cardsWatcher = null;
+  function onCardsChange() { clearTimeout(cardsTimer); cardsTimer = setTimeout(() => { if (reloadCardFiles()) { rescanDecisions(); broadcast(); refreshLive(false); } }, 250); }
+  function onScribeChange() { clearTimeout(scribeTimer); scribeTimer = setTimeout(() => { if (reloadScribe()) broadcast(); }, 200); }
+  try { cardsWatcher = watch(CARDS_DIR, () => onCardsChange()); } catch (e) { log('not watching cards/, polling only:', e.message); }
+  let archiveTimer = null;
+  function onArchiveChange() { clearTimeout(archiveTimer); archiveTimer = setTimeout(() => { if (reloadArchive()) broadcast(); }, 200); }
+  let repliesTimer = null;
+  function onRepliesChange() { clearTimeout(repliesTimer); repliesTimer = setTimeout(() => { if (reloadReplies()) broadcast(); }, 200); }
+  let scanTimer = null;
+  function onDecisionsChange() { clearTimeout(scanTimer); scanTimer = setTimeout(() => { if (rescanDecisions()) broadcast(); }, 400); }
+  let streamTimer = null;
+  function onStreamsChange() { clearTimeout(streamTimer); streamTimer = setTimeout(() => { if (reloadStreams()) { rescanDecisions(); broadcast(); } }, 300); }
+  let streamsWatcher = null;
+  try { if (existsSync(STREAMS_DIR)) streamsWatcher = watch(STREAMS_DIR, (ev, name) => { if (!name || String(name).endsWith('.md')) onStreamsChange(); }); } catch (e) { log('not watching stream files, polling only:', e.message); }
+  let sessionsWatcher = null;
+  try { if (existsSync(SESSIONS)) sessionsWatcher = watch(SESSIONS, { recursive: true }, (ev, name) => { if (name && /(^|[\\/])decisions([\\/]|$)/.test(String(name))) onDecisionsChange(); }); } catch (e) { log('not watching sessions, polling only:', e.message); }
+  // safety net when a file-change event is late or lost (a busy machine): board.json by mtime, the rest by content
+  let boardMtime = 0; try { boardMtime = statSync(BOARD_FILE).mtimeMs; } catch (e) { /* missing */ }
+  const scanPoll = setInterval(() => {
+    try { const m = statSync(BOARD_FILE).mtimeMs; if (m !== boardMtime) { boardMtime = m; onBoardChange(); } } catch (e) { /* missing: loadBoard reports it on the next change */ }
+    onDecisionsChange(); onStreamsChange(); onRepliesChange(); onArchiveChange(); onCardsChange(); onScribeChange();
+  }, 30000);
+
+  // ---- live derivation
+  let refreshing = null;
+  function refreshLive(force) {
+    if (NO_DERIVE || !S.board) return Promise.resolve();
+    if (refreshing) return refreshing;
+    refreshing = deriver.refresh(force).then(() => { S.derived = deriver.snapshot(); persistLive(); broadcast(); }).catch(e => log('derive failed:', e.message)).finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  const timer = NO_DERIVE ? null : setInterval(() => refreshLive(false), INTERVAL);
+  if (!NO_DERIVE) refreshLive(true); else persistLive();
+  const beat = setInterval(() => { for (const res of clients) res.write(': keepalive\n\n'); }, 25000);
+
+  // ---- helpers
+  const json = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(b); };
+  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.csv': 'text/plain; charset=utf-8' };
+  function readBody(req, limit = 1 << 20) {
+    return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > limit) { no(new Error('body too large')); req.destroy(); } else parts.push(c); }); req.on('end', () => ok(Buffer.concat(parts).toString('utf8'))); req.on('error', no); });
+  }
+  function serveFile(res, file, extra = {}) {
+    let st; try { st = statSync(file); } catch (e) { res.writeHead(404); return res.end('not found'); }
+    if (!st.isFile()) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200, { 'content-type': MIME[extname(file).toLowerCase()] || 'application/octet-stream', 'content-length': st.size, 'x-content-type-options': 'nosniff', ...extra });
+    createReadStream(file).pipe(res);
+  }
+  function inside(root, rel) { const p = resolve(root, rel); return p === root || p.startsWith(root + sep) ? p : null; }
+  const CSP = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+  // ---- uploads (raw body streamed to disk, 25 MB cap each)
+  const uploads = new Map(); // id -> { path, name, size, type, used }
+  function handleUpload(req, res, url) {
+    const name = safeName(url.searchParams.get('name') || 'file'), type = (url.searchParams.get('type') || req.headers['content-type'] || '').slice(0, 100);
+    const declared = Number(req.headers['content-length'] || 0);
+    if (declared > MAX_ATTACHMENT) { res.writeHead(413, { connection: 'close' }); return res.end(JSON.stringify({ ok: false, error: `${name} is over 25 MB` })); }
+    const id = randomUUID(), path = join(UPLOADS, id + '-' + name);
+    const out = createWriteStream(path); let size = 0, dead = false;
+    req.on('data', c => { size += c.length; if (size > MAX_ATTACHMENT && !dead) { dead = true; out.destroy(); req.destroy(); try { unlinkSync(path); } catch (e) { /* gone */ } } });
+    req.pipe(out);
+    out.on('finish', () => { if (dead) return; uploads.set(id, { path, name, size, type, used: false }); json(res, 200, { ok: true, id, name, size }); });
+    out.on('error', () => { if (!res.headersSent) json(res, 500, { ok: false, error: 'could not save the file' }); });
+    req.on('close', () => { if (dead && !res.headersSent) { try { res.writeHead(413); res.end(); } catch (e) { /* closed */ } } });
+  }
+
+  // ---- answer, comment, chat
+  const byClient = new Map(); // clientId -> { rec, file, target }; rebuilt from the inbox so a retry after a restart does not write twice
+  for (const r of S.inbox) if (r.clientId && r._file) byClient.set(r.clientId, { rec: r, file: r._file, target: (r.delivery && r.delivery.target) || CHIEF });
+  const cardById = id => allCards().find(c => c.id === id);
+  const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, chief: CHIEF, adaChief: ADA_CHIEF });
+  const streamOf = c => (mergedBoard() || { streams: [] }).streams.find(s => s.id === c.stream);
+  const chiefLabel = t => (t === ADA_CHIEF ? ADA_LABEL : DIALPAD_LABEL);
+  // Looks at the terminal before typing: it must exist and be live (hc send itself still refuses a terminal blocked on a dialog or holding a draft).
+  // requireIdle also wants it at its prompt, for a send nobody asked for at this moment.
+  async function checkTarget(target, requireIdle) {
+    const g = await hcGet(target);
+    if (!g.ok) return { ok: false, error: g.error };
+    if (g.term.state !== 'live') return { ok: false, error: `terminal ${target} is not running` };
+    if (requireIdle && !atPrompt(g.term)) return { ok: false, error: `terminal ${target} is busy, not at its prompt` };
+    return { ok: true };
+  }
+  async function deliver(entry, target, { requireIdle = false, redirectedFrom = null } = {}) {
+    const msg = formatMessage({ ...entry.rec, file: entry.file });
+    const rec0 = entry.rec, isChief = target === CHIEF || target === ADA_CHIEF;
+    const label = rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${chiefLabel(target)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : chiefLabel(target);
+    const pre = await checkTarget(target, requireIdle);
+    const r = pre.ok ? await hcSend(target, msg) : pre;
+    const extra = redirectedFrom ? { redirectedFrom } : {};
+    const delivery = r.ok ? { status: 'sent', target, label, at: new Date().toISOString(), ...extra } : { status: 'failed', target, label, at: new Date().toISOString(), error: r.error, ...extra };
+    entry.rec = updateDelivery(entry.file, delivery);
+    if (delivery.status === 'sent' && entry.rec.effort && entry.rec.card) { // New effort: the card opens once the chief has the message (a failed send leaves no card; Retry creates it)
+      const w = writeEffortCard({ dir: CARDS_DIR, id: entry.rec.card.id, title: entry.rec.card.title, record: entry.rec });
+      if (w.error) log('effort card not written:', w.error); else if (w.created) reloadCardFiles();
+    }
+    const dc = entry.decisionCard || (entry.rec.card && cardById(entry.rec.card.id));
+    if (entry.rec.answers && entry.rec.answersFile && dc) { try { writeBoardAnswers(dc, { recordId: entry.rec.id, delivery: { status: delivery.status, at: delivery.at, error: delivery.error || null } }); rescanDecisions(); } catch (e) { log('board-answers.json update failed:', e.message); } }
+    const i = S.inbox.findIndex(x => x.id === entry.rec.id); if (i >= 0) S.inbox[i] = entry.rec; else S.inbox.push(entry.rec);
+    persistLive(); broadcast();
+    return delivery;
+  }
+  async function handlePost(kind, req, res) {
+    let b;
+    try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const clientId = String(b.clientId || '').slice(0, 80);
+    if (!/^[\w-]{8,80}$/.test(clientId)) return json(res, 400, { ok: false, error: 'missing clientId' });
+    const prior = byClient.get(clientId);
+    if (prior) { // a retry: do not write twice, deliver again only if it failed
+      if (prior.rec.delivery && prior.rec.delivery.status === 'sent') return json(res, 200, { ok: true, record: summary(prior.rec), delivery: prior.rec.delivery });
+      const d = await deliver(prior, prior.target);
+      return json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, record: summary(prior.rec), delivery: d, error: d.error });
+    }
+    const text = String(b.text ?? b.notes ?? '').slice(0, 20000);
+    const ups = (Array.isArray(b.uploads) ? b.uploads : []).slice(0, 10).map(id => uploads.get(String(id)));
+    if (ups.some(u => !u || u.used)) return json(res, 400, { ok: false, error: 'an attachment is missing; send it again' });
+    const rec = { kind, clientId, text };
+    let target = CHIEF, decisionCard = null, second = false;
+    if (kind === 'chat') {
+      const to = String(b.to || 'chief'); const st = baseStreams().find(s => s.id === to);
+      if (!['chief', 'ada-chief'].includes(to) && !st) return json(res, 400, { ok: false, error: 'unknown recipient' });
+      rec.to = to === 'chief' ? { id: 'chief', label: 'Chief of staff' } : to === 'ada-chief' ? { id: 'ada-chief', label: 'Ada chief of staff' } : { id: st.id, label: st.lead ? st.lead.name : st.name + ' lead' };
+      if (b.effort === true) { // New effort: a chat to a chief that also opens its own card (cards/<id>.json), so replies via reply.mjs <card id> show there
+        if (!['chief', 'ada-chief'].includes(to)) return json(res, 400, { ok: false, error: 'a new effort goes to a chief of staff' });
+        const title = effortTitle(text), known = new Set([...(S.board ? S.board.cards : []).map(c => c.id), ...[...S.cardFiles.cards.values()].map(c => c.id)]);
+        const id = effortCardId({ title, ada: to === 'ada-chief', cardsDir: CARDS_DIR, taken: x => known.has(x) });
+        rec.effort = true; rec.card = { id, title, stream: EFFORT_STREAM, streamName: EFFORT_STREAM_NAME };
+      }
+      if (to === 'ada-chief') target = ADA_CHIEF;
+      else if (st) target = st.lead && st.lead.terminal ? st.lead.terminal : routeFor({ stream: st.id }, routeCtx()).target; // a lead without a terminal falls back to its own chief
+    } else {
+      const card = cardById(String(b.cardId || ''));
+      if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+      const st = streamOf(card);
+      rec.card = { id: card.id, title: card.title, stream: card.stream, streamName: st ? st.name : card.stream };
+      target = routeFor(card, routeCtx()).target;
+      if (kind === 'comment') rec.lead = st && st.lead ? st.lead.name : '';
+      if (kind === 'answer' && card.auto === 'decision') {
+        const v = validateAnswers(card, b.answers);
+        if (v.error) return json(res, 400, { ok: false, error: v.error });
+        rec.answers = v.answers; rec.key = card.decision.key; rec.answersFile = join(card.decision.dir, 'board-answers.json'); decisionCard = card;
+        second = !!(card.decision.answered || [...byClient.values()].some(x => x.rec.card && x.rec.card.id === card.id && x.rec.delivery && x.rec.delivery.status !== 'failed'));
+      } else if (kind === 'answer') {
+        const oid = b.optionId ? String(b.optionId) : null;
+        const opt = oid && (card.drawer.options || []).find(o => o.id === oid);
+        if (oid && !opt) return json(res, 400, { ok: false, error: 'unknown option' });
+        rec.option = opt ? { id: opt.id, label: opt.label } : null;
+      }
+    }
+    if (!text.trim() && !ups.length && kind !== 'answer') return json(res, 400, { ok: false, error: 'nothing to send' });
+    let written;
+    try { written = writeRecord(INBOX, { ...rec, delivery: { status: 'pending', target } }, ups); } catch (e) { return json(res, 413, { ok: false, error: e.message }); }
+    for (const u of ups) u.used = true;
+    const entry = { rec: written.record, file: written.file, target, decisionCard };
+    byClient.set(clientId, entry); S.inbox.push(written.record);
+    if (decisionCard) { // the answers file is for the chief; a failure here must not lose the send (the inbox record has everything)
+      try { writeBoardAnswers(decisionCard, { recordId: written.record.id, at: written.record.at, key: rec.key, answers: rec.answers, files: written.record.files.map(f => ({ name: f.name, path: f.path, size: f.size, type: f.type })), delivery: { status: 'pending' } }); rescanDecisions(); }
+      catch (e) { log('board-answers.json write failed:', e.message); }
+    }
+    const d = await deliver(entry, target);
+    log(kind, entry.rec.id, d.status, d.error || '');
+    json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, second, record: summary(entry.rec), delivery: d, error: d.error });
+  }
+
+  // Sends an already-saved record to the chief its card belongs to now, once, when it first went to the wrong one.
+  // Same path as Retry, with the target changed; only done while that chief is at its prompt, otherwise the record shows Failed + Retry.
+  async function handleRedeliver(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const entry = [...byClient.values()].find(x => x.rec.id === String(b.recordId || ''));
+    if (!entry || !entry.rec.card || !['answer', 'comment'].includes(entry.rec.kind)) return json(res, 400, { ok: false, error: 'unknown record' });
+    const card = cardById(entry.rec.card.id); if (!card) return json(res, 400, { ok: false, error: 'the card is gone' });
+    const route = routeFor(card, routeCtx()), was = entry.rec.delivery && entry.rec.delivery.target;
+    if (entry.rec.delivery && entry.rec.delivery.redirectedFrom) return json(res, 409, { ok: false, error: 'already re-sent once' });
+    if (route.target === was) return json(res, 409, { ok: false, error: 'it already went to the right chief' });
+    entry.target = route.target;
+    const d = await deliver(entry, route.target, { requireIdle: true, redirectedFrom: was });
+    log('redelivered', entry.rec.id, was, '->', route.target, d.status, d.error || '');
+    json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', record: summary(entry.rec), delivery: d, error: d.error });
+  }
+
+  // ---- archive / restore: writes archive.json only
+  async function handleArchive(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    const r = setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
+    if (r.error) return json(res, 500, { ok: false, error: r.error });
+    reloadArchive(); broadcast();
+    log(r.archived ? 'archived' : 'restored', card.id);
+    json(res, 200, { ok: true, archived: r.archived, at: r.at });
+  }
+
+  // ---- routes
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const gate = checkRequest(req, PORT);
+    if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
+    try {
+      if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
+      if (req.method === 'GET' && url.pathname === '/api/events') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        res.write(`retry: 3000\nevent: state\ndata: ${JSON.stringify(statePayload())}\n\n`);
+        clients.add(res); req.on('close', () => clients.delete(res)); return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/refresh') { // the Refresh button: re-read every file now, then re-derive live data (the result arrives over the event stream)
+        loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe();
+        broadcast(); refreshLive(true);
+        return json(res, 202, { ok: true, at: new Date().toISOString() });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/archive') return await handleArchive(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
+      if (req.method === 'PUT' && url.pathname === '/api/upload') return handleUpload(req, res, url);
+      if (req.method === 'POST' && /^\/api\/(answer|comment|chat)$/.test(url.pathname)) return await handlePost(url.pathname.slice(5), req, res);
+      if (req.method === 'GET' && url.pathname.startsWith('/inbox/')) {
+        const rel = decodeURIComponent(url.pathname.slice('/inbox/'.length));
+        const p = inside(INBOX, rel); if (!p || rel.startsWith('.') || rel.endsWith('.json')) { res.writeHead(404); return res.end('not found'); }
+        const img = /\.(png|jpe?g|gif|webp)$/i.test(p);
+        return serveFile(res, p, { 'content-security-policy': 'sandbox', 'content-disposition': img ? 'inline' : 'attachment', 'cache-control': 'private, max-age=3600' });
+      }
+      if (req.method === 'GET') {
+        const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
+        if (/^(src|tools|build\.mjs)/.test(rel)) { res.writeHead(404); return res.end('not found'); }
+        const p = inside(APP, rel); if (!p) { res.writeHead(404); return res.end('not found'); }
+        return serveFile(res, p, rel === 'index.html' ? { 'content-security-policy': CSP, 'cache-control': 'no-store', 'x-frame-options': 'DENY' } : { 'cache-control': 'no-cache' });
+      }
+      res.writeHead(405); res.end('method not allowed');
+    } catch (e) { log('request failed:', e.message); if (!res.headersSent) json(res, 500, { ok: false, error: 'server error' }); }
+  });
+  return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
+    log(`board on http://127.0.0.1:${PORT}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}`);
+    ok({ port: PORT, dir: DIR, close: () => { clearInterval(timer); clearInterval(beat); clearInterval(scanPoll); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(scribeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return new Promise(done => server.close(done)); }, state: S });
+  }));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) startBoard();

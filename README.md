@@ -1,0 +1,224 @@
+# Board
+
+A live heads-up board of the work, on http://127.0.0.1:4177/ (this machine only). The page is the Vue 3 + Dialtone app in `next/`, built to `next/dist` and served by `server.mjs`. There is one board: no second port to keep running. The earlier plain-HTML page is archived in `_archive-old-page/` (rollback: `_archive-old-page/ROLLBACK.md`).
+
+The board builds itself from files the chief of staff already keeps; `board.json` is only extra context on top.
+
+- **Decision cards.** Every `~/notes/sessions/<date>/decisions/<folder>/` with an open decision (`decisions.json` + `state.json`) is a card in
+  "Waiting on you" (`decision:<date>/<folder>`). Folders starting with `_` (`_closed`, `_held`) are ignored, so moving a folder there removes
+  the card. The drawer renders the page's summary, blocks and one form per open decision (choice, multi, toggle, text; scale and rank are
+  read-only with a note). Stream: a `stream` field in `decisions.json`, else `decisionStreams` in `board.json`, else the folder name's
+  prefix, else "Other". "Send answers" sends ONE line, `BOARD ANSWER card=<date>/<folder> answers=<json> attachments=.. record=.. answers-file=..`,
+  writes the inbox record, and writes `<folder>/board-answers.json` (one entry per send). `decisions.json` and `state.json` are never written.
+  A second send to the same card is kept next to the first and the page says so. A malformed file shows in a notice; the rest still loads.
+  A hand-written Waiting card whose id is the folder name (or its prefix) is hidden behind the auto card.
+- **Streams.** The stream list and the Streams view come from `~/notes/memory/streams/*.md`; watched live, never written. `board.json` streams keep the lead
+  and terminal, matched by id, by `slug` (the stream file name) or by a unique "<id>-" prefix. Files with no board stream show with no lead.
+  The Streams view is a real `<table>` (Dialtone's `d-table` for borders, header and caption), one row per stream whether or not it has a card. Columns: Stream | Waiting on | Status | Now | Next | Upcoming | Updated.
+  The stream name is the row header (`<th scope="row">`); its button shows that stream's cards. Collapsed rows show one line per cell (ellipsis, full text in the tooltip), plus the status badge, the "Missing: Now, Queue" chip and a
+  stale-date indicator (red and a "22d" count). A chevron button in the row header (`aria-expanded`, `aria-controls`) opens a detail row under it that spans every column and holds the full Waiting on, Now, Next and Upcoming text, About,
+  Where it stands, Ticket order, Lead, "Show N open cards" and "Message the lead". "Expand all / Collapse all" sits above the first group. Open rows are kept by stream id across live updates (focus stays on the button) and in the tab's
+  sessionStorage. Each group (Active and blocked, Paused, Done) is its own table with a hidden caption. In a narrow window the table keeps its width inside a focusable scroll region ("... table") with the Stream column pinned, so the page
+  itself never scrolls sideways; the detail text stays pinned to the visible width.
+  Fields read from a stream file: frontmatter `next` (one line, 140 characters at most, owner first); `## Now` (lines like "- t1pt (lead-data-model): building Round 5-2",
+  or "Nothing running (checked 2026-12-01)."); `## Queue` (lines `- <KEY or no ticket> | <title> | <feature|bug|follow-on|decision|chore> | <blocked by or needs>`,
+  or one reason line such as "- Stream complete"); `## Waiting on` (lines naming who); plus the first lines of `## Where it stands` and `## Ticket order`.
+  Heading names are case-insensitive and a section ends at the next `#` or `##` heading. Now shows the first two lines (with no Now section, or an empty one,
+  it says "Working: <name>" when the lead's terminal is working, else "Nothing running"). Upcoming shows the count and the first two titles, or the reason line
+  when there are no items. Waiting on shows the stream's "N waiting" card count and the first waiting line. "More" opens the full Now, Queue, Waiting on,
+  Where it stands and Ticket order in the row. A file with no Now or Queue section is not migrated yet: Next falls back to the old `next` cut to 160 characters,
+  Upcoming says "Not listed yet", and a plain chip "Missing: Now, Queue" lists what is absent (Next counts when empty). Updated turns amber after 7 days and red
+  after 14 (active and blocked streams only). Active and blocked streams sort with waiting cards first, then the most stale first; Paused and Done start collapsed.
+  The name button shows that stream's cards on the board. `node bin/streams-audit.mjs` (the chief runs it at each stopping point) checks every active or blocked
+  stream file (`BOARD_STREAMS` overrides the folder): it prints one line per stream and exits 1 when a Dialpad stream is missing Next, Now or Queue, has a `next`
+  over 140 characters, has a Queue with no items and no reason line, or was updated over 14 days ago. Streams named `ada-*` are listed under "Ada (not enforced)".
+- **Columns.** Every card with a PR or a terminal (hand card or `cards/` file) moves by live evidence, which beats its stored `col`. PR rules, in order,
+  for the card's PR (several PRs: all merged -> Done; otherwise the furthest-behind open PR decides): merged -> Done; closed without merging -> Done, status
+  "Closed, not merged"; draft -> Building; approved and merge state CLEAN -> **Ready to merge** (chip "Mergeable" only when every check passed; "Approved, checks running" or "Approved, checks failing" when GitHub calls it clean but an optional check is still running or failing; failing wins; with several PRs the worst one speaks for the card); changes requested, merge conflicts (DIRTY) or failing checks ->
+  **Needs changes** (chip "Changes requested", "Conflicts" or "Checks failing"; for changes it says "automated review" or "human"; no PR activity for over 14 days
+  adds a Stale mark); open with no decision, or only comments -> In review; approved but blocked or checks pending -> In review ("Approved, waiting for checks").
+  Then the terminal: working -> Building; idle, blocked, done (or gone, for a card stored as Building) with no PR -> Idle. Closed and merged cards fold into
+  "Done, earlier" after 24 hours. The scribe never writes `col` for a card that has a PR.
+  The drawer says "Column set from: ...". `"pin": true` keeps the hand column; a Done card only moves on PR evidence.
+  **Waiting on you is only for cards where you have something to do right now**: a decision card, or a card with options to pick from. Any other card stored as Waiting
+  (for example an event of kind `decision`, which means a decision was made, not that one is owed) goes where its PR or terminal evidence says, or to Idle. The header count is the number of cards in that column.
+- **Answered decision cards and With chief.** A decision card leaves Waiting when every open question has an answer sent from the board (newest per question wins; the
+  free-text "notes" question is optional; "I need more information" answers do not count; answers sent for different page content do not count).
+  **With chief means the chief still owes a reply to your answer**: the card sits in the `WITH_CHIEF_COL` column in `lib/columns.mjs` (its own **With chief** column, after Blocked)
+  with status "With chief" while your newest send is an answer and no reply (replies.json or a card comment) is at or after it. It is the answer-caused case of Responding, with the same condition, so the two never disagree;
+  a comment of yours newer than the reply is plain Responding. Once the chief has replied at or after the answer, the card is no longer with the chief: it goes where its PR or terminal says, else **Idle** (it keeps the Answered mark).
+  A new open question sends it back to Waiting. A card with options (not a decision card) works the same way from its answer record.
+  After a card is re-asked, answers sent for the earlier page count for nothing: the card stays Waiting and shows 0 answered. Pinned cards stay put. Code: `lib/answered.mjs`.
+- **Columns.** Left to right: Responding, Building, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Idle, Done (one list, `COLS` in `next/src/lib/columns.js`).
+  Blocked holds the cards whose status is Blocked (a blocked terminal, or an event of kind `blocked`); they are stored in Idle, and `splitBlocked` in `lib/columns.mjs` moves them on the payload.
+  A column with no cards, and Done, show as a narrow strip: a button with the name and count (Enter or Space opens it; cards in a closed column are not rendered, so Tab skips them). Your open/closed choices are saved in
+  localStorage (`board.layout`, key `cols`; the board works without storage). When a column's count goes from 0 to more on a live update it opens, even if you had closed it by hand, once; the first load never counts.
+- **One status signal per card.** A card has exactly one Dialtone badge, and it is the card's state (`status`). The "Waiting" need line under the title is plain secondary text
+  (`--dt-color-foreground-secondary`, small size, no tinted box); it says what is needed, the badge says the state. Everything else on the card is plain text or a mark, never a second badge:
+  the Answered mark, PR chips, comment count, age, the agent chip ("Agent working / idle / blocked / done", a dot plus text), "blocked by ..." and "Stale". When more than one thing applies, the state badge wins:
+  an answered card the chief has not replied to shows the **With chief** badge, and a lead terminal's state stays in the agent chip, so it never competes with the badge. Meaning is always in the text, never color alone.
+- **Agents.** Live `hc` terminals named lead-, worker-, builder-, review- or researcher- get a small card (Building if working, else Idle)
+  unless a card's `terminal` already points at them; ones done for over 6 hours are left out.
+
+- **Responding.** When you send a comment (or answers) from a card, the card moves to the **Responding** column and says "Responding to your
+  comment" with your text and the time (auto marker; the drawer says which column it goes back to). It is derived from `inbox/`: a card is
+  Responding while your newest comment or answer on it is newer than the newest reply on it. A send that was not delivered does not count
+  (the thread shows "Not delivered" with Retry). A card with `"pin": true` keeps its column but still shows the mark. Your comments appear in the
+  drawer thread (as "You", with "Delivered to the chief") in time order with the replies; hand-typed comment times such as "Today 16:50"
+  cannot be ordered, so those stay first.
+- **Replying (chief of staff).** Do not edit JSON by hand: `node ~/notes/board/bin/reply.mjs <card-id> "<markdown>"` (or `-` to read stdin). Write replies as structured markdown (a bold one-line answer, then short bullets or numbered steps, blank lines between parts); `reply.mjs` refuses a reply over 450 characters with no paragraph break, list or heading.
+  The card id is the one in the drawer or the inbox record (`board-mock`, `decision:2026-11-16/disk-cleanup`, `agent:t17c`). A hand card gets
+  `{who:"Chief of staff", at, text}` appended to its `comments` in `board.json`; every other card gets it in `replies.json` (keyed by card id,
+  merged into the drawer thread). Writes are atomic and validated, keep the last good file as `board.json.bak` / `replies.json.bak`, keep the
+  layout of the chief's file, and refuse (writing nothing) on an unknown card, empty text, or a `board.json` / `replies.json` that does not
+  parse. After a reply the card returns to the column it derives from and shows a "New reply" dot until you open it (remembered in this
+  browser only). A malformed `replies.json` shows in a notice; the last good replies stay.
+
+- **Header.** Left to right: the Board / Streams / Archived tabs, search, the stream filter, the card count, the freshness indicator, the "N waiting" count, Settings and New effort.
+  - **Tabs** are Dialtone's tab pattern (`role=tablist`, roving tabindex, each tab `aria-controls` its page, each page `aria-labelledby` its tab) with Dialtone's default manual activation:
+    Left/Right move focus (and wrap), Home/End jump to the first/last tab, Enter or Space opens the focused tab. The Archived tab carries the count ("Archived 7"). The pages and the URL hash are unchanged.
+  - **Freshness indicator**, one fact: how fresh what you see is. "updated 2:31 PM" is `live.generatedAt`, the last time the server re-derived GitHub, Jira and agent state (every 2 minutes). It is not the time of the last card edit.
+    - **Live** (check icon): connected and the data is less than 5 minutes old. Quiet; no button.
+    - **Stale** (warning icon, bold): a source (GitHub, Jira, agents) is failing, shown as "Stale · Jira unavailable since 2:10 PM", or the data is more than 5 minutes old (two missed 2-minute cycles plus slack), shown as "Stale · updated 2:21 PM". The **Refresh** button appears.
+    - **Offline** (wifi-off icon, bold): the connection to the board server is down: "Offline · showing data from 2:31 PM". A **Retry** button appears (reconnect at once); the toast has the detail.
+    - The button is the only place Refresh lives now. It makes the server re-read every file (board.json, cards, streams, decisions, replies, archive) and re-derive live data (`POST /api/refresh`), then the page takes the new state like any live update: the open card, typed text, scroll and filters stay. The indicator says "Refreshing…", then "Refreshed 2:31 PM" for a few seconds; when the button goes away, focus moves to the open tab.
+    - A visually hidden polite status line announces a change of state ("Offline. Showing data from 2:31 PM."), never a refresh of the time. The age is re-checked every 30 seconds.
+  - **Panel: Beside / Over** moved to Settings (below Mode). Same setting (`board.layout` in localStorage), same behavior; hidden on phones, where the panel is full screen.
+  - "board updated hh:mm" is gone from the header: it was the newest of the board.json load, the event ledger and the card writer, a measure of activity, not freshness.
+- **Archive.** "Archive" in a card's drawer (or the small icon on a card) hides it: it leaves every column, the Waiting total and the stream counts, and it is
+  NOT Done. The Archived view (header) lists them with the time, "New activity" when a reply or update arrived after archiving (it stays archived), and Restore.
+  Works for every card kind (hand, `cards/`, decision, agent). Stored only in `archive.json` (`{version, cards: {<id>: {at, title}}}`, atomic, last good kept as
+  `archive.json.bak`); a malformed file shows in a notice and the last good map stays. Nothing else is ever written (not decisions.json, state.json, streams, Jira, GitHub).
+- **Waiting for a reply.** After you send a comment the thread ends with "Sent, waiting for a reply · 4m" (ticking) until a reply exists; the reply says "replied after 12m".
+  "New chat" messages work the same way: replies are written with `reply.mjs chat:chief "<text>"` (or `chat:<stream id>` for a lead) and show in the chat thread.
+  **New effort** is different: `POST /api/chat` with `effort: true` (only to `chief` or `ada-chief`) also opens a card, `cards/effort-<date>-<time>-<words>.json` (`ada-effort-...` for the Ada chief, so later comments route to Ada),
+  stream Other, titled from the first line (max 80 characters), the message as its first comment. The card is written once the chief has the message (a failed send leaves no card; Retry creates it).
+  The chief gets `BOARD CHAT to=... new-effort card=<id> title=... text=...` ending in `reply-on-board: node ~/notes/board/bin/reply.mjs <id> "<your reply>"`; the card shows Responding until the chief replies on it. `lib/effort.mjs` holds the rules.
+  Every `BOARD COMMENT`, `BOARD ANSWER` and `BOARD CHAT` line ends with `reply-on-board: node ~/notes/board/bin/reply.mjs <id> "<your reply>"`: replies only reach the page that way.
+- Times are 12-hour with AM/PM everywhere (`next/src/lib/clock.js`).
+
+- **Live beats stored.** A card's stored PR `state` never outranks live: the server overlays the live state onto every chip before the page gets it. A Waiting
+  card stays Waiting only while it asks something (a decision card, or a card with options) or while any PR on it is open or not yet known; when every PR on it is
+  merged or closed it goes to Done. A merged PR never finishes a card while another PR on it has no live answer yet. Responding and `pin` still win (your unanswered comment).
+- **Sweep.** The scribe watcher runs `node bin/scribe.mjs sweep` at start and every 10 minutes: every PR you authored in design, dialtone, dialpad-uikits, firespotter
+  and claude-code-plugins that is open, or merged in the last 7 days, and has no card gets one. A PR joins its stream's card when that stream has exactly one open
+  card file; otherwise it gets its own card (merged ones start in Done, text from the title, no model call). `sweep --dry` plans without writing.
+- **`node bin/audit-prs.mjs [--since 2026-11-23]`** checks the running board against GitHub: PRs with no card, chips that contradict GitHub, merged PRs on cards
+  that are not Done. Exit 0 means clean.
+- The scribe hash covers events and each PR's state (merged, closed, approved, changes, draft), not check counts, so a merge rewrites the card text and routine
+  check churn does not spend the hourly limit; a card whose PR merged or closed is written first.
+- **The board writes itself from files** (slice 4). Nobody has to write card text by hand any more:
+  - `events.jsonl` is the append-only ledger of facts. After a real event the chief (or a lead) runs one short line:
+    `node ~/notes/board/bin/event.mjs <card> <pr|ticket|agent|decision|note|blocked|done> "<one or two plain sentences of facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream <id>]`.
+    It validates and appends one line atomically; a credential-like string, a bad id or an over-long fact is refused.
+  - `cards/<id>.json` is one card per file (same shape as a `board.json` card). The server watches the folder; a file wins over a `board.json`
+    card with the same id (that card's own comments are kept); a malformed file shows in a notice and the last good card stays; deleting a file
+    removes the card. Live PR, ticket and terminal chips and the derived columns, `pin`, Responding and replies all apply to these cards too.
+  - **The scribe** (`bin/scribe.mjs`, run as the hc terminal `board-scribe`) watches `events.jsonl`, the stream files and `live.json`. For each card it
+    hashes the inputs (facts, live PR/ticket/terminal state, stream status) and calls a cheap model ONLY when the hash changed. The model returns
+    only `title`, `need`, `line` and `drawer.changed/waitingOn/next`; code sets ids, columns (a hint from the newest event, only when no live evidence
+    exists), refs, PRs, terminal and times. Ticket keys are masked in what the model sees. The style rules are in `scribe-style.md` (loaded on every call).
+    Output is checked strictly (JSON only, length limits, no ticket key in a sentence, no credential-like string, no private path, no model names,
+    no AI-authorship talk such as "Co-Authored-By" or "generated by Claude"; product, tool and repo names like "Claude Code" are fine). A call times out
+    after `timeoutSeconds` (default 90) and is retried once after `retryDelaySeconds` (default 4); both calls count toward the hourly limit. Only when the
+    retry fails too does the old card stay and a notice say so; the card is tried again on the next sweep without waiting for a new input, and the
+    notice clears itself after a later successful write. Written cards carry `scribed` (shown in the drawer).
+  - **Model:** `scribe.config.json` `{ "provider": "claude" | "codex", "model": "...", "effort": "low" }`. `claude` runs
+    `claude -p --model claude-haiku-5-5 --effort low` with no tools, no settings, no session; `codex` runs `codex exec -m gpt-6-luna` at low effort in a
+    read-only sandbox with its user config and rules ignored. Both use the existing logins; no key is read or stored. The model gets the prompt on
+    stdin in an empty temp folder and writes nothing.
+  - **Limits and kill switch:** at most 1 call per card per 5 minutes and 30 calls per hour (`maxCallsPerHour`, `perCardMinutes`); every call is logged with
+    tokens (and dollars for Claude) in `scribe-state.json`; the page footer shows calls and tokens this hour. Create `scribe.off` in the board folder to stop
+    every model call at once (delete it to resume).
+  - `node bin/scribe.mjs seed [--dry] [--no-model] [--max N]` creates cards from sources: each open PR you authored in dialpad/design, dialtone, dialpad-uikits
+    and firespotter that is not already on a card, and each active stream with no open card. `compare` runs the same cards through both providers and writes nothing
+    to the board.
+  - Columns: Done older than 24 hours folds into "Done, earlier"; Waiting cards sort oldest first.
+
+- `board.json` is kept by hand by the chief of staff and the leads: streams, cards, drawer text (Markdown), seeded comments.
+  The server watches it; a save shows up in the open page within a second, with the drawer, typed text, scroll and filters left alone.
+  A mistake never blanks the page: a notice names the problem and the last good board stays up.
+- Notices (the old red banner) are Dialtone toasts in the bottom-left corner of the work area. They never push the board down, never take focus, and never time out.
+  - Kinds: connection lost or board server not reachable (a `role="alert"`; they go away by themselves when the connection is back, and a fresh outage shows again even if you dismissed the last one);
+    board data error (the last good board stays; `role="alert"`); unreadable board files (one toast, with a count when there are several); card text the card writer could not update ("The old text stays").
+    Warnings use `role="status"`, polite. Each toast has an icon plus text, a Details disclosure with the raw message, and a Dismiss button.
+  - Retry: connection toasts have "Retry now" (reconnect at once). Data errors and unreadable files have "Retry" (the same as the header Refresh button: `POST /api/refresh`, re-reads every file).
+    The card-writer toast has no Retry: Refresh cannot redo the write (the writer retries by itself), so it shows Dismiss only.
+  - A dismissed notice stays dismissed for the browser tab session until its message changes (remembered by text in `sessionStorage`; without storage it is remembered until reload).
+  - With a card panel open in Beside mode the toasts stay left of the panel; on narrow screens (full-screen panel) they sit above it. The freshness indicator in the header shows the same outage as a one-line summary ("Offline", "Stale").
+- `board.schema.json` says what `board.json`, `replies.json` and `live.json` may contain. `lib/validate.mjs` checks exactly that subset.
+- `live.json` is derived by the server (never edit it): PR state and checks from `gh`, Jira status and assignee from the `jira` CLI,
+  agent state from `hc get <terminal>` for a card with `terminal`. Refreshed every 2 minutes, on a file change, and on Refresh.
+  A failing source backs off (2 min, doubling to 30), and one dead terminal only gives its own card a "Terminal gone" chip. A failing source shows "Stale · Jira unavailable since 2:31 PM" in the freshness indicator; the page never waits on it.
+- `inbox/` holds everything sent from the page: `<id>.json` plus `<id>/` with the attachments (25 MB cap each).
+  Each send also types ONE line into the chief of staff's terminal (`BOARD ANSWER ...`, `BOARD COMMENT ...`; `BOARD CHAT to=<who> ...`
+  goes to that lead's terminal when `streams[].lead.terminal` is set, else to the chief).
+
+## Which chief gets a send
+
+Answers and comments are typed (one line, `BOARD ANSWER ...` / `BOARD COMMENT ...`) into the chief of staff the card belongs to:
+
+- `BOARD_CHIEF` (hc address, default `t1`) is the Dialpad chief and the default.
+- `BOARD_ADA_CHIEF` (default `t19b`) is the Ada chief. A card goes there when its stream is an `ada-*` stream, or its terminal's parent chain (`hc ls` parents, kept in `live.json` as `parents`) reaches that address.
+- A card with no stream and no terminal evidence goes to the Dialpad chief as before; the drawer says "Owner unknown".
+- The drawer names the target above the send button, and "Delivered to" names it ("the Ada chief of staff" or "the chief"). Chat has a "Ada chief of staff" recipient; an `ada-*` stream lead without a terminal falls back to the Ada chief.
+- Before typing, the board runs `hc get <target>` and refuses a terminal that is not live; `hc send` still refuses one blocked on a dialog. A refused or failed send is saved and shows Retry.
+- `POST /api/redeliver {recordId}` re-sends a saved answer or comment once to the chief its card belongs to now, only when that terminal is not working or blocked. Otherwise the record shows Failed + Retry for the new target.
+
+## Decision pages in the drawer
+
+The drawer lays out a decision card like the decision page: each markdown block has its heading above a bordered box with a Copy button (Copy sends the block's markdown), link blocks have Copy path, evidence blocks are boxed, and headings and nested lists inside a block keep their levels. A table wraps on spaces, keeps a readable first column and scrolls inside its own region when the panel is narrow; long names such as package paths break at slashes. A "N/M answered" bar shows in the drawer and on the card: decisions already decided in decisions.json plus the open ones answered from the board. The decision page counts picks kept in its own browser tab, which the board cannot see, so the two counts match only after the answers are sent from the board.
+
+Questions come first. The long context blocks (links, evidence, markdown) are folded under their titles by default, a Dialtone collapsible each (a button with `aria-expanded`, Enter or Space toggles); "What is waiting on you" stays open. Which sections you opened is remembered while the page is open, so a live update never closes one.
+
+- **Pinned header.** For a card with a form, the sticky drawer header carries "n of m answered" (a polite live region: it speaks when the number changes, not on every keystroke) and a jump link per question (1, 2, 3, then Notes for the optional general notes question). A jump link scrolls the question below the header and moves focus to its first control; answered questions show a check mark. With one question there are no jump links, only the count. The header and footer are hidden while the form is folded under "Answer again".
+- **What counts as answered.** The rule the send uses: a picked option, a toggle value, a multi pick inside its min and max, or non-blank text. A question also counts once an answer for it was sent for this version of the card. m is every question in the form except the optional free-text "notes" question (it is optional, so it never holds the count back). A question the board cannot answer (scale, rank) stays in m, so the count matches the card's own n/m. The sent-progress bar is not shown while the pinned count is, since the count includes what was sent.
+- **Add note.** Each question's Notes field is behind a link-style "Add note" button (`aria-expanded`). It opens by itself when "I need more information" is picked, when the field holds text (including a saved draft), or when you opened it; it stays open while you type, through a live update, and the button is hidden while there is text. Field names, ids and the sent payload are unchanged. The final general notes question has no button.
+- **Footer.** "Send answers", the count and the send/draft status line sit in a sticky footer at the bottom of the drawer, right after the form, so it is visible from the top of the card and scrolls away only after the form ends. Tab order: jump links, context sections, the questions in order (options, Add note), Send answers, then comments.
+
+## Card links and answer keys
+
+- `http://127.0.0.1:4177/#card=<card id>` opens that card's drawer (ids are URL-encoded: `decision:2026-11-19/lint-chips`, `agent:t1jm`). An archived card opens in the Archived view. An unknown id shows "No card with this id" and changes nothing. Opening a card by hand puts its link in the address bar (no history entry).
+- Every answer sent from a decision card stores the page's content key (`key`) in the inbox record and in its `board-answers.json` entry. It is the value the decision page embeds in its answer block (`contentKey` in decision-surface `render.mjs`), over all decisions in `decisions.json`. Compare it with the key of the page being answered to tell a re-asked question from the original. Older entries have no key and are left as they were.
+
+## Run
+
+    hc run --bg --outlive-parent --keep --name board-server --cwd ~/notes/board env PATH="$PATH" "$(which node)" server.mjs
+
+Environment: `BOARD_PORT` (4177), `BOARD_CHIEF` (hc address for answers and comments, default `t1`), `BOARD_DIR`, `BOARD_SESSIONS` (default `~/notes/sessions`), `BOARD_STREAMS` (default `~/notes/memory/streams`). `bin/reply.mjs`, `bin/event.mjs` and `bin/scribe.mjs` read `BOARD_DIR` too (tests point them at copies); the scribe also reads `BOARD_STREAMS`.
+
+Scribe terminal: `hc run --bg --outlive-parent --keep --name board-scribe --cwd ~/notes/board env PATH="$PATH" "$(which node)" bin/scribe.mjs`
+The page: `npm run build` (in `~/notes/board`, or `npm run build` in `next/`) writes `next/dist`, which the server serves at `/`. The server also rebuilds on start when `next/src` is newer than `next/dist` (set `BOARD_NO_BUILD=1` to skip), keeps the last build if a rebuild fails, and stops with a message if there is no build at all. After editing `next/src`, rebuild and reload; no server restart is needed for a rebuild alone.
+Changing the page: `npm run dev` (in `next/`, port 4178, hot reload, proxies `/api` and `/inbox` to the server on 4177). It is for editing only: stop it when you are done, it is not a second board.
+
+## Safety
+
+Listens on 127.0.0.1 only. Every request must have the board's own Host; anything that changes state must also carry the board's own
+Origin and an `X-Board-Request` header, so a web page on another site cannot post or read. Uploaded files are served with
+`Content-Security-Policy: sandbox` and as downloads unless they are images. Jira and GitHub are read with their own CLIs; tokens are
+read for the one call and never logged.
+
+## Drafts
+
+Text and choices you have not sent are kept in this browser's localStorage, so a reload, a rebuild of the board or a discarded tab does not lose them. Kept: the comment box, the answer notes and option, every field of a decision form, and the chat message (one per recipient). Not kept: attached files.
+
+- Keys: `board.draft.<card id>.<field>` with field `comment`, `note`, `opt` or `dec`; chat is `board.draft.@chat.<recipient id>`. Written 300 ms after you stop typing.
+- The status line next to the field says "Draft saved" while one exists. Without storage it says "Draft kept in this tab only" and the board works from memory.
+- Cleared when you send (the field empties), when the card no longer exists, and after 14 days without an edit. A saved pick whose option is gone is not restored.
+- A send empties the field but keeps the stored draft until the server lists the send, so a send that failed because the server was unreachable is back in the field after a reload. Typing again meanwhile wins.
+- A live update never resets a field you have typed in: the drawer keeps text, choices, focus and caret when it redraws.
+
+## Tests
+
+    npm test        # server and lib tests (schema, inbox record writer, origin check, decision scanner and answers, stream parser, column rules, archive store and endpoint), then next/ tests (12-hour times, draft storage rules, card links, the answered count, New effort rules)
+    npm run lint    # ESLint with the Dialtone plugin on next/
+
+The old browser end-to-end script is archived with the old page (`_archive-old-page/test/e2e.mjs`); it drove the old DOM.
+
+## Known edges
+
+- A failed delivery is saved once; Retry re-delivers it (also after a server restart: the inbox is read back on start).
+- Scale and rank decisions cannot be answered on the board yet.
+- Agent cards guess their stream from the terminal name; most land in "Other".
+- Linear tickets (Ryte, `RYT-`) are not in Jira: the key shows unlinked.
+- Terminal addresses in `board.json` are hand-kept; if a terminal is gone its chip shows "Terminal gone".
