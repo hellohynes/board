@@ -78,14 +78,14 @@ function showStream() {
         </p>
         <dt-text v-if="summary" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="card__line" :title="summary"><hl :text="summary" /></dt-text>
         <div class="card__row">
+          <span class="age" :data-ts="t || ''"><hl :text="t ? rel(t) : ''" /></span>
           <span v-if="progress" class="card__progress">
-            <dt-progress-bar size="400" kind="brand" :value="progressPct" :aria-label="`${progress.n} of ${progress.total} answered`" />
+            <dt-progress-bar size="400" kind="brand" :value="progressPct" :aria-label="`${progress.n} of ${progress.total} questions answered`" />
           </span>
           <div class="card__row-right">
             <span v-if="detail" class="detail-hit"><hl text="Match in details" /></span>
             <span v-if="card.stale" class="stale-mark"><hl text="Stale" /></span>
             <span v-if="newReply" class="reply-dot" title="New reply from the chief"><span class="reply-dot__dot" aria-hidden="true" /><span class="reply-dot__t"><hl text="New reply" /></span></span>
-            <span class="age" :data-ts="t || ''"><hl :text="t ? rel(t) : ''" /></span>
             <status-badge v-if="card.status !== COL_STATUS[card.col]" :status="card.status" />
           </div>
         </div>

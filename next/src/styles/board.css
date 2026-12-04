@@ -129,9 +129,11 @@
   .card__body { display: flex; flex-direction: column; gap: var(--dt-spacing-50); min-width: 0; }
   .card__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50); min-width: 0; }
   .card__progress { display: block; flex: none; width: var(--board-progress-width); }
+  /* the tray is 6px tall (the design's tray), thinner than Dialtone's default progress bar */
+  .card__progress .d-progress-bar { --progress-bar-size: var(--dt-spacing-75); }
   .card__row-right { display: flex; align-items: center; gap: var(--dt-spacing-100); margin-inline-start: auto; min-width: 0; }
   .prs__more { align-self: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); white-space: nowrap; }
-  .card__row-right .age { white-space: nowrap; flex: none; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .card__row .age { white-space: nowrap; flex: none; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
   .card__row-right .d-badge { flex: none; }
   .reply-dot { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-link-primary-hover); white-space: nowrap; }
   .reply-dot__dot { inline-size: var(--dt-layout-8px); block-size: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-brand-strong); }
