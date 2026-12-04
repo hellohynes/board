@@ -160,7 +160,7 @@
 
 @layer board {
   /* the Archive button on a card: shown on hover, on focus, and always on touch screens */
-  .card__archive { z-index: 2; position: absolute; inset-block-start: var(--dt-spacing-50); inset-inline-end: var(--dt-spacing-50); opacity: 0; }
+  .card__archive { z-index: 2; position: absolute; inset-block-start: var(--board-card-padding); inset-inline-end: var(--board-card-padding); opacity: 0; }
   .card:hover .card__archive, .card:focus-within .card__archive, .card__archive:focus-visible { opacity: 1; }
   .card__title { padding-inline-end: var(--dt-spacing-300); }
   @media (hover: none) { .card__archive { opacity: 1; } }
