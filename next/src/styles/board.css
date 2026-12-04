@@ -97,8 +97,9 @@
   .pr--merged { --pr-color: var(--dt-color-surface-brand-strong); }
   .pr--closed { --pr-color: var(--dt-color-surface-critical-strong); }
   .pr--draft { --pr-color: var(--dt-color-foreground-tertiary); }
-  .pr, .ref-link, .card__foot .agent { position: relative; z-index: 1; }
-  a.ref-link { color: var(--dt-color-foreground-info, inherit); text-decoration: underline dotted; }
+  .pr, .ref-link, .card__stream, .card__row .agent { position: relative; z-index: 1; }
+  a.ref-link { color: var(--dt-color-link-muted); text-decoration: underline; }
+  .branch { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .need { margin: 0; line-height: var(--dt-font-line-height-200); }
   .stale-mark { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-secondary); white-space: nowrap; }
   .blocked-by { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); min-width: 0; }
@@ -112,12 +113,16 @@
   .resp-chip { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-primary); }
   .resp-text { grid-column: 1 / -1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .resp-at { color: var(--dt-color-foreground-tertiary); font-variant-numeric: tabular-nums; }
-  .card__foot { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: var(--dt-spacing-25) var(--dt-spacing-50); margin-top: var(--dt-spacing-25); }
-  .card__foot .d-badge, .card__foot .d-badge__label, .age { white-space: nowrap; flex: none; }
-  .card__foot .age { margin-left: auto; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
-  .cmt-count { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .answered-mark { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); color: var(--dt-color-foreground-positive); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); white-space: nowrap; }
-  .dec-count { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); white-space: nowrap; }
+  .card__head { display: flex; flex-direction: column; min-width: 0; }
+  .card__title { margin: 0; font-family: var(--dt-text-headline-lg-font-family); font-size: var(--dt-text-headline-lg-font-size); font-weight: var(--dt-text-headline-lg-font-weight); line-height: 1.4; }
+  .card__stream { font: inherit; font-size: var(--dt-font-size-100); color: var(--dt-color-link-muted); text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card__body { display: flex; flex-direction: column; gap: var(--dt-spacing-50); min-width: 0; }
+  .card__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50); min-width: 0; }
+  .card__progress { display: block; flex: none; width: calc(var(--dt-layout-75) + var(--dt-layout-8px)); }
+  .card__row-right { display: flex; align-items: center; gap: var(--dt-spacing-100); margin-inline-start: auto; min-width: 0; }
+  .prs__more { align-self: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); white-space: nowrap; }
+  .card__row-right .age { white-space: nowrap; flex: none; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .card__row-right .d-badge { flex: none; }
   .reply-dot { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-link-primary-hover); white-space: nowrap; }
   .reply-dot__dot { inline-size: var(--dt-layout-8px); block-size: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-brand-strong); }
 
