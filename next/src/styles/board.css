@@ -81,7 +81,7 @@
   .empty { padding: var(--dt-spacing-100) var(--dt-spacing-200); color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
   .earlier { list-style: none; }
   .earlier__list { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; }
-  .board-handle { inset-block: var(--dt-spacing-75); inset-inline-end: var(--dt-spacing-100-negative); inline-size: var(--dt-spacing-75); }
+  .board-handle { inset-block: var(--dt-spacing-75); inset-inline-end: calc((var(--board-column-gap) + var(--dt-spacing-75)) / -2); inline-size: var(--dt-spacing-75); }
   .board-handle::after { content: ""; position: absolute; inset: 0 var(--dt-spacing-50-negative); }
 
   /* card */
