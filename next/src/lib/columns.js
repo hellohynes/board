@@ -37,3 +37,8 @@ export const BADGE = {
   'Closed, not merged': DEFAULT,
 };
 export const badgeFor = status => BADGE[status] || DEFAULT;
+// The status a column already says in its title. A card whose badge would only repeat it shows no badge (the column says it).
+export const COL_STATUS = {
+  responding: 'Responding', building: 'Working', waiting: 'Awaiting you', blocked: 'Blocked', chief: 'With chief',
+  review: 'Awaiting review', ready: 'Mergeable', idle: 'Idle', done: 'Done',
+};

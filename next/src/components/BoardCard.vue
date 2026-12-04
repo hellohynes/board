@@ -8,6 +8,7 @@ import { ageMs, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, p
 import { clock } from '../lib/clock.js';
 import { setArchived } from '../lib/drawer.js';
 import Hl from './Hl.vue';
+import { COL_STATUS } from '../lib/columns.js';
 import StatusBadge from './StatusBadge.vue';
 import PrChip from './PrChip.vue';
 
@@ -79,7 +80,7 @@ function showStream() {
             <span v-if="card.stale" class="stale-mark"><hl text="Stale" /></span>
             <span v-if="newReply" class="reply-dot" title="New reply from the chief"><span class="reply-dot__dot" aria-hidden="true" /><span class="reply-dot__t"><hl text="New reply" /></span></span>
             <span class="age" :data-ts="t || ''"><hl :text="t ? rel(t) : ''" /></span>
-            <status-badge :status="card.status" />
+            <status-badge v-if="card.status !== COL_STATUS[card.col]" :status="card.status" />
           </div>
         </div>
       </div>

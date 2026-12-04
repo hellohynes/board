@@ -56,10 +56,11 @@ The board builds itself from files the chief of staff already keeps; `board.json
   A column with no cards, and Done, show as a narrow strip: a button with the name and count (Enter or Space opens it; cards in a closed column are not rendered, so Tab skips them). Your open/closed choices are saved in
   localStorage (`board.layout`, key `cols`; the board works without storage). When a column's count goes from 0 to more on a live update it opens, even if you had closed it by hand, once; the first load never counts.
   Column widths are dragged (or set with the handle's keys) and saved per column (`colW`); after a drag the board asks "Do you want to update this for all columns?" with Save, Cancel and a "Save my preference. Don't ask me again." checkbox (`colAsk`, reset in Settings under Board). Save sets that width as the default for every column (`colDefault`, also `--board-column-width`); a column's own width still wins.
-- **One status signal per card.** A card has exactly one Dialtone badge, and it is the card's state (`status`). The "Waiting" need line under the title is plain secondary text
-  (`--dt-color-foreground-secondary`, small size, no tinted box); it says what is needed, the badge says the state. Everything else on the card is plain text or a mark, never a second badge:
-  the Answered mark, PR chips, comment count, age, the agent chip ("Agent working / idle / blocked / done", a dot plus text), "blocked by ..." and "Stale". When more than one thing applies, the state badge wins:
-  an answered card the chief has not replied to shows the **With chief** badge, and a lead terminal's state stays in the agent chip, so it never competes with the badge. Meaning is always in the text, never color alone.
+- **One status signal per card.** A card has at most one Dialtone badge, and it is the card's state (`status`); it is left off when it would only repeat the column's title
+  (Working in Building, Awaiting you in Waiting on you, Blocked in Blocked, and so on; `COL_STATUS` in `next/src/lib/columns.js`), so a badge that shows always adds something
+  (Checks failing, Changes requested, Conflicts, Approved waiting for checks, Closed not merged). The rest of the card is plain text or a mark, never a second badge:
+  the stream and ticket links, up to two PR chips plus a count, the decision progress bar, the "New reply" dot, "Stale" and "Match in details" (search only). The need, the
+  summary line, the agent chip, the comment count and the answered mark live in the drawer. Meaning is always in the text, never color alone.
 - **Agents.** Live `hc` terminals named lead-, worker-, builder-, review- or researcher- get a small card (Building if working, else Idle)
   unless a card's `terminal` already points at them; ones done for over 6 hours are left out.
 
