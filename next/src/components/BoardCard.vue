@@ -41,7 +41,7 @@ function showStream() {
 <template>
   <li>
     <dt-box
-      as="article" class="card" :data-id="card.id" position="relative" surface="primary-opaque" border-color="default" border-width="100" border-radius="500"
+      as="article" class="card" :data-id="card.id" position="relative" surface="primary-opaque" border-color="default" border-width="100"
       :class="{ 'card--selected': ui.sel === card.id, 'card--answered': answered, 'card--responding': card.respond, 'card--newreply': newReply }"
     >
       <dt-button class="card__archive" importance="clear" kind="muted" size="100" :data-archive="card.id" :aria-label="`Archive: ${card.title}`" title="Archive (not moving forward with this)" @click.stop="setArchived(card.id, true)"><template #startIcon><dt-icon-archive size="200" /></template></dt-button>
