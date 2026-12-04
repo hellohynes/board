@@ -16,7 +16,6 @@ const saved = (() => { try { return JSON.parse(lget('board.layout')) || {}; } ca
 const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('board.seen')) || {}; } catch { return {}; } })();
 
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
-
 // ---------- state ----------
 export const server = shallowRef({
   board: { streams: [], cards: [], asOf: '' }, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
@@ -27,6 +26,7 @@ export const ui = reactive({
   mode: saved.mode === 'overlay' ? 'overlay' : 'push',
   drawerW: saved.drawerW || 0, // 0 = no width saved yet: the drawer opens at a third of the window (lib/drawer.js)
   colW: saved.colW || {},
+  colDefault: saved.colDefault || 0, // 0 = the board CSS default (--board-column-width); a width applied to every column is saved here
   // columns you opened (true) or closed (false) by hand; a column not listed follows its default (open when it has cards)
   cols: Object.fromEntries(COLS.filter(c => typeof (saved.cols || {})[c.id] === 'boolean').map(c => [c.id, saved.cols[c.id]])),
   pending: [], seen: seenMap, lastTotals: null, refreshNote: '', refreshWarn: false, refreshing: false,
@@ -34,7 +34,17 @@ export const ui = reactive({
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
 });
-export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, cols: ui.cols })); }
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, cols: ui.cols })); }
+// The width every column starts from: the saved default, else the board CSS value (--board-column-width, 320 px).
+export const colDefault = () => (ui.colDefault > 0 ? ui.colDefault : COL_DEFAULT);
+// "Use for all columns" from a resize: save it and clear every per-column width, so all columns read the one value.
+export function setColumnDefault(n) {
+  ui.colDefault = Math.max(COL_MIN, Math.min(COL_MAX, Math.round(n)));
+  ui.colW = {};
+  document.documentElement.style.setProperty('--board-column-width', ui.colDefault + 'px');
+  persist();
+}
+if (ui.colDefault > 0) document.documentElement.style.setProperty('--board-column-width', ui.colDefault + 'px');
 export function saveChatTo(id) { ui.chatTo = id; lput('board.chat.to', id); }
 setInterval(() => { ui.now = Date.now(); }, 15000); // ages and waiting timers tick every 15 s
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ui.now = Date.now(); }); // a backgrounded tab's timers are throttled: catch up when it returns
@@ -145,7 +155,7 @@ const totals = computed(() => { const n = {}; COLS.forEach(c => { n[c.id] = 0; }
 export const colTotal = id => totals.value[id];
 export const colOpen = col => { const o = ui.cols[col.id]; return typeof o === 'boolean' ? o : !col.closedByDefault && colTotal(col.id) > 0; };
 export function toggleCol(col) { ui.cols[col.id] = !colOpen(col); persist(); }
-export const colWidth = id => Math.max(COL_MIN, Math.min(COL_MAX, ui.colW[id] || COL_DEFAULT));
+export const colWidth = id => Math.max(COL_MIN, Math.min(COL_MAX, ui.colW[id] || colDefault()));
 // A card arrives when a column's total goes from 0 to more on a later update (never on the first load). That open wins over a hand-closed column once:
 // the hand choice is dropped, so the column follows its cards again (Done, which never follows them, is opened).
 function openArrivals() {

@@ -13,6 +13,7 @@
     --board-column-width: var(--dt-layout-500);
     --board-column-gap: var(--dt-spacing-200);
     --board-page-padding: var(--dt-spacing-200);
+    --board-drawer-width: 33vw;
   }
   *, *::before, *::after { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }

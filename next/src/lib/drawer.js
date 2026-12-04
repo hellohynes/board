@@ -4,13 +4,24 @@ import { computed, nextTick, ref } from 'vue';
 import { cardById, postJson, reloadState, ui } from '../store.js';
 import { format, parse } from './hash.js';
 
-// Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at a third
-// of the window, kept inside the same min and max; the old fixed default was 420. A width the user dragged and saved (localStorage board.layout) always wins.
+// Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at
+// --board-drawer-width (board.css: a third of the window by default), kept inside the same min and max. A width the user dragged and saved (localStorage board.layout) always wins.
 export const DRAWER_MIN = 320, DRAWER_SHARE = 0.33;
 export const winW = ref(window.innerWidth);
 window.addEventListener('resize', () => { winW.value = window.innerWidth; });
 const clampW = (n, max) => Math.max(DRAWER_MIN, Math.min(max, n));
-export const defaultWidth = max => clampW(Math.round(winW.value * DRAWER_SHARE), max);
+// A custom property is not resolved by getComputedStyle, so measure it once with a probe element.
+let cssDefault = 0;
+function drawerCssDefault() {
+  if (cssDefault || !document.body) return cssDefault || Math.round(window.innerWidth * DRAWER_SHARE);
+  const probe = document.createElement('div');
+  probe.style.cssText = `position: absolute; visibility: hidden; pointer-events: none; width: var(--board-drawer-width, ${DRAWER_SHARE * 100}vw)`;
+  document.body.appendChild(probe);
+  cssDefault = probe.getBoundingClientRect().width;
+  probe.remove();
+  return cssDefault;
+}
+export const defaultWidth = max => clampW(Math.round(drawerCssDefault()), max);
 export const drawerWidth = max => (ui.drawerW > 0 ? clampW(ui.drawerW, max) : defaultWidth(max));
 
 // The phone layout (up to 760 px) shows the drawer full screen over the page, like Over.
@@ -24,10 +35,12 @@ let returnEl = null; // where focus goes back to when a view opened from a heade
 
 // ---------- toast ----------
 let toastTimer = null;
-export function toast(text, undoId) {
+export function toast(text, undoIdOrAction) {
   clearTimeout(toastTimer);
-  ui.toast = { text, undoId: undoId || null };
-  toastTimer = setTimeout(() => { ui.toast = null; }, undoId ? 10000 : 5000);
+  const undoId = typeof undoIdOrAction === 'string' ? undoIdOrAction : null;
+  const action = undoIdOrAction && typeof undoIdOrAction === 'object' ? undoIdOrAction : null; // { label, run }
+  ui.toast = { text, undoId, action };
+  toastTimer = setTimeout(() => { ui.toast = null; }, action ? 8000 : undoId ? 10000 : 5000);
 }
 export function hideToast() { clearTimeout(toastTimer); ui.toast = null; }
 
