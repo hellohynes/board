@@ -14,7 +14,6 @@ import ToastHost from './components/drawer/ToastHost.vue';
 import NoticeHost from './components/NoticeHost.vue';
 import Lightbox from './components/lightbox/Lightbox.vue';
 
-const archivedCount = computed(() => server.value.board.cards.filter(c => c.archived).length);
 const fmtTok = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n));
 const foot = computed(() => {
   const s = server.value.scribe; if (!s) return { text: '', warn: false };
@@ -63,7 +62,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
 
 <template>
   <div id="app-shell" class="app">
-    <app-header :archived-count="archivedCount" :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" />
+    <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" />
     <div id="work" class="work" :data-mode="ui.mode">
       <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
         <board-view v-if="ui.page === 'board'" @open="openCard" />

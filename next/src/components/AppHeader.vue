@@ -9,7 +9,7 @@ import { fresh, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
 import '../styles/header.css';
 
-defineProps({ archivedCount: { type: Number, default: 0 }, settingsReady: { type: Boolean, default: false }, effortReady: { type: Boolean, default: false } });
+defineProps({ settingsReady: { type: Boolean, default: false }, effortReady: { type: Boolean, default: false } });
 const emit = defineEmits(['page', 'settings', 'effort']);
 const raw = ref('');
 const onSearch = v => { raw.value = v; ui.q = String(v).trim().toLowerCase(); };
@@ -39,11 +39,11 @@ watch(() => fresh.value.needButton, (now, was) => {
 
 <template>
   <header class="top">
-    <h1 class="brand"><span class="brand__mark" aria-hidden="true" /><span class="brand__name">Board</span></h1>
+    <h1 class="brand"><span class="brand__mark" aria-hidden="true" /><span class="brand__name">Agents Board</span></h1>
     <dt-tab-group class="view-tabs" label="View" size="100" borderless :selected="ui.page" @change="onTabs">
       <template #tabs>
         <dt-tab v-for="[id, name] in PAGES" :key="id" :id="id" :panel-id="id" :title="id === 'archived' ? 'Cards you chose not to move forward with' : undefined">
-          {{ id === 'archived' && archivedCount ? `${name} ${archivedCount}` : name }}
+          {{ name }}
         </dt-tab>
       </template>
     </dt-tab-group>
