@@ -1,9 +1,9 @@
 <script setup>
 // Settings drawer: Mode (System, Light, Dark), Panel (Beside, Over) and the color theme list. Same keys, names and swatches as Beacon and the current page ("theme", "colorTheme").
 // Fills the drawer's default slot, like the card view.
-import { DtButton, DtButtonGroup } from '@dialpad/dialtone-vue';
+import { DtButton, DtButtonGroup, DtCheckbox } from '@dialpad/dialtone-vue';
 import { DtIconCheckCircleFilled, DtIconMonitor, DtIconMoon, DtIconSun } from '@dialpad/dialtone-icons/vue';
-import { persist, ui } from '../../store.js';
+import { persist, setColAsk, ui } from '../../store.js';
 import { setColor, setMode, themeList } from '../../lib/theme.js';
 import { themeNow } from '../../lib/views/theme-state.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
@@ -45,6 +45,11 @@ function keys(e) {
       </dt-button>
     </dt-button-group>
     <p class="settings-note">Beside opens cards next to the board. Over opens them over the board.</p>
+  </section>
+  <section>
+    <h3>Board</h3>
+    <dt-checkbox :model-value="ui.colAsk" label="Ask before applying a column width to every column" @update:model-value="setColAsk" />
+    <p class="settings-note">The question shown after you resize a column. Turn it back on here if you chose "Don't ask me again".</p>
   </section>
   <section>
     <h3>Color theme</h3>

@@ -143,7 +143,9 @@
 
   /* toast (DtToast): a notice that comes and goes, at the bottom of the window */
   .toast-host { position: fixed; inset-inline: 0; inset-block-end: var(--dt-spacing-400); z-index: 60; display: flex; justify-content: center; pointer-events: none; }
-  .toast-host > * { pointer-events: auto; max-inline-size: calc(100vw - var(--dt-layout-50)); }
+  .toast-stack { display: flex; flex-direction: column; align-items: center; gap: var(--dt-spacing-100); pointer-events: auto; max-inline-size: calc(100vw - var(--dt-layout-50)); }
+  .col-prompt { display: flex; flex-direction: column; align-items: flex-start; gap: var(--dt-spacing-100); }
+  .col-prompt__btns { display: flex; gap: var(--dt-spacing-100); }
 
   @media (max-width: 760px) {
     .drawer__handle { display: none; }

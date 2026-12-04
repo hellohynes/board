@@ -27,6 +27,8 @@ export const ui = reactive({
   drawerW: saved.drawerW || 0, // 0 = no width saved yet: the drawer opens at a third of the window (lib/drawer.js)
   colW: saved.colW || {},
   colDefault: saved.colDefault || 0, // 0 = the board CSS default (--board-column-width); a width applied to every column is saved here
+  colAsk: saved.colAsk !== false, // ask after a column resize whether to use that width for every column
+  colPrompt: null, // { width } while that question is showing
   // columns you opened (true) or closed (false) by hand; a column not listed follows its default (open when it has cards)
   cols: Object.fromEntries(COLS.filter(c => typeof (saved.cols || {})[c.id] === 'boolean').map(c => [c.id, saved.cols[c.id]])),
   pending: [], seen: seenMap, lastTotals: null, refreshNote: '', refreshWarn: false, refreshing: false,
@@ -34,7 +36,8 @@ export const ui = reactive({
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
 });
-export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, cols: ui.cols })); }
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols })); }
+export function setColAsk(v) { ui.colAsk = !!v; persist(); }
 // The width every column starts from: the saved default, else the board CSS value (--board-column-width, 320 px).
 export const colDefault = () => (ui.colDefault > 0 ? ui.colDefault : COL_DEFAULT);
 // "Use for all columns" from a resize: save it and clear every per-column width, so all columns read the one value.
