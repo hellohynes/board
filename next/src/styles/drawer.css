@@ -141,9 +141,9 @@
   /* lightbox (DtModal) */
   .lightbox__img { display: block; max-width: 100%; max-height: 70vh; margin-inline: auto; object-fit: contain; border-radius: var(--dt-size-radius-300); }
 
-  /* toast (DtToast): a notice that comes and goes, at the bottom right of the window */
-  .toast-host { position: fixed; inset-inline-end: var(--dt-spacing-300); inset-block-end: var(--dt-spacing-300); z-index: 60; display: flex; justify-content: flex-end; pointer-events: none; }
-  .toast-stack { display: flex; flex-direction: column; align-items: flex-end; gap: var(--dt-spacing-100); pointer-events: auto; max-inline-size: calc(100vw - var(--dt-spacing-400)); }
+  /* toast (DtToast): a notice that comes and goes, stacked under the notices at the bottom left (the corner host in notices.css) */
+  .toast-host { display: flex; justify-content: flex-start; pointer-events: none; }
+  .toast-stack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--dt-spacing-100); pointer-events: auto; max-inline-size: 100%; }
   /* the column-width question, in the inverted toast look: dark card, light text, actions at the end */
   .col-prompt { inline-size: var(--dt-layout-650); max-inline-size: 100%; display: flex; flex-direction: column; gap: var(--dt-spacing-50); padding: var(--dt-spacing-250) var(--dt-spacing-300) var(--dt-spacing-300); background: var(--dt-color-surface-contrast); color: var(--dt-color-foreground-primary-inverted); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-400); box-shadow: var(--dt-shadow-card); }
   .col-prompt__h { margin: 0; font-family: var(--dt-text-headline-lg-font-family); font-size: var(--dt-text-headline-lg-font-size); font-weight: var(--dt-text-headline-lg-font-weight); line-height: 1.4; }

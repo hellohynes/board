@@ -73,10 +73,12 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
         <card-drawer v-if="card" :key="card.id" :card="card" />
         <component :is="other" v-else-if="other" />
       </drawer-shell>
-      <notice-host />
+      <div class="corner-host">
+        <notice-host />
+        <toast-host />
+      </div>
     </div>
     <footer id="foot" class="foot" :class="{ 'foot--warn': foot.warn }" aria-label="Card writer status">{{ foot.text }}</footer>
-    <toast-host />
     <lightbox />
   </div>
 </template>

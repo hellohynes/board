@@ -1,7 +1,9 @@
-/* Notices: toasts at the bottom left of the work area (never in the page flow). DtToast supplies the surface, kind colors and layout. */
-.notices { position: absolute; inset-block-end: var(--dt-spacing-200); inset-inline-start: var(--dt-spacing-200); z-index: 30; inline-size: var(--dt-layout-1000); max-inline-size: calc(100% - var(--dt-spacing-400)); display: flex; flex-direction: column; gap: var(--dt-spacing-100); pointer-events: none; }
+/* Notices: toasts at the bottom left of the work area (never in the page flow). DtToast supplies the surface, kind colors and layout.
+   The corner host also holds the transient toasts, so the two stack instead of covering each other. */
+.corner-host { position: absolute; inset-block-end: var(--dt-spacing-200); inset-inline-start: var(--dt-spacing-200); z-index: 60; display: flex; flex-direction: column; align-items: flex-start; gap: var(--dt-spacing-100); max-inline-size: calc(100% - var(--dt-spacing-400)); pointer-events: none; }
+.notices { inline-size: var(--dt-layout-1000); max-inline-size: 100%; display: flex; flex-direction: column; gap: var(--dt-spacing-100); pointer-events: none; }
 /* beside or over a card panel: stay in the free area left of it (DrawerShell writes --drawer-w on the work area) */
-.work:has(.drawer) .notices { max-inline-size: calc(100% - var(--drawer-w) - var(--dt-spacing-600)); }
+.work:has(.drawer) .corner-host { max-inline-size: calc(100% - var(--drawer-w) - var(--dt-spacing-600)); }
 .notice { pointer-events: auto; box-shadow: var(--dt-shadow-large), var(--notice-box-shadow); }
 .notice .d-notice__title, .notice .d-notice__message { margin: 0; overflow-wrap: anywhere; }
 .notice .d-notice__content { min-inline-size: 0; gap: var(--dt-spacing-50); }
@@ -12,5 +14,5 @@
 .notice #sr-only-close-button { display: none; }
 @media (max-width: 760px) {
   /* the card panel is full screen: the notices sit above it */
-  .notices, .work:has(.drawer) .notices { position: fixed; z-index: 90; inset-inline: var(--dt-spacing-100); inset-block-end: var(--dt-spacing-100); inline-size: auto; max-inline-size: none; }
+  .corner-host, .work:has(.drawer) .corner-host { position: fixed; z-index: 90; inset-inline: var(--dt-spacing-100); inset-block-end: var(--dt-spacing-100); max-inline-size: none; }
 }
