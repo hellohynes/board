@@ -2,7 +2,7 @@
 // One card face, concise: the title area (title, stream and ticket), the content area (up to two PRs and a count,
 // the ask, then a row with the decision progress, age and the one state badge), and nothing else: the drawer holds the rest.
 import { computed } from 'vue';
-import { DtBox, DtButton, DtLink, DtProgressBar } from '@dialpad/dialtone-vue';
+import { DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch, DtIconMessage } from '@dialpad/dialtone-icons/vue';
 import { ageMs, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
 import { clock } from '../lib/clock.js';
@@ -28,6 +28,11 @@ const progressPct = computed(() => (progress.value && progress.value.total ? Mat
 const jiraMissing = computed(() => (live.value.sources && live.value.sources.jira && live.value.sources.jira.ok === false ? 'Jira not available' : 'Not a Jira ticket'));
 const refTitle = computed(() => (ji.value ? ji.value.status + (ji.value.assignee ? ' · ' + ji.value.assignee : '') : jiraMissing.value));
 const respText = computed(() => (props.card.respond.kind === 'answer' ? 'Responding to your answers' : 'Responding to your comment'));
+// What the card says under its PRs: the writer's one-line summary, else the decision page's summary (without its "TL;DR" label).
+const summary = computed(() => {
+  const s = props.card.line || String((props.card.drawer && props.card.drawer.summary) || '').replace(/^TL;?DR:?\s*/i, '');
+  return /^[a-z]/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+});
 // The two PRs that matter most: open ones before merged or closed ones, in their own order.
 const shownPrs = computed(() => [...prs.value].sort((a, b) => rank(a) - rank(b)).slice(0, 2));
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
@@ -71,6 +76,7 @@ function showStream() {
         <p v-if="card.respond" class="resp-line">
           <span class="resp-chip"><dt-icon-message size="200" /><hl :text="respText" /></span><span class="resp-at"><hl :text="clock(card.respond.at)" /></span>
         </p>
+        <dt-text v-if="summary" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="card__line" :title="summary"><hl :text="summary" /></dt-text>
         <div class="card__row">
           <span v-if="progress" class="card__progress">
             <dt-progress-bar size="400" kind="brand" :value="progressPct" :aria-label="`${progress.n} of ${progress.total} answered`" />

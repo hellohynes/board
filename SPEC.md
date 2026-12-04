@@ -59,8 +59,8 @@ The board builds itself from files the chief of staff already keeps; `board.json
 - **One status signal per card.** A card has at most one Dialtone badge, and it is the card's state (`status`); it is left off when it would only repeat the column's title
   (Working in Building, Awaiting you in Waiting on you, Blocked in Blocked, and so on; `COL_STATUS` in `next/src/lib/columns.js`), so a badge that shows always adds something
   (Checks failing, Changes requested, Conflicts, Approved waiting for checks, Closed not merged). The rest of the card is plain text or a mark, never a second badge:
-  the stream and ticket links, up to two PR chips plus a count, the decision progress bar, the "New reply" dot, "Stale" and "Match in details" (search only). The need, the
-  summary line, the agent chip, the comment count and the answered mark live in the drawer. Meaning is always in the text, never color alone.
+  the stream and ticket links, up to two PR chips plus a count, the summary line, the decision progress bar, the "New reply" dot, "Stale" and "Match in details" (search only).
+  The need, the agent chip, the comment count and the answered mark live in the drawer. Meaning is always in the text, never color alone.
 - **Agents.** Live `hc` terminals named lead-, worker-, builder-, review- or researcher- get a small card (Building if working, else Idle)
   unless a card's `terminal` already points at them; ones done for over 6 hours are left out.
 
