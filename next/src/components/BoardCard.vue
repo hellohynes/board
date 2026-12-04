@@ -2,15 +2,14 @@
 // One card face, concise: the title area (title, stream and ticket), the content area (up to two PRs and a count,
 // the ask, then a row with the decision progress, age and the one state badge), and nothing else: the drawer holds the rest.
 import { computed } from 'vue';
-import { DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
+import { DtBox, DtButton, DtLink, DtProgressBar } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch, DtIconMessage } from '@dialpad/dialtone-icons/vue';
-import { ageMs, agentOf, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
+import { ageMs, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
 import { clock } from '../lib/clock.js';
 import { setArchived } from '../lib/drawer.js';
 import Hl from './Hl.vue';
 import StatusBadge from './StatusBadge.vue';
 import PrChip from './PrChip.vue';
-import AgentChip from './AgentChip.vue';
 
 const props = defineProps({ card: { type: Object, required: true } });
 const emit = defineEmits(['open']);
@@ -19,7 +18,6 @@ const stream = computed(() => streamById.value[props.card.stream] || { name: pro
 const ji = computed(() => jiraOf(props.card));
 const sub = computed(() => props.card.ref || props.card.branch);
 const prs = computed(() => prsOf(props.card));
-const agent = computed(() => agentOf(props.card));
 const t = computed(() => ageMs(props.card));
 const answered = computed(() => isAnswered(props.card));
 const newReply = computed(() => hasNewReply(props.card));
@@ -69,7 +67,6 @@ function showStream() {
           <pr-chip v-for="p in shownPrs" :key="`${p.repo}#${p.n}`" :pr="p" />
           <span v-if="morePrs > 0" class="prs__more" :title="`${morePrs} more in the drawer`">+{{ morePrs }}</span>
         </div>
-        <dt-text v-if="card.need" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="need" :title="card.need"><span class="sr-only"><hl text="Needed: " /></span><hl :text="card.need" /></dt-text>
         <p v-if="card.respond" class="resp-line">
           <span class="resp-chip"><dt-icon-message size="200" /><hl :text="respText" /></span><span class="resp-at"><hl :text="clock(card.respond.at)" /></span>
         </p>
@@ -80,7 +77,6 @@ function showStream() {
           <div class="card__row-right">
             <span v-if="detail" class="detail-hit"><hl text="Match in details" /></span>
             <span v-if="card.stale" class="stale-mark"><hl text="Stale" /></span>
-            <agent-chip v-if="agent" :card="card" :agent="agent" />
             <span v-if="newReply" class="reply-dot" title="New reply from the chief"><span class="reply-dot__dot" aria-hidden="true" /><span class="reply-dot__t"><hl text="New reply" /></span></span>
             <span class="age" :data-ts="t || ''"><hl :text="t ? rel(t) : ''" /></span>
             <status-badge :status="card.status" />
