@@ -1,4 +1,4 @@
-/* Card playground layout. Beside the board, every size and space is a Dialtone token; the tones reuse the board's badge look. */
+/* Card playground layout. The card itself uses the board's classes and chrome (next/src/styles/board.css); this file is the shell around it. */
 .pg { display: flex; flex-direction: column; height: 100vh; background: var(--dt-color-surface-secondary); color: var(--dt-color-foreground-primary); }
 
 .pg__top { display: flex; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-100) var(--dt-spacing-200); border-bottom: var(--dt-size-border-100) solid var(--dt-color-border-subtle); background: var(--dt-color-surface-primary); }
@@ -28,30 +28,12 @@
 .pg__tones dt { font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-primary); margin-top: var(--dt-spacing-75); }
 .pg__tones dd { margin: 0; }
 
-/* ---- the card ---- */
-.dcard { position: relative; width: 340px; padding: var(--dt-spacing-200); display: flex; flex-direction: column; gap: var(--dt-spacing-50); background: var(--dt-color-surface-primary); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); overflow-wrap: anywhere; }
-.dcard--compact { padding: var(--dt-spacing-100) var(--dt-spacing-150); gap: var(--dt-spacing-25); }
-.dcard__title { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-medium); line-height: var(--dt-font-line-height-200); }
-.dcard__meta { margin: 0; display: flex; gap: var(--dt-spacing-50); color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
-.dcard__ref { font-family: var(--dt-font-family-mono); color: var(--dt-color-foreground-info); }
-.dcard__prs { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50); }
+/* ---- the card: the board's chrome (a DtBox with surface primary-opaque, border subtle, radius 300), at the board's card width ---- */
+.pg .card { position: relative; width: 302px; background: var(--dt-color-surface-primary-opaque); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); }
+.dcard--compact.card { padding: var(--dt-spacing-100) var(--dt-spacing-150); gap: var(--dt-spacing-25); }
 .dcard__more { align-self: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
 .dcard__rollup { margin: 0; display: flex; gap: var(--dt-spacing-100); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
-.dcard__ask { margin: 0; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-secondary); }
-.dcard__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-100); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
-.dcard__age { margin-inline-start: auto; color: var(--dt-color-foreground-tertiary); }
-.dcard__agent { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); }
-.dcard__dot { width: var(--dt-layout-8px); height: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-bold); }
-.dcard__count { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); }
-.dcard__mark { font-weight: var(--dt-font-weight-medium); }
 .dcard__corner { position: absolute; inset-block-start: var(--dt-spacing-100); inset-inline-end: var(--dt-spacing-100); display: grid; place-items: center; width: var(--dt-layout-20px); height: var(--dt-layout-20px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-critical-subtle); color: var(--dt-color-foreground-critical); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-bold); }
 .dcard__meter { display: inline-flex; gap: 2px; }
 .dcard__tick { width: 6px; height: 6px; border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-bold); opacity: 0.35; }
 .dcard__tick--on { background: var(--dt-color-surface-warning-strong); opacity: 1; }
-
-/* PR chip */
-.dpr { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); padding: 0 var(--dt-spacing-75); height: var(--dt-layout-20px); font-size: var(--dt-font-size-100); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-pill); color: var(--dt-color-foreground-secondary); }
-.dpr svg { color: var(--dpr-color); }
-.dpr--open, .dpr--approved { --dpr-color: var(--dt-color-surface-positive-strong); }
-.dpr--merged { --dpr-color: var(--dt-color-surface-brand-strong); }
-.dpr--closed { --dpr-color: var(--dt-color-surface-critical-strong); }

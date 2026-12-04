@@ -1,5 +1,6 @@
 <script setup>
-// One dev card, rendered from a preset's slot choices. Fake data only (presets.js).
+// One dev card, rendered from a preset's slot choices, with the board's own card chrome and classes (next/src/styles/board.css).
+// Fake data only (presets.js).
 import { computed } from 'vue';
 import { CARD, PRESETS } from '../presets.js';
 import DevPrChip from './DevPrChip.vue';
@@ -23,16 +24,15 @@ const more = computed(() => c.value.prs.length - chips.value.length);
 const title = computed(() => (p.value.title === 'ask' ? c.value.question : c.value.title));
 const ask = computed(() => (p.value.ask === 'need' ? c.value.need : p.value.ask === 'count' ? `${c.value.progress.n} of ${c.value.progress.m} answered` : ''));
 const showAgent = computed(() => p.value.footer === 'all');
-const showMarks = mark => p.value.marks === 'all' || (p.value.marks === 'one' && mark === 'one');
 </script>
 
 <template>
-  <article class="dcard" :class="{ 'dcard--compact': p.compact }" :data-preset="p.id">
+  <article class="card dcard" :class="{ 'dcard--compact': p.compact }" :data-preset="p.id">
     <span v-if="p.marks === 'corner' && c.marks.length" class="dcard__corner" :title="c.marks.join(', ')">!</span>
-    <h4 class="dcard__title">{{ title }}</h4>
-    <p class="dcard__meta"><span>{{ c.stream }}</span><span aria-hidden="true">·</span><span class="dcard__ref">{{ c.ref }}</span></p>
+    <h4 class="card__title"><span class="clamp">{{ title }}</span></h4>
+    <div class="card__meta"><span class="stream-tag">{{ c.stream }}</span><span aria-hidden="true">·</span><span class="ref">{{ c.ref }}</span></div>
 
-    <div v-if="p.chips !== 'rollup' && chips.length" class="dcard__prs">
+    <div v-if="p.chips !== 'rollup' && chips.length" class="prs">
       <dev-pr-chip v-for="pr in chips" :key="pr.n" :pr="pr" />
       <span v-if="more > 0" class="dcard__more">+{{ more }}</span>
     </div>
@@ -42,17 +42,18 @@ const showMarks = mark => p.value.marks === 'all' || (p.value.marks === 'one' &&
       <span v-if="counts.closed">{{ counts.closed }} closed</span>
     </p>
 
-    <p v-if="ask" class="dcard__ask">{{ ask }}</p>
+    <p v-if="ask" class="need">{{ ask }}</p>
 
-    <div class="dcard__foot">
+    <div class="card__foot">
       <dev-badge :label="c.badge" :tone="p.badge === 'tone' ? c.tone : ''" />
-      <span v-if="showMarks('one') && p.marks !== 'corner'" class="dcard__mark">{{ c.marks[0] }}</span>
-      <span v-if="showAgent" class="dcard__agent"><span class="dcard__dot" aria-hidden="true" />{{ c.agent }}</span>
+      <span v-if="p.marks === 'all' || p.marks === 'one'" class="stale-mark">{{ c.marks[0] }}</span>
+      <span v-if="showAgent" class="agent agent--gone"><span class="agent__dot" aria-hidden="true" />{{ c.agent }}</span>
       <span v-if="p.marks === 'meter'" class="dcard__meter" :title="`${c.progress.n} of ${c.progress.m} answered`">
         <span v-for="i in c.progress.m" :key="i" class="dcard__tick" :class="{ 'dcard__tick--on': i <= c.progress.n }" />
       </span>
-      <span v-if="p.marks === 'all' || p.marks === 'one'" class="dcard__count" :title="`${c.comments} comments`">▢ {{ c.comments }}</span>
-      <span class="dcard__age">{{ c.age }}</span>
+      <span v-else-if="p.marks === 'all' || p.marks === 'one'" class="dec-count">{{ c.progress.n }}/{{ c.progress.m }} answered</span>
+      <span v-if="p.marks === 'all' || p.marks === 'one'" class="cmt-count" :title="`${c.comments} comments`">▢ <span>{{ c.comments }}</span><span class="sr-only"> comments</span></span>
+      <span class="age">{{ c.age }}</span>
     </div>
   </article>
 </template>

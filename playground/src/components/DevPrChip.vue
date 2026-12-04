@@ -1,5 +1,5 @@
 <script setup>
-// A PR chip, the same idea as the board's: GitHub's state icon, the number. Local copy so the playground does not import the board app.
+// A PR chip with the board's classes (board.css: .pr, .pr--<state>, .pr__state): GitHub's state icon and the number. Fake state only.
 import { computed } from 'vue';
 
 const props = defineProps({ pr: { type: Object, required: true } });
@@ -12,7 +12,7 @@ const icon = computed(() => (props.pr.state === 'merged' || props.pr.state === '
 </script>
 
 <template>
-  <span class="dpr" :class="`dpr--${pr.state}`" :title="`#${pr.n} · ${pr.state}`">
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[icon]" fill="currentColor" /></svg>#{{ pr.n }}
+  <span class="pr" :class="`pr--${pr.state}`" :title="`#${pr.n} · ${pr.state}`">
+    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[icon]" fill="currentColor" /></svg>#{{ pr.n }}
   </span>
 </template>
