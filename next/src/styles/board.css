@@ -51,10 +51,9 @@
 
   /* board: scrolls sideways; each column scrolls up and down */
   .board { position: relative; z-index: 0; isolation: isolate; flex: 1 1 auto; min-width: 0; display: flex; gap: var(--dt-spacing-200); padding: var(--dt-spacing-200); overflow-x: auto; overflow-y: hidden; }
-  .col { position: relative; flex: 0 0 var(--w, var(--dt-layout-500)); width: var(--w, var(--dt-layout-500)); min-height: 0; display: flex; flex-direction: column; border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); background: none; }
+  .col { position: relative; flex: 0 0 var(--w, var(--dt-layout-500)); width: var(--w, var(--dt-layout-500)); min-height: 0; display: flex; flex-direction: column; border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-500); background: none; }
   .col__h { margin: 0; font-size: inherit; }
-  .col__head { font-size: var(--dt-font-size-200); margin: 0; display: flex; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-100) var(--dt-spacing-200); width: 100%; border: 0; border-radius: var(--dt-size-radius-400); background: transparent; color: inherit; font-family: inherit; font-weight: var(--dt-font-weight-semi-bold); text-align: left; cursor: pointer; }
-  .col__head:hover { background: var(--dt-color-surface-moderate); }
+  .col__head { font-size: var(--dt-font-size-200); margin: 0; display: flex; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-100) var(--dt-spacing-200); width: 100%; border: 0; border-radius: var(--dt-size-radius-500); background: transparent; color: inherit; font-family: inherit; font-weight: var(--dt-font-weight-semi-bold); text-align: left; cursor: pointer; }
   .col__head .count { margin-left: auto; color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
   .col__mark { width: var(--dt-layout-8px); height: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); flex: none; }
   .col__cards { list-style: none; margin: 0; padding: 0 var(--dt-spacing-100) var(--dt-spacing-100); display: flex; flex-direction: column; gap: var(--dt-spacing-100); overflow-y: auto; overflow-x: hidden; min-height: 0; min-width: 0; flex: 1; }
