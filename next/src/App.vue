@@ -48,14 +48,21 @@ const slash = e => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') { e.preventDefault(); document.getElementById('search')?.focus(); }
 };
+// Cmd (or Ctrl) + Shift + K starts a new effort from anywhere; if it is already open, it just goes to its text field.
+const newEffort = e => {
+  if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || String(e.key).toLowerCase() !== 'k' || !drawerViews.value.effort) return;
+  e.preventDefault();
+  if (ui.view && ui.view.type === 'effort') document.getElementById('effort-text')?.focus();
+  else openView({ type: 'effort' }, null);
+};
 let stopAtt = null;
 onMounted(() => {
   connect(); stopAtt = installAttachmentListeners();
-  document.addEventListener('keydown', slash); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
+  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
 });
 onUnmounted(() => {
   if (stopAtt) stopAtt();
-  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
+  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
 });
 const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDrawer(); else openView({ type }, el); };
 </script>

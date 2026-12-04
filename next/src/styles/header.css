@@ -18,3 +18,4 @@
     .panel-mode { display: none; } /* Beside and Over mean nothing on a phone: the panel is full screen */
   }
 }
+.effort-tip { display: inline-flex; align-items: center; gap: var(--dt-spacing-100); }

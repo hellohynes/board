@@ -1,8 +1,8 @@
 <script setup>
 // The header: brand, view tabs, search, stream filter, then (right) card count, freshness indicator, waiting count, Settings, New effort.
 import { computed, nextTick, ref, watch } from 'vue';
-import { DtBadge, DtButton, DtInput, DtTab, DtTabGroup } from '@dialpad/dialtone-vue';
-import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconMessage, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
+import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
+import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
 import { activeCards, filtering, reconnectNow, shownCount, ui, waitingCount } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, sayKey, sayText } from '../lib/fresh.js';
@@ -68,6 +68,11 @@ watch(() => fresh.value.needButton, (now, was) => {
     </div>
     <span class="waiting-count"><dt-badge type="warning" aria-live="polite"><span id="waiting-count">{{ waitingCount }}</span><span class="wc-word">&nbsp;waiting</span></dt-badge></span>
     <dt-button id="settings-btn" kind="muted" importance="clear" size="200" aria-label="Settings" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'settings')" :disabled="!settingsReady" :title="settingsReady ? undefined : 'Settings are not ported yet'" @click="emit('settings', $event.currentTarget)"><template #startIcon><dt-icon-settings size="200" /></template></dt-button>
-    <dt-button id="chat-btn" size="200" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'effort')" :disabled="!effortReady" :title="effortReady ? undefined : 'New effort is not ported yet'" @click="emit('effort', $event.currentTarget)"><template #startIcon><dt-icon-message size="200" /></template><span class="task-label">New effort</span></dt-button>
+    <dt-tooltip placement="bottom-end">
+      <template #anchor>
+        <dt-button id="chat-btn" size="200" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'effort')" :disabled="!effortReady" :title="effortReady ? undefined : 'New effort is not ported yet'" @click="emit('effort', $event.currentTarget)"><template #startIcon><dt-icon-edit size="200" /></template><span class="task-label">New effort</span></dt-button>
+      </template>
+      <span class="effort-tip">New effort <dt-keyboard-shortcut shortcut="{cmd} + shift + K" inverted /></span>
+    </dt-tooltip>
   </header>
 </template>
