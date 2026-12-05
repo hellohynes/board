@@ -23,10 +23,10 @@ Status: `done`, `next` (the slice to do now), `later` (identified, not started),
 - Next: agents actually write memory (the pre-prompt fetch and post-turn capture hooks).
 - Done separately: day-start and the session-notes hooks retired, `com.hynes.day-start` and `com.hynes.day-wrap` unloaded.
 
-## E. Items and the Now panel `next`
+## E. Items and the Now panel `in progress`
 - The idea: items are transient signals (a message, an invite, an approval, a follow-up); tasks are durable work; an item can be promoted into a task.
-- Next slice: the `items` table, the Now panel over current data (events, inbox, PRs, tickets), attention ranking, and pause on cards (not archive).
-- Later: source connectors (Slack, calendar, meetings, Linear), agent cleanup of worktrees and servers, the always-on chief agent that keeps the feed filled.
+- Done: the `items` table and derivation (decisions, unreplied sends, recent events), ranking, `GET/POST /api/items`, the Now panel on the left (Needs you / Changed / Rest, open, seen, pause, dismiss), and paused cards in their own group (not archive).
+- Next: promoting an item into a task; source connectors (Slack, calendar, meetings, Linear); agent cleanup of worktrees and servers; the always-on chief agent that keeps the feed filled.
 
 ## F. One agent surface `later`
 - The board as the main place agents run and talk: headless agents started and stopped from the page, their messages as items, your reply delivered back, live terminal output only when you watch one.
