@@ -163,6 +163,18 @@ test('failures: one entry per card with the raw answer kept, however many sweeps
   assert.equal(loadState(dir).failures.length, 1, 'a later sweep does not renew or duplicate the entry');
 });
 
+test('a noop answer keeps the card text and marks the inputs seen: no failure, no call next time', async () => {
+  const { dir, streams } = board(); let now = T0; ev(dir, 'c6', 'note', 'Fact.', {}, '2026-11-16T11:00:00Z');
+  const m = fakeModel('{"noop": true}'), run = () => tick({ dir, streamsDir: streams, callModel: m.callModel, now: () => now });
+  assert.deepEqual(validateModelOutput({ noop: true }), { noop: true });
+  assert.deepEqual(validateModelOutput({ noop: true, title: 'A title' }), { fields: { title: 'A title' } }, 'a real field wins over noop');
+  const r = await run();
+  assert.deepEqual(r.called, ['c6']); assert.deepEqual(r.failed, []);
+  assert.equal(existsSync(join(dir, 'cards', 'c6.json')), false, 'nothing written');
+  assert.equal(loadState(dir).failures.length, 0, 'no failure');
+  now += 3600e3; await run(); assert.equal(m.calls.length, 1, 'inputs unchanged: no call');
+});
+
 test('the scribe never writes col for a card with a PR; a card without one still gets the hint from its last event', () => {
   const ev = (kind) => ({ id: 'e', at: '2026-11-17T10:00:00.000Z', card: 'c', kind, facts: 'f', refs: {} });
   const meta = { at: '2026-11-17T10:01:00.000Z', model: 'm' };
