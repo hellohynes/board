@@ -59,6 +59,19 @@ npm run lint  # ESLint with the Dialtone plugin on next/
 npm run dev   # Vite on 127.0.0.1:4178, hot reload, proxies /api to 4177
 ```
 
+### The SQLite store
+
+The board's files can be imported into one SQLite database (Node's own `node:sqlite`, FTS5) for querying and search:
+
+```sh
+node bin/db.mjs import                 # board.json, cards, decisions, streams, events, inbox, replies, archive
+node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1"
+node bin/db.mjs search "sidebar"
+node bin/db.mjs stats
+```
+
+`--db` picks the file (default `board.db` in the board folder); `query` and `search` open it read-only. Stages carry a `kind` (waiting, review, done…) so automation can target them while names and order stay editable.
+
 `npm run dev` is for editing the page only; it is not a second board. `main` is the trunk: keep branches short-lived, squash into `main`, and keep the tests and lint green before pushing. Runtime data is git-ignored (see `.gitignore`), so a checkout is the app, not your board.
 
 ## The exact behavior

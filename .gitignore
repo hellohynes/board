@@ -25,3 +25,8 @@ next/dist/
 
 # Transition archive (kept on disk, not part of the product)
 _archive-old-page/
+
+# SQLite store (derived from the files)
+board.db
+board.db-wal
+board.db-shm
