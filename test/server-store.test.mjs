@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,7 +32,7 @@ function fixture() {
 }
 
 async function stateOf(opts) {
-  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, ...opts });
+  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, ...opts });
   try {
     const r = await fetch(`http://127.0.0.1:${board.port}/api/state`);
     assert.equal(r.status, 200);
@@ -56,4 +57,46 @@ test('BOARD_STORE=sqlite serves the same board as the files, and the flag-off pa
 
   const store = shape(await stateOf({ dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile }));
   assert.deepEqual(store, files);
+});
+
+function mcpPost(port, message, headers = {}) {
+  return new Promise((ok, no) => {
+    const req = http.request({ host: '127.0.0.1', port, path: '/mcp', method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers } },
+      res => { let body = ''; res.setEncoding('utf8'); res.on('data', c => { body += c; }); res.on('end', () => ok({ status: res.statusCode, body })); });
+    req.on('error', no); req.end(JSON.stringify(message));
+  });
+}
+const rpcBody = (result, id) => {
+  const line = result.body.split('\n').filter(l => l.startsWith('data: ')).pop();
+  return JSON.parse(line ? line.slice(6) : result.body);
+};
+
+test('/mcp serves MCP without the board header, and still refuses a foreign Host or Origin', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'board-mcp-http-'));
+  writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));
+  const board = await startBoard({ port: 0, dir, noBuild: true, noDerive: true, noScribe: true });
+  try {
+    const init = await mcpPost(board.port, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+    assert.equal(init.status, 200, 'no X-Board-Request header is needed');
+    assert.equal(rpcBody(init).result.serverInfo.name, 'board');
+    const list = await mcpPost(board.port, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    assert.equal(list.status, 200);
+    assert.equal(rpcBody(list).result.tools.length, 12);
+    const foreignOrigin = await mcpPost(board.port, { jsonrpc: '2.0', id: 3, method: 'tools/list' }, { origin: 'https://evil.example' });
+    assert.equal(foreignOrigin.status, 403);
+    const foreignHost = await mcpPost(board.port, { jsonrpc: '2.0', id: 4, method: 'tools/list' }, { host: 'evil.example:' + board.port });
+    assert.equal(foreignHost.status, 403);
+  } finally { await board.close(); }
+});
+
+test('BOARD_NO_SCRIBE=1 turns the in-server scribe loop off', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'board-no-scribe-')), before = process.env.BOARD_NO_SCRIBE;
+  writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));
+  process.env.BOARD_NO_SCRIBE = '1';
+  try {
+    const board = await startBoard({ port: 0, dir, noBuild: true, noDerive: true });
+    try { assert.equal(board.scribe, null); } finally { await board.close(); }
+  } finally {
+    if (before === undefined) delete process.env.BOARD_NO_SCRIBE; else process.env.BOARD_NO_SCRIBE = before;
+  }
 });

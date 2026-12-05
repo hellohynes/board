@@ -25,7 +25,7 @@ test('a New effort send opens one card for the chosen chief and tells the chief 
   writeFileSync(join(bin, 'hc'), `#!/bin/sh\nif [ "$1" = get ]; then echo '{"state":"live"}'; else printf '%s\\n' "$@" >> '${log}'; fi\n`); chmodSync(join(bin, 'hc'), 0o755);
   const old = process.env.HC_BIN; process.env.HC_BIN = join(bin, 'hc');
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, asOf: T, streams: [{ id: 'other', group: 'Dialpad', name: 'Other' }], cards: [] }));
-  const port = 4390 + Math.floor(Math.random() * 100), srv = await startBoard({ port, dir, sessions: sess, streamsDir: streams, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true });
+  const port = 4390 + Math.floor(Math.random() * 100), srv = await startBoard({ port, dir, sessions: sess, streamsDir: streams, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true });
   const base = `http://127.0.0.1:${port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   const post = body => fetch(base + '/api/chat', { method: 'POST', headers: H, body: JSON.stringify(body) }).then(async r => ({ status: r.status, ...(await r.json()) }));
   const state = () => fetch(base + '/api/state').then(r => r.json());
@@ -64,7 +64,7 @@ test('a New effort whose delivery fails opens no card until Retry succeeds', asy
   writeFileSync(join(bin, 'hc'), `#!/bin/sh\nif [ -e '${flag}' ]; then echo 'boom' >&2; exit 1; fi\nif [ "$1" = get ]; then echo '{"state":"live"}'; fi\n`); chmodSync(join(bin, 'hc'), 0o755); writeFileSync(flag, '');
   const old = process.env.HC_BIN; process.env.HC_BIN = join(bin, 'hc');
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, asOf: T, streams: [], cards: [] }));
-  const port = 4490 + Math.floor(Math.random() * 100), srv = await startBoard({ port, dir, sessions: tmp(), streamsDir: tmp(), chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true });
+  const port = 4490 + Math.floor(Math.random() * 100), srv = await startBoard({ port, dir, sessions: tmp(), streamsDir: tmp(), chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true });
   const base = `http://127.0.0.1:${port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   const post = () => fetch(base + '/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ clientId: 'effort-fail-1', text: 'hello', to: 'chief', effort: true }) }).then(async r => ({ status: r.status, ...(await r.json()) }));
   try {

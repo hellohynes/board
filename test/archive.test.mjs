@@ -49,7 +49,7 @@ test('POST /api/archive hides any kind of card in the state, keeps it listed wit
   const dec = join(sess, '2026-11-25', 'decisions', 'pick-one'); mkdirSync(dec, { recursive: true });
   writeFileSync(join(dec, 'decisions.json'), JSON.stringify({ version: 1, title: 'Pick one', summary: 'S', decisions: [{ id: 'd1', title: 'Which', question: 'Which?', type: 'choice', status: 'open', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }] }));
   writeFileSync(join(dec, 'state.json'), JSON.stringify({ version: 1, updatedAt: T('09:00'), decisions: { open: 1, decided: 0, total: 1 } }));
-  const port = 4290 + Math.floor(Math.random() * 100), srv = await startBoard({ port, dir, sessions: sess, streamsDir: streams, chief: 'tnotthere', noDerive: true, noBuild: true });
+  const port = 4290 + Math.floor(Math.random() * 100), srv = await startBoard({ port, dir, sessions: sess, streamsDir: streams, chief: 'tnotthere', noDerive: true, noBuild: true, noScribe: true });
   const base = `http://127.0.0.1:${port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   const state = async () => (await (await fetch(base + '/api/state')).json());
   const post = (cardId, archived) => fetch(base + '/api/archive', { method: 'POST', headers: H, body: JSON.stringify({ cardId, archived }) }).then(r => r.json());

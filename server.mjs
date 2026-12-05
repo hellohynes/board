@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1), BOARD_ADA_CHIEF (default t19b),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
@@ -20,10 +20,15 @@ import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs
 import { applyAnswered } from './lib/answered.mjs';
 import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
-import { openDb } from './lib/db.mjs';
+import { openDb, openReadOnly } from './lib/db.mjs';
 import { importBoard } from './lib/importer.mjs';
 import { dbStreams, dbCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
-import { scribeStatus } from './lib/scribestate.mjs';
+import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
+import { tick } from './lib/scribe.mjs';
+import { callModel } from './lib/model.mjs';
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { toNodeHandler, localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
+import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
@@ -89,6 +94,18 @@ export function startBoard(opts = {}) {
   }
   const useDb = () => storeMode === 'db' && db;
   const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
+
+  // ---- MCP over Streamable HTTP at /mcp: the board's tools, with the SDK's localhost Host/Origin checks in front.
+  // In store mode the board's connection is reused; otherwise the store is opened (when it exists) just for MCP.
+  let mcpDb = db, mcpRw = db;
+  const mcpOwn = [];
+  if (!mcpDb && existsSync(DB_FILE)) {
+    try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
+    catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
+  }
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS }));
+  const mcpNode = toNodeHandler(mcpHandler);
+  const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
   const REPLIES_FILE = join(DIR, 'replies.json'), CARDS_DIR = join(DIR, 'cards');
   mkdirSync(CARDS_DIR, { recursive: true });
@@ -270,6 +287,26 @@ export function startBoard(opts = {}) {
   if (!NO_DERIVE) refreshLive(true); else persistLive();
   const beat = setInterval(() => { for (const res of clients) res.write(': keepalive\n\n'); }, 25000);
 
+  // ---- the scribe, in process: one pass now, then one every sweepMinutes. BOARD_NO_SCRIBE=1 turns it off (tests).
+  // tick honors scribe.off itself; the log lines match bin/scribe.mjs so a terminal running it reads the same.
+  const NO_SCRIBE = opts.noScribe ?? process.env.BOARD_NO_SCRIBE === '1';
+  let scribeLoopTimer = null, scribeRunning = false;
+  if (!NO_SCRIBE) {
+    const { config } = loadConfig(DIR);
+    const pass = async () => {
+      if (scribeRunning) return;
+      scribeRunning = true;
+      try {
+        const r = await tick({ dir: DIR, streamsDir: STREAMS_DIR, log: (...a) => log('scribe:', ...a), callModel });
+        if (r.off) log('scribe: scribe.off present: not calling any model');
+        else if (r.called.length || r.skipped.length) log(`scribe: pass: ${r.called.length} called, ${r.failed.length} failed, ${r.skipped.length} waiting`);
+      } catch (e) { log('scribe: pass failed:', e.message); }
+      finally { scribeRunning = false; }
+    };
+    pass();
+    scribeLoopTimer = setInterval(pass, Math.max(1, config.sweepMinutes) * 60e3);
+  }
+
   // ---- helpers
   const json = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(b); };
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.csv': 'text/plain; charset=utf-8' };
@@ -430,6 +467,12 @@ export function startBoard(opts = {}) {
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    // MCP clients do not send the board's Origin/X-Board-Request pair: the SDK's localhost Host and Origin
+    // guards protect this route instead (a missing Origin passes; a foreign one is refused).
+    if (url.pathname === '/mcp') {
+      if (!mcpHost(req, res) || !mcpOrigin(req, res)) return;
+      return void mcpNode(req, res);
+    }
     const gate = checkRequest(req, boundPort);
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
@@ -471,7 +514,7 @@ export function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, close: () => { clearInterval(timer); clearInterval(beat); clearInterval(scanPoll); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(scribeTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return new Promise(done => server.close(() => { try { if (db) db.close(); } catch (e) { /* already closed */ } done(); })); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { clearInterval(timer); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
