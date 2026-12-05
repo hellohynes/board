@@ -22,8 +22,8 @@ const call = (db, name, args = {}) => {
 };
 
 // Drive the real Streamable HTTP handler in process (no socket): one JSON-RPC message in, one out.
-async function httpRpc(db, message) {
-  const handler = createMcpHandler(() => boardMcpServer({ db }));
+async function httpRpc(db, message, deps = {}) {
+  const handler = createMcpHandler(() => boardMcpServer({ db, ...deps }));
   try {
     const res = await handler.fetch(new Request('http://127.0.0.1/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify(message) }));
     const body = await res.text();
@@ -63,6 +63,14 @@ test('HTTP handler: tools/call returns the same compact text as the plain functi
   const invalid = await httpRpc(db, { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'board_task', arguments: {} } });
   assert.equal(invalid.result.isError, true, 'zod rejects a missing required argument before the handler');
   assert.match(invalid.result.content[0].text, /Input validation error/);
+});
+
+test('HTTP handler: the board skills are served over MCP', async () => {
+  const { SkillsExtension, memorySkillFiles } = await import('@modelcontextprotocol/server/ext/skills');
+  const skills = await SkillsExtension.load(memorySkillFiles({ 'board-use/SKILL.md': '---\nname: board-use\ndescription: How to work the board.\n---\n# Working the board\n' }));
+  const r = await httpRpc(fixture(), { jsonrpc: '2.0', id: 9, method: 'skills/list', params: {} }, { skills });
+  assert.equal(r.result.skills[0].uri, 'skill://board-use/SKILL.md');
+  assert.equal(r.result.skills[0].frontmatter.name, 'board-use');
 });
 
 test('board_tasks and board_task: filters by stage and owner, and one task in full', () => {

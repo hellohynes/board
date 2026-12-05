@@ -91,6 +91,8 @@ node bin/db.mjs stats
 | `memory_write` | Save a preference, learning, decision or fact |
 | `memory_supersede` | Correct a memory: the old row is closed, never deleted |
 
+The board's own skills (`skills/*/SKILL.md`: board-use, board-memory, board-streams, board-triage) are served over MCP with the Skills extension when the client supports it.
+
 Register it with any MCP client. For Claude Code:
 
 ```sh

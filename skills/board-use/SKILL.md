@@ -1,0 +1,39 @@
+---
+name: board-use
+description: How to work the board from an agent - find tasks, report facts, reply on a card - using the board MCP tools.
+---
+
+# Working the board
+
+The board is a local heads-up board of agent work. It is reached with MCP tools (server name `agent-board`, over stdio or `POST /mcp`).
+
+## Find before you act
+
+- `board_streams` - the areas of effort, with status and open task counts.
+- `board_tasks` - tasks (cards), filtered by `stream`, `stage` or `owner`. Archived ones are hidden unless `archived: true`.
+- `board_task` - one task in full: PRs, decisions, replies, recent events.
+- `board_search` - full-text search over titles and the event log.
+- `board_events` - the raw facts, filtered by task, stream, kind or date.
+- `board_query` - one read-only SQL statement when the shaped tools are not enough (tables: streams, efforts, tasks, stages, prs, decisions, events, replies, inbox, archive, memory).
+
+## Report facts
+
+`board_event` appends one fact to the ledger; the card writer turns it into card text later.
+
+- Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`.
+- One or two plain sentences, one line, no secrets, no ticket keys in the sentence (pass the ticket as the `jira` ref).
+- Example: `board_event({ card: "pr-dialtone-1707", kind: "pr", facts: "Opened the PR for the sidebar width, stacked on the Byron PR.", pr: "dialpad/dialtone#1707", stream: "dialtone-kpis" })`.
+
+## Reply on a card
+
+`board_reply` writes your answer into the card's thread (`board.json` comments for a hand card, `replies.json` otherwise) and the store.
+
+- Use structured markdown: a bold one-line answer first, then short bullets or numbered steps, a blank line between parts.
+- Long replies with no paragraph break, list or heading are refused.
+- The card id is the one in the drawer or the inbox record, e.g. `decision:2026-12-02/dm-5-2d-review-3` or `pr-dialtone-1707`.
+
+## Rules
+
+- Never impersonate the user: do not write their answers to a decision, or their comments to a chief.
+- Do not decide for the user. When something needs their choice, say so in a reply.
+- The board is local. Do not paste secrets into events or replies.

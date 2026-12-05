@@ -28,6 +28,7 @@ import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
 import { tick } from './lib/scribe.mjs';
 import { callModel } from './lib/model.mjs';
 import { createMcpHandler } from '@modelcontextprotocol/server';
+import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { toNodeHandler, localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
 import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
@@ -57,7 +58,7 @@ function ensurePage(next, dist, build) {
   }
   if (!existsSync(index) && build) throw new Error(`board: the page is not built (${dist} is missing). Run: cd ${next} && npm install && npm run build`);
 }
-export function startBoard(opts = {}) {
+export async function startBoard(opts = {}) {
   const PORT = Number(opts.port ?? process.env.BOARD_PORT ?? 4177);
   const DIR = resolve(opts.dir ?? process.env.BOARD_DIR ?? HERE);
   const CHIEF = opts.chief ?? process.env.BOARD_CHIEF ?? 't1';
@@ -100,15 +101,18 @@ export function startBoard(opts = {}) {
   const useDb = () => storeMode === 'db' && db;
   const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
 
-  // ---- MCP over Streamable HTTP at /mcp: the board's tools, with the SDK's localhost Host/Origin checks in front.
+  // ---- MCP over Streamable HTTP at /mcp: the board's tools and skills, with the SDK's localhost Host/Origin checks in front.
   // In store mode the board's connection is reused; otherwise the store is opened (when it exists) just for MCP.
+  let skills = null;
+  try { skills = await loadSkills(join(HERE, 'skills'), { onWarning: w => log('skills:', w.path, w.message) }); }
+  catch (e) { log('skills not loaded:', e.message); }
   let mcpDb = db, mcpRw = db;
   const mcpOwn = [];
   if (!mcpDb && existsSync(DB_FILE)) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb() }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
