@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb } from '../lib/db.mjs';
+import { importBoard } from '../lib/importer.mjs';
+import { startBoard } from '../server.mjs';
+
+// The same fixture the DB source parity test uses: a hand card, a card file that wins over a hand card,
+// a file-only card, a decision card, a stream file, replies, archive and an inbox record.
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'board-server-')), streams = join(dir, 'streams'), sessions = join(dir, 'sessions');
+  for (const d of ['cards', 'inbox', 'streams', 'sessions/2026-12-02/decisions/dec-a']) mkdirSync(join(dir, d), { recursive: true });
+  const board = {
+    version: 1, asOf: '2026-12-02T08:00:00.000Z', streams: [{ id: 'other', slug: 'other', group: 'Personal', name: 'Other', lead: { name: 'Other lead', terminal: 't1' } }],
+    cards: [
+      { id: 'hand-1', stream: 'other', col: 'waiting', status: 'Awaiting you', title: 'Hand card', updatedAt: '2026-12-01T10:00:00.000Z', comments: [{ who: 'You', at: '2026-12-01T09:00:00.000Z', text: 'note' }], drawer: { changed: 'x' } },
+      { id: 'shared', stream: 'other', col: 'idle', status: 'Idle', title: 'Hand copy', updatedAt: '2026-12-01T10:00:00.000Z', comments: [{ who: 'Chief of staff', at: '2026-12-01T09:30:00.000Z', text: 'from the hand card' }], drawer: { changed: 'x' } },
+    ],
+  };
+  writeFileSync(join(dir, 'board.json'), JSON.stringify(board));
+  writeFileSync(join(dir, 'cards', 'shared.json'), JSON.stringify({ id: 'shared', stream: 'other', col: 'idle', status: 'Idle', title: 'File copy', updatedAt: '2026-12-02T10:00:00.000Z', comments: [{ who: 'You', at: '2026-12-02T09:00:00.000Z', text: 'from the file' }], drawer: { changed: 'y' } }));
+  writeFileSync(join(dir, 'cards', 'pr-1.json'), JSON.stringify({ id: 'pr-1', stream: 'other', col: 'review', status: 'Awaiting review', title: 'PR card', updatedAt: '2026-12-02T11:00:00.000Z', drawer: { changed: 'z' } }));
+  writeFileSync(join(dir, 'sessions', '2026-12-02', 'decisions', 'dec-a', 'decisions.json'), JSON.stringify({ title: 'A decision', summary: 'Pick', decisions: [{ id: 'q1', title: 'Which?', type: 'choice' }] }));
+  writeFileSync(join(streams, 'other.md'), '---\ntype: stream\nname: other\nstatus: active\nnext: keep going\n---\n\n## Now\n- t1: building\n');
+  writeFileSync(join(dir, 'replies.json'), JSON.stringify({ version: 1, replies: { 'pr-1': [{ who: 'Chief of staff', at: '2026-12-02T12:00:00.000Z', text: 'Handled.' }] } }));
+  writeFileSync(join(dir, 'archive.json'), JSON.stringify({ version: 1, cards: { 'pr-1': { at: '2026-12-03T09:00:00.000Z', title: 'PR card' } } }));
+  writeFileSync(join(dir, 'inbox', 'rec-1.json'), JSON.stringify({ clientId: 'c1', kind: 'comment', cardId: 'pr-1', text: 'Look', at: '2026-12-02T12:30:00.000Z', status: 'sent' }));
+  return { dir, streams, sessions };
+}
+
+async function stateOf(opts) {
+  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, ...opts });
+  try {
+    const r = await fetch(`http://127.0.0.1:${board.port}/api/state`);
+    assert.equal(r.status, 200);
+    return await r.json();
+  } finally { await board.close(); }
+}
+
+const shape = st => ({
+  cards: st.board.cards.map(c => [c.id, c.col]).sort(),
+  streams: st.board.streams.map(s => s.id).sort(),
+});
+
+test('BOARD_STORE=sqlite serves the same board as the files, and the flag-off path is unchanged', async () => {
+  const { dir, streams, sessions } = fixture();
+  const files = shape(await stateOf({ dir, streamsDir: streams, sessions }));
+  assert.ok(files.cards.length >= 4, 'the fixture has hand, file and decision cards');
+
+  const dbFile = join(dir, 'board.db');
+  const db = openDb(dbFile);
+  importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions });
+  db.close();
+
+  const store = shape(await stateOf({ dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile }));
+  assert.deepEqual(store, files);
+});

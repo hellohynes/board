@@ -1,7 +1,9 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1), BOARD_ADA_CHIEF (default t19b),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_BUILD=1 (do not rebuild the page on start). The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
+// BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
+// The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, renameSync, watch, createWriteStream, mkdirSync, existsSync, statSync, createReadStream, unlinkSync, readdirSync } from 'node:fs';
@@ -18,6 +20,9 @@ import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs
 import { applyAnswered } from './lib/answered.mjs';
 import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
+import { openDb } from './lib/db.mjs';
+import { importBoard } from './lib/importer.mjs';
+import { dbStreams, dbCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
 import { scribeStatus } from './lib/scribestate.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
@@ -58,12 +63,41 @@ export function startBoard(opts = {}) {
   mkdirSync(UPLOADS, { recursive: true });
   ensurePage(NEXT, APP, !opts.noBuild && process.env.BOARD_NO_BUILD !== '1');
 
+  const clients = new Set();
+  const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+  // ---- the store (BOARD_STORE=sqlite): the read path from board.db, kept current from the files.
+  // Writes still go to the files in this slice; every watched change re-imports before the state is read back.
+  // A missing store or a failed import is logged and the server keeps reading the files: the board is never blanked.
+  const STORE = opts.store ?? process.env.BOARD_STORE;
+  const DB_FILE = resolve(opts.db ?? process.env.BOARD_DB ?? join(DIR, 'board.db'));
+  let db = null, storeMode = 'files';
+  if (STORE === 'sqlite') {
+    if (!existsSync(DB_FILE)) log(`store ${DB_FILE} not found: reading the files`);
+    else {
+      try {
+        db = openDb(DB_FILE);
+        importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS });
+        storeMode = 'db';
+        log(`store ${DB_FILE}: reading from SQLite`);
+      } catch (e) {
+        log('store cannot be read, reading the files:', e.message);
+        try { if (db) db.close(); } catch (e2) { /* already closed */ }
+        db = null; storeMode = 'files';
+      }
+    }
+  }
+  const useDb = () => storeMode === 'db' && db;
+  const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
+
   const REPLIES_FILE = join(DIR, 'replies.json'), CARDS_DIR = join(DIR, 'cards');
   mkdirSync(CARDS_DIR, { recursive: true });
-  const S = { board: null, error: null, boardAt: null, inbox: readInbox(INBOX).map(r => ({ ...r })) , derived: null, decisions: { cards: [], errors: [] }, streamFiles: { streams: [], errors: [] }, replies: {}, repliesError: null, archive: {}, archiveError: null, cardFiles: { cards: new Map(), errors: [] }, scribe: null };
+  const S = { board: null, error: null, boardAt: null, inbox: useDb() ? inboxFromDb() : readInbox(INBOX).map(r => ({ ...r })) , derived: null, decisions: { cards: [], errors: [] }, streamFiles: { streams: [], errors: [] }, replies: {}, repliesError: null, archive: {}, archiveError: null, cardFiles: { cards: new Map(), errors: [] }, scribe: null };
   // replies.json (the chief's replies on cards that are not in board.json): a broken file keeps the last good replies and shows a banner
   function reloadReplies() {
-    const before = JSON.stringify([S.replies, S.repliesError]), r = loadReplies(REPLIES_FILE);
+    const before = JSON.stringify([S.replies, S.repliesError]);
+    if (useDb()) { S.replies = dbReplies(db); S.repliesError = null; return JSON.stringify([S.replies, S.repliesError]) !== before; }
+    const r = loadReplies(REPLIES_FILE);
     if (r.error) S.repliesError = r.error; else { S.replies = r.replies; S.repliesError = null; }
     return JSON.stringify([S.replies, S.repliesError]) !== before;
   }
@@ -71,20 +105,33 @@ export function startBoard(opts = {}) {
   // archive.json (cards you are not moving forward with): same rule, a broken file keeps the last good map and shows a banner
   const ARCHIVE_FILE = join(DIR, 'archive.json');
   function reloadArchive() {
-    const before = JSON.stringify([S.archive, S.archiveError]), r = loadArchive(ARCHIVE_FILE);
+    const before = JSON.stringify([S.archive, S.archiveError]);
+    if (useDb()) { S.archive = dbArchive(db); S.archiveError = null; return JSON.stringify([S.archive, S.archiveError]) !== before; }
+    const r = loadArchive(ARCHIVE_FILE);
     if (r.error) S.archiveError = r.error; else { S.archive = r.cards; S.archiveError = null; }
     return JSON.stringify([S.archive, S.archiveError]) !== before;
   }
   reloadArchive();
   // cards/ (one file per card: written by the scribe or by hand) and the scribe's own status (scribe-state.json, scribe.off)
-  function reloadCardFiles() { const before = JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors); S.cardFiles = loadCardFiles(CARDS_DIR, S.cardFiles.cards); return JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors) !== before; }
+  function reloadCardFiles() {
+    const before = JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors);
+    if (useDb()) S.cardFiles = { cards: new Map(dbCards(db, 'card-file').map(c => [c.id, c])), errors: [] };
+    else S.cardFiles = loadCardFiles(CARDS_DIR, S.cardFiles.cards);
+    return JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors) !== before;
+  }
   function reloadScribe() { const before = JSON.stringify(S.scribe); S.scribe = scribeStatus(DIR); return JSON.stringify(S.scribe) !== before; }
+  function reloadInbox() { S.inbox = useDb() ? inboxFromDb() : readInbox(INBOX).map(r => ({ ...r })); }
   reloadCardFiles(); reloadScribe();
-  const clients = new Set();
-  const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
-  // ---- board.json
+  // ---- board.json (in store mode: the envelope metadata from the file, the streams and cards from the store)
   function loadBoard() {
+    if (useDb()) {
+      let meta = {};
+      try { const p = parseBoard(readFileSync(BOARD_FILE, 'utf8')); if (p.board) meta = { version: p.board.version, asOf: p.board.asOf, decisionStreams: p.board.decisionStreams }; } catch (e) { /* the store already has the content */ }
+      try { S.board = { ...meta, streams: [], cards: dbCards(db, 'board.json') }; S.error = null; S.boardAt = new Date().toISOString(); }
+      catch (e) { S.error = 'the store cannot be read: ' + e.message; }
+      return;
+    }
     let text;
     try { text = readFileSync(BOARD_FILE, 'utf8'); } catch (e) { S.error = 'board.json cannot be read: ' + e.message; return; }
     const r = parseBoard(text);
@@ -93,13 +140,18 @@ export function startBoard(opts = {}) {
   }
   loadBoard();
   // ---- streams (from the memory stream files; board.json keeps the lead and terminal)
-  function reloadStreams() { const before = JSON.stringify(S.streamFiles); S.streamFiles = loadStreamFiles(STREAMS_DIR); return JSON.stringify(S.streamFiles) !== before; }
+  function reloadStreams() {
+    const before = JSON.stringify(S.streamFiles);
+    S.streamFiles = useDb() ? { streams: dbStreams(db), errors: [] } : loadStreamFiles(STREAMS_DIR);
+    return JSON.stringify(S.streamFiles) !== before;
+  }
   reloadStreams();
-  const baseStreams = () => (S.board ? (S.streamFiles.streams.length ? mergeStreams(S.board.streams, S.streamFiles.streams) : S.board.streams) : []);
+  // In store mode the streams are already merged (the store keeps each stream as its file had it), so use them as they are.
+  const baseStreams = () => useDb() ? (S.streamFiles.streams || []) : (S.board ? (S.streamFiles.streams.length ? mergeStreams(S.board.streams, S.streamFiles.streams) : S.board.streams) : []);
   // ---- decision cards (auto cards built from the session decision folders)
   function rescanDecisions() {
     const before = JSON.stringify(S.decisions);
-    S.decisions = scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams });
+    S.decisions = useDb() ? { cards: dbCards(db, 'decision'), errors: [] } : scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams });
     return JSON.stringify(S.decisions) !== before;
   }
   rescanDecisions();
@@ -147,24 +199,54 @@ export function startBoard(opts = {}) {
     for (const res of clients) res.write(`event: state\ndata: ${data}\n\n`);
   }
 
+  // ---- keeping the store current (store mode): the files are still written, so every change is imported before the state is read back.
+  // Debounced, like the watchers; a failed import is logged and the server goes back to reading the files.
+  let storeTimer = null, storeAfter = null;
+  function syncStore(after) {
+    if (!useDb()) { if (after) after(); return; }
+    clearTimeout(storeTimer);
+    if (after) storeAfter = after;
+    storeTimer = setTimeout(() => {
+      const cb = storeAfter; storeAfter = null;
+      try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS }); }
+      catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
+      if (cb) cb();
+    }, 200);
+  }
+  // An in-process write (inbox record, archive.json) goes to the file first, then the store is refreshed before the next broadcast.
+  function afterWrite(reload = () => {}) {
+    if (!useDb()) { reload(); broadcast(); return; }
+    syncStore(() => { reload(); broadcast(); });
+  }
+  function reloadAll() { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); reloadInbox(); }
+  const stateSignature = () => JSON.stringify([S.board, S.streamFiles, S.decisions, S.replies, S.archive, [...S.cardFiles.cards], S.inbox]);
+  function onStoreChange() {
+    syncStore(() => {
+      const before = stateSignature();
+      reloadAll();
+      if (stateSignature() !== before) { broadcast(); refreshLive(false); }
+    });
+  }
+
   let watchTimer = null;
   function onBoardChange() {
+    if (useDb()) return onStoreChange();
     clearTimeout(watchTimer);
     watchTimer = setTimeout(() => { const before = S.board && JSON.stringify(S.board); loadBoard(); rescanDecisions(); broadcast(); if (!S.error && JSON.stringify(S.board) !== before) refreshLive(false); }, 250);
   }
   const watcher = watch(DIR, (ev, name) => { if (name === 'board.json') onBoardChange(); else if (name === 'replies.json') onRepliesChange(); else if (name === 'archive.json') onArchiveChange(); else if (/^scribe(-state\.json|\.off)$/.test(String(name))) onScribeChange(); });
   let cardsTimer = null, scribeTimer = null, cardsWatcher = null;
-  function onCardsChange() { clearTimeout(cardsTimer); cardsTimer = setTimeout(() => { if (reloadCardFiles()) { rescanDecisions(); broadcast(); refreshLive(false); } }, 250); }
+  function onCardsChange() { if (useDb()) return onStoreChange(); clearTimeout(cardsTimer); cardsTimer = setTimeout(() => { if (reloadCardFiles()) { rescanDecisions(); broadcast(); refreshLive(false); } }, 250); }
   function onScribeChange() { clearTimeout(scribeTimer); scribeTimer = setTimeout(() => { if (reloadScribe()) broadcast(); }, 200); }
   try { cardsWatcher = watch(CARDS_DIR, () => onCardsChange()); } catch (e) { log('not watching cards/, polling only:', e.message); }
   let archiveTimer = null;
-  function onArchiveChange() { clearTimeout(archiveTimer); archiveTimer = setTimeout(() => { if (reloadArchive()) broadcast(); }, 200); }
+  function onArchiveChange() { if (useDb()) return onStoreChange(); clearTimeout(archiveTimer); archiveTimer = setTimeout(() => { if (reloadArchive()) broadcast(); }, 200); }
   let repliesTimer = null;
-  function onRepliesChange() { clearTimeout(repliesTimer); repliesTimer = setTimeout(() => { if (reloadReplies()) broadcast(); }, 200); }
+  function onRepliesChange() { if (useDb()) return onStoreChange(); clearTimeout(repliesTimer); repliesTimer = setTimeout(() => { if (reloadReplies()) broadcast(); }, 200); }
   let scanTimer = null;
-  function onDecisionsChange() { clearTimeout(scanTimer); scanTimer = setTimeout(() => { if (rescanDecisions()) broadcast(); }, 400); }
+  function onDecisionsChange() { if (useDb()) return onStoreChange(); clearTimeout(scanTimer); scanTimer = setTimeout(() => { if (rescanDecisions()) broadcast(); }, 400); }
   let streamTimer = null;
-  function onStreamsChange() { clearTimeout(streamTimer); streamTimer = setTimeout(() => { if (reloadStreams()) { rescanDecisions(); broadcast(); } }, 300); }
+  function onStreamsChange() { if (useDb()) return onStoreChange(); clearTimeout(streamTimer); streamTimer = setTimeout(() => { if (reloadStreams()) { rescanDecisions(); broadcast(); } }, 300); }
   let streamsWatcher = null;
   try { if (existsSync(STREAMS_DIR)) streamsWatcher = watch(STREAMS_DIR, (ev, name) => { if (!name || String(name).endsWith('.md')) onStreamsChange(); }); } catch (e) { log('not watching stream files, polling only:', e.message); }
   let sessionsWatcher = null;
@@ -250,7 +332,8 @@ export function startBoard(opts = {}) {
     const dc = entry.decisionCard || (entry.rec.card && cardById(entry.rec.card.id));
     if (entry.rec.answers && entry.rec.answersFile && dc) { try { writeBoardAnswers(dc, { recordId: entry.rec.id, delivery: { status: delivery.status, at: delivery.at, error: delivery.error || null } }); rescanDecisions(); } catch (e) { log('board-answers.json update failed:', e.message); } }
     const i = S.inbox.findIndex(x => x.id === entry.rec.id); if (i >= 0) S.inbox[i] = entry.rec; else S.inbox.push(entry.rec);
-    persistLive(); broadcast();
+    persistLive();
+    if (useDb()) afterWrite(reloadInbox); else broadcast(); // files: the in-memory inbox is already current
     return delivery;
   }
   async function handlePost(kind, req, res) {
@@ -338,15 +421,16 @@ export function startBoard(opts = {}) {
     if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
     const r = setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
     if (r.error) return json(res, 500, { ok: false, error: r.error });
-    reloadArchive(); broadcast();
+    afterWrite(reloadArchive);
     log(r.archived ? 'archived' : 'restored', card.id);
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
   }
 
   // ---- routes
+  let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
-    const gate = checkRequest(req, PORT);
+    const gate = checkRequest(req, boundPort);
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
@@ -356,7 +440,11 @@ export function startBoard(opts = {}) {
         clients.add(res); req.on('close', () => clients.delete(res)); return;
       }
       if (req.method === 'POST' && url.pathname === '/api/refresh') { // the Refresh button: re-read every file now, then re-derive live data (the result arrives over the event stream)
-        loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe();
+        if (useDb()) {
+          try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS }); }
+          catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
+          reloadAll();
+        } else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
         broadcast(); refreshLive(true);
         return json(res, 202, { ok: true, at: new Date().toISOString() });
       }
@@ -381,8 +469,9 @@ export function startBoard(opts = {}) {
     } catch (e) { log('request failed:', e.message); if (!res.headersSent) json(res, 500, { ok: false, error: 'server error' }); }
   });
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
-    log(`board on http://127.0.0.1:${PORT}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}`);
-    ok({ port: PORT, dir: DIR, close: () => { clearInterval(timer); clearInterval(beat); clearInterval(scanPoll); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(scribeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return new Promise(done => server.close(done)); }, state: S });
+    boundPort = server.address().port;
+    log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
+    ok({ port: boundPort, dir: DIR, close: () => { clearInterval(timer); clearInterval(beat); clearInterval(scanPoll); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(scribeTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return new Promise(done => server.close(() => { try { if (db) db.close(); } catch (e) { /* already closed */ } done(); })); }, state: S });
   }));
 }
 
