@@ -22,7 +22,7 @@ import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
 import { openDb, openReadOnly } from './lib/db.mjs';
 import { importBoard } from './lib/importer.mjs';
-import { dbStreams, dbCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
+import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
 import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
 import { tick } from './lib/scribe.mjs';
 import { callModel } from './lib/model.mjs';
@@ -31,6 +31,7 @@ import { toNodeHandler, localhostHostValidation, localhostOriginValidation } fro
 import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
+import { createInboxRecord, updateInboxDelivery, setArchivedInStore } from './lib/storewrites.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, INTERVAL } from './lib/derive.mjs';
@@ -82,9 +83,12 @@ export function startBoard(opts = {}) {
     else {
       try {
         db = openDb(DB_FILE);
-        importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS });
+        // A store that already has the board's documents is the source of truth: do not overwrite inbox/replies/archive from
+        // stale files. A brand-new store is filled from the files once. prune drops rows whose file is gone.
+        const hasRows = db.prepare('SELECT (SELECT COUNT(*) FROM tasks) + (SELECT COUNT(*) FROM inbox) + (SELECT COUNT(*) FROM replies) + (SELECT COUNT(*) FROM archive) AS n').get().n > 0;
+        importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: !hasRows });
         storeMode = 'db';
-        log(`store ${DB_FILE}: reading from SQLite`);
+        log(`store ${DB_FILE}: reading and writing SQLite`);
       } catch (e) {
         log('store cannot be read, reading the files:', e.message);
         try { if (db) db.close(); } catch (e2) { /* already closed */ }
@@ -103,7 +107,7 @@ export function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb() }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -132,7 +136,7 @@ export function startBoard(opts = {}) {
   // cards/ (one file per card: written by the scribe or by hand) and the scribe's own status (scribe-state.json, scribe.off)
   function reloadCardFiles() {
     const before = JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors);
-    if (useDb()) S.cardFiles = { cards: new Map(dbCards(db, 'card-file').map(c => [c.id, c])), errors: [] };
+    if (useDb()) S.cardFiles = { cards: new Map(dbOwnCards(db).map(c => [c.id, c])), errors: [] };
     else S.cardFiles = loadCardFiles(CARDS_DIR, S.cardFiles.cards);
     return JSON.stringify([...S.cardFiles.cards], null, 0) + JSON.stringify(S.cardFiles.errors) !== before;
   }
@@ -225,16 +229,14 @@ export function startBoard(opts = {}) {
     if (after) storeAfter = after;
     storeTimer = setTimeout(() => {
       const cb = storeAfter; storeAfter = null;
-      try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS }); }
+      try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
       catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
       if (cb) cb();
     }, 200);
   }
-  // An in-process write (inbox record, archive.json) goes to the file first, then the store is refreshed before the next broadcast.
-  function afterWrite(reload = () => {}) {
-    if (!useDb()) { reload(); broadcast(); return; }
-    syncStore(() => { reload(); broadcast(); });
-  }
+  // An in-process write is already in the store in store mode: just reload the slice and broadcast. In file mode the
+  // in-memory state was updated by the write itself, so the same reload is harmless.
+  function afterWrite(reload = () => {}) { reload(); broadcast(); }
   function reloadAll() { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); reloadInbox(); }
   const stateSignature = () => JSON.stringify([S.board, S.streamFiles, S.decisions, S.replies, S.archive, [...S.cardFiles.cards], S.inbox]);
   function onStoreChange() {
@@ -297,7 +299,7 @@ export function startBoard(opts = {}) {
       if (scribeRunning) return;
       scribeRunning = true;
       try {
-        const r = await tick({ dir: DIR, streamsDir: STREAMS_DIR, log: (...a) => log('scribe:', ...a), callModel });
+        const r = await tick({ dir: DIR, streamsDir: STREAMS_DIR, db: useDb() ? db : null, log: (...a) => log('scribe:', ...a), callModel });
         if (r.off) log('scribe: scribe.off present: not calling any model');
         else if (r.called.length || r.skipped.length) log(`scribe: pass: ${r.called.length} called, ${r.failed.length} failed, ${r.skipped.length} waiting`);
       } catch (e) { log('scribe: pass failed:', e.message); }
@@ -339,7 +341,7 @@ export function startBoard(opts = {}) {
 
   // ---- answer, comment, chat
   const byClient = new Map(); // clientId -> { rec, file, target }; rebuilt from the inbox so a retry after a restart does not write twice
-  for (const r of S.inbox) if (r.clientId && r._file) byClient.set(r.clientId, { rec: r, file: r._file, target: (r.delivery && r.delivery.target) || CHIEF });
+  for (const r of S.inbox) if (r.clientId) byClient.set(r.clientId, { rec: r, file: useDb() ? null : r._file, target: (r.delivery && r.delivery.target) || CHIEF });
   const cardById = id => allCards().find(c => c.id === id);
   const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, chief: CHIEF, adaChief: ADA_CHIEF });
   const streamOf = c => (mergedBoard() || { streams: [] }).streams.find(s => s.id === c.stream);
@@ -361,10 +363,11 @@ export function startBoard(opts = {}) {
     const r = pre.ok ? await hcSend(target, msg) : pre;
     const extra = redirectedFrom ? { redirectedFrom } : {};
     const delivery = r.ok ? { status: 'sent', target, label, at: new Date().toISOString(), ...extra } : { status: 'failed', target, label, at: new Date().toISOString(), error: r.error, ...extra };
-    entry.rec = updateDelivery(entry.file, delivery);
+    const saved = useDb() ? updateInboxDelivery(db, entry.rec.id, delivery) : updateDelivery(entry.file, delivery);
+    if (saved) entry.rec = saved;
     if (delivery.status === 'sent' && entry.rec.effort && entry.rec.card) { // New effort: the card opens once the chief has the message (a failed send leaves no card; Retry creates it)
-      const w = writeEffortCard({ dir: CARDS_DIR, id: entry.rec.card.id, title: entry.rec.card.title, record: entry.rec });
-      if (w.error) log('effort card not written:', w.error); else if (w.created) reloadCardFiles();
+      const w = writeEffortCard({ dir: CARDS_DIR, id: entry.rec.card.id, title: entry.rec.card.title, record: entry.rec, db: useDb() ? db : null });
+      if (w.error) log('effort card not written:', w.error); else if (w.created) { reloadCardFiles(); if (useDb()) broadcast(); }
     }
     const dc = entry.decisionCard || (entry.rec.card && cardById(entry.rec.card.id));
     if (entry.rec.answers && entry.rec.answersFile && dc) { try { writeBoardAnswers(dc, { recordId: entry.rec.id, delivery: { status: delivery.status, at: delivery.at, error: delivery.error || null } }); rescanDecisions(); } catch (e) { log('board-answers.json update failed:', e.message); } }
@@ -422,7 +425,11 @@ export function startBoard(opts = {}) {
     }
     if (!text.trim() && !ups.length && kind !== 'answer') return json(res, 400, { ok: false, error: 'nothing to send' });
     let written;
-    try { written = writeRecord(INBOX, { ...rec, delivery: { status: 'pending', target } }, ups); } catch (e) { return json(res, 413, { ok: false, error: e.message }); }
+    try {
+      written = useDb()
+        ? createInboxRecord(db, { inboxDir: INBOX, rec: { ...rec, delivery: { status: 'pending', target } }, uploads: ups })
+        : writeRecord(INBOX, { ...rec, delivery: { status: 'pending', target } }, ups);
+    } catch (e) { return json(res, 413, { ok: false, error: e.message }); }
     for (const u of ups) u.used = true;
     const entry = { rec: written.record, file: written.file, target, decisionCard };
     byClient.set(clientId, entry); S.inbox.push(written.record);
@@ -456,7 +463,9 @@ export function startBoard(opts = {}) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
     if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
-    const r = setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
+    const r = useDb()
+      ? setArchivedInStore(db, { id: card.id, title: card.title, archived: b.archived !== false })
+      : setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
     if (r.error) return json(res, 500, { ok: false, error: r.error });
     afterWrite(reloadArchive);
     log(r.archived ? 'archived' : 'restored', card.id);
@@ -484,7 +493,7 @@ export function startBoard(opts = {}) {
       }
       if (req.method === 'POST' && url.pathname === '/api/refresh') { // the Refresh button: re-read every file now, then re-derive live data (the result arrives over the event stream)
         if (useDb()) {
-          try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS }); }
+          try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
           catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
           reloadAll();
         } else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
@@ -497,7 +506,7 @@ export function startBoard(opts = {}) {
       if (req.method === 'POST' && /^\/api\/(answer|comment|chat)$/.test(url.pathname)) return await handlePost(url.pathname.slice(5), req, res);
       if (req.method === 'GET' && url.pathname.startsWith('/inbox/')) {
         const rel = decodeURIComponent(url.pathname.slice('/inbox/'.length));
-        const p = inside(INBOX, rel); if (!p || rel.startsWith('.') || rel.endsWith('.json')) { res.writeHead(404); return res.end('not found'); }
+        const p = inside(INBOX, rel); if (!p || (rel.startsWith('.') && !rel.startsWith('.uploads/')) || rel.endsWith('.json')) { res.writeHead(404); return res.end('not found'); }
         const img = /\.(png|jpe?g|gif|webp)$/i.test(p);
         return serveFile(res, p, { 'content-security-policy': 'sandbox', 'content-disposition': img ? 'inline' : 'attachment', 'cache-control': 'private, max-age=3600' });
       }

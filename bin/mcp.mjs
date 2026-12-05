@@ -24,7 +24,7 @@ const closeDbs = () => { if (closed) return; closed = true; try { db.close(); } 
 process.stdout.on('error', e => { if (e.code === 'EPIPE') process.exit(0); throw e; });
 
 const handle = serveStdio(() => {
-  const server = boardMcpServer({ db, rw, dir, sessions, version: '0.2.0' });
+  const server = boardMcpServer({ db, rw, dir, sessions, store: process.env.BOARD_STORE === 'sqlite', version: '0.2.0' });
   server.server.onclose = closeDbs;
   return server;
 });

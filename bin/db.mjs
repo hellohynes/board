@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// The board's SQLite store from the command line: init, import, query, search, stats.
-//   node bin/db.mjs import [--db board.db] [--dir ~/notes/board] [--streams ~/notes/memory/streams] [--sessions ~/notes/sessions]
+// The board's SQLite store from the command line: init, import, export, query, search, stats.
+//   node bin/db.mjs import [--prune] [--db board.db] [--dir ~/notes/board] [--streams ~/notes/memory/streams] [--sessions ~/notes/sessions]
+//   node bin/db.mjs export [--db board.db] [--dir ~/notes/board]   (writes board.json, cards/, inbox/, replies.json, archive.json, events.jsonl)
 //   node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1 ORDER BY n DESC" [--db board.db]
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
@@ -10,6 +11,7 @@ import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { openDb, openReadOnly, runQuery, searchEvents, searchTasks, stats } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
+import { exportBoard } from '../lib/exporter.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -18,15 +20,20 @@ const dbFile = resolve(flag('db', process.env.BOARD_DB || join(process.env.BOARD
 const pos = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(i > 0 && all[i - 1].startsWith('--')));
 
 if (!cmd || cmd === 'help') {
-  console.log('usage: node bin/db.mjs import|query|search|stats [--db file] [--dir folder]');
+  console.log('usage: node bin/db.mjs import [--prune]|export|query|search|stats [--db file] [--dir folder]');
   process.exit(0);
 }
 if (cmd === 'import') {
   const dir = resolve(flag('dir', process.env.BOARD_DIR || resolve('.')));
   const db = openDb(dbFile);
-  const counts = importBoard(db, { dir, streamsDir: resolve(flag('streams', process.env.BOARD_STREAMS || join(HOME, 'notes', 'memory', 'streams'))), sessionsDir: resolve(flag('sessions', process.env.BOARD_SESSIONS || join(HOME, 'notes', 'sessions'))) });
+  const counts = importBoard(db, { dir, prune: args.includes('--prune'), streamsDir: resolve(flag('streams', process.env.BOARD_STREAMS || join(HOME, 'notes', 'memory', 'streams'))), sessionsDir: resolve(flag('sessions', process.env.BOARD_SESSIONS || join(HOME, 'notes', 'sessions'))) });
   console.log(JSON.stringify({ db: dbFile, ...counts, ...stats(db) }, null, 2));
   db.close();
+} else if (cmd === 'export') {
+  const dir = resolve(flag('dir', process.env.BOARD_DIR || resolve('.')));
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
+  const db = openDb(dbFile);
+  try { console.log(JSON.stringify({ db: dbFile, dir, ...exportBoard(db, { dir }) }, null, 2)); } finally { db.close(); }
 } else if (cmd === 'query') {
   const sql = pos.join(' ');
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }

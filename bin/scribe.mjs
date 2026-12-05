@@ -15,13 +15,16 @@ import { tick, gatherContext, cardInputs, buildPrompt, loadStyle, parseModelText
 import { callModel } from '../lib/model.mjs';
 import { loadConfig, loadState, scribeStatus, DEFAULTS } from '../lib/scribestate.mjs';
 import { listMyPrs, planSeed, applySeed } from '../lib/seed.mjs';
+import { openDb } from '../lib/db.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const dir = resolve(process.env.BOARD_DIR || HERE), streamsDir = resolve(process.env.BOARD_STREAMS || join(homedir(), 'notes', 'memory', 'streams'));
+// With BOARD_STORE=sqlite the card text is written as a tasks row instead of cards/<id>.json.
+const storeDb = (() => { if (process.env.BOARD_STORE !== 'sqlite') return null; const f = resolve(process.env.BOARD_DB || join(dir, 'board.db')); return existsSync(f) ? openDb(f) : null; })();
 const [mode = 'run', ...rest] = process.argv.slice(2);
 const flag = (n, d) => { const i = rest.indexOf('--' + n); return i < 0 ? d : (rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : true); };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), 'scribe:', ...a);
-const deps = extra => ({ dir, streamsDir, log, callModel: (cfg, prompt) => callModel(cfg, prompt), ...extra });
+const deps = extra => ({ dir, streamsDir, db: storeDb, log, callModel: (cfg, prompt) => callModel(cfg, prompt), ...extra });
 const money = c => (c == null ? 'n/a' : '$' + c.toFixed(5));
 
 // The sweep: every PR of yours that is open, or merged in the last 7 days, gets a card (merged ones start in Done, text from the title, no model call).
@@ -30,7 +33,7 @@ async function sweep({ dry = false } = {}) {
   const { prs, errors } = await listMyPrs();
   errors.forEach(e => log('gh:', e));
   if (errors.length >= 5 && !prs.length) { log('sweep skipped: GitHub is not answering'); return { items: [], created: 0 }; } // never plan from a half-read list
-  const ctx = gatherContext({ dir, streamsDir });
+  const ctx = gatherContext({ dir, streamsDir, db: storeDb });
   const plan = planSeed({ prs, boardCards: ctx.board.cards, fileCards: [...ctx.files.values()].map(f => f.card), streams: ctx.streams, streamCards: false });
   const open = prs.filter(p => p.state === 'open').length;
   if (plan.items.length || dry) log(`sweep: ${open} open and ${prs.length - open} recently merged PRs; ${plan.items.length} new cards or additions planned, ${plan.skipped.length} already covered`);
@@ -50,7 +53,7 @@ async function seed() {
 }
 
 async function compare() {
-  const ctx = gatherContext({ dir, streamsDir }), style = loadStyle(dir), n = Number(flag('n', 5));
+  const ctx = gatherContext({ dir, streamsDir, db: storeDb }), style = loadStyle(dir), n = Number(flag('n', 5));
   const ids = String(flag('cards', '')).split(',').filter(Boolean), pick = ids.length ? ids : candidateIds(ctx).filter(id => ctx.events.some(e => e.card === id)).slice(0, n);
   const cfgs = [{ provider: 'claude', model: 'claude-haiku-5-5', effort: 'low' }, { provider: 'codex', model: 'gpt-6-luna', effort: 'low' }].map(c => ({ ...DEFAULTS, ...c }));
   const lines = ['# Scribe model comparison', '', `Same prompt, same facts, ${pick.length} cards. Nothing was written to the board.`, ''], tot = cfgs.map(() => ({ ms: 0, inTok: 0, outTok: 0, cost: 0, ok: 0, n: 0 }));

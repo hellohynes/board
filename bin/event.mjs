@@ -1,17 +1,30 @@
 #!/usr/bin/env node
 // Report one fact to the board (one short line after a real event; the scribe writes the card text from it):
-//   node ~/notes/board/bin/event.mjs <card> <kind> "<facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream <stream-id>]
+//   node ~/notes/board/bin/event.mjs <card> <kind> "<facts>" [--pr jira terminal stream]
 // kind: pr | ticket | agent | decision | note | blocked | done.  facts "-" reads stdin.  BOARD_DIR overrides the board folder (tests).
-import { readFileSync } from 'node:fs';
+// With BOARD_STORE=sqlite the fact is one row in the store's events table (the FTS index follows by trigger).
+import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appendEvent, makeEvent, KINDS } from '../lib/events.mjs';
+import { appendEvent, makeEvent, validateEvent, KINDS } from '../lib/events.mjs';
+import { appendEventToStore } from '../lib/storewrites.mjs';
+import { openDb } from '../lib/db.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2), pos = [], refs = {};
 for (let i = 0; i < args.length; i += 1) { const m = /^--(pr|jira|terminal|stream)$/.exec(args[i]); if (m) { refs[m[1]] = args[++i]; } else pos.push(args[i]); }
 const [card, kind, factsArg] = pos;
 if (!card || !kind || factsArg === undefined) { console.error(`usage: event.mjs <card> <${KINDS.join('|')}> "<facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream id]`); process.exit(2); }
-const r = appendEvent(join(resolve(process.env.BOARD_DIR || HERE), 'events.jsonl'), makeEvent(card, kind, factsArg === '-' ? readFileSync(0, 'utf8') : factsArg, refs));
-if (r.error) { console.error('event not written: ' + r.error); process.exit(1); }
-console.log(`event: ${r.event.card} ${r.event.kind} at ${r.event.at}`);
+const event = makeEvent(card, kind, factsArg === '-' ? readFileSync(0, 'utf8') : factsArg, refs);
+if (process.env.BOARD_STORE === 'sqlite') {
+  const dir = resolve(process.env.BOARD_DIR || HERE), dbFile = resolve(process.env.BOARD_DB || join(dir, 'board.db'));
+  if (!existsSync(dbFile)) { console.error('event not written: no database at ' + dbFile); process.exit(1); }
+  const errs = validateEvent(event);
+  if (errs.length) { console.error('event not written: ' + errs.join('; ')); process.exit(1); }
+  const db = openDb(dbFile);
+  try { appendEventToStore(db, event, 'event.mjs'); } finally { db.close(); }
+} else {
+  const r = appendEvent(join(resolve(process.env.BOARD_DIR || HERE), 'events.jsonl'), event);
+  if (r.error) { console.error('event not written: ' + r.error); process.exit(1); }
+}
+console.log(`event: ${event.card} ${event.kind} at ${event.at}`);
