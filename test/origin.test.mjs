@@ -25,3 +25,16 @@ test('a post needs an Origin and the custom header', () => {
   assert.equal(checkRequest(req('POST', noOrigin), 4177).ok, false);
   assert.equal(checkRequest(req('POST', noHeader), 4177).ok, false);
 });
+test('BOARD_PUBLIC_URL: the tunneled address is the board too, and nothing else is', () => {
+  const before = process.env.BOARD_PUBLIC_URL;
+  process.env.BOARD_PUBLIC_URL = 'https://app.friendswithmanagers.com';
+  try {
+    const pub = { host: 'app.friendswithmanagers.com', origin: 'https://app.friendswithmanagers.com', 'x-board-request': '1' };
+    assert.equal(checkRequest(req('GET', { host: pub.host }), 4177).ok, true);
+    assert.equal(checkRequest(req('POST', pub), 4177).ok, true);
+    assert.equal(checkRequest(req('POST', { ...pub, origin: 'https://evil.example' }), 4177).ok, false);
+    assert.equal(checkRequest(req('POST', { ...pub, origin: 'null' }), 4177).ok, false);
+    assert.equal(checkRequest(req('POST', { ...pub, host: 'app.friendswithmanagers.com.evil.example' }), 4177).ok, false);
+    assert.equal(checkRequest(req('GET', { host: '127.0.0.1:4177' }), 4177).ok, true, 'the local address still works');
+  } finally { if (before === undefined) delete process.env.BOARD_PUBLIC_URL; else process.env.BOARD_PUBLIC_URL = before; }
+});

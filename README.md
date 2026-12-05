@@ -47,6 +47,7 @@ By default the server reads decision pages from `~/notes/sessions` and stream fi
 | `BOARD_CHIEF` | `t1` | `hc` address of the Dialpad chief of staff. |
 | `BOARD_ADA_CHIEF` | `t19b` | `hc` address of the Ada chief of staff. |
 | `HC_BIN` | `hc` | The herdr CLI used for delivery and terminal state. |
+| `BOARD_PUBLIC_URL` | unset | The https address the page has behind a tunnel (see `docs/PHONE-ACCESS.md`); it joins the Host and Origin allowlist. |
 | `BOARD_NO_DERIVE` | unset | Skip `gh`, `jira` and `hc` calls (tests). |
 
 The page is built into `next/dist`; the server serves it. It rebuilds on start when `next/src` is newer than `next/dist` (`BOARD_NO_BUILD=1` skips that).
