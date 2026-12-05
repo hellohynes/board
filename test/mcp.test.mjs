@@ -16,7 +16,7 @@ function fixture() {
   return db;
 }
 const rpc = (server, method, params, id = 1) => server.handle({ jsonrpc: '2.0', id, method, params });
-const call = (server, name, args = {}) => { const r = rpc(server, 'tools/call', { name, arguments: args }); return { ...r.result, data: r.result && !r.result.isError ? JSON.parse(r.result.content[0].text) : null }; };
+const call = (server, name, args = {}) => { const r = rpc(server, 'tools/call', { name, arguments: args }); return { ...r.result, text: r.result.content[0].text, data: r.result.isError ? null : (() => { try { return JSON.parse(r.result.content[0].text); } catch { return null; } })() }; };
 
 test('initialize: protocol version, tool capability and server name', () => {
   const server = createMcpServer({ db: fixture() });
@@ -37,9 +37,11 @@ test('tools/list: every read tool has a name, description and JSON schema', () =
 
 test('board_tasks and board_task: filters by stage and owner, and one task in full', () => {
   const server = createMcpServer({ db: fixture() });
-  assert.equal(call(server, 'board_tasks').data.length, 1);
-  assert.equal(call(server, 'board_tasks', { stage: 'waiting' }).data[0].id, 't1');
-  assert.equal(call(server, 'board_tasks', { owner: 'chief' }).data.length, 0);
+  const all = call(server, 'board_tasks');
+  assert.match(all.text, /^1 tasks\n/);
+  assert.match(all.text, /waiting · Other · Fix the sidebar · you · 2026-12-01 · t1/);
+  assert.match(call(server, 'board_tasks', { stage: 'waiting' }).text, /Fix the sidebar/);
+  assert.match(call(server, 'board_tasks', { owner: 'chief' }).text, /^0 tasks/);
   const one = call(server, 'board_task', { id: 't1' }).data;
   assert.equal(one.title, 'Fix the sidebar');
   assert.equal(one.events[0].facts, 'Sidebar width changed');
@@ -48,23 +50,25 @@ test('board_tasks and board_task: filters by stage and owner, and one task in fu
 
 test('board_search, board_events, board_streams and board_query read the store', () => {
   const server = createMcpServer({ db: fixture() });
-  assert.equal(call(server, 'board_search', { query: 'sidebar' }).data.events[0].task_id, 't1');
-  assert.equal(call(server, 'board_events', { kind: 'note' }).data.length, 1);
-  assert.equal(call(server, 'board_streams').data[0].tasks, 1);
+  assert.match(call(server, 'board_search', { query: 'sidebar' }).text, /events \(1\):[\s\S]*width changed/);
+  assert.match(call(server, 'board_events', { kind: 'note' }).text, /1 events[\s\S]*Sidebar width changed/);
+  assert.match(call(server, 'board_streams').text, /other · active · 1 tasks/);
   assert.equal(call(server, 'board_query', { sql: 'SELECT COUNT(*) AS n FROM tasks' }).data[0].n, 1);
   const bad = call(server, 'board_query', { sql: "DELETE FROM tasks" });
   assert.equal(bad.isError, true);
-  assert.match(bad.content[0].text, /only SELECT/);
+  assert.match(bad.text, /only SELECT/);
 });
 
 test('memory: search finds it, context maps the areas, superseded rows stay findable', () => {
   const db = fixture();
   db.prepare("INSERT INTO memory (kind, scope, text, tags, status, superseded_by, valid_from, valid_to, created_at) VALUES ('learning', 'global', 'Stop using embeddings for small logs', 'search', 'superseded', 1, '2026-11-01', '2026-12-01', '2026-12-01T13:00:00.000Z')").run();
   const server = createMcpServer({ db });
-  assert.equal(call(server, 'memory_search', { query: 'embeddings' }).data.length, 2);
-  const ctx = call(server, 'memory_context').data;
-  assert.deepEqual(ctx.areas, [{ scope: 'global', n: 1 }]);
-  assert.equal(ctx.items[0].text, 'Use FTS5 before embeddings');
+  const found = call(server, 'memory_search', { query: 'embeddings' }).text;
+  assert.match(found, /2 memories/);
+  assert.match(found, /\[superseded since 2026-12-01\]/);
+  const ctx = call(server, 'memory_context').text;
+  assert.match(ctx, /areas: global 1/);
+  assert.match(ctx, /Use FTS5 before embeddings/);
 });
 
 test('stdio: the real process answers initialize and tools/list over stdin/stdout', async () => {

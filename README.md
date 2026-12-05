@@ -74,7 +74,7 @@ node bin/db.mjs stats
 
 ### MCP server
 
-`node bin/mcp.mjs` speaks MCP over stdio (read-only) so agents can use the board directly:
+`node bin/mcp.mjs` speaks MCP over stdio (read-only) so agents can use the board directly. List tools answer with one line per item and a total count (cheap for an agent to read); detail and SQL tools answer with JSON.
 
 | Tool | What it does |
 | --- | --- |
