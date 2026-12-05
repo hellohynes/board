@@ -48,6 +48,10 @@ watch(() => fresh.value.needButton, (now, was) => {
         </dt-tab>
       </template>
     </dt-tab-group>
+    <dt-button id="now-btn" kind="muted" importance="clear" size="200" aria-controls="now-panel" :aria-expanded="String(ui.nowOpen)" title="Now: what needs you, what changed" @click="toggleNow">
+      <template #startIcon><dt-icon-inbox size="200" /></template><span class="task-label">Now</span>
+      <dt-badge v-if="nowNeedCount" type="warning" class="now-count">{{ nowNeedCount }}</dt-badge>
+    </dt-button>
     <div class="search">
       <dt-input id="search" :model-value="raw" type="search" size="200" label="Search cards and the log" :show-label="false" placeholder="Search cards and the log ( / )" autocomplete="off" @update:model-value="onSearch">
         <template #startIcon><dt-icon-search size="200" /></template>
@@ -55,10 +59,6 @@ watch(() => fresh.value.needButton, (now, was) => {
       <search-results />
     </div>
     <stream-filter />
-    <dt-button id="now-btn" kind="muted" importance="clear" size="200" aria-controls="now-panel" :aria-expanded="String(ui.nowOpen)" title="Now: what needs you, what changed" @click="toggleNow">
-      <template #startIcon><dt-icon-inbox size="200" /></template><span class="task-label">Now</span>
-      <dt-badge v-if="nowNeedCount" type="warning" class="now-count">{{ nowNeedCount }}</dt-badge>
-    </dt-button>
     <span class="top__spacer" />
     <span id="shown" class="shown" aria-live="polite" :data-active="filtering ? '' : null">{{ shown }}</span>
     <div id="fresh" class="fresh" :class="{ 'fresh--warn': fresh.warn }" :data-state="fresh.state">

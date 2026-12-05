@@ -25,6 +25,7 @@ export const server = shallowRef({
 export const ui = reactive({
   loaded: false, online: false, q: '', streams: {}, page: 'board', sel: null, earlierOpen: false, now: Date.now(),
   nowOpen: saved.nowOpen === true, // the Now panel beside the board; its open state is part of board.layout
+  nowW: saved.nowW || 0, // its width in px; 0 = the CSS default
   mode: saved.mode === 'overlay' ? 'overlay' : 'push',
   drawerW: saved.drawerW || 0, // 0 = no width saved yet: the drawer opens at a third of the window (lib/drawer.js)
   colW: saved.colW || {},
@@ -39,7 +40,7 @@ export const ui = reactive({
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
 });
-export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols, nowOpen: ui.nowOpen })); }
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols, nowOpen: ui.nowOpen, nowW: ui.nowW })); }
 export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
 export function setColAsk(v) { ui.colAsk = !!v; persist(); }
 // The width every column starts from: the saved default, else the board CSS value (--board-column-width, 320 px).
