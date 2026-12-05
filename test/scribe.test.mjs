@@ -152,6 +152,17 @@ test('a decision card cannot be a card file: an event on one is never scribed, a
   assert.deepEqual(loadState(dir).failures, [], 'the next pass drops it from the file'); assert.deepEqual(scribeStatus(dir, now).warnings, []);
 });
 
+test('failures: one entry per card with the raw answer kept, however many sweeps fail', async () => {
+  const { dir, streams } = board(); let now = T0; ev(dir, 'c5', 'note', 'Fact.', {}, '2026-11-16T11:00:00Z');
+  const dead = fakeModel('{"status":"nope"}'); // parses, but every key is unknown: no usable field
+  const run = () => tick({ dir, streamsDir: streams, callModel: dead.callModel, now: () => now, sleep: async () => {} });
+  await run();
+  const st = loadState(dir);
+  assert.equal(st.failures.length, 1); assert.match(st.failures[0].raw, /status/); assert.match(st.failures[0].error, /no usable fields/);
+  now += 6 * 60e3; await run();
+  assert.equal(loadState(dir).failures.length, 1, 'a later sweep does not renew or duplicate the entry');
+});
+
 test('the scribe never writes col for a card with a PR; a card without one still gets the hint from its last event', () => {
   const ev = (kind) => ({ id: 'e', at: '2026-11-17T10:00:00.000Z', card: 'c', kind, facts: 'f', refs: {} });
   const meta = { at: '2026-11-17T10:01:00.000Z', model: 'm' };
