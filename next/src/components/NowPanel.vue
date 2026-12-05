@@ -33,21 +33,23 @@ const sectionCount = id => groups.value[id].length;
               <button v-if="it.taskId" type="button" class="now__name" @click="openCard(it.taskId)">{{ it.title }}</button>
               <span v-else class="now__name">{{ it.title }}</span>
               <p v-if="it.snippet" class="now__snippet">{{ it.snippet }}</p>
-              <p class="now__meta"><span>{{ SOURCE_LABEL[it.source] || it.source }}</span><template v-if="when(it.at)"> · <time :datetime="it.at">{{ when(it.at) }}</time></template></p>
-            </div>
-            <div class="now__actions">
-              <dt-button v-if="it.taskId" importance="clear" kind="muted" size="100" :aria-label="'Open ' + it.title" title="Open the card" @click="openCard(it.taskId)">
-                <template #startIcon><dt-icon-arrow-up-right size="200" /></template>
-              </dt-button>
-              <dt-button v-if="it.state === 'new'" importance="clear" kind="muted" size="100" :aria-label="'Mark seen: ' + it.title" title="Mark seen" @click="setItemState(it.id, 'seen')">
-                <template #startIcon><dt-icon-eye size="200" /></template>
-              </dt-button>
-              <dt-button v-if="it.state !== 'paused'" importance="clear" kind="muted" size="100" :aria-label="'Pause: ' + it.title" title="Pause" @click="setItemState(it.id, 'paused')">
-                <template #startIcon><dt-icon-pause size="200" /></template>
-              </dt-button>
-              <dt-button importance="clear" kind="muted" size="100" :aria-label="'Dismiss: ' + it.title" title="Dismiss" @click="setItemState(it.id, 'dismissed')">
-                <template #startIcon><dt-icon-close size="200" /></template>
-              </dt-button>
+              <div class="now__foot">
+                <p class="now__meta"><template v-if="when(it.at)"><time :datetime="it.at">{{ when(it.at) }}</time></template><span class="sr-only"> · {{ SOURCE_LABEL[it.source] || it.source }}</span></p>
+                <div class="now__actions">
+                  <dt-button v-if="it.taskId" importance="clear" kind="muted" size="100" :aria-label="'Open ' + it.title" title="Open the card" @click="openCard(it.taskId)">
+                    <template #startIcon><dt-icon-arrow-up-right size="200" /></template>
+                  </dt-button>
+                  <dt-button v-if="it.state === 'new'" importance="clear" kind="muted" size="100" :aria-label="'Mark seen: ' + it.title" title="Mark seen" @click="setItemState(it.id, 'seen')">
+                    <template #startIcon><dt-icon-eye size="200" /></template>
+                  </dt-button>
+                  <dt-button v-if="it.state !== 'paused'" importance="clear" kind="muted" size="100" :aria-label="'Pause: ' + it.title" title="Pause" @click="setItemState(it.id, 'paused')">
+                    <template #startIcon><dt-icon-pause size="200" /></template>
+                  </dt-button>
+                  <dt-button importance="clear" kind="muted" size="100" :aria-label="'Dismiss: ' + it.title" title="Dismiss" @click="setItemState(it.id, 'dismissed')">
+                    <template #startIcon><dt-icon-close size="200" /></template>
+                  </dt-button>
+                </div>
+              </div>
             </div>
           </li>
         </ul>
