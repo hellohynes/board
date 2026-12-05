@@ -1,9 +1,12 @@
 <script setup>
-// Settings drawer: Mode (System, Light, Dark), Panel (Beside, Over) and the color theme list. Same keys, names and swatches as Beacon and the current page ("theme", "colorTheme").
+// Settings drawer: Mode (System, Light, Dark), Panel (Beside, Over), Board, Stages and the color theme list. Same keys, names and swatches as Beacon and the current page ("theme", "colorTheme").
+// Stages are the board's columns: each change saves through /api/stages and the board updates from the server's next push.
 // Fills the drawer's default slot, like the card view.
-import { DtButton, DtButtonGroup, DtCheckbox } from '@dialpad/dialtone-vue';
+import { reactive, ref, watch } from 'vue';
+import { DtButton, DtButtonGroup, DtCheckbox, DtInput, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconCheckCircleFilled, DtIconMonitor, DtIconMoon, DtIconSun } from '@dialpad/dialtone-icons/vue';
-import { persist, setColAsk, ui } from '../../store.js';
+import { HDR, persist, server, setColAsk, stages, ui } from '../../store.js';
+import { KIND_LABELS, STAGE_KINDS } from '../../lib/columns.js';
 import { setColor, setMode, themeList } from '../../lib/theme.js';
 import { themeNow } from '../../lib/views/theme-state.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
@@ -22,6 +25,72 @@ function keys(e) {
   if (e.key === 'ArrowRight') n = i + 1; else if (e.key === 'ArrowLeft') n = i - 1; else if (e.key === 'ArrowDown') n = i + 3; else if (e.key === 'ArrowUp') n = i - 3; else if (e.key === 'Home') n = 0; else n = all.length - 1;
   n = Math.max(0, Math.min(all.length - 1, n));
   e.preventDefault(); all[n].focus();
+}
+
+// ---------- stages ----------
+const kindOptions = STAGE_KINDS.map(value => ({ value, label: KIND_LABELS[value] }));
+const kindLabel = kind => KIND_LABELS[kind] || kind;
+const names = reactive({}); // what you typed, until it is saved; the server's name wins after that
+watch(stages, list => {
+  for (const s of list) if (names[s.id] === undefined) names[s.id] = s.name;
+  for (const id of Object.keys(names)) if (!list.some(s => s.id === id)) delete names[id];
+}, { immediate: true });
+const stageError = ref('');
+const newName = ref(''), newKind = ref('building');
+
+async function saveStage(body) {
+  stageError.value = '';
+  try {
+    const r = await fetch('/api/stages', { method: 'POST', headers: { 'content-type': 'application/json', ...HDR }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) { stageError.value = j.error || 'The stage could not be saved.'; return null; }
+    return j.stage;
+  } catch { stageError.value = 'The board server is not reachable.'; return null; }
+}
+// Rename keeps the id (the saved layout and every card's column keep working); Enter or leaving the field saves.
+async function renameStage(s) {
+  const name = String(names[s.id] ?? s.name).trim();
+  if (!name || name === s.name) { delete names[s.id]; return; }
+  const saved = await saveStage({ id: s.id, name, kind: s.kind, sort: s.sort });
+  if (saved) names[s.id] = saved.name;
+}
+async function setKind(s, kind) {
+  if (!kind || kind === s.kind) return;
+  await saveStage({ id: s.id, name: names[s.id] ?? s.name, kind, sort: s.sort });
+}
+// Up/down rewrite the order as sort 10, 20, ... and save only the stages whose sort changed.
+async function move(s, dir) {
+  const list = stages.value.slice(), i = list.findIndex(x => x.id === s.id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  for (const [idx, x] of list.entries()) {
+    const sort = (idx + 1) * 10;
+    if (x.sort === sort) continue;
+    if (!await saveStage({ id: x.id, name: names[x.id] ?? x.name, kind: x.kind, sort })) return;
+  }
+}
+const cardsIn = id => (server.value.board.cards || []).filter(c => c.col === id).length;
+const sameKind = kind => stages.value.filter(s => s.kind === kind).length;
+const removeReason = s => {
+  const n = cardsIn(s.id);
+  if (n) return `${n} card${n === 1 ? '' : 's'} still use this stage`;
+  if (sameKind(s.kind) === 1) return `the last stage of kind ${kindLabel(s.kind)}`;
+  return '';
+};
+async function removeStage(s) {
+  if (removeReason(s)) return;
+  stageError.value = '';
+  try {
+    const r = await fetch(`/api/stages/${encodeURIComponent(s.id)}`, { method: 'DELETE', headers: { ...HDR } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) stageError.value = j.error || 'The stage could not be removed.';
+  } catch { stageError.value = 'The board server is not reachable.'; }
+}
+async function addStage() {
+  const name = newName.value.trim();
+  if (!name) return;
+  const saved = await saveStage({ name, kind: newKind.value });
+  if (saved) newName.value = '';
 }
 </script>
 
@@ -50,6 +119,25 @@ function keys(e) {
     <h3>Board</h3>
     <dt-checkbox :model-value="ui.colAsk" label="Ask before applying a column width to every column" @update:model-value="setColAsk" />
     <p class="settings-note">The question shown after you resize a column. Turn it back on here if you chose "Don't ask me again".</p>
+  </section>
+  <section>
+    <h3>Stages</h3>
+    <p class="settings-note">The board's columns, left to right. A stage's kind is what automation lands in; the name is yours.</p>
+    <ul class="stage-list" aria-label="Stages">
+      <li v-for="(s, i) in stages" :key="s.id" class="stage-row">
+        <dt-input class="stage-row__name" :model-value="names[s.id]" :label="`Name for ${s.name}`" :show-label="false" size="200" @update:model-value="v => (names[s.id] = v)" @keydown.enter.prevent="renameStage(s)" @blur="renameStage(s)" />
+        <dt-select-menu class="stage-row__kind" :model-value="s.kind" :options="kindOptions" :label="`Kind for ${s.name}`" :show-label="false" size="200" @update:model-value="k => setKind(s, k)" />
+        <dt-button class="stage-row__move" importance="outlined" size="200" :disabled="i === 0" :aria-label="`Move ${s.name} up`" title="Move up" @click="move(s, -1)">↑</dt-button>
+        <dt-button class="stage-row__move" importance="outlined" size="200" :disabled="i === stages.length - 1" :aria-label="`Move ${s.name} down`" title="Move down" @click="move(s, 1)">↓</dt-button>
+        <dt-button class="stage-row__remove" importance="outlined" size="200" :disabled="!!removeReason(s)" :title="removeReason(s) || `Remove ${s.name}`" :aria-label="`Remove ${s.name}`" @click="removeStage(s)">Remove</dt-button>
+      </li>
+    </ul>
+    <form class="stage-add" @submit.prevent="addStage">
+      <dt-input v-model="newName" class="stage-add__name" label="New stage name" :show-label="false" placeholder="New stage name" size="200" />
+      <dt-select-menu v-model="newKind" class="stage-add__kind" :options="kindOptions" label="New stage kind" :show-label="false" size="200" />
+      <dt-button type="submit" importance="outlined" size="200" :disabled="!newName.trim()">Add stage</dt-button>
+    </form>
+    <p v-if="stageError" class="settings-note settings-note--error" role="alert">{{ stageError }}</p>
   </section>
   <section>
     <h3>Color theme</h3>

@@ -25,6 +25,7 @@ Line numbers are for the files as of 2026-12-02. The Vue app changes none of thi
 
 ```
 { board: { version, asOf, streams[], cards[], decisionStreams },   // merged: hand cards + cards/ + decision cards + agent cards, replies, responding, answered, archive, route
+  stages[],                                                          // the board's columns: { id, name, kind, sort, color, builtin }, ordered by sort; the ten defaults without a store
   error, warnings[], boardAt, scribe, live, chatReplies, serverTime }
 ```
 
@@ -51,6 +52,8 @@ All state-changing calls send header `X-Board-Request: 1` (B:922). JSON bodies u
 | `POST /api/answer` (decision card) | B:972 | `{ clientId, text: "", uploads, cardId, optionId: null, answers:[...] }`; each answer is `{id, option}` (choice), `{id, options:[...]}` (multi), `{id, value:bool}` (toggle) or `{id, text}` (text), plus optional `note` (not for text); server validates in `lib/decisions.mjs:95` and replies `second:true` for a repeat send | same as comment, plus `second` |
 | `POST /api/chat` | B:939 | `{ clientId, text, uploads, to: "chief"\|"ada-chief"\|<stream id> }`. **4178 only, optional:** `effort: true` (New effort; `to` must be a chief, else 400 "a new effort goes to a chief of staff"): the server also writes `cards/<id>.json` once delivery succeeds. Without `effort` nothing differs from 4177. | same as comment; for an effort `record.cardId` is the new card's id (also on a failed send, where no card exists yet; Retry with the same `clientId` creates it) |
 | `POST /api/redeliver` | not used by the page today (server only, S:290) | `{ recordId }` | `{ ok, record, delivery }`, 409 when already re-sent or already right |
+| `POST /api/stages` | Settings, Stages (S) | `{ id?, name, kind, sort? }` (id to update, none to add; a new id is slugged from the name) | `{ ok, stage }`, 400 for a bad name/kind, 409 when the store is not on |
+| `DELETE /api/stages/<id>` | Settings, Stages (S) | none | `{ ok, id }`, 404 unknown, 409 when tasks still use it (the message says how many) or the store is not on |
 | `GET /inbox/<recordId>/<file>` | attachment `url` in `live.inbox[].files[]` | none | the file; images inline, everything else as a download, `CSP: sandbox` (S:337) |
 | `GET /`, `GET /<asset>` | static from `app/` | none | `index.html` carries a CSP (`default-src 'self'; img-src 'self' blob: data:; ...`, S:184) |
 
@@ -95,7 +98,7 @@ Everything else (search text, stream filter, attachments, pending sends, Streams
 
 ## Board view rules the client applies itself
 
-- Columns come only from the `COLS` list (B:6-17); the server decides which column a card is in (`c.col`). A column is open if you opened it, or it has cards and you did not close it; Done starts closed (B:376). A count going from 0 to more on a later update reopens a hand-closed column once (B:380-391).
+- Columns come from the server's `stages` (ordered by `sort`, `COLS` when it sends none); the server decides which column a card is in (`c.col`, a stage id). A column is open if you opened it, or it has cards and you did not close it; a stage of kind done starts closed. A count going from 0 to more on a later update reopens a hand-closed column once (B:380-391).
 - Waiting column sorts oldest first (B:412). Done keeps the last 24 h, older cards fold into "Done, earlier" (B:414-419).
 - Search (B:101-117): lowercase terms, all must match; "card" match on title, stream name, ref, branch, status, need, PR text; "detail" match on the drawer text, decision text and thread, shown as "Match in details"; matches are wrapped in `<mark class="hit">`. Stream filter is a set of stream ids. Footer count says "N cards · board updated 2:31 PM" or "Showing X of N cards".
 - Archived cards (`c.archived`) are hidden from every column, the waiting count and filters.

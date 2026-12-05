@@ -115,6 +115,51 @@ paths:
       responses:
         '200': { description: Delivered }
         '502': { description: Saved, not delivered; the record shows Failed and Retry }
+  /api/stages:
+    post:
+      summary: Add a stage, or update one by id
+      description: Store mode only. A new stage gets an id slugged from its name; a rename keeps the id.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, kind]
+              properties:
+                id: { type: string, description: The stage to update; omit to add one }
+                name: { type: string, minLength: 1, maxLength: 60 }
+                kind: { type: string, enum: [responding, building, waiting, blocked, review, needs, ready, idle, done] }
+                sort: { type: integer }
+      responses:
+        '200':
+          description: The saved stage
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, stage: { $ref: '#/components/schemas/Stage' } }
+        '400': { description: A bad name, kind or body }
+        '409': { description: The store is not on }
+  /api/stages/{id}:
+    delete:
+      summary: Remove a stage no task uses
+      description: Store mode only. Refused with 409 when tasks still sit in the stage; the message says how many.
+      parameters:
+        - { $ref: '#/components/parameters/BoardOrigin' }
+        - { $ref: '#/components/parameters/BoardRequest' }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, id: { type: string } }
+        '404': { description: No stage with that id }
+        '409': { description: Tasks still use it, or the store is not on }
   /api/upload:
     put:
       summary: Upload an attachment (the raw bytes)
@@ -173,6 +218,7 @@ components:
       type: object
       properties:
         board: { type: object, description: Streams and cards, as the page draws them }
+        stages: { type: array, items: { $ref: '#/components/schemas/Stage' }, description: The board's columns, ordered by sort; the ten defaults when there is no store }
         error: { type: [string, 'null'] }
         warnings: { type: array, items: { type: string } }
         boardAt: { type: [string, 'null'], format: date-time }
@@ -180,6 +226,15 @@ components:
         live: { type: object, description: PR, Jira, agent state, inbox and sources }
         chatReplies: { type: object }
         serverTime: { type: string, format: date-time }
+    Stage:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        sort: { type: integer }
+        color: { type: [string, 'null'] }
+        builtin: { type: boolean }
     Send:
       type: object
       required: [clientId]

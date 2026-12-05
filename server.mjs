@@ -21,6 +21,7 @@ import { applyAnswered } from './lib/answered.mjs';
 import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
 import { openDb, openReadOnly } from './lib/db.mjs';
+import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
 import { importBoard } from './lib/importer.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
 import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
@@ -213,7 +214,7 @@ export function startBoard(opts = {}) {
   }
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
-  function statePayload() { return { board: mergedBoard(), error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
   function persistLive() { try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
   function broadcast() {
     const data = JSON.stringify(statePayload());
@@ -472,6 +473,29 @@ export function startBoard(opts = {}) {
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
   }
 
+  // ---- stages (the board's columns): editable data in the store. File mode has no store to change, so it refuses with a message the page shows.
+  async function handleStages(req, res, url) {
+    const fileMode = () => json(res, 409, { ok: false, error: 'the store is not on: stages can only be changed when the board runs from its SQLite store (BOARD_STORE=sqlite)' });
+    if (!useDb()) return fileMode();
+    if (req.method === 'POST' && url.pathname === '/api/stages') {
+      let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+      const r = upsertStage(db, b);
+      if (r.error) return json(res, 400, { ok: false, error: r.error });
+      afterWrite();
+      log('stage saved', r.stage.id, r.stage.name);
+      return json(res, 200, { ok: true, stage: r.stage });
+    }
+    if (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/')) {
+      const id = decodeURIComponent(url.pathname.slice('/api/stages/'.length));
+      const r = removeStage(db, id);
+      if (r.error) return json(res, r.status || 409, { ok: false, error: r.error });
+      afterWrite();
+      log('stage removed', r.id);
+      return json(res, 200, { ok: true, id: r.id });
+    }
+    return json(res, 405, { ok: false, error: 'method not allowed' });
+  }
+
   // ---- routes
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
@@ -501,6 +525,7 @@ export function startBoard(opts = {}) {
         return json(res, 202, { ok: true, at: new Date().toISOString() });
       }
       if (req.method === 'POST' && url.pathname === '/api/archive') return await handleArchive(req, res);
+      if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
       if (req.method === 'PUT' && url.pathname === '/api/upload') return handleUpload(req, res, url);
       if (req.method === 'POST' && /^\/api\/(answer|comment|chat)$/.test(url.pathname)) return await handlePost(url.pathname.slice(5), req, res);

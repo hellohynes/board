@@ -1,6 +1,7 @@
 <script setup>
 // One column: a header button (always reachable by Tab; Enter or Space opens or closes it), the cards, and a resize handle on its right edge.
-// A closed column renders no cards, so Tab cannot reach into it. Done folds cards older than 24 hours into "Done, earlier".
+// A closed column renders no cards, so Tab cannot reach into it. A stage of kind done folds cards older than 24 hours into "Done, earlier".
+// The stage's id keys the cards, the saved open/closed state and the widths; its kind drives the behavior (waiting sorts oldest first, done folds).
 import { computed } from 'vue';
 import { DtCollapsible } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
@@ -18,13 +19,13 @@ const open = computed(() => colOpen(props.col));
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const cards = computed(() => {
   const list = activeCards.value.filter(c => c.col === props.col.id && visible(c));
-  if (props.col.id !== 'waiting') return list.filter(c => c.auto !== 'agent').concat(list.filter(c => c.auto === 'agent').sort(byId));
+  if (props.col.kind !== 'waiting') return list.filter(c => c.auto !== 'agent').concat(list.filter(c => c.auto === 'agent').sort(byId));
   const big = c => { const t = ageMs(c); return isNaN(t) || !t ? Infinity : t; };
   // oldest first: the one waiting longest is on top; compared, not subtracted, because Infinity - Infinity is NaN
   return list.slice().sort((a, b) => { const x = big(a), y = big(b); return x === y ? byId(a, b) : x < y ? -1 : 1; });
 });
 const split = computed(() => {
-  if (props.col.id !== 'done') return null;
+  if (props.col.kind !== 'done') return null;
   const cutoff = Date.now() - 864e5, newest = cards.value.slice().sort((a, b) => (ageMs(b) || 0) - (ageMs(a) || 0));
   const recent = newest.filter(c => { const t = ageMs(c); return isNaN(t) || !t || t >= cutoff; });
   return { recent, older: newest.filter(c => !recent.includes(c)) };

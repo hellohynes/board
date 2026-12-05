@@ -21,6 +21,17 @@
 
   /* settings drawer */
   .settings-note { margin: var(--dt-spacing-100) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .settings-note--error { color: var(--dt-color-foreground-critical); }
+  /* stages: one row per column, controls wrap on a narrow drawer */
+  .stage-list { list-style: none; margin: var(--dt-spacing-100) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .stage-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50); }
+  .stage-row__name { flex: 1 1 8rem; min-width: 0; }
+  .stage-row__kind { flex: 1 1 7rem; min-width: 0; }
+  .stage-row__move { flex: none; }
+  .stage-row__remove { flex: none; margin-inline-start: auto; }
+  .stage-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50); margin-top: var(--dt-spacing-100); }
+  .stage-add__name { flex: 1 1 8rem; min-width: 0; }
+  .stage-add__kind { flex: 1 1 7rem; min-width: 0; }
   .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dt-spacing-50); }
   .tchip { display: flex; flex-direction: column; gap: var(--dt-spacing-50); padding: var(--dt-spacing-50); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
   .tchip:hover { background: var(--dt-color-surface-moderate); }

@@ -1,7 +1,7 @@
 // The board's state and the rules the page applies on top of what the server sends (see DATA-FLOW.md).
 // Pure rules are ported unchanged from app/src/board.js; rendering lives in the components.
 import { computed, nextTick, reactive, shallowRef } from 'vue';
-import { COLS } from './lib/columns.js';
+import { stageCols } from './lib/columns.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 
@@ -18,7 +18,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -29,8 +29,9 @@ export const ui = reactive({
   colDefault: saved.colDefault || 0, // 0 = the board CSS default (--board-column-width); a width applied to every column is saved here
   colAsk: saved.colAsk !== false, // ask after a column resize whether to use that width for every column
   colPrompt: null, // { width } while that question is showing
-  // columns you opened (true) or closed (false) by hand; a column not listed follows its default (open when it has cards)
-  cols: Object.fromEntries(COLS.filter(c => typeof (saved.cols || {})[c.id] === 'boolean').map(c => [c.id, saved.cols[c.id]])),
+  // columns you opened (true) or closed (false) by hand; a column not listed follows its default (open when it has cards).
+  // Every saved id is kept, so a stage added later keeps its own open/closed choice too (the default ids never change).
+  cols: Object.fromEntries(Object.entries(saved.cols || {}).filter(([, v]) => typeof v === 'boolean')),
   pending: [], seen: seenMap, lastTotals: null, refreshNote: '', refreshWarn: false, refreshing: false,
   skew: 0, everFailed: false, // server clock minus this page's clock (ms), and whether the live stream has ever dropped: both feed the freshness indicator (lib/fresh.js)
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
@@ -53,6 +54,8 @@ setInterval(() => { ui.now = Date.now(); }, 15000); // ages and waiting timers t
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ui.now = Date.now(); }); // a backgrounded tab's timers are throttled: catch up when it returns
 
 const board = computed(() => server.value.board);
+// The board's columns: the server's stages when it sends them, else the hand list (COLS). Ordered by sort, Done closed by default.
+export const stages = computed(() => stageCols(server.value.stages));
 export const live = computed(() => server.value.live);
 export const streamById = computed(() => Object.fromEntries(board.value.streams.map(s => [s.id, s])));
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
@@ -154,7 +157,7 @@ export function highlightParts(text) {
 }
 
 // ---------- columns ----------
-const totals = computed(() => { const n = {}; COLS.forEach(c => { n[c.id] = 0; }); activeCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
+const totals = computed(() => { const n = {}; stages.value.forEach(c => { n[c.id] = 0; }); activeCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
 export const colTotal = id => totals.value[id];
 export const colOpen = col => { const o = ui.cols[col.id]; return typeof o === 'boolean' ? o : !col.closedByDefault && colTotal(col.id) > 0; };
 export function toggleCol(col) { ui.cols[col.id] = !colOpen(col); persist(); }
@@ -165,7 +168,7 @@ function openArrivals() {
   if (!ui.loaded) return;
   const now = { ...totals.value };
   let changed = false;
-  if (ui.lastTotals) COLS.forEach(col => {
+  if (ui.lastTotals) stages.value.forEach(col => {
     if (ui.lastTotals[col.id] !== 0 || !(now[col.id] > 0)) return;
     if (col.closedByDefault) { if (ui.cols[col.id] !== true) { ui.cols[col.id] = true; changed = true; } }
     else if (ui.cols[col.id] === false) { delete ui.cols[col.id]; changed = true; }
@@ -174,8 +177,12 @@ function openArrivals() {
   if (changed) persist();
 }
 // cards that match the search and the stream filter, whether or not their column is open
-export const shownCount = computed(() => activeCards.value.filter(c => COLS.some(col => col.id === c.col) && visible(c)).length);
-export const waitingCount = computed(() => activeCards.value.filter(c => c.col === 'waiting').length);
+export const shownCount = computed(() => { const ids = new Set(stages.value.map(c => c.id)); return activeCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
+// "N waiting" is every card in a stage of kind waiting (the default waiting stage, and any you add with that kind).
+export const waitingCount = computed(() => {
+  const wait = new Set(stages.value.filter(c => c.kind === 'waiting').map(c => c.id));
+  return activeCards.value.filter(c => wait.has(c.col)).length;
+});
 
 // ---------- applying the server's state ----------
 // A push can legitimately move a card or row (another column, a new position). Vue moves the DOM node, and the browser drops focus
@@ -198,6 +205,7 @@ export function applyState(p) {
   if (p.serverTime) ui.skew = Date.parse(p.serverTime) - Date.now() || 0;
   const next = {
     scribe: p.scribe || null, chatReplies: p.chatReplies || {}, live: p.live || cur.live, error: p.error || null, warnings: p.warnings || [], boardAt: p.boardAt || cur.boardAt,
+    stages: p.stages === undefined ? cur.stages : p.stages,
     board: cur.board,
   };
   if (p.board) {
