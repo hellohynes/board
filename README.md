@@ -65,6 +65,7 @@ The board's files can be imported into one SQLite database (Node's own `node:sql
 
 ```sh
 node bin/db.mjs import                 # board.json, cards, decisions, streams, events, inbox, replies, archive
+node bin/db.mjs memory-import          # the shared memory notes (~/notes/memory): a changed note supersedes the old row
 node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1"
 node bin/db.mjs search "sidebar"
 node bin/db.mjs stats

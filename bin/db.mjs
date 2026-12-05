@@ -5,11 +5,13 @@
 //   node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1 ORDER BY n DESC" [--db board.db]
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
+//   node bin/db.mjs memory-import [--memory ~/notes/memory] [--db board.db]   (one memory row per note; a changed note supersedes the old row)
 // Query and search open the file read-only: nothing here can change the board.
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { openDb, openReadOnly, runQuery, searchEvents, searchTasks, stats } from '../lib/db.mjs';
+import { importMemory } from '../lib/memoryimport.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { exportBoard } from '../lib/exporter.mjs';
 
@@ -47,6 +49,10 @@ if (cmd === 'import') {
     console.log('tasks:'); console.table(searchTasks(db, q));
     console.log('events:'); console.table(searchEvents(db, q));
   } catch (e) { console.error(e.message); process.exitCode = 1; } finally { db.close(); }
+} else if (cmd === 'memory-import') {
+  const db = openDb(dbFile), counts = importMemory(db, resolve(flag('memory', join(HOME, 'notes', 'memory'))));
+  console.log(JSON.stringify({ db: dbFile, ...counts, memory: db.prepare('SELECT COUNT(*) AS n FROM memory').get().n }, null, 2));
+  db.close();
 } else if (cmd === 'stats') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
   const db = openReadOnly(dbFile);
