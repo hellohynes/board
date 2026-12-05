@@ -34,7 +34,8 @@ import { toNodeHandler, localhostHostValidation, localhostOriginValidation } fro
 import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused } from './lib/storewrites.mjs';
+import { deriveItems, listItems, setItemState } from './lib/items.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, INTERVAL } from './lib/derive.mjs';
@@ -90,6 +91,7 @@ export async function startBoard(opts = {}) {
         // stale files. A brand-new store is filled from the files once. prune drops rows whose file is gone.
         const hasRows = db.prepare('SELECT (SELECT COUNT(*) FROM tasks) + (SELECT COUNT(*) FROM inbox) + (SELECT COUNT(*) FROM replies) + (SELECT COUNT(*) FROM archive) AS n').get().n > 0;
         importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: !hasRows });
+        deriveItems(db);
         storeMode = 'db';
         log(`store ${DB_FILE}: reading and writing SQLite`);
       } catch (e) {
@@ -198,8 +200,11 @@ export async function startBoard(opts = {}) {
     // replies first (they are part of a card's thread), then Responding from the inbox: a card is Responding while the user's newest comment or answer is newer than the newest reply
     const withLive = cs => cs.map(c => (c.prs && c.prs.length ? { ...c, prs: c.prs.map(p => { const v = p.repo && live.prs && live.prs[`${p.repo}#${p.n}`]; return v && v.state !== p.state ? { ...p, state: v.state } : p; }) } : c)); // a stored PR state never outranks live
     const cards = applyArchive(withLive(applyAnswered(applyResponding(mergeReplies([...hand, ...S.decisions.cards, ...agents], S.replies), S.inbox), S.inbox, live)), S.archive);
+    // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
+    // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
+    const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : c));
     const rctx = { streams, parents: live.parents || {}, chief: CHIEF, adaChief: ADA_CHIEF };
-    return { ...S.board, streams, cards: cards.map(c => { const r = routeFor(c, rctx); return { ...c, route: { owner: r.owner, label: r.label, note: r.note } }; }) };
+    return { ...S.board, streams, cards: shown.map(c => { const r = routeFor(c, rctx); return { ...c, route: { owner: r.owner, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
@@ -219,7 +224,7 @@ export async function startBoard(opts = {}) {
   }
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
-  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
   function searchPayload(raw, limit = 8) {
@@ -252,6 +257,7 @@ export async function startBoard(opts = {}) {
       const cb = storeAfter; storeAfter = null;
       try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
       catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
+      if (useDb()) deriveItems(db);
       if (cb) cb();
     }, 200);
   }
@@ -516,6 +522,30 @@ export async function startBoard(opts = {}) {
     return json(res, 405, { ok: false, error: 'method not allowed' });
   }
 
+  // ---- items (the Now panel) and pausing a card ----
+  // Both live in the store: file mode has no items or paused columns to change, so it refuses with a message the page shows.
+  const storeOnly = res => json(res, 409, { ok: false, error: 'the store is not on: items and pause need the board to run from its SQLite store (BOARD_STORE=sqlite)' });
+  async function handleItems(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const r = setItemState(db, b.id, b.state);
+    if (r.error) return json(res, 400, { ok: false, error: r.error });
+    afterWrite();
+    return json(res, 200, { ok: true, item: r.item });
+  }
+  async function handlePause(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    const r = setTaskPaused(db, { id: card.id, paused: b.paused !== false, reason: b.reason });
+    if (r.error) return json(res, 400, { ok: false, error: r.error });
+    // The pause lives on the task row, so re-read the cards before the push; every source can be paused.
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log(r.paused ? 'paused' : 'resumed', card.id);
+    return json(res, 200, { ok: true, cardId: card.id, paused: r.paused, at: r.at, reason: r.reason });
+  }
+
   // ---- routes
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
@@ -530,6 +560,9 @@ export async function startBoard(opts = {}) {
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
+      if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
+      if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
@@ -540,6 +573,7 @@ export async function startBoard(opts = {}) {
         if (useDb()) {
           try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
           catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
+          if (useDb()) deriveItems(db);
           reloadAll();
         } else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
         broadcast(); refreshLive(true);

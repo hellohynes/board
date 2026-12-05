@@ -2,6 +2,7 @@
 // Pure rules are ported unchanged from app/src/board.js; rendering lives in the components.
 import { computed, nextTick, reactive, shallowRef } from 'vue';
 import { stageCols } from './lib/columns.js';
+import { nowCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 
@@ -18,11 +19,12 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
   loaded: false, online: false, q: '', streams: {}, page: 'board', sel: null, earlierOpen: false, now: Date.now(),
+  nowOpen: saved.nowOpen === true, // the Now panel beside the board; its open state is part of board.layout
   mode: saved.mode === 'overlay' ? 'overlay' : 'push',
   drawerW: saved.drawerW || 0, // 0 = no width saved yet: the drawer opens at a third of the window (lib/drawer.js)
   colW: saved.colW || {},
@@ -37,7 +39,8 @@ export const ui = reactive({
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
 });
-export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols })); }
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols, nowOpen: ui.nowOpen })); }
+export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
 export function setColAsk(v) { ui.colAsk = !!v; persist(); }
 // The width every column starts from: the saved default, else the board CSS value (--board-column-width, 320 px).
 export const colDefault = () => (ui.colDefault > 0 ? ui.colDefault : COL_DEFAULT);
@@ -61,6 +64,13 @@ export const streamById = computed(() => Object.fromEntries(board.value.streams.
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
 // Archived cards are hidden from every column, count and filter; they only show in the Archived view.
 export const activeCards = computed(() => board.value.cards.filter(c => !c.archived));
+// The Now panel's rows, and the count the header shows: the items that still need you.
+export const nowItems = computed(() => server.value.items || []);
+export const nowNeedCount = computed(() => nowCount(nowItems.value));
+// A paused card is drawn in its own group, closed by default; it is not a stage (Settings never lists it) and it is
+// already out of every column total and the waiting count, because its col is not one of the stages.
+export const PAUSED_COL = { id: 'paused', title: 'Paused', kind: 'paused', color: 'var(--dt-color-surface-bold)', closedByDefault: true };
+export const pausedCount = computed(() => activeCards.value.filter(c => c.col === 'paused').length);
 
 // ---------- live data ----------
 export const agentOf = c => (c.terminal && live.value.agents ? live.value.agents[c.terminal] : null);
@@ -206,6 +216,7 @@ export function applyState(p) {
   const next = {
     scribe: p.scribe || null, chatReplies: p.chatReplies || {}, live: p.live || cur.live, error: p.error || null, warnings: p.warnings || [], boardAt: p.boardAt || cur.boardAt,
     stages: p.stages === undefined ? cur.stages : p.stages,
+    items: p.items === undefined ? cur.items : p.items,
     board: cur.board,
   };
   if (p.board) {

@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import { openDb, openReadOnly, runQuery, searchEvents, searchTasks, stats } from '../lib/db.mjs';
 import { importMemory } from '../lib/memoryimport.mjs';
 import { importBoard } from '../lib/importer.mjs';
+import { deriveItems } from '../lib/items.mjs';
 import { exportBoard } from '../lib/exporter.mjs';
 
 const HOME = homedir();
@@ -29,7 +30,8 @@ if (cmd === 'import') {
   const dir = resolve(flag('dir', process.env.BOARD_DIR || resolve('.')));
   const db = openDb(dbFile);
   const counts = importBoard(db, { dir, prune: args.includes('--prune'), streamsDir: resolve(flag('streams', process.env.BOARD_STREAMS || join(HOME, 'notes', 'memory', 'streams'))), sessionsDir: resolve(flag('sessions', process.env.BOARD_SESSIONS || join(HOME, 'notes', 'sessions'))) });
-  console.log(JSON.stringify({ db: dbFile, ...counts, ...stats(db) }, null, 2));
+  const items = deriveItems(db);
+  console.log(JSON.stringify({ db: dbFile, ...counts, items, ...stats(db) }, null, 2));
   db.close();
 } else if (cmd === 'export') {
   const dir = resolve(flag('dir', process.env.BOARD_DIR || resolve('.')));

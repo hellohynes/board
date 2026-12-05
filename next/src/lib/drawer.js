@@ -112,3 +112,22 @@ export function closeZoom() {
   return true;
 }
 export function openChat(streamId, from) { if (streamId) ui.chatTo = streamId; return openView({ type: 'chat' }, from); }
+
+// ---------- items and pause ----------
+// The Now panel's actions: a user state on an item (seen, paused, done, dismissed, or back to new).
+export async function setItemState(id, state) {
+  let j;
+  try { j = await postJson('/api/items', { id, state }); } catch { toast('Could not reach the board server.'); return; }
+  if (!j.ok) { toast('Could not update the item. ' + (j.error || 'Try again.')); return; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); }
+}
+
+// Pause holds a card out of its column without archiving it; resume puts it back in its stage.
+export async function setPaused(id, on) {
+  const c = cardById.value[id], title = c ? c.title : id;
+  let j;
+  try { j = await postJson('/api/pause', { cardId: id, paused: on }); } catch { toast('Could not reach the board server.'); return; }
+  if (!j.ok) { toast('Could not ' + (on ? 'pause' : 'resume') + ' the card. ' + (j.error || 'Try again.')); return; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
+  toast((on ? 'Paused "' : 'Resumed "') + title + '"');
+}

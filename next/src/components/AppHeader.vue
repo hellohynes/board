@@ -2,8 +2,8 @@
 // The header: brand, view tabs, search, stream filter, then (right) card count, freshness indicator, waiting count, Settings, New effort.
 import { computed, nextTick, ref, watch } from 'vue';
 import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
-import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { activeCards, filtering, reconnectNow, shownCount, ui, waitingCount } from '../store.js';
+import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
+import { activeCards, filtering, nowNeedCount, reconnectNow, shownCount, toggleNow, ui, waitingCount } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
@@ -55,6 +55,10 @@ watch(() => fresh.value.needButton, (now, was) => {
       <search-results />
     </div>
     <stream-filter />
+    <dt-button id="now-btn" kind="muted" importance="clear" size="200" aria-controls="now-panel" :aria-expanded="String(ui.nowOpen)" title="Now: what needs you, what changed" @click="toggleNow">
+      <template #startIcon><dt-icon-inbox size="200" /></template><span class="task-label">Now</span>
+      <dt-badge v-if="nowNeedCount" type="warning" class="now-count">{{ nowNeedCount }}</dt-badge>
+    </dt-button>
     <span class="top__spacer" />
     <span id="shown" class="shown" aria-live="polite" :data-active="filtering ? '' : null">{{ shown }}</span>
     <div id="fresh" class="fresh" :class="{ 'fresh--warn': fresh.warn }" :data-state="fresh.state">

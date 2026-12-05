@@ -8,6 +8,7 @@ import * as registry from './views-registry.js';
 import './styles/drawer.css';
 import AppHeader from './components/AppHeader.vue';
 import BoardView from './components/BoardView.vue';
+import NowPanel from './components/NowPanel.vue';
 import DrawerShell from './components/drawer/DrawerShell.vue';
 import CardDrawer from './components/drawer/CardDrawer.vue';
 import ToastHost from './components/drawer/ToastHost.vue';
@@ -71,6 +72,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
   <div id="app-shell" class="app">
     <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" />
     <div id="work" class="work" :data-mode="ui.mode">
+      <now-panel v-if="ui.nowOpen" />
       <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
         <board-view v-if="ui.page === 'board'" @open="openCard" />
         <component :is="pageView" v-else-if="pageView" @open="openCard" @restore="id => setArchived(id, false)" @chat="openChat" />
