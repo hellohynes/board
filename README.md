@@ -72,6 +72,33 @@ node bin/db.mjs stats
 
 `--db` picks the file (default `board.db` in the board folder); `query` and `search` open it read-only. Stages carry a `kind` (waiting, review, done…) so automation can target them while names and order stay editable.
 
+### MCP server
+
+`node bin/mcp.mjs` speaks MCP over stdio (read-only) so agents can use the board directly:
+
+| Tool | What it does |
+| --- | --- |
+| `board_streams` | Streams with status, next line and task count |
+| `board_tasks` | Tasks filtered by stream, stage, owner or archived |
+| `board_task` | One task in full: PRs, decisions, replies, recent events |
+| `board_search` | FTS5 over task titles and the event log |
+| `board_events` | The event log by task, stream, kind or date |
+| `board_query` | One read-only SQL query |
+| `memory_search` | Preferences and learnings, superseded ones kept |
+| `memory_context` | A small map of memory areas plus recent items |
+
+Register it with any MCP client. For Claude Code:
+
+```sh
+claude mcp add board -- node /path/to/board/bin/mcp.mjs
+```
+
+Or with a JSON config:
+
+```json
+{ "mcpServers": { "board": { "command": "node", "args": ["/path/to/board/bin/mcp.mjs", "--db", "/path/to/board/board.db"] } } }
+```
+
 `npm run dev` is for editing the page only; it is not a second board. `main` is the trunk: keep branches short-lived, squash into `main`, and keep the tests and lint green before pushing. Runtime data is git-ignored (see `.gitignore`), so a checkout is the app, not your board.
 
 ## The exact behavior
