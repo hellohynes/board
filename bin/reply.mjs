@@ -11,14 +11,14 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendReply } from '../lib/responding.mjs';
 import { appendReplyToStore } from '../lib/storewrites.mjs';
-import { openDb } from '../lib/db.mjs';
+import { openDb, storeIsSource } from '../lib/db.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const [id, textArg] = process.argv.slice(2);
 if (!id || textArg === undefined) { console.error('usage: reply.mjs <card-id> "<markdown text>"   (text "-" reads stdin)'); process.exit(2); }
 const text = textArg === '-' ? readFileSync(0, 'utf8') : textArg;
 const dir = resolve(process.env.BOARD_DIR || HERE), sessions = resolve(process.env.BOARD_SESSIONS || join(homedir(), 'notes', 'sessions'));
-if (process.env.BOARD_STORE === 'sqlite') {
+if (storeIsSource(dir)) {
   const dbFile = resolve(process.env.BOARD_DB || join(dir, 'board.db'));
   if (!existsSync(dbFile)) { console.error('reply not written: no database at ' + dbFile); process.exit(1); }
   const db = openDb(dbFile);

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
-import { openDb, openReadOnly } from '../lib/db.mjs';
+import { openDb, openReadOnly, storeIsSource } from '../lib/db.mjs';
 import { boardMcpServer } from '../lib/mcp.mjs';
 
 const args = process.argv.slice(2);
@@ -28,7 +28,7 @@ const closeDbs = () => { if (closed) return; closed = true; try { db.close(); } 
 process.stdout.on('error', e => { if (e.code === 'EPIPE') process.exit(0); throw e; });
 
 const handle = serveStdio(() => {
-  const server = boardMcpServer({ db, rw, dir, sessions, store: process.env.BOARD_STORE === 'sqlite', skills, version: '0.2.0' });
+  const server = boardMcpServer({ db, rw, dir, sessions, store: storeIsSource(dir), skills, version: '0.2.0' });
   server.server.onclose = closeDbs;
   return server;
 });

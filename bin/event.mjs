@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendEvent, makeEvent, validateEvent, KINDS } from '../lib/events.mjs';
 import { appendEventToStore } from '../lib/storewrites.mjs';
-import { openDb } from '../lib/db.mjs';
+import { openDb, storeIsSource } from '../lib/db.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2), pos = [], refs = {};
@@ -16,7 +16,7 @@ for (let i = 0; i < args.length; i += 1) { const m = /^--(pr|jira|terminal|strea
 const [card, kind, factsArg] = pos;
 if (!card || !kind || factsArg === undefined) { console.error(`usage: event.mjs <card> <${KINDS.join('|')}> "<facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream id]`); process.exit(2); }
 const event = makeEvent(card, kind, factsArg === '-' ? readFileSync(0, 'utf8') : factsArg, refs);
-if (process.env.BOARD_STORE === 'sqlite') {
+if (storeIsSource(resolve(process.env.BOARD_DIR || HERE))) {
   const dir = resolve(process.env.BOARD_DIR || HERE), dbFile = resolve(process.env.BOARD_DB || join(dir, 'board.db'));
   if (!existsSync(dbFile)) { console.error('event not written: no database at ' + dbFile); process.exit(1); }
   const errs = validateEvent(event);

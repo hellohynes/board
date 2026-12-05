@@ -77,7 +77,7 @@ export async function startBoard(opts = {}) {
   // ---- the store (BOARD_STORE=sqlite): the read path from board.db, kept current from the files.
   // Writes still go to the files in this slice; every watched change re-imports before the state is read back.
   // A missing store or a failed import is logged and the server keeps reading the files: the board is never blanked.
-  const STORE = opts.store ?? process.env.BOARD_STORE;
+  const STORE = opts.store ?? process.env.BOARD_STORE ?? (existsSync(join(DIR, 'board.db')) ? 'sqlite' : undefined);
   const DB_FILE = resolve(opts.db ?? process.env.BOARD_DB ?? join(DIR, 'board.db'));
   let db = null, storeMode = 'files';
   if (STORE === 'sqlite') {

@@ -15,12 +15,12 @@ import { tick, gatherContext, cardInputs, buildPrompt, loadStyle, parseModelText
 import { callModel } from '../lib/model.mjs';
 import { loadConfig, loadState, scribeStatus, DEFAULTS } from '../lib/scribestate.mjs';
 import { listMyPrs, planSeed, applySeed } from '../lib/seed.mjs';
-import { openDb } from '../lib/db.mjs';
+import { openDb, storeIsSource } from '../lib/db.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const dir = resolve(process.env.BOARD_DIR || HERE), streamsDir = resolve(process.env.BOARD_STREAMS || join(homedir(), 'notes', 'memory', 'streams'));
-// With BOARD_STORE=sqlite the card text is written as a tasks row instead of cards/<id>.json.
-const storeDb = (() => { if (process.env.BOARD_STORE !== 'sqlite') return null; const f = resolve(process.env.BOARD_DB || join(dir, 'board.db')); return existsSync(f) ? openDb(f) : null; })();
+// With BOARD_STORE=sqlite, or a board.db beside the board, the card text is written as a tasks row instead of cards/<id>.json.
+const storeDb = (() => { if (!storeIsSource(dir)) return null; const f = resolve(process.env.BOARD_DB || join(dir, 'board.db')); return existsSync(f) ? openDb(f) : null; })();
 const [mode = 'run', ...rest] = process.argv.slice(2);
 const flag = (n, d) => { const i = rest.indexOf('--' + n); return i < 0 ? d : (rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : true); };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), 'scribe:', ...a);
