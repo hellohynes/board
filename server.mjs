@@ -20,7 +20,8 @@ import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs
 import { applyAnswered } from './lib/answered.mjs';
 import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
-import { openDb, openReadOnly } from './lib/db.mjs';
+import { openDb, openReadOnly, searchEvents } from './lib/db.mjs';
+import { readEvents } from './lib/events.mjs';
 import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
 import { importBoard } from './lib/importer.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
@@ -219,6 +220,21 @@ export async function startBoard(opts = {}) {
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
   function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
+  // Terms are quoted for FTS5, so user text can never be read as query syntax.
+  function searchPayload(raw, limit = 8) {
+    const terms = String(raw || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+    if (!terms.length) return { events: [] };
+    const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+    if (useDb()) {
+      try {
+        const q = terms.map(t => '"' + t.replace(/"/g, '""') + '"*').join(' AND ');
+        return { events: searchEvents(db, q, Math.min(Math.max(limit, 1), 50)).map(e => ({ seq: e.seq, at: e.at, kind: e.kind, taskId: e.task_id, streamId: e.stream_id, snippet: e.snippet })) };
+      } catch (e) { return { events: [], error: 'search failed: ' + e.message }; }
+    }
+    const { events } = readEvents(join(DIR, 'events.jsonl'));
+    return { events: events.filter(e => terms.every(t => (String(e.facts) + ' ' + e.kind + ' ' + e.card).toLowerCase().includes(t))).slice(-limit).reverse().map(e => ({ at: e.at, kind: e.kind, taskId: e.card, snippet: clip(e.facts, 160) })) };
+  }
   function persistLive() { try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
   function broadcast() {
     const data = JSON.stringify(statePayload());
@@ -514,6 +530,7 @@ export async function startBoard(opts = {}) {
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
+      if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.write(`retry: 3000\nevent: state\ndata: ${JSON.stringify(statePayload())}\n\n`);

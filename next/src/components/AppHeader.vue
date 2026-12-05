@@ -7,6 +7,7 @@ import { activeCards, filtering, reconnectNow, shownCount, ui, waitingCount } fr
 import { refresh } from '../lib/refresh.js';
 import { fresh, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
+import SearchResults from './SearchResults.vue';
 import '../styles/header.css';
 
 defineProps({ settingsReady: { type: Boolean, default: false }, effortReady: { type: Boolean, default: false } });
@@ -48,9 +49,10 @@ watch(() => fresh.value.needButton, (now, was) => {
       </template>
     </dt-tab-group>
     <div class="search">
-      <dt-input id="search" :model-value="raw" type="search" size="200" label="Search cards and their details" :show-label="false" placeholder="Search cards and details ( / )" autocomplete="off" @update:model-value="onSearch">
+      <dt-input id="search" :model-value="raw" type="search" size="200" label="Search cards and the log" :show-label="false" placeholder="Search cards and the log ( / )" autocomplete="off" @update:model-value="onSearch">
         <template #startIcon><dt-icon-search size="200" /></template>
       </dt-input>
+      <search-results />
     </div>
     <stream-filter />
     <span class="top__spacer" />

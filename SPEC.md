@@ -80,6 +80,7 @@ The board builds itself from files the chief of staff already keeps; `board.json
   browser only). A malformed `replies.json` shows in a notice; the last good replies stay.
 
 - **Header.** Left to right: the Board / Streams / Archived tabs, search, the stream filter, the card count, the freshness indicator, the "N waiting" count, Settings and New effort.
+  Search takes one query and does both jobs: the columns narrow to matching cards (title, details, status) and a panel under the field lists matching events from the log, ranked (FTS5 in store mode, a term match on `events.jsonl` otherwise), newest first; each event names its time and card and opens that card. Escape closes the panel. `/` focuses the field.
   New effort (edit icon) opens the effort composer from anywhere with Cmd (or Ctrl) + Shift + K, shown in its tooltip with `DtKeyboardShortcut`; pressed again while it is open, the shortcut only focuses its text field.
   - **Tabs** are Dialtone's tab pattern (`role=tablist`, roving tabindex, each tab `aria-controls` its page, each page `aria-labelledby` its tab) with Dialtone's default manual activation:
     Left/Right move focus (and wrap), Home/End jump to the first/last tab, Enter or Space opens the focused tab. The Archived tab carries the count ("Archived 7"). The pages and the URL hash are unchanged.

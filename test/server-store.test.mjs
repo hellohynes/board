@@ -89,6 +89,23 @@ test('/mcp serves MCP without the board header, and still refuses a foreign Host
   } finally { await board.close(); }
 });
 
+test('/api/search finds events in the log, from the files and from the store', async () => {
+  const { dir, streams, sessions } = fixture();
+  writeFileSync(join(dir, 'events.jsonl'), JSON.stringify({ at: '2026-12-02T10:00:00.000Z', card: 'pr-1', kind: 'note', facts: 'The reviewer asked about the sidebar width' }) + '\n');
+  const get = async (opts, q) => {
+    const b = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, ...opts });
+    try { return await (await fetch(`http://127.0.0.1:${b.port}/api/search?q=${encodeURIComponent(q)}`)).json(); } finally { await b.close(); }
+  };
+  const files = await get({ dir, streamsDir: streams, sessions }, 'reviewer');
+  assert.equal(files.events.length, 1); assert.match(files.events[0].snippet, /reviewer/);
+  assert.equal(files.events[0].taskId, 'pr-1');
+  const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
+  importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions }); db.close();
+  const store = await get({ dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile }, 'reviewer');
+  assert.equal(store.events.length, 1); assert.match(store.events[0].snippet, /\[reviewer\]|reviewer/);
+  assert.equal((await get({ dir, streamsDir: streams, sessions }, 'zzzznothing')).events.length, 0);
+});
+
 test('BOARD_NO_SCRIBE=1 turns the in-server scribe loop off', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'board-no-scribe-')), before = process.env.BOARD_NO_SCRIBE;
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));
