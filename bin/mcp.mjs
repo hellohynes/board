@@ -15,6 +15,8 @@ if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run: no
 
 const db = openReadOnly(dbFile);
 const server = createMcpServer({ db, version: '0.1.0' });
+// A reader that closes the pipe early (a shell `head`, a client that quits) ends the server quietly instead of crashing it.
+process.stdout.on('error', e => { if (e.code === 'EPIPE') process.exit(0); throw e; });
 const rl = createInterface({ input: process.stdin, terminal: false });
 rl.on('line', line => {
   if (!line.trim()) return;
