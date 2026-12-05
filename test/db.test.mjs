@@ -50,6 +50,7 @@ test('import: streams, tasks, prs, decisions, events, inbox, replies, archive an
   assert.equal(db.prepare("SELECT stage_id FROM tasks WHERE id = 'pr-1'").get().stage_id, 'review');
   assert.equal(db.prepare("SELECT archived_at FROM tasks WHERE id = 'pr-1'").get().archived_at, '2026-12-03T09:00:00.000Z');
   assert.equal(db.prepare("SELECT next FROM streams WHERE id = 'other'").get().next, 'keep going');
+  assert.equal(db.prepare("SELECT DISTINCT stream_id FROM events").get().stream_id, 'other', 'an event with no stream ref takes its card stream');
   db.close();
 });
 
