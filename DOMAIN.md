@@ -1,0 +1,42 @@
+# The board's domain
+
+One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.mjs` has the schema.
+
+## The shape of work
+
+- **Stream**: an ongoing area of effort (a team, a project, a product area). It has an id, a name, a status (`active`, `blocked`, `paused`, `done`), a `next` line, and usually a lead terminal. Streams come from `board.json` plus `~/notes/memory/streams/*.md`.
+- **Effort**: one push of work inside a stream, a group of cards (a round, a proposal, a migration). Optional: a task can belong to no effort.
+- **Task**: the unit of work. It is what the page draws as a **card**. A task has a title, a stream (and effort), a stage, a status, an owner, a summary, and optionally PRs, a terminal, decisions, replies and attachments.
+- **Stage**: the column a task sits in. Each stage has a **kind** (`waiting`, `building`, `blocked`, `review`, `needs`, `ready`, `idle`, `done`, `responding`, `chief`) that automation targets, plus a free name, order and color. You can rename, reorder, add or remove stages; a PR or terminal still lands in a stage of the right kind.
+- **Status**: the detail inside a stage ("Checks failing", "Changes requested", "Mergeable"). It is the text of the card's one badge. A badge that would only repeat the stage's name is left off.
+- **Owner**: who owes the next move: `you`, `chief`, `ada-chief`, `lead`, `worker`, `reviewer`, `agent`, `external`, or nobody.
+
+## The log
+
+- **Event**: one immutable fact, appended to `events.jsonl` and the `events` table. Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`. An event names a card and may carry refs (a PR, a ticket, a terminal, a stream).
+- **Decision**: a question on a card (`choice`, `multi`, `toggle`, `text`; `scale` and `rank` are read-only), made by the decision-surface skill in `~/notes/sessions/<date>/decisions/<folder>/`. Answers are written beside it in `board-answers.json`, never into `decisions.json`.
+- **Reply**: a message from the chief on a card, written by `bin/reply.mjs` into `board.json` comments (hand cards) or `replies.json` (everything else).
+- **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status.
+- **Memory**: a preference, learning, decision or fact (`memory` table), with a scope, tags, a source, and history: a corrected memory closes the old row (`valid_to`, `superseded_by`) and never deletes it.
+
+## Who writes what
+
+- Agents append events and replies (`bin/event.mjs`, `bin/reply.mjs`, or the MCP tools).
+- The card writer (`bin/scribe.mjs`) turns events and live PR/stream state into card text. It never sets the column of a card with a PR.
+- The server derives columns from evidence (PR state, terminal state), keeps `live.json`, and delivers sends to the chief's terminal.
+- The page sends answers, comments and chats; it never writes the data files directly.
+
+## Sending
+
+1. You answer, comment, or start a new effort on the page.
+2. The server writes an inbox record and types one line into the chief's terminal: `BOARD ANSWER|COMMENT|CHAT ...` ending with `reply-on-board: node .../bin/reply.mjs <id> "<your reply>"`.
+3. The chief does the work and replies with `reply.mjs`, which lands on the card.
+
+Routing goes to the Dialpad chief or the Ada chief by stream (`ada-*`), terminal parent chain, or card id.
+
+## Where it lives
+
+- Files today are the source of truth: `board.json`, `cards/*.json`, `events.jsonl`, `inbox/`, `replies.json`, `archive.json`.
+- `board.db` is the queryable copy (streams, efforts, tasks, stages, events, decisions, replies, inbox, archive, attachments, memory), read and written through `bin/db.mjs` and the MCP server.
+- `live.json` is derived and never edited by hand.
+- Attachment bytes stay on disk; the database keeps their row (path, hash, size, type).

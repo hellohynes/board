@@ -107,4 +107,4 @@ Or with a JSON config:
 
 ## The exact behavior
 
-`SPEC.md` is the detailed spec: columns and status rules, cards, drafts, header, drawer, routing, safety. `board.schema.json` describes the data files and `next/DATA-FLOW.md` covers the payload contract.
+`SPEC.md` is the detailed spec: columns and status rules, cards, drafts, header, drawer, routing, safety. `DOMAIN.md` explains the words (stream, effort, task, stage, event, memory) for agents and people. `board.schema.json` describes the data files, `openapi.yaml` the board's HTTP API, and `next/DATA-FLOW.md` the payload contract.

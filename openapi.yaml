@@ -1,0 +1,214 @@
+openapi: 3.1.0
+info:
+  title: Board API
+  version: 0.1.0
+  description: |
+    The local board server (server.mjs). It listens on 127.0.0.1 only.
+    Every request must carry the board's own Host. State-changing requests must also carry the board's own Origin and an `X-Board-Request` header:
+    a web page on another site cannot post or read. The inbox files under /inbox/ are served as downloads (images inline).
+servers:
+  - url: http://127.0.0.1:4177
+security: []
+paths:
+  /:
+    get:
+      summary: The board page (the built Vue app)
+      responses:
+        '200': { description: The page, or a 503 message when it is not built }
+  /api/state:
+    get:
+      summary: Full board state
+      responses:
+        '200':
+          description: The board, live data, warnings, scribe status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+  /api/events:
+    get:
+      summary: Live updates (Server-Sent Events)
+      description: Each `state` event carries the same payload as GET /api/state.
+      responses:
+        '200':
+          description: An event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /api/refresh:
+    post:
+      summary: Re-read every file and re-derive live data now
+      description: Requires the Origin and X-Board-Request headers. The result arrives over /api/events.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      responses:
+        '200': { description: Accepted }
+  /api/answer:
+    post:
+      summary: Answer a card (a decision form or an option)
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Send' }
+      responses:
+        '200': { $ref: '#/components/responses/Sent' }
+        '502': { $ref: '#/components/responses/SavedNotDelivered' }
+  /api/comment:
+    post:
+      summary: Comment on a card
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Send' }
+      responses:
+        '200': { $ref: '#/components/responses/Sent' }
+        '502': { $ref: '#/components/responses/SavedNotDelivered' }
+  /api/chat:
+    post:
+      summary: Message a chief (or a lead), optionally starting a new effort
+      description: "With `effort: true` the server also opens a card for the message and the chief replies on it."
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Send' }
+      responses:
+        '200': { $ref: '#/components/responses/Sent' }
+        '502': { $ref: '#/components/responses/SavedNotDelivered' }
+  /api/archive:
+    post:
+      summary: Archive or restore a card
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cardId]
+              properties:
+                cardId: { type: string }
+                archived: { type: boolean, default: true }
+      responses:
+        '200':
+          description: The new archive state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, archived: { type: boolean }, at: { type: string, format: date-time } }
+  /api/redeliver:
+    post:
+      summary: Send a saved record again to the chief its card belongs to now
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recordId]
+              properties: { recordId: { type: string } }
+      responses:
+        '200': { description: Delivered }
+        '502': { description: Saved, not delivered; the record shows Failed and Retry }
+  /api/upload:
+    put:
+      summary: Upload an attachment (the raw bytes)
+      parameters:
+        - { $ref: '#/components/parameters/BoardOrigin' }
+        - { $ref: '#/components/parameters/BoardRequest' }
+        - { name: name, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, id: { type: string }, name: { type: string }, size: { type: integer } }
+        '413': { description: Over 25 MB }
+  /inbox/{path}:
+    get:
+      summary: An attachment sent from the page
+      parameters: [{ name: path, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The file; images inline, everything else as a download }
+        '404': { description: Not found }
+components:
+  parameters:
+    BoardOrigin:
+      name: Origin
+      in: header
+      required: true
+      description: The board's own origin, e.g. http://127.0.0.1:4177
+      schema: { type: string }
+    BoardRequest:
+      name: X-Board-Request
+      in: header
+      required: true
+      schema: { type: string }
+  responses:
+    Sent:
+      description: Delivered to the chief
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Delivery' }
+    SavedNotDelivered:
+      description: Saved in the inbox, not delivered; the page shows Retry
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Delivery' }
+  schemas:
+    State:
+      type: object
+      properties:
+        board: { type: object, description: Streams and cards, as the page draws them }
+        error: { type: [string, 'null'] }
+        warnings: { type: array, items: { type: string } }
+        boardAt: { type: [string, 'null'], format: date-time }
+        scribe: { type: object, description: Card writer status }
+        live: { type: object, description: PR, Jira, agent state, inbox and sources }
+        chatReplies: { type: object }
+        serverTime: { type: string, format: date-time }
+    Send:
+      type: object
+      required: [clientId]
+      properties:
+        clientId: { type: string, description: 8 to 80 word characters or dashes; a retry with the same id does not send twice }
+        text: { type: string, maxLength: 20000 }
+        uploads: { type: array, items: { type: string }, maxItems: 10, description: Ids from PUT /api/upload }
+        cardId: { type: string, description: For answer and comment }
+        to: { type: string, description: "For chat: chief, ada-chief, or a stream id" }
+        effort: { type: boolean, description: Chat only; opens a card for the message }
+        optionId: { type: string, description: Answer only, for a card with options }
+        answers:
+          type: array
+          description: Answer only, for a decision card
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              option: { type: string }
+              options: { type: array, items: { type: string } }
+              value: { type: boolean }
+              text: { type: string }
+              note: { type: string }
+    Delivery:
+      type: object
+      properties:
+        ok: { type: boolean }
+        saved: { type: boolean }
+        second: { type: boolean }
+        record: { type: object }
+        delivery: { type: object, properties: { status: { type: string }, at: { type: string }, target: { type: string }, label: { type: string }, error: { type: [string, 'null'] } } }
+        error: { type: [string, 'null'] }
