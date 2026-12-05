@@ -74,7 +74,7 @@ node bin/db.mjs stats
 
 ### MCP server
 
-`node bin/mcp.mjs` speaks MCP over stdio (read-only) so agents can use the board directly. List tools answer with one line per item and a total count (cheap for an agent to read); detail and SQL tools answer with JSON.
+`node bin/mcp.mjs` speaks MCP over stdio so agents can use the board directly. List tools answer with one line per item and a total count (cheap for an agent to read); detail and SQL tools answer with JSON.
 
 | Tool | What it does |
 | --- | --- |
@@ -86,6 +86,10 @@ node bin/db.mjs stats
 | `board_query` | One read-only SQL query |
 | `memory_search` | Preferences and learnings, superseded ones kept |
 | `memory_context` | A small map of memory areas plus recent items |
+| `board_event` | Report a fact (appends `events.jsonl` and the store) |
+| `board_reply` | Reply on a card (`board.json` comments or `replies.json`) |
+| `memory_write` | Save a preference, learning, decision or fact |
+| `memory_supersede` | Correct a memory: the old row is closed, never deleted |
 
 Register it with any MCP client. For Claude Code:
 
