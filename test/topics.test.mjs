@@ -76,6 +76,7 @@ test('an item gets one primary topic, its why line and a priority; a direct ask 
   assert.equal(event.priority, 'watch');
   const links = db.prepare('SELECT COUNT(*) AS n FROM item_topics WHERE item_id = ?').get(event.id).n;
   assert.ok(links >= 1, 'the match is linked, not only stored as the primary');
+  assert.equal(event.score, db.prepare('SELECT score FROM item_topics WHERE item_id = ? AND topic_id = ?').get(event.id, event.topicId).score, 'the item carries its best topic score for the page cutoff');
   assert.equal(rows.find(r => r.source === 'decision').priority, 'now', 'an open decision is a direct ask');
   assert.equal(rows.find(r => r.source === 'inbox').priority, 'now', 'a send with no reply is a direct ask');
   const question = rows.find(r => r.source === 'event' && r.taskId === 'ot-1');

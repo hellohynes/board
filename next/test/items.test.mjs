@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupItems, itemGroup, isParked, nowCount, parkedCount, queuedCount, queuedItems } from '../src/lib/items.js';
+import { groupItems, isParked, isWeak, itemGroup, nowCount, parkedCount, queuedCount, queuedItems, sectionRows, splitWeak, WEAK_SCORE } from '../src/lib/items.js';
 
 const it = (id, extra = {}) => ({ id, source: 'event', title: 't' + id, needsYou: false, state: 'new', priority: 'brief', ...extra });
+const topicIt = (id, topicId, extra = {}) => it(id, { topicId, topic: { id: topicId, name: topicId.split(':')[1], kind: 'stream' }, why: topicId + ': a stream you work in', score: 2, ...extra });
 
 test('items group by priority into Do now, Keep an eye on and Briefing; parked is separate and resolved leaves', () => {
   const items = [
@@ -28,4 +29,47 @@ test('the queue is new items that are not parked; parked has its own count', () 
 test('the header count is the items that need you and are not resolved or parked', () => {
   assert.equal(nowCount([it(1, { needsYou: true }), it(2, { needsYou: true, state: 'seen' }), it(3, { needsYou: true, state: 'parked' }), it(4, { needsYou: true, state: 'dismissed' }), it(5)]), 2);
   assert.equal(nowCount([]), 0);
+});
+
+test('items of one topic in a section become one group row; a one-item topic stays a plain row; a needs-you group opens by default', () => {
+  const rows = sectionRows([
+    topicIt(1, 'stream:a', { at: '2026-12-01T10:00:00.000Z', brief: 'older brief' }),
+    topicIt(2, 'stream:b'),
+    topicIt(3, 'stream:a', { at: '2026-12-02T10:00:00.000Z', brief: 'newer brief', needsYou: true }),
+    it(4),
+  ]);
+  assert.deepEqual(rows.map(r => r.kind), ['group', 'item', 'item']);
+  const g = rows[0];
+  assert.equal(g.topicId, 'stream:a');
+  assert.equal(g.topic.name, 'a');
+  assert.deepEqual(g.items.map(i => i.id), [1, 3], 'both items of the topic are in the group, in section order');
+  assert.equal(g.newest.id, 3, 'the newest item speaks for the group');
+  assert.equal(g.newest.brief, 'newer brief');
+  assert.equal(g.needsYou, true);
+  assert.equal(g.openByDefault, true, 'one item that needs you opens the whole group');
+  assert.equal(rows[1].item.id, 2, 'a topic with one item is a plain row');
+  assert.equal(rows[2].item.id, 4, 'an item with no topic is a plain row');
+  const calm = sectionRows([topicIt(5, 'stream:c'), topicIt(6, 'stream:c')])[0];
+  assert.equal(calm.openByDefault, false, 'a group with nothing that needs you starts closed');
+});
+
+test('the weak-match cutoff hides low topic scores from watch and brief, never from now or parked, and the toggle brings them back', () => {
+  assert.equal(WEAK_SCORE, 2);
+  const strong = topicIt(1, 'stream:a', { score: 2 });
+  const weak = topicIt(2, 'stream:a', { score: 1 });
+  const needNow = topicIt(3, 'stream:a', { score: 1, priority: 'now', needsYou: true });
+  const noTopic = it(4, { topicId: null, score: 0 });
+  const parked = it(5, { state: 'parked', score: 0 });
+  assert.equal(isWeak(weak), true, 'one shared word is below the cutoff');
+  assert.equal(isWeak(strong), false);
+  assert.equal(isWeak(needNow), false, 'a now item is never weak');
+  assert.equal(isWeak(parked), false, 'a parked item keeps its own section');
+  assert.equal(isWeak(noTopic), true, 'no topic match is the weakest match');
+  const { shown, weak: hidden } = splitWeak([strong, weak, needNow, noTopic, parked]);
+  assert.deepEqual(shown.map(i => i.id), [1, 3, 5]);
+  assert.deepEqual(hidden.map(i => i.id), [2, 4]);
+  // ui.nowWeak off draws `shown`; on draws both lists. The toggle state itself is saved in board.layout.
+  const visible = on => (on ? [...shown, ...hidden] : shown);
+  assert.deepEqual(visible(false).map(i => i.id), [1, 3, 5]);
+  assert.deepEqual(visible(true).map(i => i.id), [1, 3, 5, 2, 4]);
 });

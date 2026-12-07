@@ -1,29 +1,45 @@
 <script setup>
 // The Now panel: a queue over the items the server derived, filed under topics and split by priority.
 // Do now / Keep an eye on / Briefing each show their brief and why line; Parked stays closed until opened.
+// Items of one topic in a section collapse into one group row; weak matches wait behind a toggle.
 // A row with a task opens that card's drawer; the row actions set the item's own state (the card's Pause lives in the drawer).
 // Its width is dragged from the right edge (saved in board.layout) like a column's.
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
-import { DtIconArrowUpRight, DtIconBell, DtIconCheck, DtIconChevronDown, DtIconClose, DtIconEye, DtIconInbox, DtIconPause, DtIconSparkle } from '@dialpad/dialtone-icons/vue';
-import { nowItems, persist, rel, toggleNow, ui } from '../store.js';
-import { groupItems, parkedCount, queuedCount, queuedItems, SECTIONS, SOURCE_LABEL } from '../lib/items.js';
-import { openCard, releaseItems, setItemState } from '../lib/drawer.js';
+import { DtIconCheck, DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
+import { nowItems, persist, toggleNow, ui } from '../store.js';
+import { groupItems, parkedCount, queuedCount, queuedItems, SECTIONS, sectionRows, splitWeak } from '../lib/items.js';
+import { releaseItems } from '../lib/drawer.js';
+import NowItemRow from './NowItemRow.vue';
 
 const NOW_MIN = 240, NOW_MAX = 640;
 const groups = computed(() => groupItems(nowItems.value));
 const queue = computed(() => queuedItems(nowItems.value));
 const parked = computed(() => parkedCount(nowItems.value));
 const parkedOpen = ref(false);
-const when = at => { const t = Date.parse(at || ''); return isNaN(t) ? '' : rel(t); };
-const MARKS = { decision: DtIconBell, inbox: DtIconInbox, event: DtIconSparkle };
-const mark = source => MARKS[source] || DtIconSparkle;
 const sectionCount = id => groups.value[id].length;
-// The parked section is the same row list, closed by default.
+
+// One section: its item count, the rows (groups for a topic with 2+ items), and the weak matches held back.
+// Parked stays a flat list and is never thresholded.
+function view(id) {
+  const all = groups.value[id];
+  if (id === 'parked') return { rows: all.map(item => ({ kind: 'item', item })), weak: [], weakCount: 0 };
+  const { shown, weak } = splitWeak(all);
+  return { rows: sectionRows(shown), weak, weakCount: weak.length };
+}
 const sections = computed(() => [
-  ...SECTIONS.map(([id, label]) => ({ id, label, items: groups.value[id] })),
-  { id: 'parked', label: 'Parked', items: groups.value.parked },
+  ...SECTIONS.map(([id, label]) => ({ id, label, count: sectionCount(id), ...view(id) })),
+  { id: 'parked', label: 'Parked', count: sectionCount('parked'), ...view('parked') },
 ]);
+
+// A group is open when the user said so, else when it opens by default (any item in it needs you).
+const groupOpen = reactive({});
+const gkey = (sid, g) => `${sid}:${g.topicId}`;
+const gid = (sid, g) => `now-group-${sid}-${String(g.topicId).replace(/[^a-zA-Z0-9_-]+/g, '-')}`;
+const isOpen = (sid, g) => (gkey(sid, g) in groupOpen ? groupOpen[gkey(sid, g)] : g.openByDefault);
+const toggleGroup = (sid, g) => { groupOpen[gkey(sid, g)] = !isOpen(sid, g); };
+const toggleWeak = () => { ui.nowWeak = !ui.nowWeak; persist(); };
+
 const releaseOne = () => { const first = queue.value[0]; if (first) releaseItems([first.id]); };
 
 // Width drag on the right edge: the same handle look and keys as a column's.
@@ -76,44 +92,40 @@ const resetW = () => { ui.nowW = 0; persist(); };
     <div class="now__body">
       <section v-for="s in sections" :key="s.id" class="now__section" :class="{ 'now__section--parked': s.id === 'parked' }" :aria-label="s.label">
         <button v-if="s.id === 'parked'" type="button" class="now__h now__h--btn" :aria-expanded="String(parkedOpen)" @click="parkedOpen = !parkedOpen">
-          <dt-icon-chevron-down size="200" :class="{ 'now__chev--closed': !parkedOpen }" /> {{ s.label }} <span class="now__n">{{ s.items.length }}</span>
+          <dt-icon-chevron-down size="200" :class="{ 'now__chev--closed': !parkedOpen }" /> {{ s.label }} <span class="now__n">{{ s.count }}</span>
         </button>
-        <h3 v-else class="now__h">{{ s.label }} <span class="now__n">{{ s.items.length }}</span></h3>
+        <h3 v-else class="now__h">{{ s.label }} <span class="now__n">{{ s.count }}</span></h3>
         <template v-if="s.id !== 'parked' || parkedOpen">
-          <ul v-if="s.items.length" class="now__list">
-            <li v-for="it in s.items" :key="it.id" class="now__row" :data-state="it.state" :data-priority="it.priority">
-              <span class="now__mark" :title="SOURCE_LABEL[it.source] || it.source" aria-hidden="true"><component :is="mark(it.source)" size="200" /></span>
-              <div class="now__main">
-                <button v-if="it.taskId" type="button" class="now__brief" @click="openCard(it.taskId)">{{ it.brief || it.title }}</button>
-                <span v-else class="now__brief">{{ it.brief || it.title }}</span>
-                <p class="now__why" :data-kind="it.topic && it.topic.kind">{{ it.why }}</p>
-                <div class="now__foot">
-                  <p class="now__meta">
-                    <time v-if="when(it.at)" :datetime="it.at">{{ when(it.at) }}</time>
-                    <span class="now__source">{{ SOURCE_LABEL[it.source] || it.source }}</span>
-                  </p>
-                  <div class="now__actions">
-                    <dt-button v-if="it.taskId" importance="clear" kind="muted" size="100" :aria-label="'Open: ' + it.title" title="Open the card" @click="openCard(it.taskId)">
-                      <template #startIcon><dt-icon-arrow-up-right size="200" /></template>
-                    </dt-button>
-                    <dt-button v-if="it.state === 'new'" importance="clear" kind="muted" size="100" :aria-label="'Release: ' + it.title" title="Release from the queue" @click="releaseItems([it.id])">
-                      <template #startIcon><dt-icon-check size="200" /></template>
-                    </dt-button>
-                    <dt-button v-if="it.state !== 'parked' && it.state !== 'paused'" importance="clear" kind="muted" size="100" :aria-label="'Park: ' + it.title" title="Park" @click="setItemState(it.id, 'parked')">
-                      <template #startIcon><dt-icon-pause size="200" /></template>
-                    </dt-button>
-                    <dt-button v-else importance="clear" kind="muted" size="100" :aria-label="'Unpark: ' + it.title" title="Unpark" @click="setItemState(it.id, 'new')">
-                      <template #startIcon><dt-icon-eye size="200" /></template>
-                    </dt-button>
-                    <dt-button importance="clear" kind="muted" size="100" :aria-label="'Dismiss: ' + it.title" title="Dismiss" @click="setItemState(it.id, 'dismissed')">
-                      <template #startIcon><dt-icon-close size="200" /></template>
-                    </dt-button>
-                  </div>
-                </div>
-              </div>
-            </li>
+          <ul v-if="s.rows.length" class="now__list">
+            <template v-for="row in s.rows" :key="row.kind === 'group' ? 'g-' + row.topicId : 'i-' + row.item.id">
+              <li v-if="row.kind === 'group'" class="now__group">
+                <button type="button" class="now__group-h" :aria-expanded="String(isOpen(s.id, row))" :aria-controls="gid(s.id, row)" @click="toggleGroup(s.id, row)">
+                  <span class="now__group-top">
+                    <dt-icon-chevron-down size="200" class="now__group-chev" :class="{ 'now__chev--closed': !isOpen(s.id, row) }" />
+                    <span class="now__group-name">{{ row.topic.name }}</span>
+                    <span class="now__group-n">{{ row.items.length }} updates</span>
+                    <span v-if="row.needsYou" class="now__group-need">needs you</span>
+                  </span>
+                  <span class="now__brief now__brief--group">{{ row.newest.brief || row.newest.title }}</span>
+                  <span class="now__why now__why--group" :data-kind="row.newest.topic && row.newest.topic.kind">{{ row.newest.why }}</span>
+                </button>
+                <ul :id="gid(s.id, row)" v-show="isOpen(s.id, row)" class="now__list now__list--group">
+                  <now-item-row v-for="it in row.items" :key="it.id" :item="it" />
+                </ul>
+              </li>
+              <now-item-row v-else :item="row.item" />
+            </template>
           </ul>
           <p v-else class="now__empty">Nothing here.</p>
+          <template v-if="s.weakCount">
+            <button type="button" class="now__weak" :aria-expanded="String(ui.nowWeak)" :aria-controls="`now-weak-${s.id}`" @click="toggleWeak">
+              <dt-icon-chevron-down size="200" :class="{ 'now__chev--closed': !ui.nowWeak }" />
+              {{ ui.nowWeak ? 'Hide' : 'Show' }} {{ s.weakCount }} weaker {{ s.weakCount === 1 ? 'match' : 'matches' }}
+            </button>
+            <ul :id="`now-weak-${s.id}`" v-show="ui.nowWeak" class="now__list now__list--weak">
+              <now-item-row v-for="it in s.weak" :key="'w-' + it.id" :item="it" />
+            </ul>
+          </template>
         </template>
       </section>
     </div>

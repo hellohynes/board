@@ -24,6 +24,48 @@ export function groupItems(items) {
   return out;
 }
 
+// ---------- topic groups ----------
+// Items in one section that share a primary topic collapse into one group row. A topic with a single item
+// stays a plain row. The group opens by default when any item in it needs you.
+export const topicKey = it => (it && it.topicId) || null;
+const atTime = it => { const t = Date.parse((it && (it.at || it.queuedAt)) || ''); return isNaN(t) ? 0 : t; };
+
+export function sectionRows(items) {
+  const byTopic = new Map(), out = [];
+  for (const it of items || []) {
+    const key = topicKey(it);
+    if (!key) { out.push({ kind: 'item', item: it }); continue; }
+    let g = byTopic.get(key);
+    if (!g) { g = { kind: 'group', topicId: key, topic: (it && it.topic) || { id: key, name: key }, items: [] }; byTopic.set(key, g); out.push(g); }
+    g.items.push(it);
+  }
+  return out.map(e => {
+    if (e.kind !== 'group') return e;
+    if (e.items.length === 1) return { kind: 'item', item: e.items[0] };
+    // Newest first for the group's one line; rank breaks a tie so the same store always reads the same.
+    const newest = [...e.items].sort((a, b) => (atTime(b) - atTime(a)) || ((a.rank ?? 0) - (b.rank ?? 0)))[0] || e.items[0];
+    return { ...e, newest, needsYou: e.items.some(i => i.needsYou), openByDefault: e.items.some(i => i.needsYou) };
+  });
+}
+
+// ---------- the weak-match cutoff ----------
+// WEAK_SCORE is the one cutoff: an item whose best topic score is below it is a weak match. A score is
+// shared topic words times the topic's weight, so 1 is a single shared word and 2 is two words (or one at
+// weight 2). The cutoff only ever hides watch and brief items: a now item, or a parked one, is never weak.
+export const WEAK_SCORE = 2;
+export const bestScore = it => Number(it && it.score) || 0;
+export function isWeak(it) {
+  if (!it || isResolved(it) || isParked(it)) return false;
+  if (priorityOf(it) === 'now') return false;
+  return bestScore(it) < WEAK_SCORE;
+}
+// One section split into what shows by default and what waits behind the toggle.
+export function splitWeak(items) {
+  const shown = [], weak = [];
+  for (const it of items || []) (isWeak(it) ? weak : shown).push(it);
+  return { shown, weak };
+}
+
 // The queue: new items that are neither parked nor resolved. Released (seen) items stay in their section.
 export const queuedItems = items => (items || []).filter(it => it && it.state === 'new' && !isResolved(it) && !isParked(it));
 export const queuedCount = items => queuedItems(items).length;
