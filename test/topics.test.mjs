@@ -19,14 +19,12 @@ function fixture() {
     cards: [
       { id: 'cb-1', stream: 'callbar', col: 'waiting', status: 'Awaiting you', title: 'Callbar deploy', ref: 'DT-1234', prs: [{ repo: 'dialpad/dialtone', n: 42, state: 'open' }], updatedAt: '2026-12-01T10:00:00.000Z', drawer: {} },
       { id: 'ot-1', stream: 'other', col: 'idle', status: 'Idle', title: 'Other card', updatedAt: '2026-12-01T10:00:00.000Z', drawer: {} },
-      { id: 'free-1', col: 'idle', status: 'Idle', title: 'Loose end', updatedAt: '2026-12-01T10:00:00.000Z', drawer: {} },
     ],
   }));
   writeFileSync(join(dir, 'sessions', '2026-12-02', 'decisions', 'dec-a', 'decisions.json'), JSON.stringify({ title: 'A decision', summary: 'Pick one', decisions: [{ id: 'q1', title: 'Which?', type: 'choice' }] }));
   writeFileSync(join(dir, 'events.jsonl'), [
     { at: '2026-12-02T10:00:00.000Z', card: 'cb-1', kind: 'note', facts: 'The deploy is green' },
     { at: '2026-12-02T11:00:00.000Z', card: 'ot-1', kind: 'note', facts: 'Hynes, can you look at this?' },
-    { at: '2026-12-02T09:00:00.000Z', card: 'free-1', kind: 'note', facts: 'A quiet note' },
   ].map(e => JSON.stringify(e)).join('\n') + '\n');
   writeFileSync(join(dir, 'inbox', 'rec-1.json'), JSON.stringify({ id: 'rec-1', clientId: 'c1', kind: 'comment', cardId: 'cb-1', text: 'Please look', at: '2026-12-02T12:00:00.000Z', status: 'sent' }));
   writeFileSync(join(streams, 'callbar.md'), '---\ntype: stream\nname: callbar\nstatus: active\n---\n');
@@ -82,8 +80,15 @@ test('an item gets one primary topic, its why line and a priority; a direct ask 
   assert.equal(rows.find(r => r.source === 'inbox').priority, 'now', 'a send with no reply is a direct ask');
   const question = rows.find(r => r.source === 'event' && r.taskId === 'ot-1');
   assert.equal(question.priority, 'now', 'an event that asks a question is a direct ask');
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM items WHERE priority = 'brief'").get().n, 0);
-  assert.deepEqual(rows.map(r => r.priority), [...rows.map(r => r.priority)].sort((a, b) => ({ now: 0, watch: 1, brief: 2 }[a] - { now: 0, watch: 1, brief: 2 }[b])), 'now, then watch, then brief');
+  // An item with nothing to match is a briefing item with no topic.
+  db.prepare("INSERT INTO items (source, source_id, title, snippet, at, state, queued_at) VALUES ('note', 'n1', 'A quiet note', '', ?, 'new', ?)").run(AT, AT);
+  deriveItems(db, { now: new Date(AT) });
+  const brief = listItems(db, { limit: 200 }).find(r => r.source === 'note');
+  assert.equal(brief.priority, 'brief');
+  assert.equal(brief.topicId, null);
+  assert.equal(brief.why, 'No topic match');
+  const after = listItems(db, { limit: 200 });
+  assert.deepEqual(after.map(r => r.priority), [...after.map(r => r.priority)].sort((a, b) => ({ now: 0, watch: 1, brief: 2 }[a] - { now: 0, watch: 1, brief: 2 }[b])), 'now, then watch, then brief');
   db.close();
 });
 

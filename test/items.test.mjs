@@ -120,6 +120,22 @@ test('the items and pause API: a foreign origin and a bad state are refused, and
     const items = await (await fetch(`http://127.0.0.1:${board.port}/api/items`)).json();
     assert.equal(items.items.find(i => i.id === item.id).state, 'seen', 'it survives a reload');
 
+    const parked = await post(board.port, '/api/items', { id: item.id, state: 'parked' });
+    assert.equal(parked.status, 200);
+    assert.equal(parked.body.item.state, 'parked', 'parked is an accepted state');
+    const unparked = await post(board.port, '/api/items', { id: item.id, state: 'new' });
+    assert.equal(unparked.body.item.state, 'new');
+    const one = await post(board.port, '/api/items/release', { ids: [item.id] });
+    assert.equal(one.status, 200);
+    assert.equal(one.body.released, 1, 'release one');
+    const queuedBefore = (await (await fetch(`http://127.0.0.1:${board.port}/api/items`)).json()).items.filter(i => i.state === 'new').length;
+    const all = await post(board.port, '/api/items/release', {});
+    assert.equal(all.status, 200);
+    assert.equal(all.body.released, queuedBefore, 'release all takes the rest of the queue');
+    assert.equal((await (await fetch(`http://127.0.0.1:${board.port}/api/items`)).json()).items.filter(i => i.state === 'new').length, 0, 'nothing is left queued');
+    const badIds = await post(board.port, '/api/items/release', { ids: 'nope' });
+    assert.equal(badIds.status, 400);
+
     const card = state.board.cards.find(c => c.id === 'hand-1');
     const before = card.col;
     const paused = await post(board.port, '/api/pause', { cardId: 'hand-1', paused: true, reason: 'later' });

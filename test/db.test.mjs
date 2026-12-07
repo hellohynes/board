@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openDb, openReadOnly, runQuery, searchEvents, searchTasks, stats, DEFAULT_STAGES } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
 
@@ -32,6 +33,23 @@ function fixture() {
   return { dir, streams, sessions };
 }
 const run = (dir, streams, sessions, db = openDb(':memory:')) => ({ db, counts: importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions }) });
+
+test('an older items table gains the E2 columns and the topics tables on open, idempotently', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'board-migrate-')), 'board.db');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, source_id TEXT NOT NULL, task_id TEXT, stream_id TEXT,
+    title TEXT, snippet TEXT, url TEXT, at TEXT, needs_you INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'new',
+    rank REAL, payload TEXT, created_at TEXT, updated_at TEXT, UNIQUE(source, source_id));`);
+  old.close();
+  for (let pass = 0; pass < 2; pass += 1) {
+    const db = openDb(file);
+    const cols = db.prepare('PRAGMA table_info(items)').all().map(c => c.name);
+    for (const c of ['priority', 'raw', 'brief', 'topic_id', 'queued_at']) assert.ok(cols.includes(c), `items.${c} exists`);
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'topics'").get());
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'item_topics'").get());
+    db.close();
+  }
+});
 
 test('schema: the default stages are seeded once, with kinds', () => {
   const db = openDb(':memory:');
