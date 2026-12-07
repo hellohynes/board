@@ -102,10 +102,11 @@
   .now__group { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
   .now__group-h { width: 100%; display: flex; flex-direction: column; gap: var(--dt-spacing-25); padding: var(--dt-spacing-100); text-align: left; font: inherit; color: inherit; background: none; border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); cursor: pointer; }
   .now__group-h:hover { border-color: var(--dt-color-border-bold); }
-  .now__group-top { display: flex; align-items: center; gap: var(--dt-spacing-100); min-width: 0; }
-  .now__group-chev { flex: none; transition: transform var(--dt-motion-duration-100, .1s) ease; }
-  .now__group-name { font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .now__group-n { margin-inline-start: auto; flex: none; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); font-variant-numeric: tabular-nums; }
+  .now__group-top { display: flex; align-items: start; gap: var(--dt-spacing-100); min-width: 0; }
+  .now__group-chev { flex: none; margin-block-start: var(--dt-spacing-25); transition: transform var(--dt-motion-duration-100, .1s) ease; }
+  .now__group-name { flex: 1 1 auto; min-width: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); overflow-wrap: anywhere; }
+  .now__group-meta { display: flex; justify-content: flex-end; align-items: center; gap: var(--dt-spacing-100); min-width: 0; }
+  .now__group-n { flex: none; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); font-variant-numeric: tabular-nums; }
   .now__group-need { flex: none; font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-warning, var(--dt-color-foreground-secondary)); }
   .now__brief--group { color: var(--dt-color-foreground-primary); cursor: inherit; -webkit-line-clamp: 2; }
   .now__brief--group:hover { text-decoration: none; }

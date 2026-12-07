@@ -103,6 +103,8 @@ const resetW = () => { ui.nowW = 0; persist(); };
                   <span class="now__group-top">
                     <dt-icon-chevron-down size="200" class="now__group-chev" :class="{ 'now__chev--closed': !isOpen(s.id, row) }" />
                     <span class="now__group-name">{{ row.topic.name }}</span>
+                  </span>
+                  <span class="now__group-meta">
                     <span class="now__group-n">{{ row.items.length }} updates</span>
                     <span v-if="row.needsYou" class="now__group-need">needs you</span>
                   </span>
