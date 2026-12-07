@@ -53,19 +53,24 @@ test('items derive from decisions, sends and events, idempotently, and keep a st
   db.close();
 });
 
-test('rank puts needs you first, then new before seen, then the most recent', () => {
+test('rank puts the priority group first, then needs you, then the most recent', () => {
   const { dir, streams, sessions } = fixture();
   const db = load(dir, streams, sessions);
   deriveItems(db);
   const rows = listItems(db);
+  assert.equal(rows[0].priority, 'now');
   assert.equal(rows[0].needsYou, true, 'the decision asks something, so it is first');
-  assert.deepEqual(rows.map(r => r.needsYou), [...rows.map(r => r.needsYou)].sort((a, b) => Number(b) - Number(a)), 'every needs-you item comes before the rest');
+  assert.equal(rows[rows.length - 1].source, 'event');
+  assert.equal(rows[rows.length - 1].priority, 'watch', 'the event matches its stream topic');
+  const firstWatch = rows.findIndex(r => r.priority === 'watch');
+  assert.ok(rows.slice(0, firstWatch).every(r => r.priority === 'now'), 'every now item comes before the watch items');
   assert.deepEqual(rows.map(r => r.rank), rows.map((_, i) => i));
-  const event = rows.find(r => r.source === 'event'), inbox = rows.find(r => r.source === 'inbox');
-  assert.ok(inbox.rank < event.rank, 'the newer item ranks first among equals');
+  const decision = rows.find(r => r.source === 'decision'), inbox = rows.find(r => r.source === 'inbox');
+  assert.ok(decision.rank < inbox.rank, 'needs you breaks a tie inside the same priority');
   setItemState(db, inbox.id, 'seen');
   const after = listItems(db);
-  assert.ok(after.find(r => r.id === event.id).rank < after.find(r => r.id === inbox.id).rank, 'a new item ranks above a seen one, even when the seen one is more recent');
+  assert.equal(after.find(r => r.id === inbox.id).priority, 'now', 'releasing does not change the priority');
+  assert.ok(after.find(r => r.id === inbox.id).rank < after.find(r => r.source === 'event').rank, 'a now item stays above a briefing one');
   db.close();
 });
 

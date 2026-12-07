@@ -35,7 +35,7 @@ import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused } from './lib/storewrites.mjs';
-import { deriveItems, listItems, setItemState } from './lib/items.mjs';
+import { deriveItems, listItems, releaseItems, setItemState } from './lib/items.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, INTERVAL } from './lib/derive.mjs';
@@ -533,6 +533,15 @@ export async function startBoard(opts = {}) {
     afterWrite();
     return json(res, 200, { ok: true, item: r.item });
   }
+  async function handleRelease(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b = {};
+    try { const text = await readBody(req); b = text ? JSON.parse(text) : {}; } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    if (b.ids != null && !Array.isArray(b.ids)) return json(res, 400, { ok: false, error: 'ids must be an array' });
+    const r = releaseItems(db, b.ids || null);
+    afterWrite();
+    return json(res, 200, { ok: true, released: r.released });
+  }
   async function handlePause(req, res) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
@@ -562,6 +571,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {

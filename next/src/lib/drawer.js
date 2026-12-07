@@ -114,11 +114,19 @@ export function closeZoom() {
 export function openChat(streamId, from) { if (streamId) ui.chatTo = streamId; return openView({ type: 'chat' }, from); }
 
 // ---------- items and pause ----------
-// The Now panel's actions: a user state on an item (seen, paused, done, dismissed, or back to new).
+// The Now panel's actions: a user state on an item (seen, parked, done, dismissed, or back to new).
 export async function setItemState(id, state) {
   let j;
   try { j = await postJson('/api/items', { id, state }); } catch { toast('Could not reach the board server.'); return; }
   if (!j.ok) { toast('Could not update the item. ' + (j.error || 'Try again.')); return; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); }
+}
+
+// Release the queue: the named items, or every queued item when ids is left out.
+export async function releaseItems(ids) {
+  let j;
+  try { j = await postJson('/api/items/release', ids ? { ids } : {}); } catch { toast('Could not reach the board server.'); return; }
+  if (!j.ok) { toast('Could not release the queue. ' + (j.error || 'Try again.')); return; }
   try { await reloadState(); } catch { toast('Could not reach the board server.'); }
 }
 
