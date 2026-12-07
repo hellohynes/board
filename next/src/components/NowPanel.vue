@@ -7,7 +7,7 @@
 import { computed, reactive, ref } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconCheck, DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
-import { nowItems, persist, toggleNow, ui } from '../store.js';
+import { cardById, nowItems, persist, toggleNow, ui } from '../store.js';
 import { groupItems, parkedCount, queuedCount, queuedItems, SECTIONS, sectionRows, splitWeak } from '../lib/items.js';
 import { releaseItems } from '../lib/drawer.js';
 import NowItemRow from './NowItemRow.vue';
@@ -18,6 +18,8 @@ const queue = computed(() => queuedItems(nowItems.value));
 const parked = computed(() => parkedCount(nowItems.value));
 const parkedOpen = ref(false);
 const sectionCount = id => groups.value[id].length;
+const cardTitle = id => (cardById.value[id] || {}).title || '';
+const groupName = row => (row.taskId ? (cardTitle(row.taskId) || row.newest.title) : row.topic.name);
 
 // One section: its item count, the rows (groups for a topic with 2+ items), and the weak matches held back.
 // Parked stays a flat list and is never thresholded.
@@ -77,14 +79,14 @@ const resetW = () => { ui.nowW = 0; persist(); };
       </dt-button>
     </div>
     <div class="now__queue">
-      <span class="now__queued">{{ queuedCount(nowItems) }} queued</span>
+      <span class="now__queued">{{ queuedCount(nowItems) }} new</span>
       <div class="now__queue-actions">
-        <dt-button importance="clear" kind="muted" size="100" :disabled="!queue.length" title="Release the first queued item" @click="releaseOne">
+        <dt-button importance="clear" kind="muted" size="100" :disabled="!queue.length" title="Mark the first new item seen" @click="releaseOne">
           <template #startIcon><dt-icon-check size="200" /></template>
-          Release one
+          Mark one seen
         </dt-button>
-        <dt-button importance="clear" kind="muted" size="100" :disabled="!queue.length" title="Release every queued item" @click="releaseItems()">
-          Release all
+        <dt-button importance="clear" kind="muted" size="100" :disabled="!queue.length" title="Mark every new item seen" @click="releaseItems()">
+          Mark all seen
         </dt-button>
         <span class="now__parked-n">{{ parked }} parked</span>
       </div>
@@ -102,7 +104,7 @@ const resetW = () => { ui.nowW = 0; persist(); };
                 <button type="button" class="now__group-h" :aria-expanded="String(isOpen(s.id, row))" :aria-controls="gid(s.id, row)" @click="toggleGroup(s.id, row)">
                   <span class="now__group-top">
                     <dt-icon-chevron-down size="200" class="now__group-chev" :class="{ 'now__chev--closed': !isOpen(s.id, row) }" />
-                    <span class="now__group-name">{{ row.topic.name }}</span>
+                    <span class="now__group-name">{{ groupName(row) }}</span>
                   </span>
                   <span class="now__group-meta">
                     <span class="now__group-n">{{ row.items.length }} updates</span>

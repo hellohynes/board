@@ -31,25 +31,30 @@ test('the header count is the items that need you and are not resolved or parked
   assert.equal(nowCount([]), 0);
 });
 
-test('items of one topic in a section become one group row; a one-item topic stays a plain row; a needs-you group opens by default', () => {
+test('items group by task, or by a specific topic; a stream topic is too broad to group; a needs-you group opens by default', () => {
+  const stream = id => ({ id: 'stream:' + id, name: id, kind: 'stream' });
   const rows = sectionRows([
-    topicIt(1, 'stream:a', { at: '2026-12-01T10:00:00.000Z', brief: 'older brief' }),
-    topicIt(2, 'stream:b'),
-    topicIt(3, 'stream:a', { at: '2026-12-02T10:00:00.000Z', brief: 'newer brief', needsYou: true }),
-    it(4),
+    it(1, { taskId: 'card-a', topicId: 'stream:a', topic: stream('a'), at: '2026-12-01T10:00:00.000Z', brief: 'older brief' }),
+    it(2, { taskId: 'card-b', topicId: 'stream:a', topic: stream('a') }),
+    it(3, { taskId: 'card-a', topicId: 'repo:r', topic: { id: 'repo:r', name: 'r', kind: 'repo' }, at: '2026-12-02T10:00:00.000Z', brief: 'newer brief', needsYou: true }),
+    it(4, { topicId: 'stream:c', topic: stream('c') }),
   ]);
-  assert.deepEqual(rows.map(r => r.kind), ['group', 'item', 'item']);
+  assert.deepEqual(rows.map(r => r.kind), ['group', 'item', 'item'], 'the same card groups even with different topics; a stream topic alone does not');
   const g = rows[0];
-  assert.equal(g.topicId, 'stream:a');
-  assert.equal(g.topic.name, 'a');
-  assert.deepEqual(g.items.map(i => i.id), [1, 3], 'both items of the topic are in the group, in section order');
+  assert.equal(g.taskId, 'card-a');
+  assert.deepEqual(g.items.map(i => i.id), [1, 3], 'both items of the task are in the group, in section order');
   assert.equal(g.newest.id, 3, 'the newest item speaks for the group');
   assert.equal(g.newest.brief, 'newer brief');
   assert.equal(g.needsYou, true);
   assert.equal(g.openByDefault, true, 'one item that needs you opens the whole group');
-  assert.equal(rows[1].item.id, 2, 'a topic with one item is a plain row');
-  assert.equal(rows[2].item.id, 4, 'an item with no topic is a plain row');
-  const calm = sectionRows([topicIt(5, 'stream:c'), topicIt(6, 'stream:c')])[0];
+  assert.equal(rows[1].item.id, 2, 'a card with one item is a plain row');
+  assert.equal(rows[2].item.id, 4, 'an item in a stream topic is a plain row');
+  const byTopic = sectionRows([
+    it(5, { topicId: 'repo:r', topic: { id: 'repo:r', name: 'r', kind: 'repo' } }),
+    it(6, { topicId: 'repo:r', topic: { id: 'repo:r', name: 'r', kind: 'repo' } }),
+  ])[0];
+  assert.equal(byTopic.kind, 'group'); assert.equal(byTopic.topicId, 'repo:r');
+  const calm = sectionRows([it(7, { taskId: 'c' }), it(8, { taskId: 'c' })])[0];
   assert.equal(calm.openByDefault, false, 'a group with nothing that needs you starts closed');
 });
 

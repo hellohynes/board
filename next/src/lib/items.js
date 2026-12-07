@@ -25,18 +25,26 @@ export function groupItems(items) {
 }
 
 // ---------- topic groups ----------
-// Items in one section that share a primary topic collapse into one group row. A topic with a single item
-// stays a plain row. The group opens by default when any item in it needs you.
+// Group by the most specific thing known: the task (a card is one effort) when there is one, else a non-stream
+// topic. A stream topic is too broad to group under: one stream covers many unrelated efforts.
+// Items in one section that share that key collapse into one group row. A key with a single item stays a plain
+// row. The group opens by default when any item in it needs you.
+export const groupKey = it => {
+  if (!it) return null;
+  if (it.taskId) return 'task:' + it.taskId;
+  if (it.topicId && it.topic && it.topic.kind !== 'stream') return 'topic:' + it.topicId;
+  return null;
+};
 export const topicKey = it => (it && it.topicId) || null;
 const atTime = it => { const t = Date.parse((it && (it.at || it.queuedAt)) || ''); return isNaN(t) ? 0 : t; };
 
 export function sectionRows(items) {
-  const byTopic = new Map(), out = [];
+  const byKey = new Map(), out = [];
   for (const it of items || []) {
-    const key = topicKey(it);
+    const key = groupKey(it);
     if (!key) { out.push({ kind: 'item', item: it }); continue; }
-    let g = byTopic.get(key);
-    if (!g) { g = { kind: 'group', topicId: key, topic: (it && it.topic) || { id: key, name: key }, items: [] }; byTopic.set(key, g); out.push(g); }
+    let g = byKey.get(key);
+    if (!g) { g = { kind: 'group', key, taskId: key.startsWith('task:') ? it.taskId : null, topicId: it.topicId || null, topic: (it && it.topic) || { id: key, name: key }, items: [] }; byKey.set(key, g); out.push(g); }
     g.items.push(it);
   }
   return out.map(e => {
