@@ -163,6 +163,18 @@ test('failures: one entry per card with the raw answer kept, however many sweeps
   assert.equal(loadState(dir).failures.length, 1, 'a later sweep does not renew or duplicate the entry');
 });
 
+test('a rejected answer is retried with the error and the answer itself, so the model can fix it', async () => {
+  const { dir, streams } = board(); const now = T0; ev(dir, 'c7', 'note', 'Fact.', {}, '2026-11-16T11:00:00Z');
+  const m = fakeModel(n => (n === 1 ? answer({ need: 'x'.repeat(130) }) : answer()));
+  const r = await tick({ dir, streamsDir: streams, callModel: m.callModel, now: () => now, sleep: async () => {} });
+  assert.equal(m.calls.length, 2);
+  assert.match(m.calls[1], /YOUR LAST ANSWER WAS REJECTED/);
+  assert.match(m.calls[1], /need is over 120 characters/);
+  assert.match(m.calls[1], /x{130}/, 'the model sees what it wrote');
+  assert.deepEqual(r.failed, []);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'cards', 'c7.json'), 'utf8')).title, 'Round 3b chat records');
+});
+
 test('a noop answer keeps the card text and marks the inputs seen: no failure, no call next time', async () => {
   const { dir, streams } = board(); let now = T0; ev(dir, 'c6', 'note', 'Fact.', {}, '2026-11-16T11:00:00Z');
   const m = fakeModel('{"noop": true}'), run = () => tick({ dir, streamsDir: streams, callModel: m.callModel, now: () => now });
