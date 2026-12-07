@@ -23,54 +23,49 @@ function fixture() {
     { at: '2026-12-02T11:00:00.000Z', card: 'hand-1', kind: 'note', facts: 'Newest event' },
   ].map(e => JSON.stringify(e)).join('\n') + '\n');
   writeFileSync(join(dir, 'inbox', 'rec-1.json'), JSON.stringify({ id: 'rec-1', clientId: 'c1', kind: 'comment', cardId: 'hand-1', text: 'Please look', at: '2026-12-02T12:00:00.000Z', status: 'sent' }));
+  writeFileSync(join(dir, 'replies.json'), JSON.stringify({ version: 1, replies: { 'hand-1': [{ who: 'Chief of staff', at: '2026-12-02T13:00:00.000Z', text: 'Handled, please read.' }] } }));
   writeFileSync(join(streams, 'other.md'), '---\ntype: stream\nname: other\nstatus: active\n---\n');
   return { dir, streams, sessions };
 }
 
 const load = (dir, streams, sessions, db = openDb(':memory:')) => { importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions }); return db; };
 
-test('items derive from decisions, sends and events, idempotently, and keep a state the user set', () => {
+test('items are one per card and only the moves that are yours: an open decision and an unread chief reply, never the events', () => {
   const { dir, streams, sessions } = fixture();
   const db = load(dir, streams, sessions);
   const n = deriveItems(db);
-  assert.equal(n, 3, 'one decision item, one send item and the newest event');
+  assert.equal(n, 2, 'the decision card and the chief reply; the two events add nothing');
   assert.equal(deriveItems(db), n, 'a second pass adds nothing');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items').get().n, 3);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM items WHERE source = 'event'").get().n, 1, 'only the newest event per task');
-  assert.match(db.prepare("SELECT snippet FROM items WHERE source = 'event'").get().snippet, /Newest event/);
-  assert.equal(db.prepare("SELECT needs_you FROM items WHERE source = 'decision'").get().needs_you, 1);
-  assert.match(db.prepare("SELECT title FROM items WHERE source = 'decision'").get().title, /^Answer 2 questions: /);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM items WHERE source = 'event'").get().n, 0, 'events are the log, not the panel');
+  assert.equal(db.prepare('SELECT COUNT(DISTINCT task_id) AS n, COUNT(*) AS total FROM items').get().n, 2, 'one item per card');
+  assert.equal(db.prepare("SELECT needs_you FROM items WHERE task_id LIKE 'decision:%'").get().needs_you, 1);
+  assert.match(db.prepare("SELECT title FROM items WHERE task_id LIKE 'decision:%'").get().title, /^Answer 2 questions: /);
+  const reply = db.prepare("SELECT id, title FROM items WHERE task_id = 'hand-1'").get();
+  assert.match(reply.title, /^Read the chief's reply on Hand card/);
 
-  const seen = db.prepare("SELECT id FROM items WHERE source = 'event'").get().id;
-  assert.equal(setItemState(db, seen, 'seen').item.state, 'seen');
+  assert.equal(setItemState(db, reply.id, 'seen').item.state, 'seen');
   deriveItems(db);
-  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(seen).state, 'seen', 'a derivation never resets a user state');
-  assert.equal(setItemState(db, seen, 'dismissed').item.state, 'dismissed');
+  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(reply.id).state, 'seen', 'a derivation never resets a user state');
+  assert.equal(setItemState(db, reply.id, 'dismissed').item.state, 'dismissed');
   deriveItems(db);
-  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(seen).state, 'dismissed');
-  assert.equal(setItemState(db, seen, 'new').item.state, 'new', 'an item can always go back to new');
-  assert.match(setItemState(db, seen, 'bogus').error, /unknown item state/);
+  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(reply.id).state, 'dismissed');
+  assert.equal(setItemState(db, reply.id, 'new').item.state, 'new', 'an item can always go back to new');
+  assert.match(setItemState(db, reply.id, 'bogus').error, /unknown item state/);
   db.close();
 });
 
-test('rank puts the priority group first, then needs you, then the most recent', () => {
+test('rank puts consequence first: the decision before the reply, whatever the recency', () => {
   const { dir, streams, sessions } = fixture();
   const db = load(dir, streams, sessions);
   deriveItems(db);
   const rows = listItems(db);
+  assert.equal(rows.length, 2);
   assert.equal(rows[0].priority, 'now');
-  assert.equal(rows[0].needsYou, true, 'the decision asks something, so it is first');
-  assert.equal(rows[rows.length - 1].source, 'event');
-  assert.equal(rows[rows.length - 1].priority, 'watch', 'the event matches its stream topic');
-  const firstWatch = rows.findIndex(r => r.priority === 'watch');
-  assert.ok(rows.slice(0, firstWatch).every(r => r.priority === 'now'), 'every now item comes before the watch items');
+  assert.match(rows[0].title, /^Answer 2 questions/, 'the decision ranks above the reply');
+  assert.match(rows[1].title, /^Read the chief's reply/);
   assert.deepEqual(rows.map(r => r.rank), rows.map((_, i) => i));
-  const decision = rows.find(r => r.source === 'decision'), inbox = rows.find(r => r.source === 'inbox');
-  assert.ok(decision.rank < inbox.rank, 'needs you breaks a tie inside the same priority');
-  setItemState(db, inbox.id, 'seen');
-  const after = listItems(db);
-  assert.equal(after.find(r => r.id === inbox.id).priority, 'now', 'releasing does not change the priority');
-  assert.ok(after.find(r => r.id === inbox.id).rank < after.find(r => r.source === 'event').rank, 'a now item stays above a briefing one');
+  setItemState(db, rows[1].id, 'seen');
+  assert.equal(listItems(db).find(r => r.id === rows[1].id).priority, 'now', 'marking seen does not change the priority');
   db.close();
 });
 
@@ -106,8 +101,8 @@ test('the items and pause API: a foreign origin and a bad state are refused, and
   const board = await startBoard({ port: 0, dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile, noBuild: true, noDerive: true, noScribe: true });
   try {
     const state = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
-    assert.ok(state.items.length >= 3, 'the state carries the items for the panel');
-    const item = state.items.find(i => i.source === 'event');
+    assert.ok(state.items.length >= 2, 'the state carries the items for the panel');
+    const item = state.items[0];
 
     const foreign = await post(board.port, '/api/items', { id: item.id, state: 'seen' }, { origin: 'https://evil.example' });
     assert.equal(foreign.status, 403);

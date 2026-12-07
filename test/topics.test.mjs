@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { deriveItems, listItems, releaseItems, setItemState } from '../lib/items.mjs';
+import { deriveItems, listItems, releaseItems, setItemState, fileItems } from '../lib/items.mjs';
 import { classify, deriveTopics, whyFor } from '../lib/topics.mjs';
 
 const AT = '2026-12-03T09:00:00.000Z';
@@ -66,30 +66,25 @@ test('classify scores matches by count and weight, best first, and the why line 
   assert.deepEqual(classify({ title: 'nothing in common' }, topics), []);
 });
 
-test('an item gets one primary topic, its why line and a priority; a direct ask is now, a topic match watch, the rest brief', () => {
+test('an item gets one primary topic, its why line and a priority; a card item is now, an unmatched row is brief', () => {
   const { db } = load();
   deriveItems(db, { now: new Date(AT) });
   const rows = listItems(db, { limit: 200 });
-  const event = rows.find(r => r.source === 'event' && r.taskId === 'cb-1');
-  assert.equal(event.topicId, 'stream:callbar');
-  assert.equal(event.why, 'Callbar Kit: a stream you work in');
-  assert.equal(event.priority, 'watch');
-  const links = db.prepare('SELECT COUNT(*) AS n FROM item_topics WHERE item_id = ?').get(event.id).n;
-  assert.ok(links >= 1, 'the match is linked, not only stored as the primary');
-  assert.equal(event.score, db.prepare('SELECT score FROM item_topics WHERE item_id = ? AND topic_id = ?').get(event.id, event.topicId).score, 'the item carries its best topic score for the page cutoff');
-  assert.equal(rows.find(r => r.source === 'decision').priority, 'now', 'an open decision is a direct ask');
-  assert.equal(rows.find(r => r.source === 'inbox').priority, 'now', 'a send with no reply is a direct ask');
-  const question = rows.find(r => r.source === 'event' && r.taskId === 'ot-1');
-  assert.equal(question.priority, 'now', 'an event that asks a question is a direct ask');
-  // An item with nothing to match is a briefing item with no topic.
+  const dec = rows.find(r => r.source === 'card' && String(r.taskId).startsWith('decision:'));
+  assert.ok(dec, 'the open decision is an item');
+  assert.equal(dec.priority, 'now');
+  assert.ok(dec.topicId, 'it is filed under a topic');
+  assert.match(dec.why, /: /);
+  assert.ok(db.prepare('SELECT COUNT(*) AS n FROM item_topics WHERE item_id = ?').get(dec.id).n >= 1, 'the match is linked, not only stored as the primary');
+  assert.equal(dec.score, db.prepare('SELECT score FROM item_topics WHERE item_id = ? AND topic_id = ?').get(dec.id, dec.topicId).score, 'the item carries its best topic score for the page cutoff');
+  assert.equal(rows.filter(r => r.source === 'event').length, 0, 'events are the log, not items');
+  // A row with nothing to match is a briefing item with no topic.
   db.prepare("INSERT INTO items (source, source_id, title, snippet, at, state, queued_at) VALUES ('note', 'n1', 'A quiet note', '', ?, 'new', ?)").run(AT, AT);
-  deriveItems(db, { now: new Date(AT) });
+  fileItems(db, new Date(AT));
   const brief = listItems(db, { limit: 200 }).find(r => r.source === 'note');
   assert.equal(brief.priority, 'brief');
   assert.equal(brief.topicId, null);
   assert.equal(brief.why, 'No topic match');
-  const after = listItems(db, { limit: 200 });
-  assert.deepEqual(after.map(r => r.priority), [...after.map(r => r.priority)].sort((a, b) => ({ now: 0, watch: 1, brief: 2 }[a] - { now: 0, watch: 1, brief: 2 }[b])), 'now, then watch, then brief');
   db.close();
 });
 
@@ -97,19 +92,19 @@ test('release takes one item or the whole queue, and a park survives a re-deriva
   const { db } = load();
   deriveItems(db, { now: new Date(AT) });
   const queued = db.prepare("SELECT id FROM items WHERE state = 'new' ORDER BY rank").all().map(r => r.id);
-  assert.ok(queued.length >= 3);
+  assert.ok(queued.length >= 1);
   assert.equal(releaseItems(db, [queued[0]]).released, 1);
   assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(queued[0]).state, 'seen');
-  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(queued[1]).state, 'new');
+  if (queued[1]) assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(queued[1]).state, 'new');
   assert.equal(releaseItems(db).released, queued.length - 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM items WHERE state = 'new'").get().n, 0);
 
   deriveItems(db, { now: new Date(AT) });
-  const event = db.prepare("SELECT id FROM items WHERE source = 'event' AND task_id = 'cb-1'").get().id;
-  assert.equal(setItemState(db, event, 'parked').item.state, 'parked');
+  const dec = db.prepare("SELECT id FROM items WHERE source = 'card' AND task_id LIKE 'decision:%'").get().id;
+  assert.equal(setItemState(db, dec, 'parked').item.state, 'parked');
   deriveItems(db, { now: new Date(AT) });
-  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(event).state, 'parked', 'a derivation never unparks');
-  assert.equal(setItemState(db, event, 'new').item.state, 'new', 'unpark puts it back in the queue');
-  assert.match(setItemState(db, event, 'bogus').error, /unknown item state/);
+  assert.equal(db.prepare('SELECT state FROM items WHERE id = ?').get(dec).state, 'parked', 'a derivation never unparks');
+  assert.equal(setItemState(db, dec, 'new').item.state, 'new', 'unpark puts it back in the queue');
+  assert.match(setItemState(db, dec, 'bogus').error, /unknown item state/);
   db.close();
 });
