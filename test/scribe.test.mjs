@@ -27,9 +27,12 @@ test('model output: fenced JSON is read; each forbidden pattern, a ticket key, l
   const good = validateModelOutput({ title: 'A title', need: 'Decide.', drawer: { changed: 'x', next: 'y' }, status: 'Done', col: 'done', id: 'evil' });
   assert.deepEqual(good.fields, { title: 'A title', need: 'Decide.', 'drawer.changed': 'x', 'drawer.next': 'y' }, 'id, col and status are never taken from the model');
   for (const ok of ['Moves the design-claude-plugins repo into place', 'Claude Code setup is in claude-code-plugins', 'Codex CLI reads the config', 'Uses the Claude Code plugin']) assert.equal(validateModelOutput({ title: ok }).fields.title, ok, 'product, tool and repo names are allowed: ' + ok);
-  const bads = { token: 'key ghp_abcdefghijklmnopqrstuvwxyz0123456789', coauthor: 'Co-Authored-By: someone', model: 'written by an AI', gen: 'Generated with Claude Code', gen2: 'drafted by Codex', robot: '\u{1F916} Generated', coauthor2: 'co-authored-by: x', jira: 'Fixes DDT-2613 today', path: 'see /Users/hynes/Projects/x', tilde: 'see ~/Projects/x', long: 'x'.repeat(81), newline: 'a\nb' };
+  const bads = { token: 'key ghp_abcdefghijklmnopqrstuvwxyz0123456789', coauthor: 'Co-Authored-By: someone', model: 'written by an AI', gen: 'Generated with Claude Code', gen2: 'drafted by Codex', robot: '\u{1F916} Generated', coauthor2: 'co-authored-by: x', jira: 'Fixes DDT-2613 today', path: 'see /Users/hynes/Projects/x', tilde: 'see ~/Projects/x', long: 'x'.repeat(161), newline: 'a\nb' };
   for (const [k, t] of Object.entries(bads)) assert.ok(validateModelOutput({ title: t }).error, k);
-  assert.ok(validateModelOutput({ drawer: { changed: 'x'.repeat(401) } }).error); assert.ok(validateModelOutput([]).error); assert.ok(validateModelOutput({}).error); assert.ok(validateModelOutput({ title: 5 }).error);
+  // Over the soft target is reported, not refused: the server asks the model once more, then takes it if it is under the hard limit.
+  const soft = validateModelOutput({ title: 'x'.repeat(81) });
+  assert.equal(soft.error, undefined); assert.deepEqual(soft.over, [['title', 80]]);
+  assert.ok(validateModelOutput({ drawer: { changed: 'x'.repeat(1201) } }).error); assert.ok(validateModelOutput([]).error); assert.ok(validateModelOutput({}).error); assert.ok(validateModelOutput({ title: 5 }).error);
   assert.match(validateModelOutput({ title: 'ok' }, 'ok but ghp_abcdefghijklmnopqrstuvwxyz0123456789 in an ignored key').error, /credential/, 'the whole reply is scanned, not just the used keys');
   assert.equal(validateModelOutput({ title: 'See ~/notes/sessions/x' }).fields.title, 'See ~/notes/sessions/x');
 });
@@ -175,11 +178,27 @@ test('a rejected answer is retried with the error and the answer itself, so the 
   assert.equal(JSON.parse(readFileSync(join(dir, 'cards', 'c7.json'), 'utf8')).title, 'Round 3b chat records');
 });
 
+test('after the retry a value under the hard limit is kept, over it the card stays as it was', async () => {
+  const { dir, streams } = board(); const now = T0; ev(dir, 'c8', 'note', 'Fact.', {}, '2026-11-16T11:00:00Z');
+  const stubborn = fakeModel(answer({ need: 'y'.repeat(180) }));
+  const r = await tick({ dir, streamsDir: streams, callModel: stubborn.callModel, now: () => now, sleep: async () => {} });
+  assert.equal(stubborn.calls.length, 2, 'the soft target was tried once');
+  assert.deepEqual(r.failed, []);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'cards', 'c8.json'), 'utf8')).need, 'y'.repeat(180), 'under the hard limit it is kept');
+
+  ev(dir, 'c9', 'note', 'Fact.', {}, '2026-11-16T11:05:00Z');
+  const tooLong = fakeModel(answer({ need: 'z'.repeat(500) }));
+  const r2 = await tick({ dir, streamsDir: streams, callModel: tooLong.callModel, now: () => now + 10 * 60e3, sleep: async () => {} });
+  assert.equal(r2.failed.length, 1);
+  assert.match(r2.failed[0][1], /over 400 characters/);
+  assert.equal(existsSync(join(dir, 'cards', 'c9.json')), false);
+});
+
 test('a noop answer keeps the card text and marks the inputs seen: no failure, no call next time', async () => {
   const { dir, streams } = board(); let now = T0; ev(dir, 'c6', 'note', 'Fact.', {}, '2026-11-16T11:00:00Z');
   const m = fakeModel('{"noop": true}'), run = () => tick({ dir, streamsDir: streams, callModel: m.callModel, now: () => now });
-  assert.deepEqual(validateModelOutput({ noop: true }), { noop: true });
-  assert.deepEqual(validateModelOutput({ noop: true, title: 'A title' }), { fields: { title: 'A title' } }, 'a real field wins over noop');
+  assert.deepEqual(validateModelOutput({ noop: true }).noop, true);
+  assert.deepEqual(validateModelOutput({ noop: true, title: 'A title' }).fields, { title: 'A title' }, 'a real field wins over noop');
   const r = await run();
   assert.deepEqual(r.called, ['c6']); assert.deepEqual(r.failed, []);
   assert.equal(existsSync(join(dir, 'cards', 'c6.json')), false, 'nothing written');
