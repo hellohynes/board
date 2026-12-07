@@ -36,6 +36,7 @@ import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused } from './lib/storewrites.mjs';
 import { deriveItems, listItems, releaseItems, setItemState } from './lib/items.mjs';
+import { buildEfforts } from './lib/efforts.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, INTERVAL } from './lib/derive.mjs';
@@ -224,7 +225,7 @@ export async function startBoard(opts = {}) {
   }
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
-  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts: useDb() ? buildEfforts(db) : [], error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
   function searchPayload(raw, limit = 8) {
@@ -570,6 +571,7 @@ export async function startBoard(opts = {}) {
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
+      if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
       if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);

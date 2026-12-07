@@ -19,7 +19,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -219,6 +219,7 @@ export function applyState(p) {
     scribe: p.scribe || null, chatReplies: p.chatReplies || {}, live: p.live || cur.live, error: p.error || null, warnings: p.warnings || [], boardAt: p.boardAt || cur.boardAt,
     stages: p.stages === undefined ? cur.stages : p.stages,
     items: p.items === undefined ? cur.items : p.items,
+    efforts: p.efforts === undefined ? cur.efforts : p.efforts,
     board: cur.board,
   };
   if (p.board) {

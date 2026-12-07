@@ -34,6 +34,12 @@ The board builds itself from files the chief of staff already keeps; `board.json
   The name button shows that stream's cards on the board. `node bin/streams-audit.mjs` (the chief runs it at each stopping point) checks every active or blocked
   stream file (`BOARD_STREAMS` overrides the folder): it prints one line per stream and exits 1 when a Dialpad stream is missing Next, Now or Queue, has a `next`
   over 140 characters, has a Queue with no items and no reason line, or was updated over 14 days ago. Streams named `ada-*` are listed under "Ada (not enforced)".
+- **Efforts.** The Efforts tab (between Board and Streams) lists the store's streams as efforts, highest score first, from `efforts` in `/api/state` (also `GET /api/efforts`):
+  events in the last 14 days, open tasks (not done, not archived), open PRs (state open, approved or changes on those tasks), waiting tasks, and
+  `score = events + 2*openTasks + 3*openPrs + 4*waiting` (a first pass, one function in `lib/efforts.mjs`). A row is collapsed; its button (`aria-expanded`, `aria-controls`)
+  opens the stream's tasks (stage order, then newest first) and a task opens its card. "Ask for an update" opens Chat with the stream as recipient and
+  "Give me an update on <stream name>" in the composer; nothing is sent. A stream with no tasks and no events is left out unless it is active; with no store the
+  list is empty ("Nothing active in the last two weeks").
 - **Columns.** Every card with a PR or a terminal (hand card or `cards/` file) moves by live evidence, which beats its stored `col`. PR rules, in order,
   for the card's PR (several PRs: all merged -> Done; otherwise the furthest-behind open PR decides): merged -> Done; closed without merging -> Done, status
   "Closed, not merged"; draft -> Building; approved and merge state CLEAN -> **Ready to merge** (chip "Mergeable" only when every check passed; "Approved, checks running" or "Approved, checks failing" when GitHub calls it clean but an optional check is still running or failing; failing wins; with several PRs the worst one speaks for the card); changes requested, merge conflicts (DIRTY) or failing checks ->
