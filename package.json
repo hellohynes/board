@@ -9,12 +9,6 @@
     "test": "node --test test/*.test.mjs && npm --prefix next test",
     "lint": "npm --prefix next run lint"
   },
-  "devDependencies": {
-    "@dialpad/stylelint-plugin-dialtone": "1.4.1",
-    "postcss": "8.5.33",
-    "postcss-html": "2.0.1",
-    "stylelint": "16.26.1"
-  },
   "overrides": {
     "flatted": "3.4.4",
     "source-map-js": "1.2.4",
