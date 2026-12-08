@@ -187,5 +187,18 @@ test('the items and pause API: a foreign origin and a bad state are refused, and
     assert.equal(resumed.status, 200);
     const afterResume = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
     assert.equal(afterResume.board.cards.find(c => c.id === 'hand-1').col, before);
+
+    const laterForeign = await post(board.port, '/api/later', { cardId: 'hand-1', later: true }, { origin: 'https://evil.example' });
+    assert.equal(laterForeign.status, 403, 'the later endpoint keeps the request gate');
+    const laterBad = await post(board.port, '/api/later', { cardId: 'hand-1', later: 'yes' });
+    assert.equal(laterBad.status, 400);
+    const laterUnknown = await post(board.port, '/api/later', { cardId: 'nope', later: true });
+    assert.equal(laterUnknown.status, 400);
+    const later = await post(board.port, '/api/later', { cardId: 'hand-1', later: true });
+    assert.equal(later.status, 200); assert.equal(later.body.later, true); assert.ok(later.body.at);
+    const afterLater = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
+    assert.ok(afterLater.board.cards.find(c => c.id === 'hand-1').laterAt, 'later is stored on the card');
+    const unlater = await post(board.port, '/api/later', { cardId: 'hand-1', later: false });
+    assert.equal(unlater.status, 200); assert.equal(unlater.body.later, false); assert.equal(unlater.body.at, null);
   } finally { await board.close(); }
 });

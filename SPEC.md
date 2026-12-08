@@ -43,12 +43,15 @@ The board builds itself from files the chief of staff already keeps; `board.json
   (`live`, `today`, `paused` or null; effort fields on the stream, never seeded) and a `rank` from `rankOf` in `lib/efforts.mjs`: window (a carried-over card counts as
   live; then live, today, not said, paused), then possibly-moot last (nothing required open and no activity), then agent-waiting (a card opened in the last 12 hours),
   then a config agent (serves itself or the root everything serves) before a supporting one, then fewest required questions, then oldest.
-  A card in a `today` effort that has waited more than 24 hours is **carried over** and ranks with live. "Waiting since" is the earliest of the decision page's own
+  A card in a `today` effort that has waited more than 24 hours is **carried over** and ranks with live (an effort with no window counts as today for its cards). "Waiting since" is the earliest of the decision page's own
   `updatedAt`, the card's `updatedAt` and the task's `updated_at`, so a later edit never makes a card look younger. Every card also carries `review` (`lib/review.mjs`):
-  true when it asks for a look (try a prototype or build, review screens or stories, a visual check); an explicit `review` field wins, otherwise the title and
-  question titles are read as a heuristic. The **review session** (a small section above the list, also `reviewSession` in `/api/state`) is today's review cards that
-  are not carried over, plus a review card that arrives later (a live or window-less effort); paused efforts are left out. The rank is input for a later view;
-  this one still draws score order.
+  true when it asks for a look. An explicit `review` field wins; otherwise the fallback matches ONLY "try it", "try the prototype", "try the page",
+  "review the screens", "review the stories" and "visual review" (case-insensitive, title or decision question titles). Everything else is not a review:
+  "rebase and open the PR?" never is. Agents writing a decision card should set `review: true` themselves when they ask for a build/prototype try, screens or stories, or a visual check.
+  The **card queue** (`cardQueue` in `/api/state`) holds every card waiting on you (a required open question or a review), ranked by the effort's `rankOf` order, then the card's own
+  carried over, then oldest. The **review session** (`reviewSession` in `/api/state`, a small section above the list) is today's review cards that are not carried over,
+  plus any review card you pressed **Later** on (`POST /api/later { cardId, later }`, store mode; the button is in the drawer next to Pause). Live review cards stay in
+  the ranked queue, not in today's sitting; paused efforts are left out. The rank is input for a later view; this one still draws score order.
 - **Columns.** Every card with a PR or a terminal (hand card or `cards/` file) moves by live evidence, which beats its stored `col`. PR rules, in order,
   for the card's PR (several PRs: all merged -> Done; otherwise the furthest-behind open PR decides): merged -> Done; closed without merging -> Done, status
   "Closed, not merged"; draft -> Building; approved and merge state CLEAN -> **Ready to merge** (chip "Mergeable" only when every check passed; "Approved, checks running" or "Approved, checks failing" when GitHub calls it clean but an optional check is still running or failing; failing wins; with several PRs the worst one speaks for the card); changes requested, merge conflicts (DIRTY) or failing checks ->

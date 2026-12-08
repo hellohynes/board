@@ -35,9 +35,9 @@ import { toNodeHandler, localhostHostValidation, localhostOriginValidation } fro
 import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater } from './lib/storewrites.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook } from './lib/items.mjs';
-import { buildEfforts, reviewSession } from './lib/efforts.mjs';
+import { buildEfforts, cardQueue, reviewSession } from './lib/efforts.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -233,7 +233,7 @@ export async function startBoard(opts = {}) {
     // Reading the state is where a stale decision card is noticed: one card_resolved event, then never again.
     if (board) noteStaleResolutions(board.cards);
     const efforts = useDb() ? buildEfforts(db) : [];
-    return { board, stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts, reviewSession: reviewSession(efforts), look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board, stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
@@ -642,6 +642,20 @@ export async function startBoard(opts = {}) {
     log(r.paused ? 'paused' : 'resumed', card.id);
     return json(res, 200, { ok: true, cardId: card.id, paused: r.paused, at: r.at, reason: r.reason });
   }
+  // Later: a review card set aside for the next review sitting (it joins the review session while set).
+  // Stored on the task row like pause; file mode has no row to change, so it refuses with the same message.
+  async function handleLater(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (typeof b.later !== 'boolean') return json(res, 400, { ok: false, error: 'later must be true or false' });
+    const r = setTaskLater(db, { id: card.id, later: b.later });
+    if (r.error) return json(res, 400, { ok: false, error: r.error });
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log(r.later ? 'later' : 'later cleared', card.id);
+    return json(res, 200, { ok: true, cardId: card.id, later: r.later, at: r.at });
+  }
 
   // ---- routes
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
@@ -663,6 +677,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
       if (req.method === 'POST' && url.pathname === '/api/look') return await handleLook(req, res);
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
