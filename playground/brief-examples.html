@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Now brief: example days</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1c1b19; --muted:#5d5c58; --faint:#8a8882; --bg:#faf8f6; --card:#fff; --line:#e3dfda; --accent:#6b4dff; --warn:#a15c00; --ok:#1d7a3a; --crit:#b42318; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f4f2ef; --muted:#b3b0aa; --faint:#8a8882; --bg:#141311; --card:#1c1b19; --line:#34322e; --accent:#a48dff; --warn:#e0a44a; --ok:#5ec27e; --crit:#ff8a80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  header { max-width:72rem; margin:0 auto; padding:2.5rem 1.5rem 1rem; }
+  h1 { margin:0 0 .4rem; font-size:1.6rem; letter-spacing:-.02em; }
+  .sub { margin:0; color:var(--muted); max-width:46rem; }
+  main { max-width:72rem; margin:0 auto; padding:0 1.5rem 4rem; display:grid; grid-template-columns:repeat(auto-fit,minmax(20rem,1fr)); gap:1.25rem; align-items:start; }
+  section.day { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1.1rem 1.25rem 1.25rem; }
+  section.day h2 { margin:0; font-size:1rem; }
+  .when { margin:0 0 1rem; color:var(--faint); font-size:.8rem; text-transform:uppercase; letter-spacing:.1em; }
+  .headline { margin:0 0 1rem; font-size:1.05rem; font-weight:600; line-height:1.4; }
+  .lead { border-left:3px solid var(--accent); padding-left:.75rem; }
+  .item { padding:.7rem 0; border-top:1px solid var(--line); }
+  .item:first-of-type { border-top:0; }
+  .item p { margin:0; }
+  .item .why { color:var(--muted); font-size:.85rem; margin-top:.2rem; }
+  .src { display:inline-flex; gap:.4rem; align-items:center; color:var(--faint); font-size:.75rem; margin-top:.3rem; }
+  .tag { border:1px solid var(--line); border-radius:999px; padding:0 .45rem; }
+  .digest { margin-top:.9rem; padding-top:.8rem; border-top:1px dashed var(--line); color:var(--muted); font-size:.85rem; }
+  .note { color:var(--faint); font-size:.75rem; margin-top:.8rem; }
+  .variants { grid-column:1/-1; }
+  .variants table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .variants th, .variants td { text-align:left; vertical-align:top; padding:.6rem .5rem; border-top:1px solid var(--line); }
+  .variants th { color:var(--faint); font-weight:500; font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; }
+  .variants td:first-child { width:7rem; color:var(--muted); }
+  .k { color:var(--crit); } .g { color:var(--ok); } .w { color:var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Now brief: example days</h1>
+  <p class="sub">The same items written as a brief, for a day last week, today, and tomorrow. Real board data for the first two; tomorrow is illustrative (calendar, Slack and Linear are not connected yet). Read them and say which lines you would actually want.</p>
+</header>
+<main>
+  <section class="day">
+    <h2>Wednesday</h2>
+    <p class="when">December 2, last week</p>
+    <p class="headline">A shipping day: the KPI slice went out and the composer work was parked, not finished.</p>
+    <div class="item lead">
+      <p>Dialtone KPIs slice 4 landed: PR #13 merged, with CodeRabbit's first round behind it (3 fixed, 1 declined, 2 waiting for you).</p>
+      <p class="why">Because the two left open were questions only you could answer.</p>
+      <span class="src"><span class="tag">GitHub</span> #13 · Dec 2</span>
+    </div>
+    <div class="item">
+      <p>The composer upload changes are built locally, not pushed: a smaller corner circle, a wider tile gap, fixed stacking.</p>
+      <p class="why">A worker paused at your request when the machine went to sleep; nothing is lost.</p>
+      <span class="src"><span class="tag">Agent</span> composer lead · Dec 2</span>
+    </div>
+    <div class="item">
+      <p>One pull request opened and idle: dialpad/dialtone#1750.</p>
+      <span class="src"><span class="tag">GitHub</span> #1750 · Dec 2</span>
+    </div>
+    <p class="digest">Digest: 2 PRs touched, 1 merged, 1 parked effort, 0 things waiting on you at the end of the day.</p>
+  </section>
+
+  <section class="day">
+    <h2>Monday</h2>
+    <p class="when">December 7, today</p>
+    <p class="headline">Eight things want your call, and the biggest one is a six-question decision on UC-27688.</p>
+    <div class="item lead">
+      <p>UC-27688's screen-share banner needs six answers, starting with which component to use.</p>
+      <p class="why">It has waited since Nov 25 and blocks the banner work.</p>
+      <span class="src"><span class="tag">Decision</span> 6 questions · Nov 25</span>
+    </div>
+    <div class="item">
+      <p>The chief replied on Board columns; read it when you have a minute.</p>
+      <p class="why">It says the replies never reached the thread before, and they do now.</p>
+      <span class="src"><span class="tag">Inbox</span> reply · today</span>
+    </div>
+    <div class="item">
+      <p>Four one-question cards are stacked behind it: lint burndown chips, PR #13 snippets, data model 5-2d, NotifyKit scope.</p>
+      <span class="src"><span class="tag">Decision</span> 4 cards</span>
+    </div>
+    <div class="item">
+      <p>DtResizable has four API questions waiting before any code is written.</p>
+      <span class="src"><span class="tag">Decision</span> 4 questions · Dec 7</span>
+    </div>
+    <p class="digest">Digest: 19 open questions across 8 cards; the top 3 would clear 8 of them.</p>
+  </section>
+
+  <section class="day">
+    <h2>Tuesday</h2>
+    <p class="when">December 8, tomorrow · illustrative</p>
+    <p class="headline">A decision carries over, an invite is early, and one team's work touches yours.</p>
+    <div class="item lead">
+      <p>UC-27688 is still open if you do not answer today; nothing else is.</p>
+      <p class="why">Decisions do not expire, they decay.</p>
+      <span class="src"><span class="tag">Board</span> carried over</span>
+    </div>
+    <div class="item">
+      <p>Your first meeting is at 10:00 (Design Weekly), so the morning block is 9:00 to 10:00.</p>
+      <p class="why">Calendar is not connected yet; this is the shape it would take.</p>
+      <span class="src"><span class="tag">Calendar</span> example</span>
+    </div>
+    <div class="item">
+      <p>The Dialpad Everywhere team posted about Callbar Kit, which you are building on.</p>
+      <p class="why">No mention of you: it matched because the topic overlaps your effort.</p>
+      <span class="src"><span class="tag">Slack</span> example · topic match</span>
+    </div>
+    <div class="item">
+      <p>LOOP-4408 got a follow-up comment from Francis, on the PR you opened.</p>
+      <span class="src"><span class="tag">Linear</span> example</span>
+    </div>
+    <p class="digest">Digest: 1 carried decision, 1 meeting, 2 topic updates, 0 emergencies.</p>
+  </section>
+
+  <section class="day variants">
+    <h2>Three voices for the same line</h2>
+    <table>
+      <thead><tr><th>Style</th><th>What it reads like</th><th>What it costs</th></tr></thead>
+      <tbody>
+        <tr><td>Terse</td><td>Answer 6 questions on UC-27688.</td><td>Fast, but no reason to do it now.</td></tr>
+        <tr><td>Conversational</td><td>UC-27688's screen-share banner needs your call on six things, starting with which component to use.</td><td>One sentence, needs a model to write it.</td></tr>
+        <tr><td>Brief with why</td><td>You have six questions on the UC-27688 banner (open since Nov 25); the first is which component it should be.</td><td>Longest, but it says why now and what first.</td></tr>
+      </tbody>
+    </table>
+    <p class="note">My pick: the third for the top item in each group, the first for everything below it. That keeps the brief short without hiding the reason on the thing you should do first.</p>
+  </section>
+</main>
+</body>
+</html>
