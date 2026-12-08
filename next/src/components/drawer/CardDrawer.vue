@@ -6,7 +6,7 @@ import { DtBadge, DtButton } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconPause, DtIconPlay } from '@dialpad/dialtone-icons/vue';
 import { postJson, streamById } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
-import { setArchived, setPaused } from '../../lib/drawer.js';
+import { setArchived, setLater, setPaused } from '../../lib/drawer.js';
 import { colTitle } from '../../lib/forms.js';
 import DrawerHead from './DrawerHead.vue';
 import DecisionBody from './DecisionBody.vue';
@@ -40,6 +40,8 @@ onMounted(() => {
       <template v-else>
         <dt-button v-if="c.paused" importance="outlined" size="100" :data-resume="c.id" @click="setPaused(c.id, false)"><template #startIcon><dt-icon-play size="200" /></template>Resume</dt-button>
         <dt-button v-else importance="clear" kind="muted" size="200" :data-pause="c.id" aria-label="Pause" title="Pause: hold this card out of its column without archiving it" @click="setPaused(c.id, true)"><template #startIcon><dt-icon-pause size="200" /></template></dt-button>
+        <dt-button v-if="c.review && !c.laterAt" importance="clear" kind="muted" size="200" :data-later="c.id" aria-label="Later" title="Later: set this review card aside for the next review sitting" @click="setLater(c.id, true)">Later</dt-button>
+        <dt-button v-else-if="c.review && c.laterAt" importance="outlined" size="100" :data-unlater="c.id" title="Bring this card back into the review session now" @click="setLater(c.id, false)">Bring back</dt-button>
         <dt-button importance="clear" kind="muted" size="200" :data-archive="c.id" aria-label="Archive" title="Archive: hide this card. It is not Done, and you can restore it from Archived." @click="setArchived(c.id, true)"><template #startIcon><dt-icon-archive size="200" /></template></dt-button>
       </template>
     </template>

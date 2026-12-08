@@ -139,3 +139,13 @@ export async function setPaused(id, on) {
   try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
   toast((on ? 'Paused "' : 'Resumed "') + title + '"');
 }
+
+// Later sets a review card aside for the next review sitting (it joins the review session); again clears it.
+export async function setLater(id, on) {
+  const c = cardById.value[id], title = c ? c.title : id;
+  let j;
+  try { j = await postJson('/api/later', { cardId: id, later: on }); } catch { toast('Could not reach the board server.'); return; }
+  if (!j.ok) { toast('Could not ' + (on ? 'set aside' : 'bring back') + ' the card. ' + (j.error || 'Try again.')); return; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
+  toast((on ? 'Later: "' : 'Back in review: "') + title + '"');
+}

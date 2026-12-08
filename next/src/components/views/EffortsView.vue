@@ -20,6 +20,7 @@ const reviewSession = computed(() => server.value.reviewSession || []);
 const marks = e => countMarks(e.counts);
 const toggle = id => Object.assign(expanded, toggleExpanded(expanded, id));
 const updated = t => { const ms = Date.parse(t.updatedAt || ''); return isNaN(ms) ? '' : rel(ms); };
+const cardWhen = r => { const ms = Date.parse(r.waitingSince || ''); return isNaN(ms) ? '' : rel(ms); };
 // Stage, then the status only when it says more than the stage, then the owner.
 const taskMeta = t => [t.stage, String(t.status || '').toLowerCase() === String(t.stage || '').toLowerCase() ? '' : t.status, t.owner].filter(Boolean).join(' · ');
 function ask(e, el) {
@@ -35,7 +36,7 @@ function ask(e, el) {
       <ul class="rsession__list">
         <li v-for="r in reviewSession" :key="r.cardId" class="rsession__row">
           <button type="button" class="rsession__open" :data-rreview="r.cardId" @click="emit('open', r.cardId)">{{ r.title }}</button>
-          <span class="rsession__meta">{{ [r.effort, r.window].filter(Boolean).join(' · ') }}</span>
+          <span class="rsession__meta">{{ [r.effort, r.window, cardWhen(r), r.later ? 'later' : ''].filter(Boolean).join(' · ') }}</span>
         </li>
       </ul>
     </section>
