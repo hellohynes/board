@@ -1,10 +1,10 @@
 <script setup>
 // The drawer for one card: title bar (with Archive or Restore), the archived and Responding banners, the card's own body (decision, waiting, or facts),
 // then the conversation and comment form. The caller keys it by card id, so opening another card starts clean (drafts are in the store).
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { DtBadge, DtButton } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconPause, DtIconPlay } from '@dialpad/dialtone-icons/vue';
-import { streamById } from '../../store.js';
+import { postJson, streamById } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
 import { setArchived, setPaused } from '../../lib/drawer.js';
 import { colTitle } from '../../lib/forms.js';
@@ -26,6 +26,11 @@ const body = computed(() => {
   return (c.value.was ? c.value.was.col : c.value.col) === 'waiting' && c.value.drawer && c.value.drawer.options && c.value.drawer.options.length ? WaitingBody : OtherBody;
 });
 const where = computed(() => (c.value.pin ? `This card is pinned, so it stays in ${colTitle(c.value.col)}.` : c.value.was ? `It goes back to ${colTitle(c.value.was.col)} when the chief replies.` : ''));
+// Opening a decision card is one card_opened event; the server ignores a second post for the same open.
+onMounted(() => {
+  if (!c.value.decision) return;
+  postJson('/api/card-event', { cardId: c.value.id, kind: 'card_opened' }).catch(() => {});
+});
 </script>
 
 <template>

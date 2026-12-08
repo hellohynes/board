@@ -17,11 +17,12 @@ import { applyColumns, agentCards } from './lib/columns.mjs';
 import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards } from './lib/decisions.mjs';
 import { parseBoard } from './lib/validate.mjs';
 import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs';
-import { applyAnswered } from './lib/answered.mjs';
+import { applyAnswered, openQuestions as openRequired } from './lib/answered.mjs';
 import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
-import { openDb, openReadOnly, searchEvents } from './lib/db.mjs';
-import { readEvents } from './lib/events.mjs';
+import { openDb, openReadOnly, searchEvents, addEvent } from './lib/db.mjs';
+import { readEvents, makeEvent, appendEvent, CARD_EVENT_KINDS } from './lib/events.mjs';
+import { moreInfoOnly, isInfoOption } from './lib/questions.mjs';
 import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
 import { importBoard } from './lib/importer.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
@@ -225,7 +226,12 @@ export async function startBoard(opts = {}) {
   }
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
-  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts: useDb() ? buildEfforts(db) : [], look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  function statePayload() {
+    const board = mergedBoard();
+    // Reading the state is where a stale decision card is noticed: one card_resolved event, then never again.
+    if (board) noteStaleResolutions(board.cards);
+    return { board, stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts: useDb() ? buildEfforts(db) : [], look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+  }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
   function searchPayload(raw, limit = 8) {
@@ -265,6 +271,57 @@ export async function startBoard(opts = {}) {
   // An in-process write is already in the store in store mode: just reload the slice and broadcast. In file mode the
   // in-memory state was updated by the write itself, so the same reload is harmless.
   function afterWrite(reload = () => {}) { reload(); broadcast(); }
+
+  // ---- card lifecycle events (card_opened, card_answered, card_needs_info, card_resolved) ----
+  // They are ordinary events: in store mode one row in `events`, in file mode one line in events.jsonl.
+  // They carry the card id and its stream, like any event (addEvent/makeEvent map card -> task_id, stream -> stream_id).
+  const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
+  function cardEvents(cardId) {
+    if (useDb()) return db.prepare(`SELECT kind, refs FROM events WHERE task_id = ? AND kind IN (${CARD_EVENT_KINDS.map(() => '?').join(', ')}) ORDER BY seq`).all(cardId, ...CARD_EVENT_KINDS);
+    return readEvents(join(DIR, 'events.jsonl')).events.filter(e => e.card === cardId && CARD_EVENT_KINDS.includes(e.kind));
+  }
+  function writeCardEvent(card, kind, facts) {
+    const text = oneLine(facts).slice(0, 600);
+    if (!text) return null;
+    if (useDb()) return addEvent(db, { at: new Date().toISOString(), card: card.id, stream: card.stream, kind, facts: text }, 'board');
+    const r = appendEvent(join(DIR, 'events.jsonl'), makeEvent(card.id, kind, text, card.stream ? { stream: card.stream } : {}));
+    return r.event ? r.event : null;
+  }
+  // One card_opened per open: while card_opened is the card's newest lifecycle event, a second post is
+  // the same open (nothing happened on the card in between), so it is ignored.
+  function noteCardOpened(card) {
+    const log = cardEvents(card.id), last = log[log.length - 1];
+    if (last && last.kind === 'card_opened') return null;
+    return writeCardEvent(card, 'card_opened', `Opened the drawer on ${card.title || card.id}`);
+  }
+  function hasCardEvent(cardId, kind) { return cardEvents(cardId).some(e => e.kind === kind); }
+  // A decision card that is stale (every linked PR and ticket is finished) is resolved once.
+  function noteStaleResolutions(cards) {
+    for (const c of cards) {
+      if (!c.stale || !c.decision || hasCardEvent(c.id, 'card_resolved')) continue;
+      writeCardEvent(c, 'card_resolved', `Decision card resolved as stale: ${c.title || c.id}`);
+    }
+  }
+  // A delivered answer: card_needs_info when every answer asked for more information, else
+  // card_answered (at least one real answer), and card_resolved when that leaves nothing required open.
+  function noteAnswerEvents(card, rec, delivered) {
+    if (!delivered || !card) return;
+    if (card.decision) {
+      const answers = rec.answers || [];
+      if (!answers.length) return;
+      if (moreInfoOnly(answers, card.decision.items || [])) {
+        writeCardEvent(card, 'card_needs_info', `Asked for more information on ${card.title || card.id}`);
+        return;
+      }
+      writeCardEvent(card, 'card_answered', `Answers sent for ${card.title || card.id}`);
+      // The inbox holds every send for this card, including the one just delivered.
+      if (!openRequired(card, S.inbox).length) writeCardEvent(card, 'card_resolved', `Decision card resolved: every required question is answered on ${card.title || card.id}`);
+    } else if (rec.option) {
+      const options = (card.drawer && card.drawer.options) || [];
+      if (isInfoOption(rec.option.id, options)) writeCardEvent(card, 'card_needs_info', `Asked for more information on ${card.title || card.id}`);
+      else writeCardEvent(card, 'card_answered', `Answer sent for ${card.title || card.id}`);
+    }
+  }
   function reloadAll() { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); reloadInbox(); }
   const stateSignature = () => JSON.stringify([S.board, S.streamFiles, S.decisions, S.replies, S.archive, [...S.cardFiles.cards], S.inbox]);
   function onStoreChange() {
@@ -419,7 +476,7 @@ export async function startBoard(opts = {}) {
     const ups = (Array.isArray(b.uploads) ? b.uploads : []).slice(0, 10).map(id => uploads.get(String(id)));
     if (ups.some(u => !u || u.used)) return json(res, 400, { ok: false, error: 'an attachment is missing; send it again' });
     const rec = { kind, clientId, text };
-    let target = CHIEF, decisionCard = null, second = false;
+    let target = CHIEF, decisionCard = null, answeredCard = null, second = false;
     if (kind === 'chat') {
       const to = String(b.to || 'chief'); const st = baseStreams().find(s => s.id === to);
       if (!['chief', 'ada-chief'].includes(to) && !st) return json(res, 400, { ok: false, error: 'unknown recipient' });
@@ -435,6 +492,7 @@ export async function startBoard(opts = {}) {
     } else {
       const card = cardById(String(b.cardId || ''));
       if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+      answeredCard = card;
       const st = streamOf(card);
       rec.card = { id: card.id, title: card.title, stream: card.stream, streamName: st ? st.name : card.stream };
       target = routeFor(card, routeCtx()).target;
@@ -466,6 +524,7 @@ export async function startBoard(opts = {}) {
       catch (e) { log('board-answers.json write failed:', e.message); }
     }
     const d = await deliver(entry, target);
+    if (kind === 'answer') noteAnswerEvents(answeredCard, entry.rec, d.status === 'sent');
     log(kind, entry.rec.id, d.status, d.error || '');
     json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, second, record: summary(entry.rec), delivery: d, error: d.error });
   }
@@ -495,9 +554,26 @@ export async function startBoard(opts = {}) {
       ? setArchivedInStore(db, { id: card.id, title: card.title, archived: b.archived !== false })
       : setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
     if (r.error) return json(res, 500, { ok: false, error: r.error });
+    if (r.archived) writeCardEvent(card, 'card_resolved', `Card archived: ${card.title || card.id}`);
     afterWrite(reloadArchive);
     log(r.archived ? 'archived' : 'restored', card.id);
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
+  }
+
+  // ---- card lifecycle from the page: POST /api/card-event { cardId, kind } ----
+  // The drawer reports that a decision card was opened. Only card_opened comes from the page; the
+  // other kinds are written by the server at the moment they happen (a send, a resolution).
+  async function handleCardEvent(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const kind = String(b.kind || '');
+    if (!CARD_EVENT_KINDS.includes(kind)) return json(res, 400, { ok: false, error: `unknown card event "${kind.slice(0, 40)}"` });
+    if (kind !== 'card_opened') return json(res, 400, { ok: false, error: 'the page may only report card_opened' });
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (!card.decision) return json(res, 400, { ok: false, error: 'card_opened is only for decision cards' });
+    const ev = noteCardOpened(card);
+    if (ev) broadcast(); // the effort rank reads card_opened
+    return json(res, 200, { ok: true, written: !!ev, kind });
   }
 
   // ---- stages (the board's columns): editable data in the store. File mode has no store to change, so it refuses with a message the page shows.
@@ -601,6 +677,7 @@ export async function startBoard(opts = {}) {
         return json(res, 202, { ok: true, at: new Date().toISOString() });
       }
       if (req.method === 'POST' && url.pathname === '/api/archive') return await handleArchive(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/card-event') return await handleCardEvent(req, res);
       if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
       if (req.method === 'PUT' && url.pathname === '/api/upload') return handleUpload(req, res, url);

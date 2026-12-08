@@ -144,3 +144,16 @@ test('readFolder exposes question ids, decided ids and the send key', () => {
   assert.deepEqual(c.decision.questionIds, ['q0', 'q1', 'notes']); assert.deepEqual(c.decision.optionalIds, ['notes']); assert.deepEqual(c.decision.decidedIds, ['q0']);
   assert.equal(c.decision.answered.sends[0].key, c.decision.key);
 });
+
+test('a send that only asks for more information waits With chief, and the chief\'s reply brings it back to Waiting', () => {
+  const info = [{ id: 'q1', option: 'info' }];
+  const w = run(card([send('09', info)]));
+  assert.equal(w.col, WITH_CHIEF_COL); assert.equal(w.status, WITH_CHIEF_STATUS);
+  assert.deepEqual(w.decision.open, ['q1', 'q2'], 'more-info is not an answer: the questions stay open');
+  const afterReply = run(card([send('09', info)], { comments: [reply('10')] }));
+  assert.equal(afterReply.col, 'waiting', 'the follow-up reply returns it to Waiting for the next round');
+  // a send with a real answer is not an information request: it stays Responding while q2 is open
+  assert.equal(run(card([send('09', [{ id: 'q1', option: 'a' }, { id: 'q2', option: 'info' }])])).col, 'responding');
+  // a failed information request never moves it
+  assert.equal(run(card([send('09', info, { delivery: { status: 'failed' } })])).col, 'waiting');
+});

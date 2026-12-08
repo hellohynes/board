@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { buildEfforts, effortScore, EFFORT_WINDOW_DAYS, OPEN_PR_STATES } from '../lib/efforts.mjs';
+import { buildEfforts, effortScore, rankOf, rankEfforts, tierOrder, effectiveTierOrder, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
+import { dbStreams } from '../lib/dbsource.mjs';
 import { startBoard } from '../server.mjs';
 
 test('the first-pass score is events + 2 tasks + 3 PRs + 4 waiting', () => {
@@ -105,8 +106,9 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   assert.equal(state.efforts.length, 1);
   assert.deepEqual(api.efforts, state.efforts, 'the endpoint and the state agree');
   const e = state.efforts[0];
-  assert.deepEqual(Object.keys(e).sort(), ['counts', 'id', 'name', 'rank', 'score', 'status', 'tasks']);
+  assert.deepEqual(Object.keys(e).sort(), ['area', 'counts', 'id', 'name', 'rank', 'score', 'serves', 'status', 'tasks', 'tier']);
   assert.equal(e.id, 's1'); assert.equal(e.name, 'Stream One'); assert.equal(e.status, 'active'); assert.equal(e.rank, 0);
+  assert.equal(e.area, null); assert.equal(e.tier, null); assert.equal(e.serves, null);
   assert.deepEqual(e.counts, { events: 1, openTasks: 2, openPrs: 1, waiting: 1 }, 'the old event and the done PR do not count');
   assert.equal(e.score, 1 + 4 + 3 + 4);
   assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Building before Waiting on you');
@@ -115,4 +117,49 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   const files = await getEfforts({ dir, streamsDir: streams, sessions, store: 'files' });
   assert.deepEqual(files.state.efforts, [], 'no store: no efforts, no crash');
   assert.deepEqual(files.api, { efforts: [] });
+});
+
+test('an effort carries area, tier and serves from the store, and the streams payload has them too', () => {
+  const db = openDb(':memory:');
+  const ins = db.prepare('INSERT INTO streams (id, name, status, area, tier, serves) VALUES (?, ?, ?, ?, ?, ?)');
+  ins.run('a', 'Alpha', 'active', 'Platform', 'focus', null);
+  ins.run('b', 'Beta', 'active', 'Platform', 'supporting', 'a');
+  const efforts = buildEfforts(db);
+  const a = efforts.find(e => e.id === 'a'), b = efforts.find(e => e.id === 'b');
+  assert.equal(a.area, 'Platform'); assert.equal(a.tier, 'focus'); assert.equal(a.serves, null);
+  assert.equal(b.tier, 'supporting'); assert.equal(b.serves, 'a');
+  const streams = dbStreams(db);
+  assert.equal(streams.find(s => s.id === 'a').tier, 'focus');
+  assert.equal(streams.find(s => s.id === 'b').serves, 'a');
+  assert.equal(streams.find(s => s.id === 'b').area, 'Platform');
+  db.close();
+});
+
+test('rankOf orders tier, then a supporting effort raised to focus, then agent-waiting, fewest questions, oldest', () => {
+  const e = (id, o = {}) => ({ id, ...o });
+  const order = arr => [...arr].sort(rankOf).map(x => x.id);
+  assert.deepEqual(EFFORT_TIERS, ['focus', 'supporting', 'spike', 'side', 'paused']);
+  assert.deepEqual(order([e('side', { tier: 'side' }), e('focus', { tier: 'focus' }), e('spike', { tier: 'spike' }), e('sup', { tier: 'supporting' }), e('pause', { tier: 'paused' }), e('none')]),
+    ['focus', 'sup', 'spike', 'side', 'none', 'pause'], 'paused is last, an unset tier after the named ones');
+  assert.equal(tierOrder({ tier: 'paused' }), 5);
+  assert.equal(effectiveTierOrder({ tier: 'supporting', requiredQuestions: 1 }), 0, 'a supporting effort that blocks (has a required open question) is raised to focus');
+  assert.equal(effectiveTierOrder({ tier: 'supporting', requiredQuestions: 0 }), 1);
+  assert.deepEqual(order([e('plain', { tier: 'focus' }), e('wait', { tier: 'focus', agentWaiting: true })]), ['wait', 'plain'], 'agent-waiting live first');
+  assert.deepEqual(order([e('two', { tier: 'focus', requiredQuestions: 2 }), e('one', { tier: 'focus', requiredQuestions: 1 })]), ['one', 'two'], 'fewest required questions first');
+  assert.deepEqual(order([e('new', { tier: 'focus', since: '2026-12-02T00:00:00Z' }), e('old', { tier: 'focus', since: '2026-12-01T00:00:00Z' })]), ['old', 'new'], 'oldest first');
+  assert.deepEqual(rankEfforts([e('b', { tier: 'side' }), e('a', { tier: 'focus' })]).map(x => [x.id, x.rank]), [['a', 0], ['b', 1]]);
+});
+
+test('only a card_opened in the last 12 hours counts as agent-waiting', () => {
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  const db = openDb(':memory:');
+  const insS = db.prepare('INSERT INTO streams (id, name, status) VALUES (?, ?, ?)');
+  insS.run('recent', 'Recent', 'active'); insS.run('old', 'Old', 'active');
+  const insE = db.prepare('INSERT INTO events (at, kind, task_id, stream_id, facts) VALUES (?, ?, ?, ?, ?)');
+  insE.run('2026-12-07T11:00:00.000Z', 'card_opened', 'c1', 'recent', 'opened');
+  insE.run('2026-12-06T23:00:00.000Z', 'card_opened', 'c2', 'old', 'opened');
+  assert.equal(AGENT_WAIT_HOURS, 12);
+  // If the 13-hour-old open counted too, both would be waiting and the id tie-break would put "old" first.
+  assert.deepEqual([...buildEfforts(db, { now })].sort((a, b) => a.rank - b.rank).map(e => e.id), ['recent', 'old']);
+  db.close();
 });

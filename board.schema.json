@@ -88,6 +88,24 @@
         "slug": {
           "type": "string",
           "description": "Optional. The name of the stream file in ~/notes/memory/streams when it differs from the id."
+        },
+        "area": {
+          "type": "string",
+          "description": "Optional effort field: the area the stream belongs to."
+        },
+        "tier": {
+          "enum": [
+            "focus",
+            "supporting",
+            "spike",
+            "side",
+            "paused"
+          ],
+          "description": "Optional effort field: how the stream ranks (paused is last)."
+        },
+        "serves": {
+          "$ref": "#/$defs/slug",
+          "description": "Optional effort field: the stream this one serves."
         }
       }
     },
@@ -582,7 +600,11 @@
             "note",
             "blocked",
             "done",
-            "progress"
+            "progress",
+            "card_opened",
+            "card_answered",
+            "card_needs_info",
+            "card_resolved"
           ]
         },
         "facts": {

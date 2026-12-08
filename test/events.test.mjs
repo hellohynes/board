@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateEvent, makeEvent, appendEvent, readEvents, KINDS, isFeedKind, deriveSignals, kindFromState } from '../lib/events.mjs';
+import { validateEvent, makeEvent, appendEvent, readEvents, KINDS, CARD_EVENT_KINDS, isFeedKind, deriveSignals, kindFromState } from '../lib/events.mjs';
 
 const ok = (over = {}) => makeEvent('studio-round', 'done', 'PR merged; only the Jira comment is left.', { jira: 'DDT-2613', pr: 'dialpad/design#454', terminal: 't168', stream: 'studio-platform-and-templates' }, new Date('2026-11-16T12:00:00Z'));
 
@@ -44,4 +44,13 @@ test('readEvents skips bad lines, reports them, keeps the rest', () => {
   writeFileSync(f, [JSON.stringify(ok()), '{ nope', JSON.stringify({ ...ok(), kind: 'zzz' }), '', JSON.stringify({ ...ok(), facts: 'later' })].join('\n') + '\n');
   const r = readEvents(f); assert.equal(r.events.length, 2); assert.equal(r.errors.length, 2); assert.match(r.errors[0], /line 2 is not valid JSON/);
   assert.deepEqual(readEvents(join(tmpdir(), 'no-such-events.jsonl')), { events: [], errors: [] });
+});
+
+test('the card lifecycle kinds validate against the schema and are feed kinds', () => {
+  assert.deepEqual(CARD_EVENT_KINDS, ['card_opened', 'card_answered', 'card_needs_info', 'card_resolved']);
+  for (const k of CARD_EVENT_KINDS) {
+    assert.ok(KINDS.includes(k), k);
+    assert.deepEqual(validateEvent({ ...ok(), kind: k }), [], k);
+    assert.equal(isFeedKind(k), true, k);
+  }
 });

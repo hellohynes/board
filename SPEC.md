@@ -39,7 +39,9 @@ The board builds itself from files the chief of staff already keeps; `board.json
   `score = events + 2*openTasks + 3*openPrs + 4*waiting` (a first pass, one function in `lib/efforts.mjs`). A row is collapsed; its button (`aria-expanded`, `aria-controls`)
   opens the stream's tasks (stage order, then newest first) and a task opens its card. "Ask for an update" opens Chat with the stream as recipient and
   "Give me an update on <stream name>" in the composer; nothing is sent. A stream with no tasks and no events is left out unless it is active; with no store the
-  list is empty ("Nothing active in the last two weeks").
+  list is empty ("Nothing active in the last two weeks"). Each effort also carries `area`, `tier` and `serves` (effort fields on the stream, never seeded) and a `rank`
+  from `rankOf` in `lib/efforts.mjs`: effective tier (a supporting effort with an open required question is raised to focus), then agent-waiting live (a card opened
+  in the last 12 hours), then fewest required questions, then oldest. The rank is input for a later view; this one still draws score order.
 - **Columns.** Every card with a PR or a terminal (hand card or `cards/` file) moves by live evidence, which beats its stored `col`. PR rules, in order,
   for the card's PR (several PRs: all merged -> Done; otherwise the furthest-behind open PR decides): merged -> Done; closed without merging -> Done, status
   "Closed, not merged"; draft -> Building; approved and merge state CLEAN -> **Ready to merge** (chip "Mergeable" only when every check passed; "Approved, checks running" or "Approved, checks failing" when GitHub calls it clean but an optional check is still running or failing; failing wins; with several PRs the worst one speaks for the card); changes requested, merge conflicts (DIRTY) or failing checks ->
@@ -59,6 +61,9 @@ The board builds itself from files the chief of staff already keeps; `board.json
   A new open question sends it back to Waiting. A card with options (not a decision card) works the same way from its answer record.
   After a card is re-asked, answers sent for the earlier page count only for the questions that did not change: a renamed question or one with different options
   stays Waiting as unanswered. Pinned cards stay put. Code: `lib/answered.mjs`.
+  **"I need more information"** is not an answer: when every answer in a send asks for more information, the card moves to **With chief** (kind responding) instead of Waiting,
+  because the next move is the chief's follow-up. When the chief replies on the card it returns to Waiting for the next round. A follow-up decision page is a new card
+  (the re-ask rule above): answers to the old page count only where the question is unchanged.
 - **Columns.** Left to right: Responding, Building, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Idle, Done (one list, `COLS` in `next/src/lib/columns.js`).
   The board draws its columns from the server's `stages` (ordered by `sort`), editable in Settings: rename (the id never changes, so saved layouts and a card's column keep working), reorder, add a stage, and remove one only when no card uses it and it is not the last of its kind. The ten defaults above are the fallback when the server sends none; a stage of kind `done` is closed by default.
   Blocked holds the cards whose status is Blocked (a blocked terminal, or an event of kind `blocked`); they are stored in Idle, and `splitBlocked` in `lib/columns.mjs` moves them on the payload.
@@ -126,6 +131,9 @@ The board builds itself from files the chief of staff already keeps; `board.json
   - `events.jsonl` is the append-only ledger of facts. After a real event the chief (or a lead) runs one short line:
     `node ~/notes/board/bin/event.mjs <card> <pr|ticket|agent|decision|note|blocked|done> "<one or two plain sentences of facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream <id>]`.
     It validates and appends one line atomically; a credential-like string, a bad id or an over-long fact is refused.
+    The board also writes its own card lifecycle events (never by hand): `card_opened` when a decision card's drawer opens (the page posts `POST /api/card-event`,
+    once per open), `card_answered` / `card_needs_info` when answers are sent, and `card_resolved` when a decision card is answered, stale or archived.
+    Events carry the card id and its stream. `waiting_on_me` is not stored on an event: a consumer sets it true only for `card_opened`.
   - `cards/<id>.json` is one card per file (same shape as a `board.json` card). The server watches the folder; a file wins over a `board.json`
     card with the same id (that card's own comments are kept); a malformed file shows in a notice and the last good card stays; deleting a file
     removes the card. Live PR, ticket and terminal chips and the derived columns, `pin`, Responding and replies all apply to these cards too.

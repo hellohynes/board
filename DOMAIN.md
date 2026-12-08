@@ -4,7 +4,7 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 
 ## The shape of work
 
-- **Stream**: an ongoing area of effort (a team, a project, a product area). It has an id, a name, a status (`active`, `blocked`, `paused`, `done`), a `next` line, and usually a lead terminal. Streams come from `board.json` plus `~/notes/memory/streams/*.md`.
+- **Stream**: an ongoing area of effort (a team, a project, a product area). It has an id, a name, a status (`active`, `blocked`, `paused`, `done`), a `next` line, and usually a lead terminal. Streams come from `board.json` plus `~/notes/memory/streams/*.md`. It may also carry an `area`, a `tier` (`focus`, `supporting`, `spike`, `side`, `paused`; null means not said) and `serves` (the stream it supports): these rank efforts and are never seeded.
 - **Effort**: one push of work inside a stream, a group of cards (a round, a proposal, a migration). Optional: a task can belong to no effort.
 - **Task**: the unit of work. It is what the page draws as a **card**. A task has a title, a stream (and effort), a stage, a status, an owner, a summary, and optionally PRs, a terminal, decisions, replies and attachments.
 - **Stage**: the column a task sits in. Each stage has a **kind** (`waiting`, `building`, `blocked`, `review`, `needs`, `ready`, `idle`, `done`, `responding`, `chief`) that automation targets, plus a free name, order and color. You can rename, reorder, add or remove stages; a PR or terminal still lands in a stage of the right kind.
@@ -13,7 +13,8 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 
 ## The log
 
-- **Event**: one immutable fact, appended to `events.jsonl` and the `events` table. Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`, `progress` (`progress` stays in the log: it never reaches the items or the feed). An event names a card and may carry refs (a PR, a ticket, a terminal, a stream).
+- **Event**: one immutable fact, appended to `events.jsonl` and the `events` table. Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`, `progress` (`progress` stays in the log: it never reaches the items or the feed), plus the card lifecycle kinds the board writes itself: `card_opened` (a decision card's drawer was opened), `card_answered` (a send with at least one real answer), `card_needs_info` (a send whose every answer was "I need more information") and `card_resolved` (a decision card answered, stale or archived). An event names a card and may carry refs (a PR, a ticket, a terminal, a stream).
+  `waiting_on_me` is not a column of an event: it is a consumer's reading of the log. Set it true only for `card_opened` (an open card waits on the user); the other card kinds are outcomes, not asks.
 - **Decision**: a question on a card (`choice`, `multi`, `toggle`, `text`; `scale` and `rank` are read-only), made by the decision-surface skill in `~/notes/sessions/<date>/decisions/<folder>/`. Answers are written beside it in `board-answers.json`, never into `decisions.json`.
 - **Reply**: a message from the chief on a card, written by `bin/reply.mjs` into `board.json` comments (hand cards) or `replies.json` (everything else).
 - **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status.

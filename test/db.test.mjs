@@ -102,3 +102,19 @@ test('query: read-only SQL runs, writes are refused, and a read-only connection 
   assert.throws(() => db.prepare("INSERT INTO archive (task_id) VALUES ('x')").run(), /readonly|read-only|attempt to write/i);
   db.close();
 });
+
+test('an older streams table gains area, tier and serves on open, idempotently', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'board-stream-migrate-')), 'board.db');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE streams (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT, grp TEXT, description TEXT, next TEXT,
+    lead_terminal TEXT, updated_at TEXT, source TEXT, data TEXT);`);
+  old.exec("INSERT INTO streams (id, name, status) VALUES ('keep', 'Keep me', 'active')");
+  old.close();
+  for (let pass = 0; pass < 2; pass += 1) {
+    const db = openDb(file);
+    const cols = db.prepare('PRAGMA table_info(streams)').all().map(c => c.name);
+    for (const c of ['area', 'tier', 'serves']) assert.ok(cols.includes(c), `streams.${c} exists`);
+    assert.equal(db.prepare("SELECT status FROM streams WHERE id = 'keep'").get().status, 'active', 'existing rows survive');
+    db.close();
+  }
+});
