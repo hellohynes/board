@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveColumn, applyColumns, agentCards, selectAgents } from '../lib/columns.mjs';
+import { deriveColumn, applyColumns, allLinkedFinished, agentCards, selectAgents } from '../lib/columns.mjs';
 import { createDeriver, changesBy } from '../lib/derive.mjs';
 
 const NOW_MS = Date.parse('2026-11-17T12:00:00Z'), daysAgo = n => new Date(NOW_MS - n * 864e5).toISOString();
@@ -122,6 +122,18 @@ test('a Waiting card whose PRs are all merged and tickets done is marked stale, 
   // unknown ticket state is not "done": the card keeps waiting
   const unknown = applyColumns([c], { ...done, jira: {} }, NOW_MS)[0];
   assert.equal(unknown.col, 'waiting'); assert.notEqual(unknown.stale, true);
+});
+
+test('allLinkedFinished finds tickets in the title, drawer and comments, not only ref; an unknown ticket never finishes', () => {
+  const c = { ...card([]), id: 't', title: 'DDT-42: fix the thing', drawer: { summary: 'see also DDT-43' }, comments: [{ text: 'and DDT-44' }] };
+  const jira = map => ({ prs: {}, jira: map, agents: {} });
+  assert.equal(allLinkedFinished(c, jira({ 'DDT-42': { status: 'Done' }, 'DDT-43': { status: 'Done' }, 'DDT-44': { status: 'Done' } })), true);
+  assert.equal(allLinkedFinished(c, jira({ 'DDT-42': { status: 'Done' } })), false, 'an unknown ticket is not finished');
+  assert.equal(allLinkedFinished(c, jira({ 'DDT-42': { status: 'Done' }, 'DDT-43': { status: 'Done' }, 'DDT-44': { status: 'In progress' } })), false, 'an unfinished ticket is not finished');
+  assert.equal(allLinkedFinished({ ...card([]), id: 'none' }, jira({})), false, 'no links -> false');
+  // the same card in Waiting is marked stale once the title ticket is done
+  const out = applyColumns([{ ...c, col: 'waiting', status: 'Awaiting you', drawer: { ...c.drawer, options: [{ id: 'a', label: 'A' }] } }], jira({ 'DDT-42': { status: 'Done' }, 'DDT-43': { status: 'Done' }, 'DDT-44': { status: 'Done' } }), NOW_MS)[0];
+  assert.equal(out.stale, true);
 });
 
 test('a structured review request keeps a Waiting card; an open PR alone does not', () => {

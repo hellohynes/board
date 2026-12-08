@@ -50,10 +50,11 @@ test('With chief and Responding never disagree: With chief is exactly an answere
   const w = run(c); assert.ok(w.respond);
 });
 
-test('answers sent for an earlier page key do not count: the card stays Waiting, shows what is open, and marks the send as not counting', () => {
+test('a send for an earlier page key still answers the questions that exist unchanged; a changed question opens again', () => {
   const r = run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] }));
-  assert.equal(r.col, 'waiting'); assert.equal(r.status, 'Awaiting you');
-  assert.deepEqual(r.decision.open, ['q1', 'q2']); assert.equal(r.decision.answered.sends[0].counts, false);
+  assert.equal(r.col, 'idle'); assert.deepEqual(r.decision.open, []); assert.equal(r.decision.answered.sends[0].counts, true);
+  const changed = run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] }, { items: [{ ...item('q1'), options: [{ id: 'z', label: 'Z' }] }, item('q2')] }));
+  assert.equal(changed.col, 'waiting'); assert.deepEqual(changed.decision.open, ['q1']);
   const ok = run(card([send('09', [{ id: 'q1', option: 'a' }])], { comments: [reply('10')] }));
   assert.deepEqual(ok.decision.open, ['q2'], 'a partly answered card lists what is left'); assert.equal(ok.decision.answered.sends[0].counts, true); assert.equal(ok.col, 'waiting');
 });
@@ -99,8 +100,8 @@ test('a new comment after the reply sends it back to Responding', () => {
   assert.equal(run(c, [rec]).col, 'responding');
 });
 
-test('a changed page key means the answers belong to other questions', () => {
-  assert.equal(run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] })).col, 'waiting');
+test('a page key change keeps answers that still fit; a send without a key is trusted', () => {
+  assert.equal(run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] })).col, 'idle');
   assert.equal(run(card([send('09', both, { key: null })], { comments: [reply('10')] })).col, 'idle', 'a send without a key is trusted');
 });
 
