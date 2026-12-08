@@ -37,7 +37,8 @@ import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused } from './lib/storewrites.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook } from './lib/items.mjs';
-import { buildEfforts } from './lib/efforts.mjs';
+import { buildEfforts, reviewSession } from './lib/efforts.mjs';
+import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, INTERVAL } from './lib/derive.mjs';
@@ -206,7 +207,8 @@ export async function startBoard(opts = {}) {
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
     const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : c));
     const rctx = { streams, parents: live.parents || {}, chief: CHIEF, adaChief: ADA_CHIEF };
-    return { ...S.board, streams, cards: shown.map(c => { const r = routeFor(c, rctx); return { ...c, route: { owner: r.owner, label: r.label, note: r.note } }; }) };
+    // `review` is the card-level answer to "does this ask me to look at something" (lib/review.mjs), on every card.
+    return { ...S.board, streams, cards: shown.map(c => { const r = routeFor(c, rctx); return { ...c, review: isReviewCard(c), route: { owner: r.owner, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
@@ -230,7 +232,8 @@ export async function startBoard(opts = {}) {
     const board = mergedBoard();
     // Reading the state is where a stale decision card is noticed: one card_resolved event, then never again.
     if (board) noteStaleResolutions(board.cards);
-    return { board, stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts: useDb() ? buildEfforts(db) : [], look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    const efforts = useDb() ? buildEfforts(db) : [];
+    return { board, stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts, reviewSession: reviewSession(efforts), look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.

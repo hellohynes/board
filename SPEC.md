@@ -39,9 +39,16 @@ The board builds itself from files the chief of staff already keeps; `board.json
   `score = events + 2*openTasks + 3*openPrs + 4*waiting` (a first pass, one function in `lib/efforts.mjs`). A row is collapsed; its button (`aria-expanded`, `aria-controls`)
   opens the stream's tasks (stage order, then newest first) and a task opens its card. "Ask for an update" opens Chat with the stream as recipient and
   "Give me an update on <stream name>" in the composer; nothing is sent. A stream with no tasks and no events is left out unless it is active; with no store the
-  list is empty ("Nothing active in the last two weeks"). Each effort also carries `area`, `tier` and `serves` (effort fields on the stream, never seeded) and a `rank`
-  from `rankOf` in `lib/efforts.mjs`: effective tier (a supporting effort with an open required question is raised to focus), then agent-waiting live (a card opened
-  in the last 12 hours), then fewest required questions, then oldest. The rank is input for a later view; this one still draws score order.
+  list is empty ("Nothing active in the last two weeks"). Each effort also carries `area`, `tier` (deprecated for ranking, kept for older readers), `serves`, `window`
+  (`live`, `today`, `paused` or null; effort fields on the stream, never seeded) and a `rank` from `rankOf` in `lib/efforts.mjs`: window (a carried-over card counts as
+  live; then live, today, not said, paused), then possibly-moot last (nothing required open and no activity), then agent-waiting (a card opened in the last 12 hours),
+  then a config agent (serves itself or the root everything serves) before a supporting one, then fewest required questions, then oldest.
+  A card in a `today` effort that has waited more than 24 hours is **carried over** and ranks with live. "Waiting since" is the earliest of the decision page's own
+  `updatedAt`, the card's `updatedAt` and the task's `updated_at`, so a later edit never makes a card look younger. Every card also carries `review` (`lib/review.mjs`):
+  true when it asks for a look (try a prototype or build, review screens or stories, a visual check); an explicit `review` field wins, otherwise the title and
+  question titles are read as a heuristic. The **review session** (a small section above the list, also `reviewSession` in `/api/state`) is today's review cards that
+  are not carried over, plus a review card that arrives later (a live or window-less effort); paused efforts are left out. The rank is input for a later view;
+  this one still draws score order.
 - **Columns.** Every card with a PR or a terminal (hand card or `cards/` file) moves by live evidence, which beats its stored `col`. PR rules, in order,
   for the card's PR (several PRs: all merged -> Done; otherwise the furthest-behind open PR decides): merged -> Done; closed without merging -> Done, status
   "Closed, not merged"; draft -> Building; approved and merge state CLEAN -> **Ready to merge** (chip "Mergeable" only when every check passed; "Approved, checks running" or "Approved, checks failing" when GitHub calls it clean but an optional check is still running or failing; failing wins; with several PRs the worst one speaks for the card); changes requested, merge conflicts (DIRTY) or failing checks ->

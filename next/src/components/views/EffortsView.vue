@@ -15,6 +15,8 @@ import './efforts.css';
 const emit = defineEmits(['open', 'chat']);
 const expanded = reactive({});
 const efforts = computed(() => server.value.efforts || []);
+// The review session: the review cards today's sitting should cover (see reviewSession in lib/efforts.mjs).
+const reviewSession = computed(() => server.value.reviewSession || []);
 const marks = e => countMarks(e.counts);
 const toggle = id => Object.assign(expanded, toggleExpanded(expanded, id));
 const updated = t => { const ms = Date.parse(t.updatedAt || ''); return isNaN(ms) ? '' : rel(ms); };
@@ -28,6 +30,15 @@ function ask(e, el) {
 
 <template>
   <main id="efforts" class="efforts" aria-label="Efforts">
+    <section v-if="reviewSession.length" class="rsession" aria-label="Review session">
+      <h2 class="rsession__title">Review session</h2>
+      <ul class="rsession__list">
+        <li v-for="r in reviewSession" :key="r.cardId" class="rsession__row">
+          <button type="button" class="rsession__open" :data-rreview="r.cardId" @click="emit('open', r.cardId)">{{ r.title }}</button>
+          <span class="rsession__meta">{{ [r.effort, r.window].filter(Boolean).join(' · ') }}</span>
+        </li>
+      </ul>
+    </section>
     <p v-if="!efforts.length" class="empty">Nothing active in the last two weeks</p>
     <ul v-else class="elist" aria-label="Efforts by score">
       <li v-for="e in efforts" :key="e.id" class="erow" :data-effort="e.id">

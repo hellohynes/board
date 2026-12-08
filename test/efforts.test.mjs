@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { buildEfforts, effortScore, rankOf, rankEfforts, tierOrder, effectiveTierOrder, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
+import { buildEfforts, effortScore, rankOf, rankEfforts, tierOrder, effectiveTierOrder, configRoot, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, EFFORT_WINDOWS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
 import { dbStreams } from '../lib/dbsource.mjs';
 import { startBoard } from '../server.mjs';
 
@@ -48,7 +48,7 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   assert.equal(a.score, 2 + 8 + 6 + 4);
   assert.equal(a.name, 'Alpha'); assert.equal(a.status, 'active');
   assert.deepEqual(a.tasks.map(t => t.id), ['a6', 'a1', 'a2', 'a4', 'a3'], 'stage order, then recency inside a stage; archived left out');
-  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['id', 'owner', 'stage', 'status', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['carriedOver', 'id', 'owner', 'review', 'stage', 'status', 'title', 'updatedAt', 'waitingSince']);
   assert.equal(a.tasks[0].stage, 'Building');
   assert.equal(a.tasks[2].owner, 'you');
 
@@ -105,14 +105,16 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   const { state, api } = await getEfforts({ dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile });
   assert.equal(state.efforts.length, 1);
   assert.deepEqual(api.efforts, state.efforts, 'the endpoint and the state agree');
+  assert.deepEqual(state.reviewSession, [], 'no review card here, an empty session');
+  assert.ok(state.board.cards.every(c => typeof c.review === 'boolean'), 'every card carries review');
   const e = state.efforts[0];
-  assert.deepEqual(Object.keys(e).sort(), ['area', 'counts', 'id', 'name', 'rank', 'score', 'serves', 'status', 'tasks', 'tier']);
+  assert.deepEqual(Object.keys(e).sort(), ['area', 'carriedOver', 'counts', 'id', 'moot', 'name', 'rank', 'score', 'serves', 'status', 'tasks', 'tier', 'window']);
   assert.equal(e.id, 's1'); assert.equal(e.name, 'Stream One'); assert.equal(e.status, 'active'); assert.equal(e.rank, 0);
   assert.equal(e.area, null); assert.equal(e.tier, null); assert.equal(e.serves, null);
   assert.deepEqual(e.counts, { events: 1, openTasks: 2, openPrs: 1, waiting: 1 }, 'the old event and the done PR do not count');
   assert.equal(e.score, 1 + 4 + 3 + 4);
   assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Building before Waiting on you');
-  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['id', 'owner', 'stage', 'status', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['carriedOver', 'id', 'owner', 'review', 'stage', 'status', 'title', 'updatedAt', 'waitingSince']);
 
   const files = await getEfforts({ dir, streamsDir: streams, sessions, store: 'files' });
   assert.deepEqual(files.state.efforts, [], 'no store: no efforts, no crash');
@@ -135,19 +137,26 @@ test('an effort carries area, tier and serves from the store, and the streams pa
   db.close();
 });
 
-test('rankOf orders tier, then a supporting effort raised to focus, then agent-waiting, fewest questions, oldest', () => {
+test('rankOf orders window, then moot, agent-waiting, config agent, fewest questions, oldest, id', () => {
   const e = (id, o = {}) => ({ id, ...o });
   const order = arr => [...arr].sort(rankOf).map(x => x.id);
+  assert.deepEqual(EFFORT_WINDOWS, ['live', 'today', 'paused']);
+  // The tier is kept for older readers but no longer ranks: same tier, different windows.
   assert.deepEqual(EFFORT_TIERS, ['focus', 'supporting', 'spike', 'side', 'paused']);
-  assert.deepEqual(order([e('side', { tier: 'side' }), e('focus', { tier: 'focus' }), e('spike', { tier: 'spike' }), e('sup', { tier: 'supporting' }), e('pause', { tier: 'paused' }), e('none')]),
-    ['focus', 'sup', 'spike', 'side', 'none', 'pause'], 'paused is last, an unset tier after the named ones');
   assert.equal(tierOrder({ tier: 'paused' }), 5);
-  assert.equal(effectiveTierOrder({ tier: 'supporting', requiredQuestions: 1 }), 0, 'a supporting effort that blocks (has a required open question) is raised to focus');
-  assert.equal(effectiveTierOrder({ tier: 'supporting', requiredQuestions: 0 }), 1);
-  assert.deepEqual(order([e('plain', { tier: 'focus' }), e('wait', { tier: 'focus', agentWaiting: true })]), ['wait', 'plain'], 'agent-waiting live first');
-  assert.deepEqual(order([e('two', { tier: 'focus', requiredQuestions: 2 }), e('one', { tier: 'focus', requiredQuestions: 1 })]), ['one', 'two'], 'fewest required questions first');
-  assert.deepEqual(order([e('new', { tier: 'focus', since: '2026-12-02T00:00:00Z' }), e('old', { tier: 'focus', since: '2026-12-01T00:00:00Z' })]), ['old', 'new'], 'oldest first');
-  assert.deepEqual(rankEfforts([e('b', { tier: 'side' }), e('a', { tier: 'focus' })]).map(x => [x.id, x.rank]), [['a', 0], ['b', 1]]);
+  assert.equal(effectiveTierOrder({ tier: 'supporting', requiredQuestions: 1 }), 0);
+  assert.deepEqual(order([e('none', { tier: 'focus' }), e('pause', { tier: 'focus', window: 'paused' }), e('today', { tier: 'focus', window: 'today' }), e('live', { tier: 'focus', window: 'live' })]),
+    ['live', 'today', 'none', 'pause'], 'live first, then today, then not said, then paused');
+  assert.deepEqual(order([e('carry', { window: 'today', carriedOver: true }), e('live', { window: 'live' })]), ['carry', 'live'], 'carried over ranks with live (tie broken by id)');
+  assert.deepEqual(order([e('moot', { window: 'live', moot: true }), e('ok', { window: 'live' })]), ['ok', 'moot'], 'possibly moot goes last inside its window');
+  assert.deepEqual(order([e('plain', { window: 'live' }), e('wait', { window: 'live', agentWaiting: true })]), ['wait', 'plain'], 'agent-waiting first');
+  assert.deepEqual(order([e('sup', { window: 'live', serves: 'x' }), e('cfg', { window: 'live', serves: 'x', configAgent: true })]), ['cfg', 'sup'], 'a config agent before a supporting one');
+  assert.deepEqual(order([e('two', { window: 'live', requiredQuestions: 2 }), e('one', { window: 'live', requiredQuestions: 1 })]), ['one', 'two'], 'fewest required questions first');
+  assert.deepEqual(order([e('new', { window: 'live', since: '2026-12-02T00:00:00Z' }), e('old', { window: 'live', since: '2026-12-01T00:00:00Z' })]), ['old', 'new'], 'oldest first');
+  // rankEfforts finds the root: hub serves itself, so hub and everything serving hub are config agents; leaf serves a non-root.
+  const ranked = rankEfforts([e('leaf', { window: 'live', serves: 'sup' }), e('sup', { window: 'live', serves: 'hub' }), e('hub', { window: 'live', serves: 'hub' })]);
+  assert.deepEqual(ranked.map(x => [x.id, x.rank]), [['hub', 0], ['sup', 1], ['leaf', 2]]);
+  assert.equal(configRoot([e('a', { serves: 'b' }), e('b', { serves: 'b' }), e('c', { serves: 'b' })]), 'b');
 });
 
 test('only a card_opened in the last 12 hours counts as agent-waiting', () => {

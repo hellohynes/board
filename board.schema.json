@@ -106,6 +106,14 @@
         "serves": {
           "$ref": "#/$defs/slug",
           "description": "Optional effort field: the stream this one serves."
+        },
+        "window": {
+          "enum": [
+            "live",
+            "today",
+            "paused"
+          ],
+          "description": "Optional effort field: the window the stream is in; it ranks the effort (tier is deprecated)."
         }
       }
     },
@@ -299,6 +307,10 @@
         "pin": {
           "type": "boolean",
           "description": "true keeps the hand-set col: the column is not derived from PR and agent state."
+        },
+        "review": {
+          "type": "boolean",
+          "description": "Optional. true when the card asks for a look: try a prototype or build, review screens or stories, or a visual check. When absent the board reads the title and questions as a heuristic."
         },
         "line": {
           "type": "string",
