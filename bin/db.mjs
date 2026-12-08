@@ -7,16 +7,18 @@
 //   node bin/db.mjs stats [--db board.db]
 //   node bin/db.mjs memory-import [--memory ~/notes/memory] [--db board.db]   (one memory row per note; a changed note supersedes the old row)
 //   node bin/db.mjs canonicalize [--db board.db]   (one id per effort: old stream ids become their canonical id; safe to run again)
+//   node bin/db.mjs branches-import --file branches.json [--db board.db]   (upsert the branch ledger; a stage change writes one branch_stage event)
 // Query and search open the file read-only: nothing here can change the board.
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { openDb, openReadOnly, runQuery, searchEvents, searchTasks, stats } from '../lib/db.mjs';
 import { importMemory } from '../lib/memoryimport.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { deriveItems } from '../lib/items.mjs';
 import { exportBoard } from '../lib/exporter.mjs';
 import { canonicalizeStore } from '../lib/canonical.mjs';
+import { importBranches } from '../lib/branches.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -61,6 +63,17 @@ if (cmd === 'import') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
   const db = openDb(dbFile);
   try { console.log(JSON.stringify({ db: dbFile, ...canonicalizeStore(db) }, null, 2)); } finally { db.close(); }
+} else if (cmd === 'branches-import') {
+  const file = resolve(flag('file', ''));
+  if (!flag('file', '') || !existsSync(file)) { console.error('branches-import needs --file <branches.json>'); process.exit(1); }
+  let rows; try { rows = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error('the ledger is not valid JSON: ' + e.message); process.exit(1); }
+  if (!Array.isArray(rows)) { console.error('the ledger must be a JSON array of branch rows'); process.exit(1); }
+  const db = openDb(dbFile);
+  try {
+    const counts = importBranches(db, rows);
+    const items = deriveItems(db);
+    console.log(JSON.stringify({ db: dbFile, file, ...counts, branches: db.prepare('SELECT COUNT(*) AS n FROM branches').get().n, items }, null, 2));
+  } finally { db.close(); }
 } else if (cmd === 'stats') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
   const db = openReadOnly(dbFile);

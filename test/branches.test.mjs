@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openDb } from '../lib/db.mjs';
+import { importBranches, deriveBranchItems, branchWindow } from '../lib/branches.mjs';
+import { deriveItems, listItems } from '../lib/items.mjs';
+import { combinedQueue } from '../lib/efforts.mjs';
+
+const row = (over = {}) => ({
+  repo: 'ada', org: 'ada', effort: null, branch: 'b', worktree: '/w', base: 'main', stacked_on: null,
+  dirty: false, ahead: 1, behind: 0, pushed: true, pr: null,
+  ownership: { terminals: [], servers: [] }, stage: 'ready', merged_by: null, conflict: false,
+  next: { action: null, who: 'none', batch: null }, close_out_candidate: false, merge_mode: null, ...over,
+});
+const me = over => row({ next: { action: 'x', who: 'me', batch: null }, ...over });
+const load = rows => { const db = openDb(':memory:'); importBranches(db, rows); return db; };
+const branchItems = db => deriveBranchItems(db);
+const titles = db => Object.fromEntries(branchItems(db).map(i => [i.title, i]));
+
+test('a branches import is idempotent: a re-import updates, never duplicates', () => {
+  const db = openDb(':memory:');
+  const rows = [row({ branch: 'a' }), row({ branch: 'b', repo: 'dialtone' })];
+  assert.deepEqual(importBranches(db, rows), { inserted: 2, updated: 0, events: 0 });
+  assert.deepEqual(importBranches(db, rows), { inserted: 0, updated: 2, events: 0 });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM branches').get().n, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'branch_stage'").get().n, 0, 'no stage change, no event');
+  db.close();
+});
+
+test('only who = me becomes an item', () => {
+  const db = load([
+    me({ branch: 'mine', next: { action: 'keep or drop', who: 'me', batch: 'quiet-keep-or-drop' } }),
+    row({ branch: 'agent', next: { action: 'keep or drop', who: 'agent', batch: 'quiet-keep-or-drop' } }),
+    row({ branch: 'nobody' }),
+  ]);
+  deriveItems(db);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM items WHERE source = 'branch'").get().n, 1);
+  assert.match(db.prepare("SELECT title FROM items WHERE source = 'branch'").get().title, /^Keep or drop 1 quiet branch$/);
+  db.close();
+});
+
+test('the four batches are one item each, with their counts', () => {
+  const db = load([
+    me({ branch: 'm1', stage: 'approved', next: { action: 'queue it', who: 'me', batch: 'queue-approved' } }),
+    me({ branch: 'm2', stage: 'approved', next: { action: 'queue it', who: 'me', batch: 'queue-approved' } }),
+    me({ branch: 'c1', stage: 'merged', close_out_candidate: true, next: { action: 'close out', who: 'me', batch: 'close-out-merged' } }),
+    me({ branch: 'q1', next: { action: 'keep or drop', who: 'me', batch: 'quiet-keep-or-drop' } }),
+    me({ branch: 'q2', next: { action: 'drop', who: 'me', batch: 'quiet-drop' } }),
+    me({ branch: 'u1', stage: 'merged', pr: { number: 9, state: 'MERGED', merged_at: '2026-12-01T00:00:00Z' }, next: { action: 'clean up then close', who: 'me', batch: null } }),
+  ]);
+  const t = titles(db);
+  assert.ok(t['Merge 2 approved PRs']);
+  assert.ok(t['Close out 1 merged branch']);
+  assert.ok(t['Keep or drop 2 quiet branches']);
+  assert.ok(t['Unshipped work']);
+  assert.equal(Object.keys(t).length, 4, 'one item per batch, not one per branch');
+  assert.deepEqual(t['Merge 2 approved PRs'].payload.branches.map(b => b.branch), ['m1', 'm2']);
+  assert.equal(t['Unshipped work'].payload.branches[0].pr, 9);
+  db.close();
+});
+
+test('each review thread is its own item, with its suggested reply', () => {
+  const db = load([
+    me({ branch: 'r1', pr: { number: 42, state: 'OPEN', url: 'https://x/pull/42', unresolved_threads: 2, threads: [{ text: 'Why this width?', suggested: 'Because the panel is 240px.' }, { text: 'Rename this.' }] } }),
+  ]);
+  const list = branchItems(db);
+  assert.equal(list.length, 2);
+  const a = list.find(i => i.payload.thread === 'Why this width?');
+  assert.equal(a.payload.suggested, 'Because the panel is 240px.');
+  assert.equal(a.payload.pr, 42);
+  const b = list.find(i => i.payload.thread === 'Rename this.');
+  assert.equal(b.payload.suggested, null, 'no suggested field means null, never invented');
+  db.close();
+});
+
+test('the effort window: ada-* is live, another effort is today, no effort is today', () => {
+  assert.equal(branchWindow('ada-byron-review'), 'live');
+  assert.equal(branchWindow('dialtone-resizable'), 'today');
+  assert.equal(branchWindow(null), 'today');
+  assert.equal(branchWindow('some-stream', 'paused'), 'paused', 'a stream may still name its own window');
+  const db = load([
+    me({ branch: 'a', effort: 'ada-x', pr: { number: 1, threads: [{ text: 'a' }] } }),
+    me({ branch: 'b', effort: 'other', pr: { number: 2, threads: [{ text: 'b' }] } }),
+    me({ branch: 'c', effort: null, pr: { number: 3, threads: [{ text: 'c' }] } }),
+  ]);
+  const byThread = Object.fromEntries(branchItems(db).map(i => [i.payload.thread, i.payload.effectiveWindow]));
+  assert.deepEqual(byThread, { a: 'live', b: 'today', c: 'today' });
+  db.close();
+});
+
+test('a stage change writes one branch_stage event; the same stage again writes none', () => {
+  const db = openDb(':memory:');
+  importBranches(db, [me({ branch: 's', effort: 'dialtone-resizable', stage: 'ready' })]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'branch_stage'").get().n, 0, 'the first import has nothing to compare');
+  importBranches(db, [me({ branch: 's', effort: 'dialtone-resizable', stage: 'ready' })]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'branch_stage'").get().n, 0);
+  importBranches(db, [me({ branch: 's', effort: 'dialtone-resizable', stage: 'approved' })]);
+  const ev = db.prepare("SELECT kind, stream_id, facts FROM events WHERE kind = 'branch_stage'").all();
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].stream_id, 'dialtone-resizable');
+  assert.equal(ev[0].facts, 'branch ada s: ready -> approved');
+  importBranches(db, [me({ branch: 's', effort: 'dialtone-resizable', stage: 'approved' })]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'branch_stage'").get().n, 1, 'a re-import with the same stage adds nothing');
+  db.close();
+});
+
+test('the combined queue mixes cards and branch items in one window order', () => {
+  const efforts = [
+    { id: 'today', name: 'Today', window: 'today', rank: 1, tasks: [] },
+    { id: 'live', name: 'Live', window: 'live', rank: 0, tasks: [{ id: 'c1', title: 'Card one', required: 1, waitingSince: '2026-12-08T10:00:00Z', carriedOver: false, review: false }] },
+  ];
+  const branchItems = [
+    { id: 7, source: 'branch', sourceId: 'ada:x', title: 'Merge 2 approved PRs', streamId: 'today', at: '2026-12-08T09:00:00Z', payload: { effectiveWindow: 'today', carriedOver: false } },
+    { id: 8, source: 'branch', sourceId: 'ada:y', title: 'Review thread', streamId: 'live', at: '2026-12-08T10:30:00Z', payload: { effectiveWindow: 'live', carriedOver: false } },
+  ];
+  const q = combinedQueue(efforts, branchItems, { now: new Date('2026-12-08T12:00:00Z') });
+  assert.deepEqual(q.map(r => r.kind), ['card', 'branch', 'branch']);
+  assert.equal(q[1].title, 'Review thread', 'live branch before today branch');
+  assert.deepEqual(q.map(r => r.rank), [0, 1, 2]);
+});

@@ -37,7 +37,7 @@ import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater } from './lib/storewrites.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook } from './lib/items.mjs';
-import { buildEfforts, cardQueue, reviewSession } from './lib/efforts.mjs';
+import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -233,7 +233,11 @@ export async function startBoard(opts = {}) {
     // Reading the state is where a stale decision card is noticed: one card_resolved event, then never again.
     if (board) noteStaleResolutions(board.cards);
     const efforts = useDb() ? buildEfforts(db) : [];
-    return { board, stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    const items = useDb() ? listItems(db, { limit: 200 }) : [];
+    // The combined queue: cards and branch items in one rank order. Branch items reach the panel
+    // through `items`; `queue` is the single ranked view of both.
+    const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch')) : [];
+    return { board, stages: useDb() ? listStages(db) : defaultStages(), items, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
