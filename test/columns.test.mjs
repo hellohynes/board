@@ -100,10 +100,12 @@ test('applyColumns: Waiting keeps only cards that ask something; any other Waiti
     w('mixed', [1, 3]), w('both-finished', [1, 2]), w('nopr', []),
   ], live, NOW_MS).map(c => [c.id, c]));
   assert.equal(by.merged.col, 'done'); assert.equal(by['both-finished'].col, 'done');
-  for (const id of ['options', 'decision']) assert.equal(by[id].col, 'waiting', id);
+  // A merged PR finishes the work a Waiting card was about: it leaves Waiting marked stale, even with options.
+  for (const id of ['options', 'decision']) { assert.equal(by[id].col, 'done', id); assert.equal(by[id].stale, true, id); }
   assert.notEqual(by.mixed.col, 'waiting', 'an open PR puts it in a PR column, not on your list');
   assert.equal(by.nopr.col, 'idle'); assert.equal(by.nopr.status, 'Idle'); assert.equal(by.nopr.colHand, 'waiting');
-  assert.equal(applyColumns([w('nopr', [])], {}, NOW_MS)[0].col, 'waiting', 'with no live data at all nothing moves');
+  assert.equal(applyColumns([w('nopr', [])], {}, NOW_MS)[0].col, 'idle', 'a Waiting card that asks nothing goes to Idle even with no live data');
+  assert.equal(applyColumns([w('options', [], { drawer: { options: [{ id: 'a', label: 'A' }] } })], {}, NOW_MS)[0].col, 'waiting', 'a card with options still waits');
 });
 test('applyColumns: only Idle cards whose status is Blocked get the Blocked column', () => {
   const idle = (id, status, extra = {}) => ({ ...card([]), id, col: 'idle', status, ...extra });
@@ -112,6 +114,22 @@ test('applyColumns: only Idle cards whose status is Blocked get the Blocked colu
   assert.equal(by['hand-idle'].col, 'idle');
   assert.equal(by.pinned.col, 'blocked', 'a pinned card is split too: Blocked is how the board draws that status, not a move');
 });
+test('a Waiting card whose PRs are all merged and tickets done is marked stale, not left waiting', () => {
+  const done = { prs: { 'o/r#1': pr('merged'), 'o/r#2': pr('closed') }, jira: { 'DT-1': { status: 'Done' } }, agents: {} };
+  const c = { ...card([1, 2]), id: 's', col: 'waiting', status: 'Awaiting you', ref: 'DT-1', drawer: { options: [{ id: 'a', label: 'A' }] } };
+  const out = applyColumns([c], done, NOW_MS)[0];
+  assert.equal(out.col, 'done'); assert.equal(out.stale, true);
+  // unknown ticket state is not "done": the card keeps waiting
+  const unknown = applyColumns([c], { ...done, jira: {} }, NOW_MS)[0];
+  assert.equal(unknown.col, 'waiting'); assert.notEqual(unknown.stale, true);
+});
+
+test('a structured review request keeps a Waiting card; an open PR alone does not', () => {
+  const c = { ...card([]), id: 'r', col: 'waiting', status: 'Awaiting you', prs: [{ n: 1, repo: 'o/r', state: 'open' }] };
+  assert.equal(applyColumns([c], { prs: { 'o/r#1': pr('open') }, agents: {} }, NOW_MS)[0].col, 'review', 'no explicit request: it follows the PR');
+  assert.equal(applyColumns([{ ...c, reviewRequested: true }], { prs: { 'o/r#1': pr('open') }, agents: {} }, NOW_MS)[0].col, 'waiting');
+});
+
 test('deriveColumn: a merged PR does not finish a card while another PR on it has no live answer yet', () => {
   assert.equal(deriveColumn({ ...card([1, 99]) }, live, NOW_MS), null);
   assert.equal(deriveColumn({ ...card([1]) }, live, NOW_MS).col, 'done');

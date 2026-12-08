@@ -13,7 +13,7 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 
 ## The log
 
-- **Event**: one immutable fact, appended to `events.jsonl` and the `events` table. Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`. An event names a card and may carry refs (a PR, a ticket, a terminal, a stream).
+- **Event**: one immutable fact, appended to `events.jsonl` and the `events` table. Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`, `progress` (`progress` stays in the log: it never reaches the items or the feed). An event names a card and may carry refs (a PR, a ticket, a terminal, a stream).
 - **Decision**: a question on a card (`choice`, `multi`, `toggle`, `text`; `scale` and `rank` are read-only), made by the decision-surface skill in `~/notes/sessions/<date>/decisions/<folder>/`. Answers are written beside it in `board-answers.json`, never into `decisions.json`.
 - **Reply**: a message from the chief on a card, written by `bin/reply.mjs` into `board.json` comments (hand cards) or `replies.json` (everything else).
 - **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status.

@@ -99,6 +99,19 @@ test('the inbox record for a decision card has a safe file name; the message car
   assert.ok(!msg.includes('\n') && msg.includes('answers-file=/s/board-answers.json') && msg.includes('record='));
 });
 
+test('need is the first required open question, never an optional one; the open list is the required ones', () => {
+  const root = fixtureWith([
+    { id: 'notes', title: 'Notes (optional)', question: 'more?', type: 'text', status: 'open' },
+    { id: 'q1', title: 'First real?', question: 'q', type: 'choice', status: 'open', options: [{ id: 'a', label: 'A' }] },
+    { id: 'q2', title: 'Anything else?', question: 'q', type: 'text', status: 'open' },
+    { id: 'q3', title: 'Second real?', question: 'q', type: 'choice', status: 'open', options: [{ id: 'b', label: 'B' }] },
+  ]);
+  const c = scanDecisions(root, { streams: STREAMS }).cards[0];
+  assert.equal(c.need, 'First real?');
+  assert.deepEqual(c.decision.open, ['q1', 'q3']);
+  assert.deepEqual(c.decision.optionalIds.sort(), ['notes', 'q2']);
+});
+
 test('a hand Waiting card that is the same thing as a decision card is hidden; pinned and unrelated ones stay', () => {
   const auto = scanDecisions(fixture(), { streams: STREAMS }).cards;
   const hand = [{ id: 'callout-2b-review', col: 'waiting' }, { id: 'dlt-3825', col: 'waiting' }, { id: 'dlt-3825', col: 'done' }, { id: 'callout', col: 'waiting', pin: true }, { id: 'c2', col: 'waiting' }];

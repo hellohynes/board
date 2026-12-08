@@ -6,6 +6,7 @@
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
 //   node bin/db.mjs memory-import [--memory ~/notes/memory] [--db board.db]   (one memory row per note; a changed note supersedes the old row)
+//   node bin/db.mjs canonicalize [--db board.db]   (one id per effort: old stream ids become their canonical id; safe to run again)
 // Query and search open the file read-only: nothing here can change the board.
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -15,6 +16,7 @@ import { importMemory } from '../lib/memoryimport.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { deriveItems } from '../lib/items.mjs';
 import { exportBoard } from '../lib/exporter.mjs';
+import { canonicalizeStore } from '../lib/canonical.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -55,6 +57,10 @@ if (cmd === 'import') {
   const db = openDb(dbFile), counts = importMemory(db, resolve(flag('memory', join(HOME, 'notes', 'memory'))));
   console.log(JSON.stringify({ db: dbFile, ...counts, memory: db.prepare('SELECT COUNT(*) AS n FROM memory').get().n }, null, 2));
   db.close();
+} else if (cmd === 'canonicalize') {
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
+  const db = openDb(dbFile);
+  try { console.log(JSON.stringify({ db: dbFile, ...canonicalizeStore(db) }, null, 2)); } finally { db.close(); }
 } else if (cmd === 'stats') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
   const db = openReadOnly(dbFile);

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { deriveItems, listItems, setItemState } from '../lib/items.mjs';
+import { deriveItems, listItems, setItemState, setLook, getLook } from '../lib/items.mjs';
 import { setTaskPaused } from '../lib/storewrites.mjs';
 import { startBoard } from '../server.mjs';
 
@@ -85,6 +85,33 @@ test('a paused card leaves its column and comes back on resume, without losing i
   db.close();
 });
 
+test('a snooze hides an item until its time and then returns it; the last look is stored', () => {
+  const { dir, streams, sessions } = fixture();
+  const db = load(dir, streams, sessions);
+  deriveItems(db);
+  const it = listItems(db)[0];
+  const now = new Date('2026-12-05T10:00:00Z');
+  const parked = setItemState(db, it.id, 'parked', { until: '2026-12-06T10:00:00Z', now }).item;
+  assert.equal(parked.state, 'parked'); assert.equal(parked.snoozeUntil, '2026-12-06T10:00:00.000Z'); assert.equal(parked.group, 'parked');
+  assert.equal(listItems(db, { now: new Date('2026-12-05T12:00:00Z').getTime() }).find(x => x.id === it.id).state, 'parked', 'still hidden before the time');
+  const back = listItems(db, { now: new Date('2026-12-06T11:00:00Z').getTime() }).find(x => x.id === it.id);
+  assert.equal(back.state, 'new'); assert.equal(back.snoozed, false); assert.notEqual(back.group, 'parked');
+  deriveItems(db, { now: new Date('2026-12-06T11:00:00Z') });
+  assert.equal(db.prepare('SELECT state, snooze_until FROM items WHERE id = ?').get(it.id).snooze_until, null, 'a derivation clears a due snooze');
+  assert.match(setItemState(db, it.id, 'parked', { until: 'not a time' }).error, /until is not a time/);
+  assert.equal(getLook(db), null);
+  db.close();
+
+  const file = join(mkdtempSync(join(tmpdir(), 'board-look-')), 'board.db');
+  const a = openDb(file);
+  assert.deepEqual(setLook(a, { open: true, now }), { open: true, at: '2026-12-05T10:00:00.000Z' });
+  setLook(a, { open: false, now: new Date('2026-12-05T11:00:00Z') });
+  a.close();
+  const b = openDb(file);
+  assert.deepEqual(getLook(b), { open: false, at: '2026-12-05T11:00:00.000Z' }, 'it survives a reopen');
+  b.close();
+});
+
 function post(port, path, body, headers = {}) {
   return new Promise((ok, no) => {
     const data = JSON.stringify(body);
@@ -130,6 +157,20 @@ test('the items and pause API: a foreign origin and a bad state are refused, and
     assert.equal((await (await fetch(`http://127.0.0.1:${board.port}/api/items`)).json()).items.filter(i => i.state === 'new').length, 0, 'nothing is left queued');
     const badIds = await post(board.port, '/api/items/release', { ids: 'nope' });
     assert.equal(badIds.status, 400);
+
+    const snoozed = await post(board.port, '/api/items', { id: item.id, state: 'parked', until: '2030-01-01T00:00:00.000Z' });
+    assert.equal(snoozed.status, 200);
+    assert.equal(snoozed.body.item.state, 'parked');
+    assert.equal(snoozed.body.item.snoozeUntil, '2030-01-01T00:00:00.000Z');
+    const badUntil = await post(board.port, '/api/items', { id: item.id, state: 'parked', until: 'soon' });
+    assert.equal(badUntil.status, 400);
+    assert.match(badUntil.body.error, /until is not a time/);
+    const look = await post(board.port, '/api/look', { open: true });
+    assert.equal(look.status, 200); assert.equal(look.body.look.open, true); assert.ok(look.body.look.at);
+    const lookForeign = await post(board.port, '/api/look', { open: false }, { origin: 'https://evil.example' });
+    assert.equal(lookForeign.status, 403, 'the look endpoint keeps the request gate');
+    const stateAfterLook = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
+    assert.equal(stateAfterLook.look.open, true, 'the last look is in the state');
 
     const card = state.board.cards.find(c => c.id === 'hand-1');
     const before = card.col;

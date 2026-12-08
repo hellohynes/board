@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateEvent, makeEvent, appendEvent, readEvents } from '../lib/events.mjs';
+import { validateEvent, makeEvent, appendEvent, readEvents, KINDS, isFeedKind, deriveSignals, kindFromState } from '../lib/events.mjs';
 
 const ok = (over = {}) => makeEvent('studio-round', 'done', 'PR merged; only the Jira comment is left.', { jira: 'DDT-2613', pr: 'dialpad/design#454', terminal: 't168', stream: 'studio-platform-and-templates' }, new Date('2026-11-16T12:00:00Z'));
 
@@ -23,6 +23,22 @@ test('appendEvent writes one line per event, fixes a missing final newline, and 
   const lines = readFileSync(f, 'utf8').split('\n').filter(Boolean); assert.equal(lines.length, 3); lines.forEach(l => JSON.parse(l));
   assert.match(appendEvent(f, { ...ok(), kind: 'x' }).error, /kind/); assert.equal(readFileSync(f, 'utf8').split('\n').filter(Boolean).length, 3);
 });
+test('progress is a ledger kind but never a feed kind', () => {
+  assert.ok(KINDS.includes('progress'));
+  assert.equal(validateEvent({ ...ok(), kind: 'progress' }).length, 0, 'progress events validate');
+  assert.equal(isFeedKind('progress'), false);
+  for (const k of KINDS.filter(k => k !== 'progress')) assert.equal(isFeedKind(k), true, k);
+});
+
+test('the signal kinds come from structured state; text is only the fallback', () => {
+  const live = { prs: { 'o/r#1': { state: 'open', checks: { fail: 1 } }, 'o/r#2': { state: 'approved' }, 'o/r#3': { state: 'changes' } }, agents: { t1: { state: 'blocked' } } };
+  const prs = [{ repo: 'o/r', n: 1 }, { repo: 'o/r', n: 2 }, { repo: 'o/r', n: 3 }];
+  assert.deepEqual(deriveSignals({ prs, live, task: { terminal: 't1' } }), ['ci_failed', 'review_request', 'review_received', 'agent_blocked']);
+  assert.deepEqual(deriveSignals({ prs: [{ repo: 'o/r', n: 9 }], live: { prs: { 'o/r#9': { state: 'open' } } } }), ['review_request']);
+  assert.equal(kindFromState({ live: { prs: { 'o/r#1': { state: 'open', checks: { fail: 1 } } } }, prs: [{ repo: 'o/r', n: 1 }] }, 'all good'), 'blocked');
+  assert.equal(kindFromState({}, 'the PR merged'), 'pr', 'no structured state: read the text');
+});
+
 test('readEvents skips bad lines, reports them, keeps the rest', () => {
   const f = join(mkdtempSync(join(tmpdir(), 'board-ev-')), 'events.jsonl');
   writeFileSync(f, [JSON.stringify(ok()), '{ nope', JSON.stringify({ ...ok(), kind: 'zzz' }), '', JSON.stringify({ ...ok(), facts: 'later' })].join('\n') + '\n');

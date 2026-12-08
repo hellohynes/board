@@ -35,7 +35,7 @@ import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused } from './lib/storewrites.mjs';
-import { deriveItems, listItems, releaseItems, setItemState } from './lib/items.mjs';
+import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook } from './lib/items.mjs';
 import { buildEfforts } from './lib/efforts.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -225,7 +225,7 @@ export async function startBoard(opts = {}) {
   }
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
-  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts: useDb() ? buildEfforts(db) : [], error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
+  function statePayload() { return { board: mergedBoard(), stages: useDb() ? listStages(db) : defaultStages(), items: useDb() ? listItems(db, { limit: 200 }) : [], efforts: useDb() ? buildEfforts(db) : [], look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() }; }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
   function searchPayload(raw, limit = 8) {
@@ -529,10 +529,18 @@ export async function startBoard(opts = {}) {
   async function handleItems(req, res) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
-    const r = setItemState(db, b.id, b.state);
+    // `until` (with state parked) snoozes: it hides until that time and comes back on its own.
+    const r = setItemState(db, b.id, b.state, { until: b.until });
     if (r.error) return json(res, 400, { ok: false, error: r.error });
     afterWrite();
     return json(res, 200, { ok: true, item: r.item });
+  }
+  // The Now panel was opened or closed: one stored timestamp, so "last looked" survives a reload.
+  async function handleLook(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    if (typeof b.open !== 'boolean') return json(res, 400, { ok: false, error: 'open must be true or false' });
+    return json(res, 200, { ok: true, look: setLook(db, { open: b.open }) });
   }
   async function handleRelease(req, res) {
     if (!useDb()) return storeOnly(res);
@@ -574,6 +582,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
       if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/look') return await handleLook(req, res);
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {

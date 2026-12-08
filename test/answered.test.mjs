@@ -121,7 +121,16 @@ test('a text question counts as answered with its text', () => {
 test('the optional free-text notes question does not need an answer', () => {
   const c = card([send('09', both)], {}, { questionIds: ['q0', 'q1', 'q2', 'notes'], optionalIds: ['notes'] });
   assert.equal(run(c).col, WITH_CHIEF_COL);
-  assert.equal(run(card([send('09', both)], { comments: [reply('10')] }, { questionIds: ['q0', 'q1', 'q2', 'notes'] })).col, 'waiting', 'without the marker it is a normal question');
+  assert.equal(run(card([send('09', both)], { comments: [reply('10')] }, { questionIds: ['q0', 'q1', 'q2', 'notes'] })).col, 'idle', 'the notes id is optional even without the marker');
+});
+
+test('only optional questions open (or none) does not hold a card in Waiting, even with no send', () => {
+  const optional = card([], {}, { questionIds: ['notes'], optionalIds: ['notes'], items: [item('notes')] });
+  assert.equal(run(optional).col, 'idle');
+  const empty = card([], {}, { questionIds: [], items: [], decidedIds: [] });
+  assert.equal(run(empty).col, 'idle');
+  // a required question still does
+  assert.equal(run(card([], {}, { questionIds: ['q1'], items: [item('q1')] })).col, 'waiting');
 });
 
 test('readFolder exposes question ids, decided ids and the send key', () => {

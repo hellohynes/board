@@ -4,10 +4,10 @@
 // Items of one topic in a section collapse into one group row; weak matches wait behind a toggle.
 // A row with a task opens that card's drawer; the row actions set the item's own state (the card's Pause lives in the drawer).
 // Its width is dragged from the right edge (saved in board.layout) like a column's.
-import { computed, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconCheck, DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
-import { cardById, nowItems, persist, toggleNow, ui } from '../store.js';
+import { cardById, nowItems, persist, postJson, toggleNow, ui } from '../store.js';
 import { groupItems, parkedCount, queuedCount, queuedItems, SECTIONS, sectionRows, splitWeak } from '../lib/items.js';
 import { releaseItems } from '../lib/drawer.js';
 import NowItemRow from './NowItemRow.vue';
@@ -64,6 +64,12 @@ function key(e) {
   e.preventDefault(); ui.nowW = n ? clamp(n) : 0; persist();
 }
 const resetW = () => { ui.nowW = 0; persist(); };
+
+// The server keeps when Now was last looked at: written on open and on close (a file-mode board
+// answers 409 and nothing happens, so the panel works the same either way).
+const look = open => postJson('/api/look', { open }).catch(() => {});
+onMounted(() => look(true));
+onBeforeUnmount(() => look(false));
 </script>
 
 <template>

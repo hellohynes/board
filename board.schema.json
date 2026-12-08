@@ -581,7 +581,8 @@
             "decision",
             "note",
             "blocked",
-            "done"
+            "done",
+            "progress"
           ]
         },
         "facts": {
