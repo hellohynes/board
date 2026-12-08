@@ -68,7 +68,8 @@ test('several PRs: all merged -> Done; any open decides; the furthest-behind ope
   row(d([4, 17, 16]), 'ready', 'Approved, checks failing');
   row(d([4, 7, 9]), 'needs', 'Conflicts');
   row(d([3, 9]), 'building', 'Working');
-  assert.equal(d([99]), null, 'a PR with no live data is no evidence');
+  assert.equal(d([99]).col, 'review', 'a PR with no live data but last seen open goes to review, never Done');
+  assert.equal(deriveColumn({ ...card([99]), prs: [{ n: 99, repo: 'o/r', state: 'merged' }] }, live, NOW_MS), null, 'an unknown PR with no open state is no evidence');
 });
 
 test('terminals: working -> Building, finished terminal -> Idle, a PR beats the terminal', () => {
@@ -143,8 +144,22 @@ test('a structured review request keeps a Waiting card; an open PR alone does no
 });
 
 test('deriveColumn: a merged PR does not finish a card while another PR on it has no live answer yet', () => {
-  assert.equal(deriveColumn({ ...card([1, 99]) }, live, NOW_MS), null);
+  assert.equal(deriveColumn({ ...card([1, 99]) }, live, NOW_MS).col, 'review', 'the unknown PR is last seen open, so it stays in review');
   assert.equal(deriveColumn({ ...card([1]) }, live, NOW_MS).col, 'done');
+});
+
+test('a PR unknown to live but last seen open keeps the card in review, never Building or Done', () => {
+  const c = { ...card([99]), col: 'building', status: 'Working', prs: [{ n: 99, repo: 'gone/repo', state: 'open' }] };
+  const out = deriveColumn(c, live, NOW_MS);
+  assert.equal(out.col, 'review'); assert.match(out.from, /unknown to live/);
+  const merged = { ...card([1]), prs: [{ n: 1, repo: 'o/r', state: 'merged' }, { n: 99, repo: 'gone/repo', state: 'open' }] };
+  assert.equal(deriveColumn(merged, live, NOW_MS).col, 'review', 'an unknown open PR blocks the Done');
+});
+
+test('a Waiting card that asks something still moves to Building while its agent is working', () => {
+  const c = { ...card([], 't1'), id: 'w', col: 'waiting', status: 'Awaiting you', drawer: { options: [{ id: 'a', label: 'A' }] } };
+  assert.equal(applyColumns([c], live, NOW_MS)[0].col, 'building');
+  assert.equal(applyColumns([c], { ...live, agents: { t1: { state: 'idle' } } }, NOW_MS)[0].col, 'waiting', 'an idle agent leaves it waiting');
 });
 
 const NOW = Date.parse('2026-11-16T20:00:00Z'), H = 3600e3;
