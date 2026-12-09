@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The board's SQLite store from the command line: init, import, export, query, search, stats.
 //   node bin/db.mjs import [--prune] [--db board.db] [--dir ~/notes/board] [--streams ~/notes/memory/streams] [--sessions ~/notes/sessions]
-//   node bin/db.mjs export [--db board.db] [--dir ~/notes/board]   (writes board.json, cards/, inbox/, replies.json, archive.json, events.jsonl)
+//   node bin/db.mjs export [--db board.db] [--dir ~/notes/board] [--shadow]   (writes board.json, cards/, inbox/, replies.json, archive.json, events.jsonl; --shadow includes the Linear shadow events)
+//   node bin/db.mjs shadow-report [--db board.db]   (shadow events by kind, and the joined / unjoined split)
 //   node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1 ORDER BY n DESC" [--db board.db]
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
