@@ -8,6 +8,7 @@ replies.json.bak
 archive.json
 archive.json.bak
 events.jsonl
+gh-latency.jsonl
 live.json
 scribe-state.json
 *.bak

@@ -224,7 +224,8 @@ test('the deriver turns gh and hc output into live PR state (with mergeable) and
 test('the deriver asks GitHub again when the merge state is still UNKNOWN, so a clean PR does not read as not mergeable yet', async () => {
   let calls = 0;
   const view = state => ({ state: 'OPEN', reviewDecision: 'APPROVED', url: 'u', title: 't', mergeable: 'MERGEABLE', isDraft: false, mergeStateStatus: state, statusCheckRollup: [{ conclusion: 'SUCCESS', status: 'COMPLETED' }] });
-  const runner = async cmd => (cmd === 'gh' ? { ok: true, stdout: JSON.stringify(view(++calls === 1 ? 'UNKNOWN' : 'CLEAN')) } : { ok: false, error: 'x' });
+  // Only `gh pr view` counts: the refresh also makes a GraphQL call for the extras, which is not a retry.
+  const runner = async (cmd, args) => (cmd === 'gh' ? (args[0] === 'pr' && args[1] === 'view' ? { ok: true, stdout: JSON.stringify(view(++calls === 1 ? 'UNKNOWN' : 'CLEAN')) } : { ok: false, error: 'x' }) : { ok: false, error: 'x' });
   const d = createDeriver({ getBoard: () => ({ cards: [{ id: 'x', prs: [{ n: 5, repo: 'o/r', state: 'open' }] }] }), runner, now: () => NOW, sleep: async () => {}, jiraTokenFile: '/nonexistent' });
   await d.refresh(true);
   assert.equal(calls, 2); assert.equal(d.snapshot().prs['o/r#5'].mergeState, 'CLEAN');

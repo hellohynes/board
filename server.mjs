@@ -46,6 +46,7 @@ import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
 import { updateBranchFromPr } from './lib/branches.mjs';
+import { LATENCY_FILE, appendEntry, readEntries, summarize } from './lib/gh-latency.mjs';
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
@@ -244,6 +245,9 @@ export async function startBoard(opts = {}) {
     linearClient,
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
+    // One line per PR change the board learns about, for GET /api/gh-latency. A write failure never stops a refetch.
+    onLatency: entry => { try { appendEntry(join(DIR, LATENCY_FILE), entry); } catch (e) { log('latency log failed:', e.message); } },
+    watch: opts.watch, userEventLogins: opts.userEventLogins,
   });
   // The board.json envelope is not kept whole in store mode, so the Linear project map is read from the file.
   const boardMeta = () => { try { return JSON.parse(readFileSync(BOARD_FILE, 'utf8')); } catch { return {}; } };
@@ -260,9 +264,14 @@ export async function startBoard(opts = {}) {
   }
 
   // The two clocks the header and board health read: the last notification poll and the last full reconcile.
+  // The user-events source for board health: the last poll, and what is wrong per account.
+  function userEventsSync() {
+    const u = (S.derived && S.derived.sources && S.derived.sources.userEvents) || {};
+    return { userEventsAt: u.at || null, userEventsOk: u.ok !== false, userEventsError: u.error || null, userEventsUnavailable: !!u.unavailable };
+  }
   function syncObject() {
     const n = (S.derived && S.derived.sources && S.derived.sources.notifications) || {};
-    return { notificationsAt: n.at || null, notificationsOk: n.ok !== false, notificationsError: n.error || null, notificationsUnavailable: !!n.unavailable, reconcileAt: lastReconcileAt };
+    return { notificationsAt: n.at || null, notificationsOk: n.ok !== false, notificationsError: n.error || null, notificationsUnavailable: !!n.unavailable, reconcileAt: lastReconcileAt, ...userEventsSync() };
   }
   function liveObject() {
     const base = S.derived || { generatedAt: new Date().toISOString(), sources: { github: { ok: true }, jira: { ok: true }, hc: { ok: true } }, prs: {}, jira: {}, agents: {} };
@@ -468,7 +477,37 @@ export async function startBoard(opts = {}) {
     notifyTimer = setTimeout(pollGithubEvents, Math.max(5e3, delay));
     if (notifyTimer.unref) notifyTimer.unref();
   }
-  if (!NO_DERIVE) { reconcile({ force: true }); pollGithubEvents(); } else persistLive();
+  // The user's own GitHub events (both accounts on this machine): pushes, PR opens/merges, reviews and comments
+  // made from anywhere. Each account has its own timer and pace. A refetch lands through refetchBranch /
+  // refetchPullRequest, like a notification, a local push and the ref watcher do.
+  const userEventTimers = new Map();
+  async function refetchForUserEvents(r) {
+    const work = new Map(); // one refetch per PR, with every event time as a hint
+    for (const p of r.prs) work.set(`${p.repo}#${p.number}`, { ...p, hints: [...p.hints] });
+    const rest = [];
+    for (const b of r.branches) {
+      const n = prForBranch(b.repo, b.branch), w = n && work.get(`${b.repo}#${n}`);
+      if (w) w.hints.push(...b.hints); else rest.push(b);
+    }
+    for (const w of work.values()) await refetchPullRequest(w.repo, w.number, null, 'events', w.hints);
+    for (const b of rest) await refetchBranch(b.repo, b.branch, 'events', b.hints);
+  }
+  let closing = false;
+  async function pollUserEvents(login) {
+    if (NO_DERIVE || closing) return;
+    let delay = 60e3;
+    try {
+      const r = await deriver.pollUserEvents(login);
+      delay = (r && r.retryInMs) || deriver.nextUserEventsMs(login);
+      if (r && r.ok && (r.prs.length || r.branches.length)) await refetchForUserEvents(r);
+      S.derived = deriver.snapshot(); persistLive(); broadcast();
+    } catch (e) { log('github user events poll failed:', e.message); }
+    if (closing) return;
+    const t = setTimeout(() => pollUserEvents(login), opts.userEventsMs ? opts.userEventsMs : Math.max(5e3, delay)); // userEventsMs is for tests
+    if (t.unref) t.unref();
+    userEventTimers.set(login, t);
+  }
+  if (!NO_DERIVE) { reconcile({ force: true }); pollGithubEvents(); for (const login of deriver.userEventLogins()) pollUserEvents(login); } else persistLive();
   const beat = setInterval(() => { for (const res of clients) res.write(': keepalive\n\n'); }, 25000);
 
   // ---- the scribe, in process: one pass now, then one every sweepMinutes. BOARD_NO_SCRIBE=1 turns it off (tests).
@@ -769,15 +808,19 @@ export async function startBoard(opts = {}) {
   }
   // One targeted refetch for a branch: the notification poll, the local ref watcher, the events poll and a push all land here.
   // `source` names the path that noticed the change ('repo-event', 'refs', 'events', ...). Never throws.
-  async function refetchBranch(repo, branch, source = 'repo-event') {
+  async function refetchBranch(repo, branch, source = 'repo-event', hints = []) {
     const number = prForBranch(repo, branch);
     if (!number) return { ok: false, status: 404, error: `no PR for ${repo} ${branch}` };
-    const v = await deriver.refetchPr(repo, number);
+    return refetchPullRequest(repo, number, branch, source, hints);
+  }
+  // The same refetch for a PR number (a user event names the PR, not the branch). `hints` are real event times for the latency log.
+  async function refetchPullRequest(repo, number, branch, source, hints = []) {
+    const v = await deriver.refetchPr(repo, number, { source, hints });
     if (!v.value) return { ok: false, status: 502, error: v.error || 'GitHub did not answer' };
-    onPullRequest({ repo, number, branch: v.value.branch || branch, value: v.value, source });
+    onPullRequest({ repo, number, branch: v.value.branch || branch || null, value: v.value, source });
     S.derived = deriver.snapshot(); persistLive(); broadcast();
-    log(source, `${repo} ${branch} #${number}`);
-    return { ok: true, repo, branch, pr: number };
+    log(source, `${repo} ${v.value.branch || branch || ''} #${number}`);
+    return { ok: true, repo, branch: v.value.branch || branch || null, pr: number };
   }
   async function handleRepoEvent(req, res) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
@@ -801,6 +844,7 @@ export async function startBoard(opts = {}) {
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
+      if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
       if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
@@ -844,7 +888,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { clearInterval(timer); clearTimeout(notifyTimer); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
