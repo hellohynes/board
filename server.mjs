@@ -46,7 +46,7 @@ import { hcSend, hcGet, formatMessage, run as execRun } from './lib/hc.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
-import { updateBranchFromPr, liveGate, prRefOf } from './lib/branches.mjs';
+import { updateBranchFromPr, liveGate, prRefOf, queuePrKeys } from './lib/branches.mjs';
 import { LATENCY_FILE, appendEntry, readEntries, summarize } from './lib/gh-latency.mjs';
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
@@ -245,6 +245,8 @@ export async function startBoard(opts = {}) {
   const deriver = createDeriver({
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
+    // The reconcile fetches the PRs behind the queue's rows first (see createDeriver).
+    getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: allCards() }); } catch (e) { return []; } },
     getBranchPrs: () => (useDb() ? db.prepare('SELECT data FROM branches').all().map(r => { try { return prRefOf((JSON.parse(r.data || '{}').pr) || {}); } catch { return null; } }).filter(Boolean) : []),
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
@@ -272,9 +274,13 @@ export async function startBoard(opts = {}) {
     const u = (S.derived && S.derived.sources && S.derived.sources.userEvents) || {};
     return { userEventsAt: u.at || null, userEventsOk: u.ok !== false, userEventsError: u.error || null, userEventsUnavailable: !!u.unavailable };
   }
+  // The local ref watcher for board health: only present while the watcher runs; an error says which repos it could not read.
+  function refsSync() {
+    return refsState ? { refsAt: refsState.at || null, refsOk: refsState.ok !== false, refsError: refsState.error || null } : {};
+  }
   function syncObject() {
     const n = (S.derived && S.derived.sources && S.derived.sources.notifications) || {};
-    return { notificationsAt: n.at || null, notificationsOk: n.ok !== false, notificationsError: n.error || null, notificationsUnavailable: !!n.unavailable, reconcileAt: lastReconcileAt, ...userEventsSync() };
+    return { notificationsAt: n.at || null, notificationsOk: n.ok !== false, notificationsError: n.error || null, notificationsUnavailable: !!n.unavailable, reconcileAt: lastReconcileAt, ...userEventsSync(), ...refsSync() };
   }
   function liveObject() {
     const base = S.derived || { generatedAt: new Date().toISOString(), sources: { github: { ok: true }, jira: { ok: true }, hc: { ok: true } }, prs: {}, jira: {}, agents: {} };

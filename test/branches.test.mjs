@@ -199,3 +199,14 @@ test('a refetched PR updates the ledger row whose repo is an alias, matched by t
   assert.equal(rows[0].stage, 'merged');
   db.close();
 });
+
+test('queuePrKeys names the PRs behind the queue rows: branch items, batch members, card links', async () => {
+  const { queuePrKeys } = await import('../lib/branches.mjs');
+  const items = [
+    { sourceId: 's1', payload: { kind: 'threads', url: 'https://github.com/o/r/pull/1' } },
+    { sourceId: 's2', payload: { kind: 'merge', branches: [{ url: 'https://github.com/o/r/pull/2' }, { url: 'https://github.com/o/r/pull/3' }, { url: null }] } },
+  ];
+  const cards = [{ id: 'c1', prs: [{ repo: 'o/r', n: 4 }, { n: 9 }] }, { id: 'c2', prs: [{ repo: 'o/q', n: 5 }] }];
+  const queue = [{ kind: 'branch', sourceId: 's1' }, { kind: 'branch', sourceId: 's2' }, { kind: 'card', cardId: 'c1' }, { kind: 'batch', cards: [{ cardId: 'c2' }] }, { kind: 'card', cardId: 'gone' }];
+  assert.deepEqual(queuePrKeys({ queue, items, cards }).sort(), ['o/q#5', 'o/r#1', 'o/r#2', 'o/r#3', 'o/r#4']);
+});

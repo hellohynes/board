@@ -40,3 +40,14 @@ test('board health says when your own GitHub events cannot be read, and stays qu
   assert.match(failing.text, /user events failing: hynes-dialpad/);
   assert.ok(healthItems([], { userEventsError: 'x: y', userEventsOk: false }, now).find(h => h.key === 'sync'), 'a line shows even before the first poll');
 });
+
+test('board health says when the local ref watcher fails, and stays quiet when it is fine or off', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const base = { notificationsAt: '2026-12-09T11:59:00Z', reconcileAt: '2026-12-09T11:30:00Z' };
+  const fine = healthItems([], { ...base, refsAt: '2026-12-09T11:59:50Z', refsOk: true }, now).find(h => h.key === 'sync');
+  assert.doesNotMatch(fine.text, /ref watcher/); assert.equal(fine.warn, false);
+  const failing = healthItems([], { ...base, refsOk: false, refsError: 'ada: git timed out' }, now).find(h => h.key === 'sync');
+  assert.match(failing.text, /ref watcher failing: ada: git timed out/); assert.equal(failing.warn, true);
+  assert.ok(failing.details.includes('ada: git timed out'));
+  assert.ok(healthItems([], { refsError: 'x: y', refsOk: false }, now).find(h => h.key === 'sync'), 'a line shows even before the first poll');
+});
