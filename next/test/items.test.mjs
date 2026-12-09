@@ -92,7 +92,7 @@ test('nowRows joins each queue row to its item, card and effort, and drops parke
   assert.equal(rows[0].effort.name, 'One');
   assert.equal(rows[0].area, 'Ada');
   assert.equal(rows[1].item.id, 4);
-  assert.deepEqual(rowCounts(rows), { more: 1, live: 0, today: 1, fresh: 2 });
+  assert.deepEqual(rowCounts(rows), { more: 1, live: 0, today: 1 });
 });
 
 test('one queue number: the badge count is the rows, and "N more need you" is one less', () => {

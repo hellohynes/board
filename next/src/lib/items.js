@@ -104,7 +104,7 @@ export function laterKind(row) {
 export function nowRows({ queue = [], items = [], cardById = {}, efforts = [] } = {}) {
   const byItem = new Map((items || []).map(i => [i.id, i]));
   const byEffort = new Map((efforts || []).map(e => [e.id, e]));
-  const itemFor = r => (r.kind === 'branch' ? byItem.get(r.itemId) : (items || []).find(i => i.taskId === r.cardId));
+  const itemFor = r => (r.kind === 'branch' ? byItem.get(r.itemId) : r.kind === 'batch' ? null : (items || []).find(i => i.taskId === r.cardId));
   return (queue || []).map(r => {
     const item = itemFor(r) || null;
     if (item && (isParked(item) || isResolved(item))) return null;
@@ -119,11 +119,10 @@ export function nowRows({ queue = [], items = [], cardById = {}, efforts = [] } 
 // One queue number everywhere: the Now tab badge, the header count and "N more need you" + 1 all read it.
 export const queueCount = rows => (rows || []).length;
 
-// The counts under the top item: how many more, split by window, and how many are still new.
+// The counts under the top item: how many more, split by window.
 export function rowCounts(rows) {
   const rest = (rows || []).slice(1);
   const live = rest.filter(r => r.effectiveWindow === 'live' && !r.carriedOver).length;
   const today = rest.length - live;
-  const fresh = (rows || []).filter(r => r.item && r.item.state === 'new').length;
-  return { more: rest.length, live, today, fresh };
+  return { more: rest.length, live, today };
 }

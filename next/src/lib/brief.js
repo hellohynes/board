@@ -52,17 +52,20 @@ export function sinceLine({ anchor = null, items = [], efforts = [], clock = () 
     .sort((a, b) => (b.count - a.count) || a.effort.localeCompare(b.effort));
   const none = !fresh.length && !updated.length;
   const head = anchor == null ? 'Since the last look' : `Since ${clock(anchor)}`;
-  const parts = [];
-  if (fresh.length) parts.push(`${fresh.length} new for you`);
-  if (updated.length) parts.push(`${updated.length} update${updated.length === 1 ? '' : 's'} on ${grouped.length} effort${grouped.length === 1 ? '' : 's'}${grouped.length ? `, most on ${grouped[0].effort}` : ''}`);
-  const text = none ? (anchor == null ? 'Nothing new yet.' : `Nothing new since ${clock(anchor)}.`) : `${head}: ${parts.join(', ')}.`;
-  return { text, none, newCount: fresh.length, updateCount: updated.length, effortCount: grouped.length, mostOn: grouped.length ? grouped[0].effort : null, groups: grouped };
+  // Where the activity was: every new item and every update counts once for its effort. No update count is shown.
+  const perEffort = new Map();
+  for (const i of [...fresh, ...updated]) { const id = i.streamId || ''; perEffort.set(id, (perEffort.get(id) || 0) + 1); }
+  const busiest = [...perEffort].map(([id, n]) => ({ name: id ? nameOf(id) : 'Other', n })).sort((a, b) => (b.n - a.n) || a.name.localeCompare(b.name))[0];
+  const mostOn = busiest ? busiest.name : null;
+  // "N new for you" always leads: the line is one row that cuts at its end, so the count is never what gets cut.
+  const text = none ? (anchor == null ? 'Nothing new yet.' : `Nothing new since ${clock(anchor)}.`) : `${head}: ${fresh.length} new for you${mostOn ? ` · most activity on ${mostOn}` : ''}`;
+  return { text, none, newCount: fresh.length, mostOn, groups: grouped };
 }
 
-// "N more need you · a live, b today · c new"
-export function moreLine({ more = 0, live = 0, today = 0, fresh = 0 } = {}) {
+// "N more need you · a live, b today"
+export function moreLine({ more = 0, live = 0, today = 0 } = {}) {
   if (more <= 0) return '';
-  return `${more} more need${more === 1 ? 's' : ''} you · ${live} live, ${today} today · ${fresh} new`;
+  return `${more} more need${more === 1 ? 's' : ''} you · ${live} live, ${today} today`;
 }
 
 export function savedLine(n = 0) {
@@ -105,30 +108,57 @@ const openIds = card => {
 };
 const questionTitle = (card, id) => (((card && card.decision && card.decision.items) || []).find(i => i.id === id) || {}).title || id || '';
 
-// The top item, in one sentence: what is stuck, then the first required question verbatim.
-export function topSentence({ item = null, card = null } = {}) {
+// The short name a sentence uses for a card: its effort's name, else its ticket id. Never the card's title (a title is a
+// sentence of its own and made these lines run to five). A card with neither is just "A card".
+export function subjectOf({ card = null, effort = null } = {}) {
+  return (effort && effort.name) || (card && card.ref) || 'A card';
+}
+
+// The top item as two parts: the subject (the only part that may be cut) and the rest, which carries the question and is never cut.
+// For an item that is not about one card (PR threads, batches) there is no subject: the whole sentence is `rest`.
+export function topParts({ item = null, card = null, effort = null } = {}) {
   const p = (item && item.payload) || {};
+  const whole = rest => ({ subject: '', rest });
   if (p.kind === 'threads') {
     const n = p.count || (p.threads || []).length || 1;
     const q = ((p.threads || [])[0] || {}).text || p.thread || '';
-    return `PR #${p.pr ?? p.branch} has ${plural(n, 'review thread', 'review threads')} waiting on a call from you${q ? `: ${q}` : '.'}`;
+    return whole(`PR #${p.pr ?? p.branch} has ${plural(n, 'review thread', 'review threads')} waiting on a call from you${q ? `: ${q}` : '.'}`);
   }
-  if (p.kind === 'merge') return `Merge ${plural(p.count || (p.branches || []).length, 'approved PR', 'approved PRs')}: they are green and only need your go-ahead.`;
-  if (p.kind === 'closeout') return `Close out ${plural(p.count || (p.branches || []).length, 'merged branch', 'merged branches')}: the work is on the trunk and the branch can go.`;
-  if (p.kind === 'quiet') return `Keep or drop ${plural(p.count || (p.branches || []).length, 'quiet branch', 'quiet branches')}: nothing moved on them lately.`;
-  if (p.kind === 'unshipped') return `Unshipped work: a merged PR whose branch is not provably on the trunk.`;
-  const subject = (card && card.title) || (item && item.title) || 'This card';
+  if (p.kind === 'merge') return whole(`Merge ${plural(p.count || (p.branches || []).length, 'approved PR', 'approved PRs')}: they are green and only need your go-ahead.`);
+  if (p.kind === 'closeout') return whole(`Close out ${plural(p.count || (p.branches || []).length, 'merged branch', 'merged branches')}: the work is on the trunk and the branch can go.`);
+  if (p.kind === 'quiet') return whole(`Keep or drop ${plural(p.count || (p.branches || []).length, 'quiet branch', 'quiet branches')}: nothing moved on them lately.`);
+  if (p.kind === 'unshipped') return whole('Unshipped work: a merged PR whose branch is not provably on the trunk.');
+  const subject = subjectOf({ card, effort });
   if (card && card.decision) {
     const ids = openIds(card);
     const n = ids.length || 1;
     const q = questionTitle(card, ids[0]);
-    return `${subject} is waiting on ${n === 1 ? 'one call' : n + ' calls'} from you${q ? `: ${q}` : '.'}`;
+    return { subject, rest: ` needs ${n === 1 ? 'one call' : n + ' calls'} from you${q ? `: ${q}` : '.'}` };
   }
-  if (p.reasons && p.reasons.includes('failed')) return `The send on ${subject} failed and needs a retry.`;
-  if (p.reasons && p.reasons.includes('reply')) return `The chief replied on ${subject}, and you have not read it yet.`;
-  if (p.reasons && p.reasons.includes('merge')) return `${subject}: the PR is approved and only needs your merge.`;
-  if (item && item.title) return item.title.replace(/\.$/, '') + '.';
-  return '';
+  if (p.reasons && p.reasons.includes('failed')) return { lead: 'The send on ', subject, rest: ' failed and needs a retry.' };
+  if (p.reasons && p.reasons.includes('reply')) return { lead: 'The chief replied on ', subject, rest: ', and you have not read it yet.' };
+  if (p.reasons && p.reasons.includes('merge')) return { subject, rest: ': the PR is approved and only needs your merge.' };
+  if (item && item.title) return whole(item.title.replace(/\.$/, '') + '.');
+  // A card that waits on you only because you own it has no item and no question: say so, with the short subject.
+  if (card) return { subject, rest: ' is waiting on you.' };
+  return whole('');
+}
+// The top item, in one sentence: the subject, what is stuck, then the first required question verbatim.
+export function topSentence(arg = {}) {
+  const { subject, rest, lead = '' } = topParts(arg);
+  return lead + subject + rest;
+}
+// The sentence cut to fit `lines` lines: when it is too long, only the subject is shortened (with an ellipsis), never the
+// question after it. `fits(text)` says whether a candidate fits (the panel measures it; tests pass a length rule). If the
+// question alone is already too long the subject goes to a bare ellipsis and the question still shows in full.
+export function fitSentence(parts, fits) {
+  const { subject = '', rest = '', lead = '' } = parts;
+  const full = lead + subject + rest;
+  if (!subject || fits(full)) return full;
+  const make = k => lead + subject.slice(0, k).trimEnd() + '…' + rest;
+  let lo = 0, hi = subject.length - 1, best = -1; // the longest cut of the subject that still fits
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (fits(make(mid))) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+  return best > 0 ? make(best) : lead + '…' + rest;
 }
 
 // What a counted row at the top is: the batches ask first, everything else is a plain list.

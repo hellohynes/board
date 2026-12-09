@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { age, lastLook, moreLine, needsConfirm, savedLine, SESSION_GAP_MS, sinceLine, splitSessions, topSentence, waited, windowLabel } from '../next/src/lib/brief.js';
+import { age, fitSentence, lastLook, moreLine, needsConfirm, savedLine, SESSION_GAP_MS, sinceLine, splitSessions, subjectOf, topParts, topSentence, waited, windowLabel } from '../next/src/lib/brief.js';
 
 const T = s => Date.parse('2026-12-08T' + s + 'Z');
 const clock = t => new Date(t).toISOString().slice(11, 16) + ' UTC';
@@ -23,7 +23,7 @@ test('last look: Seen/close time first, then a closed look, then the end of the 
   assert.equal(lastLook({ look: { open: true, at }, actions: [T('09:30'), at], now }), at);
 });
 
-test('the since line counts new items and updates per effort, latest 3 each, and says when nothing changed', () => {
+test('the since line leads with the new count, names where the activity was, and shows no update count', () => {
   const anchor = T('09:00'), iso = s => new Date(T(s)).toISOString();
   const items = [
     item(1, { createdAt: iso('10:00'), changedAt: iso('10:00'), streamId: 'ada' }),
@@ -37,35 +37,55 @@ test('the since line counts new items and updates per effort, latest 3 each, and
   const efforts = [{ id: 'ada', name: 'Ada' }, { id: 'dt', name: 'Dialtone' }];
   const line = sinceLine({ anchor, items, efforts, clock });
   assert.equal(line.newCount, 1);
-  assert.equal(line.updateCount, 5, 'items 2-6; the new one is new, not an update, and 7 is before the anchor');
-  assert.equal(line.effortCount, 2);
-  assert.equal(line.mostOn, 'Ada', 'the effort with the most updates');
-  assert.match(line.text, /^Since 09:00 UTC: 1 new for you, 5 updates on 2 efforts, most on Ada\.$/);
+  assert.equal(line.mostOn, 'Ada', 'the effort with the most activity (new and updated items together)');
+  assert.equal(line.text, 'Since 09:00 UTC: 1 new for you · most activity on Ada');
+  assert.doesNotMatch(line.text, /update/, 'no update count');
   const ada = line.groups.find(g => g.effortId === 'ada');
   assert.equal(ada.count, 4);
   assert.deepEqual(ada.items.map(i => i.id), [5, 2, 4], 'latest 3 by change time');
   assert.equal(line.groups[0].effortId, 'ada', 'the busiest effort first');
 
   const onlyNew = sinceLine({ anchor, items: [items[0]], efforts, clock });
-  assert.equal(onlyNew.text, 'Since 09:00 UTC: 1 new for you.', 'no updates: that clause is left out');
+  assert.equal(onlyNew.text, 'Since 09:00 UTC: 1 new for you · most activity on Ada');
+  const onlyUpdates = sinceLine({ anchor, items: [items[1], items[5]], efforts, clock });
+  assert.equal(onlyUpdates.text, 'Since 09:00 UTC: 0 new for you · most activity on Ada', 'the new count still leads when it is 0; a tie goes to the name that sorts first');
   const none = sinceLine({ anchor, items: [], clock });
   assert.equal(none.text, 'Nothing new since 09:00 UTC.');
   assert.equal(none.none, true);
 });
 
-test('the top sentence: what is stuck, then the first required question verbatim', () => {
+test('the top sentence: a short subject (effort or ticket id, never the title), what is stuck, then the first required question verbatim', () => {
+  const effort = { id: 'dt-kpis', name: 'Dialtone KPIs' };
   const card = { id: 'pr-13', title: 'PR #13: reports with sources', decision: { open: ['q2', 'q1', 'notes'], optionalIds: ['notes'], items: [{ id: 'q1', title: 'Which layout?' }, { id: 'q2', title: 'is it OK that the reports now include Firespotter source snippets?' }] } };
-  assert.equal(topSentence({ item: { id: 1, payload: {} }, card }), 'PR #13: reports with sources is waiting on 2 calls from you: Which layout?');
+  assert.equal(topSentence({ item: { id: 1, payload: {} }, card, effort }), 'Dialtone KPIs needs 2 calls from you: Which layout?');
   const one = { ...card, decision: { ...card.decision, open: ['q2'] } };
-  assert.equal(topSentence({ item: { id: 1 }, card: one }), 'PR #13: reports with sources is waiting on one call from you: is it OK that the reports now include Firespotter source snippets?');
+  assert.equal(topSentence({ item: { id: 1 }, card: one, effort }), 'Dialtone KPIs needs one call from you: is it OK that the reports now include Firespotter source snippets?');
+  assert.equal(topSentence({ item: { id: 1 }, card: { ...one, ref: 'DDT-1768' } }), 'DDT-1768 needs one call from you: is it OK that the reports now include Firespotter source snippets?', 'no effort: the ticket id');
+  assert.equal(subjectOf({ card: one }), 'A card', 'neither effort nor ticket: never the title');
+  assert.equal(topSentence({ item: { id: 5, payload: { reasons: ['failed'] } }, card: { id: 'x', title: 'A long card title' }, effort }), 'The send on Dialtone KPIs failed and needs a retry.');
+  assert.equal(topSentence({ card: { id: 'x', title: 'A long card title' }, effort }), 'Dialtone KPIs is waiting on you.', 'an owner-only card still gets a sentence, never the card title');
   assert.equal(topSentence({ item: { id: 2, payload: { kind: 'threads', pr: 13, count: 1, threads: [{ text: 'Why 240px?' }] } } }), 'PR #13 has 1 review thread waiting on a call from you: Why 240px?');
   assert.match(topSentence({ item: { id: 3, payload: { kind: 'merge', count: 2 } } }), /^Merge 2 approved PRs/);
   assert.equal(needsConfirm('merge'), true);
   assert.equal(needsConfirm('threads'), false);
 });
 
+test('over three lines only the subject is cut, never the question', () => {
+  const parts = topParts({ item: { id: 1 }, card: { id: 'c', decision: { open: ['q'], items: [{ id: 'q', title: 'is slice 4 ready for a PR?' }] } }, effort: { name: 'A very long effort name that does not fit anywhere near the line' } });
+  const fits = max => t => t.length <= max; // a stand-in for "3 lines": a length cap
+  const full = topSentence({ item: { id: 1 }, card: { id: 'c', decision: { open: ['q'], items: [{ id: 'q', title: 'is slice 4 ready for a PR?' }] } }, effort: { name: 'A very long effort name that does not fit anywhere near the line' } });
+  assert.equal(fitSentence(parts, fits(500)), full, 'it fits: untouched');
+  const cut = fitSentence(parts, fits(70));
+  assert.ok(cut.length <= 70 && cut.includes('…'), cut);
+  assert.ok(cut.endsWith(' needs one call from you: is slice 4 ready for a PR?'), 'the question is whole');
+  const huge = fitSentence(parts, fits(10));
+  assert.equal(huge, '… needs one call from you: is slice 4 ready for a PR?', 'a question too long for any line still shows in full');
+  const noSubject = topParts({ item: { id: 3, payload: { kind: 'merge', count: 2 } } });
+  assert.equal(fitSentence(noSubject, fits(5)), topSentence({ item: { id: 3, payload: { kind: 'merge', count: 2 } } }), 'a line with no subject is never cut');
+});
+
 test('the small lines: more, saved, window and wait', () => {
-  assert.equal(moreLine({ more: 3, live: 1, today: 2, fresh: 1 }), '3 more need you · 1 live, 2 today · 1 new');
+  assert.equal(moreLine({ more: 3, live: 1, today: 2, fresh: 1 }), '3 more need you · 1 live, 2 today', 'no "new" any more, even when a caller still passes it');
   assert.equal(moreLine({ more: 0 }), '');
   assert.equal(savedLine(2), '2 saved for a review session');
   assert.equal(savedLine(0), '');

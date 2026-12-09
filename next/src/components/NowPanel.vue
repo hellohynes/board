@@ -7,12 +7,12 @@
 //   - the review session, only when it has cards.
 // The top is pinned: a push never reorders what is being read; only acting on it or picking
 // another changes it. Its width is dragged from the right edge (saved in board.layout).
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
 import { nowItems, nowQueue, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
 import { pinTop, laterKind, rowCounts } from '../lib/items.js';
-import { age, lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topSentence, windowLabel, needsConfirm } from '../lib/brief.js';
+import { age, fitSentence, lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topParts, windowLabel } from '../lib/brief.js';
 import { clock, stamp } from '../lib/clock.js';
 import { openCard, openView, setArchived, setItemState, setLater, toast } from '../lib/drawer.js';
 import { chatDrafts } from '../lib/draftsSync.js';
@@ -38,8 +38,37 @@ const waitMs = computed(() => {
   const t = Date.parse((top.value && top.value.waitingSince) || '');
   return Number.isNaN(t) ? null : Math.max(0, ui.now - t);
 });
-const topEffort = computed(() => (top.value && top.value.effort && top.value.effort.name) || 'Other');
+// The old cards with open questions come as one row (kind 'batch'): it has no card or item, only a list of cards.
+const isBatch = computed(() => !!top.value && top.value.kind === 'batch');
+const batchCards = computed(() => (isBatch.value ? top.value.cards || [] : []));
+const topEffort = computed(() => (isBatch.value ? 'Several efforts' : (top.value && top.value.effort && top.value.effort.name) || 'Other'));
 const topWindow = computed(() => (top.value ? windowLabel(top.value.effectiveWindow, top.value.carriedOver) : ''));
+
+// ---------- the top sentence: at most 3 lines, only the subject gives way ----------
+const MAX_LINES = 3;
+const parts = computed(() => (isBatch.value ? { subject: '', rest: top.value.title } : topParts({ item: top.value && top.value.item, card: topCard.value, effort: top.value && top.value.effort })));
+const lineEl = ref(null);
+const shown = ref('');
+// Measure on a hidden copy of the line, so the visible one never flickers while the subject is shortened.
+function lineCounter(el) {
+  const probe = document.createElement('p');
+  probe.className = el.className; probe.setAttribute('aria-hidden', 'true');
+  Object.assign(probe.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', insetInlineStart: '0', inlineSize: el.getBoundingClientRect().width + 'px' });
+  el.parentElement.appendChild(probe);
+  const cs = getComputedStyle(probe), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+  return { lines: t => { probe.textContent = t; return Math.round(probe.getBoundingClientRect().height / lh); }, done: () => probe.remove() };
+}
+function fit() {
+  const p = parts.value, full = (p.lead || '') + p.subject + p.rest;
+  shown.value = full;
+  const el = lineEl.value;
+  if (!el || !el.getBoundingClientRect().width) return;
+  const m = lineCounter(el);
+  try { shown.value = fitSentence(p, t => m.lines(t) <= MAX_LINES); } finally { m.done(); }
+}
+let lineWatch = null;
+watch(parts, () => nextTick(fit), { immediate: true });
+watch(lineEl, el => { if (lineWatch) lineWatch.disconnect(); lineWatch = null; if (el && typeof ResizeObserver !== 'undefined') { lineWatch = new ResizeObserver(() => fit()); lineWatch.observe(el); } });
 
 // ---------- since the last look ----------
 const anchor = computed(() => lastLook({
@@ -138,7 +167,7 @@ const resetW = () => { ui.nowW = 0; persist(); };
 // anchor; opening never clears it.
 const look = open => postJson('/api/look', { open }).catch(() => {});
 onMounted(() => look(true));
-onBeforeUnmount(() => look(false));
+onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
 </script>
 
 <template>
@@ -176,7 +205,7 @@ onBeforeUnmount(() => look(false));
 
       <!-- the pinned top -->
       <section v-if="top" class="now__top" aria-label="Top item">
-        <p class="now__top-line">{{ topSentence({ item: top.item, card: topCard }) }}</p>
+        <p ref="lineEl" class="now__top-line">{{ shown }}</p>
         <div class="now__chips now__chips--top">
           <span class="now__chip now__chip--window" :data-window="top.effectiveWindow">{{ topWindow }}</span>
           <span v-if="top.review" class="now__chip now__chip--review">Review</span>
@@ -184,9 +213,11 @@ onBeforeUnmount(() => look(false));
         </div>
         <div class="now__actions now__actions--top">
           <dt-button v-if="batchKind === 'merge'" importance="primary" size="100" @click="askMerge">Merge {{ batchCount }}…</dt-button>
-          <dt-button v-else importance="primary" size="100" @click="answer">{{ answerOpen ? 'Close' : (topCard && topCard.decision ? 'Answer' : batchBranches.length ? 'Branches' : 'Answer') }}</dt-button>
-          <dt-button importance="outlined" kind="muted" size="100" @click="later">Later</dt-button>
-          <dt-button importance="clear" kind="muted" size="100" @click="archive">Archive</dt-button>
+          <dt-button v-else importance="primary" size="100" @click="answer">{{ answerOpen ? 'Close' : isBatch ? 'Go through them' : (topCard && topCard.decision ? 'Answer' : batchBranches.length ? 'Branches' : 'Answer') }}</dt-button>
+          <template v-if="!isBatch">
+            <dt-button importance="outlined" kind="muted" size="100" @click="later">Later</dt-button>
+            <dt-button importance="clear" kind="muted" size="100" @click="archive">Archive</dt-button>
+          </template>
         </div>
 
         <!-- merge confirmation: nothing merges until this is confirmed -->
@@ -203,7 +234,16 @@ onBeforeUnmount(() => look(false));
 
         <!-- answering inline: the open required questions, sent through the same form path as the drawer -->
         <div v-if="answerOpen" class="now__answer">
-          <template v-if="topCard && topCard.decision">
+          <ul v-if="isBatch" class="now__old">
+            <li v-for="c in batchCards" :key="c.cardId" class="now__old-row">
+              <button type="button" class="now__old-open" @click="openCard(c.cardId)">
+                <span class="now__old-title">{{ c.title }}</span>
+                <span class="now__meta">{{ c.effort }} · quiet for {{ c.activityAt ? age(Math.max(0, ui.now - Date.parse(c.activityAt))) : 'a long time' }}</span>
+              </button>
+              <dt-button importance="clear" kind="muted" size="100" @click="setArchived(c.cardId, true)">Close</dt-button>
+            </li>
+          </ul>
+          <template v-else-if="topCard && topCard.decision">
             <decision-item v-for="q in openQuestions" :key="q.id" :card="topCard" :item="q" />
             <div class="now__actions">
               <dt-button importance="primary" size="100" :disabled="!openQuestions.length" @click="send">Send answers</dt-button>

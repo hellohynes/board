@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { buildEfforts, cardQueue, effortScore, rankOf, rankEfforts, reviewSession, tierOrder, effectiveTierOrder, configRoot, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, EFFORT_WINDOWS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
+import { buildEfforts, cardQueue, combinedQueue, lastActivity, OLD_BATCH_ID, effortScore, rankOf, rankEfforts, reviewSession, tierOrder, effectiveTierOrder, configRoot, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, EFFORT_WINDOWS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
 import { dbStreams } from '../lib/dbsource.mjs';
 import { startBoard } from '../server.mjs';
 
@@ -48,7 +48,7 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   assert.equal(a.score, 2 + 8 + 6 + 4);
   assert.equal(a.name, 'Alpha'); assert.equal(a.status, 'active');
   assert.deepEqual(a.tasks.map(t => t.id), ['a6', 'a1', 'a2', 'a4', 'a3'], 'stage order, then recency inside a stage; archived left out');
-  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['carriedOver', 'done', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
+  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
   assert.equal(a.tasks[0].stage, 'Building');
   assert.equal(a.tasks[2].owner, 'you');
 
@@ -114,7 +114,7 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   assert.deepEqual(e.counts, { events: 1, openTasks: 2, openPrs: 1, waiting: 1 }, 'the old event and the done PR do not count');
   assert.equal(e.score, 1 + 4 + 3 + 4);
   assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Building before Waiting on you');
-  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['carriedOver', 'done', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
+  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
 
   const files = await getEfforts({ dir, streamsDir: streams, sessions, store: 'files' });
   assert.deepEqual(files.state.efforts, [], 'no store: no efforts, no crash');
@@ -210,4 +210,68 @@ test('only a card_opened in the last 12 hours counts as agent-waiting', () => {
   // If the 13-hour-old open counted too, both would be waiting and the id tie-break would put "old" first.
   assert.deepEqual([...buildEfforts(db, { now })].sort((a, b) => a.rank - b.rank).map(e => e.id), ['recent', 'old']);
   db.close();
+});
+
+// ---- the queue is reined in: answered decision cards leave it, and old open questions share one row ----
+const DEC_OPEN = at => JSON.stringify({ updatedAt: at, decision: { items: [{ id: 'q1', title: 'Which?', options: [{ id: 'a', label: 'A' }] }], questionIds: ['q1'], updatedAt: at } });
+const DEC_ANSWERED = at => JSON.stringify({ updatedAt: at, decision: { items: [{ id: 'q1', title: 'Which?', options: [{ id: 'a', label: 'A' }] }], questionIds: ['q1'], updatedAt: at, answered: { sends: [{ at, counts: true, answers: [{ id: 'q1', option: 'a' }] }] } } });
+function reinDb() {
+  const db = openDb(':memory:');
+  db.prepare("INSERT INTO streams (id, name, status, window) VALUES ('s1', 'Alpha', 'active', 'today'), ('s2', 'Beta', 'active', 'live')").run();
+  const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  ins.run('answered', 's1', 'idle', 'Answered card', 'Idle', 'you', '2026-12-08T10:00:00Z', DEC_ANSWERED('2026-12-08T10:00:00Z')); // owner is you, nothing left to answer
+  ins.run('fresh-q', 's1', 'waiting', 'Fresh question', 'Awaiting you', 'you', '2026-12-08T10:00:00Z', DEC_OPEN('2026-12-08T10:00:00Z'));
+  ins.run('old-q1', 's1', 'waiting', 'Old question one', 'Awaiting you', 'you', '2026-11-20T10:00:00Z', DEC_OPEN('2026-11-20T10:00:00Z'));
+  ins.run('old-q2', 's2', 'waiting', 'Old question two', 'Awaiting you', 'you', '2026-11-22T10:00:00Z', DEC_OPEN('2026-11-22T10:00:00Z'));
+  ins.run('plain-mine', 's1', 'idle', 'No decision page', 'Idle', 'you', '2026-11-01T10:00:00Z', JSON.stringify({ updatedAt: '2026-11-01T10:00:00Z' })); // not a decision card: owner still counts
+  return db;
+}
+const NOW9 = new Date('2026-12-09T12:00:00Z');
+
+test('a decision card with nothing left to answer is not in the queue just because you own it', () => {
+  const db = reinDb();
+  const ids = cardQueue(buildEfforts(db, { now: NOW9 }), { now: NOW9 }).map(r => r.cardId).sort();
+  assert.ok(!ids.includes('answered'));
+  assert.ok(ids.includes('plain-mine'), 'a card with no decision page keeps the owner rule');
+  assert.ok(ids.includes('fresh-q'));
+  db.close();
+});
+
+test('old cards with open questions are one batch row in the today window; fresh ones stay in the ranked queue', () => {
+  const db = reinDb();
+  const q = combinedQueue(buildEfforts(db, { now: NOW9 }), [], { now: NOW9 });
+  assert.deepEqual(q.filter(r => r.kind === 'card').map(r => r.cardId).sort(), ['fresh-q', 'plain-mine']);
+  const batch = q.filter(r => r.kind === 'batch');
+  assert.equal(batch.length, 1, 'one row, never one per card');
+  assert.equal(batch[0].id, OLD_BATCH_ID); assert.equal(batch[0].effectiveWindow, 'today'); assert.equal(batch[0].count, 2);
+  assert.equal(batch[0].title, '2 old cards with open questions: answer or close');
+  assert.deepEqual(batch[0].cards.map(c => c.cardId), ['old-q1', 'old-q2'], 'stalest first');
+  assert.equal(q.length, 3, 'the queue count is rows: two cards and one batch');
+  db.close();
+});
+
+test('a touch within 7 days keeps an open-question card out of the batch; a superseded round never joins it', () => {
+  const db = reinDb();
+  // an event on old-q1 five days ago: it was touched, so it is not old
+  db.prepare("INSERT INTO events (at, kind, task_id, stream_id, facts) VALUES ('2026-12-04T10:00:00Z', 'note', 'old-q1', 's1', 'touched')").run();
+  // an earlier round of the same work, with an open question and no activity for weeks: superseded, so it counts nowhere
+  const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  ins.run('round-rev1', 's1', 'waiting', 'Round', 'Awaiting you', 'you', '2026-10-01T10:00:00Z', DEC_OPEN('2026-10-01T10:00:00Z'));
+  ins.run('round-rev2', 's1', 'idle', 'Round', 'Idle', 'you', '2026-12-08T10:00:00Z', DEC_ANSWERED('2026-12-08T10:00:00Z'));
+  const q = combinedQueue(buildEfforts(db, { now: NOW9 }), [], { now: NOW9 });
+  const batch = q.find(r => r.kind === 'batch');
+  assert.deepEqual(batch.cards.map(c => c.cardId), ['old-q2'], 'old-q1 was touched; round-rev1 is superseded');
+  assert.equal(batch.title, '1 old card with an open question: answer or close');
+  assert.ok(q.some(r => r.cardId === 'old-q1'), 'the touched card is a normal row');
+  assert.ok(!q.some(r => r.cardId === 'round-rev1' || r.cardId === 'round-rev2'));
+  // no old card, no batch row
+  db.prepare("UPDATE tasks SET data = ?, updated_at = '2026-12-08T10:00:00Z' WHERE id = 'old-q2'").run(DEC_OPEN('2026-12-08T10:00:00Z'));
+  assert.equal(combinedQueue(buildEfforts(db, { now: NOW9 }), [], { now: NOW9 }).some(r => r.kind === 'batch'), false);
+  db.close();
+});
+
+test('last activity is the newest of the card edits, answers, comments and outside touches', () => {
+  const card = { updatedAt: '2026-12-01T00:00:00Z', comments: [{ at: '2026-12-03T00:00:00Z' }], decision: { updatedAt: '2026-12-02T00:00:00Z', answered: { sends: [{ at: '2026-12-05T00:00:00Z' }] } } };
+  assert.equal(lastActivity(card, '2026-12-04T00:00:00Z', ['2026-12-06T00:00:00Z', undefined]), '2026-12-06T00:00:00.000Z');
+  assert.equal(lastActivity({}, null, []), null);
 });

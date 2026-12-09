@@ -1,6 +1,7 @@
 <script setup>
-// Notices as toasts at the bottom left: the board server is unreachable, the connection was lost, the board data could not be read,
-// board files could not be read, a card's text could not be updated. Icon + text, "Details" for the raw message, Dismiss, and Retry where one helps.
+// Notices as toasts at the bottom left: the board server is unreachable, the connection was lost, the board data could not be read.
+// (Background failures such as a card-writer error or an unreadable board file are not toasts: they go to board health, lib/health.js.)
+// Icon + text, "Details" for the raw message, Dismiss, and Retry where one helps.
 // They never take focus and never time out. Rules and wording are in lib/notices.js (ported from the current page).
 import { DtButton, DtCollapsible, DtToast } from '@dialpad/dialtone-vue';
 import { DtIconAlertCircle, DtIconChevronDown, DtIconChevronRight, DtIconClose, DtIconRefresh, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';

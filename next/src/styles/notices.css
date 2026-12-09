@@ -12,6 +12,13 @@
 .notice__detail { display: block; margin-block-start: var(--dt-spacing-50); overflow-wrap: anywhere; }
 /* DtToast keeps a hidden "Close" button for screen readers when its own close button is off; the notice has its own Dismiss */
 .notice #sr-only-close-button { display: none; }
+/* With the Now panel open (it sits at the left, where the corner host is), nothing in the corner is wider than the panel.
+   The panel's width is on .work as --now-w (App.vue), so the host can read it. */
+@media (min-width: 761px) {
+  .work:has(.now) .corner-host { inline-size: calc(var(--now-w, 25rem) - var(--dt-spacing-400)); max-inline-size: calc(var(--now-w, 25rem) - var(--dt-spacing-400)); }
+  .work:has(.now):has(.drawer) .corner-host { inline-size: min(calc(var(--now-w, 25rem) - var(--dt-spacing-400)), calc(100% - var(--drawer-w) - var(--dt-spacing-600))); max-inline-size: min(calc(var(--now-w, 25rem) - var(--dt-spacing-400)), calc(100% - var(--drawer-w) - var(--dt-spacing-600))); }
+  .work:has(.now) .notices { inline-size: 100%; }
+}
 @media (max-width: 760px) {
   /* the card panel is full screen: the notices sit above it */
   .corner-host, .work:has(.drawer) .corner-host { position: fixed; z-index: 90; inset-inline: var(--dt-spacing-100); inset-block-end: var(--dt-spacing-100); max-inline-size: none; }

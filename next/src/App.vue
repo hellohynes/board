@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { cardById, connect, markSeen, server, ui } from './store.js';
 import { clock } from './lib/clock.js';
+import { healthItems } from './lib/health.js';
 import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, setArchived } from './lib/drawer.js';
 import { installAttachmentListeners } from './lib/attachments.js';
 import * as registry from './views-registry.js';
@@ -15,6 +16,7 @@ import ToastHost from './components/drawer/ToastHost.vue';
 import NoticeHost from './components/NoticeHost.vue';
 import Lightbox from './components/lightbox/Lightbox.vue';
 
+const health = computed(() => ({ items: healthItems(server.value.warnings) }));
 const fmtTok = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n));
 const foot = computed(() => {
   const s = server.value.scribe; if (!s) return { text: '', warn: false };
@@ -71,7 +73,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
 <template>
   <div id="app-shell" class="app">
     <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" />
-    <div id="work" class="work" :data-mode="ui.mode">
+    <div id="work" class="work" :data-mode="ui.mode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
       <now-panel v-if="ui.nowOpen" />
       <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
         <board-view v-if="ui.page === 'board'" @open="openCard" />
@@ -87,7 +89,10 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
         <toast-host />
       </div>
     </div>
-    <footer id="foot" class="foot" :class="{ 'foot--warn': foot.warn }" aria-label="Card writer status">{{ foot.text }}</footer>
+    <footer v-if="foot.text || health.items.length" id="foot" class="foot" :class="{ 'foot--warn': foot.warn || health.items.length > 0 }" aria-label="Board health">
+      <span v-if="foot.text">{{ foot.text }}</span>
+      <span v-for="h in health.items" :key="h.key" class="foot__problem" :title="h.details.join('\n')"><template v-if="foot.text"> · </template>{{ h.text }}</span>
+    </footer>
     <lightbox />
   </div>
 </template>

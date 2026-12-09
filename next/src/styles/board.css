@@ -135,7 +135,7 @@
 
   /* The pinned top */
   .now__top { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding: var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-bold); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-secondary, transparent); }
-  .now__top-line { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-medium); line-height: var(--dt-font-line-height-400); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .now__top-line { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-medium); line-height: var(--dt-font-line-height-400); overflow-wrap: anywhere; } /* never clamped here: NowPanel shortens the subject to fit 3 lines, the question is shown in full */
   .now__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50); }
   .now__chips--top { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
   .now__chips--top .now__chip { flex: none; }
@@ -162,6 +162,13 @@
   .now__thread-q { margin: 0; font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); }
   .now__thread-a { margin: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); white-space: pre-wrap; }
   .now__empty--top { padding: var(--dt-spacing-200); }
+  /* the old cards with open questions: one row in the queue, opened into this list */
+  .now__old { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); max-block-size: 16rem; overflow-y: auto; }
+  .now__old-row { display: flex; align-items: center; gap: var(--dt-spacing-50); min-inline-size: 0; }
+  .now__old-open { flex: 1 1 auto; min-inline-size: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-25); padding: var(--dt-spacing-50) var(--dt-spacing-100); text-align: left; font: inherit; color: inherit; background: none; border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); cursor: pointer; }
+  .now__old-open:hover { border-color: var(--dt-color-border-bold); }
+  .now__old-title { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); overflow-wrap: anywhere; }
+  .now__old-row .d-btn { flex: none; }
 
   /* The ranked list under the top */
   .now__more { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
@@ -264,6 +271,7 @@
   .foot { flex: none; padding: var(--dt-spacing-25) var(--dt-spacing-200); border-top: var(--dt-size-border-100) solid var(--dt-shell-color-border-subtle, var(--dt-color-border-subtle)); color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); font-variant-numeric: tabular-nums; }
   .foot:empty { display: none; }
   .foot--warn { color: var(--dt-color-foreground-warning, var(--dt-color-foreground-secondary)); }
+  .foot__problem { color: var(--dt-color-foreground-warning, var(--dt-color-foreground-secondary)); overflow-wrap: anywhere; }
 
   /* narrow window: the board stacks the columns, top to bottom */
   @media (max-width: 760px) {
