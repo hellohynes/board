@@ -317,3 +317,27 @@ test('deriveColumn: a PR with no repo is finished by its stored merged state, bu
   assert.equal(deriveColumn(norepo('merged'), live, NOW_MS).col, 'done');
   assert.equal(deriveColumn(norepo('open'), live, NOW_MS), null);
 });
+
+test('a review card leaves In review from its stored merged/closed PRs, with no live state at all', () => {
+  const c = { ...card([]), id: 'r', col: 'review', status: 'Awaiting review', prs: [{ n: 1, repo: 'o/r', state: 'merged' }, { n: 2, repo: 'o/r', state: 'closed' }] };
+  const out = applyColumns([c], {}, NOW_MS)[0];
+  assert.equal(out.col, 'done');
+  assert.equal(out.status, 'Done');
+  assert.equal(out.stale, true, 'finished from stored state is marked stale');
+  assert.equal(out.colHand, 'review');
+});
+
+test('a PR named as work to do is not a blocker; one named as what the card waits on is', () => {
+  const idle = (id, extra = {}) => ({ ...card([]), id, col: 'idle', status: 'Blocked', ...extra });
+  const by = Object.fromEntries(applyColumns([
+    idle('merge-todo', { title: 'Dialtone lint burndown', need: 'Review the shots; then merge #88156 and #3649.', drawer: { waitingOn: 'you' } }),
+    idle('waiting-pr', { drawer: { next: 'waiting on PR #123' } }),
+    idle('blocked-pr', { drawer: { changed: 'Blocked by #456 until the fix lands.' } }),
+    idle('plain-blocked', { title: 'Something', drawer: { waitingOn: 'you' } }),
+  ], live, NOW_MS).map(c => [c.id, c]));
+  assert.equal(by['merge-todo'].col, 'idle');
+  assert.equal(by['merge-todo'].status, 'Idle', 'merge #88156 is your work, not a dependency');
+  assert.equal(by['waiting-pr'].col, 'blocked');
+  assert.equal(by['blocked-pr'].col, 'blocked');
+  assert.equal(by['plain-blocked'].status, 'Idle');
+});

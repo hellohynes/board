@@ -48,7 +48,7 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   assert.equal(a.score, 2 + 8 + 6 + 4);
   assert.equal(a.name, 'Alpha'); assert.equal(a.status, 'active');
   assert.deepEqual(a.tasks.map(t => t.id), ['a6', 'a1', 'a2', 'a4', 'a3'], 'stage order, then recency inside a stage; archived left out');
-  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
+  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'umbrella', 'updatedAt', 'waitingSince', 'waitsOnUser']);
   assert.equal(a.tasks[0].stage, 'Building');
   assert.equal(a.tasks[2].owner, 'you');
 
@@ -114,7 +114,7 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   assert.deepEqual(e.counts, { events: 1, openTasks: 2, openPrs: 1, waiting: 1 }, 'the old event and the done PR do not count');
   assert.equal(e.score, 1 + 4 + 3 + 4);
   assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Building before Waiting on you');
-  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
+  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'umbrella', 'updatedAt', 'waitingSince', 'waitsOnUser']);
 
   const files = await getEfforts({ dir, streamsDir: streams, sessions, store: 'files' });
   assert.deepEqual(files.state.efforts, [], 'no store: no efforts, no crash');

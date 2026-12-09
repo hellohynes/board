@@ -10,6 +10,17 @@
   .rsession__open:hover { text-decoration: underline; }
   .rsession__open:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
   .rsession__meta { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
+  /* Cards in Other: a suggestion list only. Nothing here moves a card. */
+  .osuggest { border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-secondary); padding: var(--dt-spacing-100); }
+  .osuggest__title { margin: 0 0 var(--dt-spacing-50); font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .osuggest__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .osuggest__row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); padding: var(--dt-spacing-25) 0; border-top: var(--dt-size-border-100) solid var(--dt-color-border-subtle); }
+  .osuggest__row:first-child { border-top: 0; }
+  .osuggest__card { font-weight: var(--dt-font-weight-medium); overflow-wrap: anywhere; }
+  .osuggest__arrow { color: var(--dt-color-foreground-tertiary); }
+  .osuggest__effort { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-primary); }
+  .osuggest__why { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .osuggest__note { margin: var(--dt-spacing-50) 0 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .erow { border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-primary); }
   .erow__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); padding: var(--dt-spacing-50) var(--dt-spacing-100); }
   .erow__toggle { font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); text-align: start; }

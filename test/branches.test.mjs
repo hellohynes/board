@@ -68,9 +68,28 @@ test('one item per PR for its review threads, every drafted reply in the payload
   const a = list.find(i => i.payload.pr === 42);
   assert.equal(a.title, 'Answer 2 review threads on ada #42');
   assert.equal(a.payload.count, 2);
-  assert.deepEqual(a.payload.threads, [{ text: 'Why this width?', suggested: 'Because the panel is 240px.' }, { text: 'Rename this.', suggested: null }]);
+  assert.deepEqual(a.payload.threads, [{ author: null, text: 'Why this width?', suggested: 'Because the panel is 240px.' }, { author: null, text: 'Rename this.', suggested: null }]);
   assert.equal(a.payload.suggested, 'Because the panel is 240px.', 'the first thread stays for an older reader');
   assert.equal(list.find(i => i.payload.pr === 43).title, 'Answer 1 review thread on ada #43');
+  db.close();
+});
+
+test('thread_authors rows become author/comment/drafted reply, and the item names the card to send on', () => {
+  const db = load([
+    me({ branch: 'r1', effort: 'eff-a', pr: { number: 42, state: 'OPEN', thread_authors: [
+      { author: 'ana', kind: 'reviewer', excerpt: 'Why this width?', suggested: 'Because the panel is 240px.' },
+      { author: 'ada-auto-review', kind: 'bot', excerpt: 'Rename this.', suggested: null },
+    ] } }),
+  ]);
+  db.prepare("INSERT INTO streams (id, name, status) VALUES ('eff-a', 'Eff A', 'active')").run();
+  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title) VALUES ('card-1', 'eff-a', 'review', 'A card')").run();
+  db.prepare("INSERT INTO prs (task_id, repo, n, state) VALUES ('card-1', 'ada', 42, 'open')").run();
+  const item = branchItems(db).find(i => i.payload.kind === 'threads');
+  assert.deepEqual(item.payload.threads, [
+    { author: 'ana', text: 'Why this width?', suggested: 'Because the panel is 240px.' },
+    { author: 'ada-auto-review', text: 'Rename this.', suggested: null },
+  ]);
+  assert.equal(item.payload.cardId, 'card-1', 'the card that carries the PR is where an approved reply goes');
   db.close();
 });
 

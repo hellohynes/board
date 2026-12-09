@@ -159,8 +159,10 @@
   .now__answer .opt .d-stack { flex-wrap: wrap; }
   .now__answer .opt .d-badge { flex: none; white-space: nowrap; }
   .now__thread { display: flex; flex-direction: column; gap: var(--dt-spacing-25); }
+  .now__thread-by { margin: 0; font-size: var(--dt-font-size-50, var(--dt-font-size-100)); color: var(--dt-color-foreground-tertiary); }
   .now__thread-q { margin: 0; font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); }
   .now__thread-a { margin: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); white-space: pre-wrap; }
+  .now__thread-edit { width: 100%; min-height: var(--dt-layout-64px, 4rem); padding: var(--dt-spacing-50); font: inherit; font-size: var(--dt-font-size-100); color: inherit; background: var(--dt-color-surface-secondary, transparent); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-200); resize: vertical; }
   .now__empty--top { padding: var(--dt-spacing-200); }
   /* the old cards with open questions: one row in the queue, opened into this list */
   .now__old { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); max-block-size: 16rem; overflow-y: auto; }
