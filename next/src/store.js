@@ -2,7 +2,7 @@
 // Pure rules are ported unchanged from app/src/board.js; rendering lives in the components.
 import { computed, nextTick, reactive, shallowRef } from 'vue';
 import { stageCols } from './lib/columns.js';
-import { nowCount } from './lib/items.js';
+import { nowRows, queueCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 
@@ -66,9 +66,13 @@ export const streamById = computed(() => Object.fromEntries(board.value.streams.
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
 // Archived cards are hidden from every column, count and filter; they only show in the Archived view.
 export const activeCards = computed(() => board.value.cards.filter(c => !c.archived));
-// The Now panel's rows, and the count the header shows: the items that still need you.
+// The Now panel's rows, and the one queue number the Now tab badge, the header count and
+// "N more need you" + 1 all read.
 export const nowItems = computed(() => server.value.items || []);
-export const nowNeedCount = computed(() => nowCount(nowItems.value));
+export const nowQueue = computed(() => nowRows({
+  queue: server.value.queue || [], items: nowItems.value, cardById: cardById.value, efforts: server.value.efforts || [],
+}));
+export const nowQueueCount = computed(() => queueCount(nowQueue.value));
 // A paused card is drawn in its own group, closed by default; it is not a stage (Settings never lists it) and it is
 // already out of every column total and the waiting count, because its col is not one of the stages.
 export const PAUSED_COL = { id: 'paused', title: 'Paused', kind: 'paused', color: 'var(--dt-color-surface-bold)', closedByDefault: true };
@@ -190,11 +194,7 @@ function openArrivals() {
 }
 // cards that match the search and the stream filter, whether or not their column is open
 export const shownCount = computed(() => { const ids = new Set(stages.value.map(c => c.id)); return activeCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
-// "N waiting" is every card in a stage of kind waiting (the default waiting stage, and any you add with that kind).
-export const waitingCount = computed(() => {
-  const wait = new Set(stages.value.filter(c => c.kind === 'waiting').map(c => c.id));
-  return activeCards.value.filter(c => wait.has(c.col)).length;
-});
+// There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
 
 // ---------- applying the server's state ----------
 // A push can legitimately move a card or row (another column, a new position). Vue moves the DOM node, and the browser drops focus

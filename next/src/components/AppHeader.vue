@@ -3,7 +3,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
 import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { activeCards, filtering, nowNeedCount, reconnectNow, shownCount, toggleNow, ui, waitingCount } from '../store.js';
+import { activeCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
@@ -50,7 +50,7 @@ watch(() => fresh.value.needButton, (now, was) => {
     </dt-tab-group>
     <dt-button id="now-btn" kind="muted" importance="clear" size="200" aria-controls="now-panel" :aria-expanded="String(ui.nowOpen)" title="Now: what needs you, what changed" @click="toggleNow">
       <template #startIcon><dt-icon-inbox size="200" /></template><span class="task-label">Now</span>
-      <dt-badge v-if="nowNeedCount" type="warning" class="now-count">{{ nowNeedCount }}</dt-badge>
+      <dt-badge v-if="nowQueueCount" type="warning" class="now-count">{{ nowQueueCount }}</dt-badge>
     </dt-button>
     <div class="search">
       <dt-input id="search" :model-value="raw" type="search" size="200" label="Search cards and the log" :show-label="false" placeholder="Search cards and the log ( / )" autocomplete="off" @update:model-value="onSearch">
@@ -72,7 +72,7 @@ watch(() => fresh.value.needButton, (now, was) => {
         <template #startIcon><dt-icon-refresh size="200" /></template><span class="refresh__text">{{ fresh.state === 'offline' ? 'Retry' : 'Refresh' }}</span>
       </dt-button>
     </div>
-    <span class="waiting-count"><dt-badge type="warning" aria-live="polite"><span id="waiting-count">{{ waitingCount }}</span><span class="wc-word">&nbsp;waiting</span></dt-badge></span>
+    <span class="waiting-count"><dt-badge type="warning" aria-live="polite"><span id="waiting-count">{{ nowQueueCount }}</span><span class="wc-word">&nbsp;waiting</span></dt-badge></span>
     <dt-button id="settings-btn" kind="muted" importance="clear" size="200" aria-label="Settings" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'settings')" :disabled="!settingsReady" :title="settingsReady ? undefined : 'Settings are not ported yet'" @click="emit('settings', $event.currentTarget)"><template #startIcon><dt-icon-settings size="200" /></template></dt-button>
     <dt-tooltip placement="bottom-end">
       <template #anchor>

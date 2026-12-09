@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupItems, isParked, isWeak, itemGroup, laterKind, nowCount, nowRows, parkedCount, pinTop, queuedCount, queuedItems, rowCounts, sectionRows, splitWeak, WEAK_SCORE } from '../src/lib/items.js';
+import { groupItems, isParked, isWeak, itemGroup, laterKind, nowCount, nowRows, parkedCount, pinTop, queueCount, queuedCount, queuedItems, rowCounts, sectionRows, splitWeak, WEAK_SCORE } from '../src/lib/items.js';
 
 const it = (id, extra = {}) => ({ id, source: 'event', title: 't' + id, needsYou: false, state: 'new', priority: 'brief', ...extra });
 const topicIt = (id, topicId, extra = {}) => it(id, { topicId, topic: { id: topicId, name: topicId.split(':')[1], kind: 'stream' }, why: topicId + ': a stream you work in', score: 2, ...extra });
@@ -93,6 +93,13 @@ test('nowRows joins each queue row to its item, card and effort, and drops parke
   assert.equal(rows[0].area, 'Ada');
   assert.equal(rows[1].item.id, 4);
   assert.deepEqual(rowCounts(rows), { more: 1, live: 0, today: 1, fresh: 2 });
+});
+
+test('one queue number: the badge count is the rows, and "N more need you" is one less', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.equal(queueCount(rows), 3);
+  assert.equal(rowCounts(rows).more + 1, queueCount(rows), 'the header badge and the more line never disagree');
+  assert.equal(queueCount([]), 0);
 });
 
 test('the weak-match cutoff hides low topic scores from watch and brief, never from now or parked, and the toggle brings them back', () => {

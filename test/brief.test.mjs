@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lastLook, moreLine, needsConfirm, savedLine, SESSION_GAP_MS, sinceLine, splitSessions, topSentence, waited, windowLabel } from '../next/src/lib/brief.js';
+import { age, lastLook, moreLine, needsConfirm, savedLine, SESSION_GAP_MS, sinceLine, splitSessions, topSentence, waited, windowLabel } from '../next/src/lib/brief.js';
 
 const T = s => Date.parse('2026-12-08T' + s + 'Z');
 const clock = t => new Date(t).toISOString().slice(11, 16) + ' UTC';
@@ -76,4 +76,8 @@ test('the small lines: more, saved, window and wait', () => {
   assert.equal(waited(2 * 3600e3 + 5 * 60e3), 'waiting 2h 5m');
   assert.equal(waited(30e3), 'waiting 30s');
   assert.equal(waited(2 * 864e5), 'waiting 2d');
+  // The top item's meta is "<effort> · <age>": the age is the same duration without the word.
+  assert.equal(age(30e3), '30s');
+  assert.equal(age(2 * 3600e3 + 5 * 60e3), '2h 5m');
+  assert.equal(age(22 * 864e5), '22d');
 });

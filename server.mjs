@@ -200,7 +200,9 @@ export async function startBoard(opts = {}) {
     if (own.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
     const hidden = hiddenHandCards(own, S.decisions.cards);
     const live = S.derived || {};
-    const hand = applyColumns(own.filter(c => !hidden.has(c.id)), live);
+    // A card on a paused effort is never Blocked: the paused window is handed to the column rules.
+    const pausedStreams = new Set(streams.filter(s => s.window === 'paused').map(s => s.id));
+    const hand = applyColumns(own.filter(c => !hidden.has(c.id)), live, Date.now(), { pausedStreams });
     const agents = agentCards(live.terminals || [], own, streams);
     if (agents.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
     // replies first (they are part of a card's thread), then Responding from the inbox: a card is Responding while the user's newest comment or answer is newer than the newest reply

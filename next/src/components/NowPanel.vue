@@ -10,9 +10,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
-import { cardById, nowItems, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
-import { nowRows, pinTop, laterKind, rowCounts } from '../lib/items.js';
-import { lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topSentence, waited, windowLabel, needsConfirm } from '../lib/brief.js';
+import { nowItems, nowQueue, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
+import { pinTop, laterKind, rowCounts } from '../lib/items.js';
+import { age, lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topSentence, windowLabel, needsConfirm } from '../lib/brief.js';
 import { clock, stamp } from '../lib/clock.js';
 import { openCard, openView, setArchived, setItemState, setLater, toast } from '../lib/drawer.js';
 import { chatDrafts } from '../lib/draftsSync.js';
@@ -24,9 +24,8 @@ import NowItemRow from './NowItemRow.vue';
 const NOW_MIN = 240, NOW_MAX = 640;
 
 // ---------- the rows ----------
-const rows = computed(() => nowRows({
-  queue: server.value.queue || [], items: nowItems.value, cardById: cardById.value, efforts: server.value.efforts || [],
-}));
+// The queue is shared with the header (store.js), so the panel and both badges count the same rows.
+const rows = nowQueue;
 const pinned = ref(null);
 // Pinned across pushes: keep the id while it is still there, else take the first row.
 watch(rows, rs => { pinned.value = pinTop(pinned.value, rs); }, { immediate: true });
@@ -178,17 +177,11 @@ onBeforeUnmount(() => look(false));
       <!-- the pinned top -->
       <section v-if="top" class="now__top" aria-label="Top item">
         <p class="now__top-line">{{ topSentence({ item: top.item, card: topCard }) }}</p>
-        <div class="now__chips">
+        <div class="now__chips now__chips--top">
           <span class="now__chip now__chip--window" :data-window="top.effectiveWindow">{{ topWindow }}</span>
           <span v-if="top.review" class="now__chip now__chip--review">Review</span>
-          <span class="now__chip">{{ topEffort }}</span>
-          <span v-if="top.area" class="now__chip now__chip--area">{{ top.area }}</span>
+          <span class="now__top-effort">{{ topEffort }} · <time v-if="waitMs != null" :datetime="top.waitingSince">{{ age(waitMs) }}</time><span v-else>just arrived</span></span>
         </div>
-        <p class="now__wait">
-          <time v-if="waitMs != null" :datetime="top.waitingSince">{{ waited(waitMs) }}</time>
-          <span v-else class="now__muted">just arrived</span>
-          <span v-if="top.item && top.item.state === 'new'" class="now__fresh">· new</span>
-        </p>
         <div class="now__actions now__actions--top">
           <dt-button v-if="batchKind === 'merge'" importance="primary" size="100" @click="askMerge">Merge {{ batchCount }}…</dt-button>
           <dt-button v-else importance="primary" size="100" @click="answer">{{ answerOpen ? 'Close' : (topCard && topCard.decision ? 'Answer' : batchBranches.length ? 'Branches' : 'Answer') }}</dt-button>

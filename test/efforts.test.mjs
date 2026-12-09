@@ -48,7 +48,7 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   assert.equal(a.score, 2 + 8 + 6 + 4);
   assert.equal(a.name, 'Alpha'); assert.equal(a.status, 'active');
   assert.deepEqual(a.tasks.map(t => t.id), ['a6', 'a1', 'a2', 'a4', 'a3'], 'stage order, then recency inside a stage; archived left out');
-  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['carriedOver', 'id', 'laterAt', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince']);
+  assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['carriedOver', 'done', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
   assert.equal(a.tasks[0].stage, 'Building');
   assert.equal(a.tasks[2].owner, 'you');
 
@@ -114,7 +114,7 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   assert.deepEqual(e.counts, { events: 1, openTasks: 2, openPrs: 1, waiting: 1 }, 'the old event and the done PR do not count');
   assert.equal(e.score, 1 + 4 + 3 + 4);
   assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Building before Waiting on you');
-  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['carriedOver', 'id', 'laterAt', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince']);
+  assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['carriedOver', 'done', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'updatedAt', 'waitingSince', 'waitsOnUser']);
 
   const files = await getEfforts({ dir, streamsDir: streams, sessions, store: 'files' });
   assert.deepEqual(files.state.efforts, [], 'no store: no efforts, no crash');
@@ -170,6 +170,31 @@ test('a superseded round leaves its effort, the card queue and the review sessio
   assert.deepEqual(efforts[0].tasks.map(t => t.id), ['onboarding-rev4']);
   assert.deepEqual(cardQueue(efforts).map(r => r.cardId), ['onboarding-rev4']);
   assert.deepEqual(reviewSession(efforts), []);
+  db.close();
+});
+
+test('the queue counts a card assigned to me and a blocked card that asks me questions', () => {
+  const db = openDb(':memory:');
+  const insS = db.prepare('INSERT INTO streams (id, name, status, window) VALUES (?, ?, ?, ?)');
+  insS.run('apps', 'Apps and connect', 'active', null);
+  insS.run('lint', 'Dialtone lint burndown', 'active', 'today');
+  const insT = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  // The real GitHub test card: your text says it is yours to do, it sits in Waiting, two days old.
+  insT.run('s8', 'apps', 'waiting', 'Real GitHub test of apps in Beacon (S8)', 'Awaiting you', null, '2026-12-06T00:00:00Z',
+    JSON.stringify({ id: 's8', drawer: { summary: 'This one is yours to do.' }, updatedAt: '2026-12-06T00:00:00Z' }));
+  // The real typography card: Blocked for 22 days, waiting on you to answer 8 questions.
+  insT.run('typography-live-review', 'lint', 'idle', 'Typography live review', 'Blocked', null, '2026-11-16T00:00:00Z',
+    JSON.stringify({ id: 'typography-live-review', drawer: { waitingOn: 'you', need: 'Review batch 1 and answer the 8 questions.' }, updatedAt: '2026-11-16T00:00:00Z' }));
+  // A required open question joins whatever column the card is in.
+  insT.run('qcard', 'lint', 'blocked', 'Question card', 'Blocked', null, '2026-12-08T00:00:00Z',
+    JSON.stringify({ id: 'qcard', decision: { items: [{ id: 'q1', title: 'Which?' }], questionIds: ['q1'] }, updatedAt: '2026-12-08T00:00:00Z' }));
+  const now = new Date('2026-12-09T00:00:00Z');
+  const queue = cardQueue(buildEfforts(db, { now }), { now });
+  assert.deepEqual(queue.map(r => r.cardId).sort(), ['qcard', 's8', 'typography-live-review']);
+  const by = Object.fromEntries(queue.map(r => [r.cardId, r]));
+  assert.equal(by.s8.carriedOver, true, 'a today card waiting more than 24 h carries over');
+  assert.equal(by['typography-live-review'].carriedOver, true, '22 days carries over');
+  assert.equal(by.qcard.carriedOver, false, 'a fresh question card is not carried over');
   db.close();
 });
 

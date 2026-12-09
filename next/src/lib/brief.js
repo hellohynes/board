@@ -77,6 +77,15 @@ export function windowLabel(window = null, carriedOver = false) {
   return window === 'today' ? 'Today' : 'Today';
 }
 
+// How old, compact: "30s", "2h 5m", "22d". The top item's meta reads "<effort> · <age>".
+export function age(msAgo) {
+  const s = Math.max(0, Math.floor((Number(msAgo) || 0) / 1000));
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60); if (m < 60) return m + 'm';
+  const h = Math.floor(m / 60); if (h < 24) return h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
+  return Math.floor(h / 24) + 'd';
+}
+
 // How long it has waited: "waiting 2h 5m".
 export function waited(msAgo) {
   const s = Math.max(0, Math.floor((Number(msAgo) || 0) / 1000));

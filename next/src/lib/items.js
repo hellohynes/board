@@ -116,6 +116,9 @@ export function nowRows({ queue = [], items = [], cardById = {}, efforts = [] } 
   }).filter(Boolean);
 }
 
+// One queue number everywhere: the Now tab badge, the header count and "N more need you" + 1 all read it.
+export const queueCount = rows => (rows || []).length;
+
 // The counts under the top item: how many more, split by window, and how many are still new.
 export function rowCounts(rows) {
   const rest = (rows || []).slice(1);
