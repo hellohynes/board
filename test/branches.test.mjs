@@ -58,17 +58,19 @@ test('the four batches are one item each, with their counts', () => {
   db.close();
 });
 
-test('each review thread is its own item, with its suggested reply', () => {
+test('one item per PR for its review threads, every drafted reply in the payload', () => {
   const db = load([
     me({ branch: 'r1', pr: { number: 42, state: 'OPEN', url: 'https://x/pull/42', unresolved_threads: 2, threads: [{ text: 'Why this width?', suggested: 'Because the panel is 240px.' }, { text: 'Rename this.' }] } }),
+    me({ branch: 'r2', pr: { number: 43, threads: [{ text: 'One call here.' }] } }),
   ]);
   const list = branchItems(db);
-  assert.equal(list.length, 2);
-  const a = list.find(i => i.payload.thread === 'Why this width?');
-  assert.equal(a.payload.suggested, 'Because the panel is 240px.');
-  assert.equal(a.payload.pr, 42);
-  const b = list.find(i => i.payload.thread === 'Rename this.');
-  assert.equal(b.payload.suggested, null, 'no suggested field means null, never invented');
+  assert.equal(list.length, 2, 'one item per PR, not one per thread');
+  const a = list.find(i => i.payload.pr === 42);
+  assert.equal(a.title, 'Answer 2 review threads on ada #42');
+  assert.equal(a.payload.count, 2);
+  assert.deepEqual(a.payload.threads, [{ text: 'Why this width?', suggested: 'Because the panel is 240px.' }, { text: 'Rename this.', suggested: null }]);
+  assert.equal(a.payload.suggested, 'Because the panel is 240px.', 'the first thread stays for an older reader');
+  assert.equal(list.find(i => i.payload.pr === 43).title, 'Answer 1 review thread on ada #43');
   db.close();
 });
 
@@ -84,6 +86,17 @@ test('the effort window: ada-* is live, another effort is today, no effort is to
   ]);
   const byThread = Object.fromEntries(branchItems(db).map(i => [i.payload.thread, i.payload.effectiveWindow]));
   assert.deepEqual(byThread, { a: 'live', b: 'today', c: 'today' });
+  db.close();
+});
+
+test('a cross-effort batch is always today, even when one of its branches is in a live effort', () => {
+  const db = load([
+    me({ branch: 'm1', effort: 'ada-live', stage: 'approved', next: { action: 'queue it', who: 'me', batch: 'queue-approved' } }),
+    me({ branch: 'm2', effort: 'other', stage: 'approved', next: { action: 'queue it', who: 'me', batch: 'queue-approved' } }),
+  ]);
+  const merge = branchItems(db).find(i => i.payload.kind === 'merge');
+  assert.equal(merge.payload.window, 'today');
+  assert.equal(merge.payload.effectiveWindow, 'today');
   db.close();
 });
 

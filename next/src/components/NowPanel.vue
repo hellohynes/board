@@ -1,50 +1,119 @@
 <script setup>
-// The Now panel: a queue over the items the server derived, filed under topics and split by priority.
-// Do now / Keep an eye on / Briefing each show their brief and why line; Parked stays closed until opened.
-// Items of one topic in a section collapse into one group row; weak matches wait behind a toggle.
-// A row with a task opens that card's drawer; the row actions set the item's own state (the card's Pause lives in the drawer).
-// Its width is dragged from the right edge (saved in board.layout) like a column's.
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+// The Now panel: a narrow column of what needs the user, over the server's combined queue
+// (cards and branch items in one rank order). Top to bottom:
+//   - the since line (what changed since the last look, grouped by effort, with Seen),
+//   - the pinned top item (one sentence, chips, how long it waited, Answer / Later / Archive),
+//   - "N more need you" (the ranked list, tapping one makes it the top),
+//   - the review session, only when it has cards.
+// The top is pinned: a push never reorders what is being read; only acting on it or picking
+// another changes it. Its width is dragged from the right edge (saved in board.layout).
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
-import { DtIconCheck, DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
-import { cardById, nowItems, persist, postJson, toggleNow, ui } from '../store.js';
-import { groupItems, parkedCount, queuedCount, queuedItems, SECTIONS, sectionRows, splitWeak } from '../lib/items.js';
-import { releaseItems } from '../lib/drawer.js';
+import { DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
+import { cardById, nowItems, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
+import { nowRows, pinTop, laterKind, rowCounts } from '../lib/items.js';
+import { lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topSentence, waited, windowLabel, needsConfirm } from '../lib/brief.js';
+import { clock, stamp } from '../lib/clock.js';
+import { openCard, openView, setArchived, setItemState, setLater, toast } from '../lib/drawer.js';
+import { chatDrafts } from '../lib/draftsSync.js';
+import { sendDecision } from '../lib/forms.js';
+import { copyToClipboard } from '../lib/copy.js';
+import DecisionItem from './drawer/DecisionItem.vue';
 import NowItemRow from './NowItemRow.vue';
 
 const NOW_MIN = 240, NOW_MAX = 640;
-const groups = computed(() => groupItems(nowItems.value));
-const queue = computed(() => queuedItems(nowItems.value));
-const parked = computed(() => parkedCount(nowItems.value));
-const parkedOpen = ref(false);
-const sectionCount = id => groups.value[id].length;
-const cardTitle = id => (cardById.value[id] || {}).title || '';
-const groupName = row => (row.taskId ? (cardTitle(row.taskId) || row.newest.title) : row.topic.name);
 
-// One section: its item count, the rows (groups for a topic with 2+ items), and the weak matches held back.
-// Parked stays a flat list and is never thresholded.
-function view(id) {
-  const all = groups.value[id];
-  if (id === 'parked') return { rows: all.map(item => ({ kind: 'item', item })), weak: [], weakCount: 0 };
-  const { shown, weak } = splitWeak(all);
-  return { rows: sectionRows(shown), weak, weakCount: weak.length };
+// ---------- the rows ----------
+const rows = computed(() => nowRows({
+  queue: server.value.queue || [], items: nowItems.value, cardById: cardById.value, efforts: server.value.efforts || [],
+}));
+const pinned = ref(null);
+// Pinned across pushes: keep the id while it is still there, else take the first row.
+watch(rows, rs => { pinned.value = pinTop(pinned.value, rs); }, { immediate: true });
+const top = computed(() => rows.value.find(r => r.id === pinned.value) || rows.value[0] || null);
+const topCard = computed(() => (top.value && top.value.card) || null);
+const counts = computed(() => rowCounts(rows.value));
+const more = computed(() => moreLine(counts.value));
+const moreOpen = ref(false);
+const waitMs = computed(() => {
+  const t = Date.parse((top.value && top.value.waitingSince) || '');
+  return Number.isNaN(t) ? null : Math.max(0, ui.now - t);
+});
+const topEffort = computed(() => (top.value && top.value.effort && top.value.effort.name) || 'Other');
+const topWindow = computed(() => (top.value ? windowLabel(top.value.effectiveWindow, top.value.carriedOver) : ''));
+
+// ---------- since the last look ----------
+const anchor = computed(() => lastLook({
+  look: server.value.look, seenAt: server.value.seenAt,
+  actions: nowItems.value.map(i => i.changedAt).filter(Boolean), now: ui.now,
+}));
+const since = computed(() => sinceLine({
+  anchor: anchor.value, items: nowItems.value, efforts: server.value.efforts || [],
+  clock: t => clock(new Date(t).toISOString()), now: ui.now,
+}));
+const sinceOpen = ref(false);
+const seen = () => postJson('/api/look', { open: true, seen: true }).then(reloadState).catch(() => toast('Could not reach the board server.'));
+
+// ---------- the review session ----------
+const reviewRows = computed(() => (server.value.reviewSession || []));
+const saved = computed(() => savedLine(reviewRows.value.length));
+
+// ---------- actions ----------
+const answerOpen = ref(false), answerLine = ref('');
+const openQuestions = computed(() => {
+  const c = topCard.value;
+  if (!c || !c.decision) return [];
+  const dec = c.decision;
+  const open = dec.open && dec.open.length ? new Set(dec.open) : null;
+  const optional = new Set(dec.optionalIds || []);
+  return (dec.items || []).filter(i => !optional.has(i.id) && (!open || open.has(i.id)));
+});
+const threadList = computed(() => {
+  const p = (top.value && top.value.item && top.value.item.payload) || {};
+  if (p.kind !== 'threads') return [];
+  return (p.threads && p.threads.length ? p.threads : [{ text: p.thread, suggested: p.suggested }]).filter(t => t && (t.text || t.suggested));
+});
+function answer() {
+  if (topCard.value && !topCard.value.decision) { openCard(topCard.value.id); return; }
+  if (!top.value) return;
+  answerOpen.value = !answerOpen.value;
 }
-const sections = computed(() => [
-  ...SECTIONS.map(([id, label]) => ({ id, label, count: sectionCount(id), ...view(id) })),
-  { id: 'parked', label: 'Parked', count: sectionCount('parked'), ...view('parked') },
-]);
+function send() {
+  const w = sendDecision(topCard.value);
+  answerLine.value = w || 'Sent.';
+  if (!w) answerOpen.value = false;
+}
+function later() {
+  const r = top.value; if (!r) return;
+  if (laterKind(r) === 'review' && r.card) { setLater(r.card.id, true); return; }
+  if (r.item) setItemState(r.item.id, 'parked', new Date(ui.now + SESSION_GAP_MS).toISOString());
+}
+function archive() {
+  const r = top.value; if (!r) return;
+  if (r.card) setArchived(r.card.id, true);
+  else if (r.item) setItemState(r.item.id, 'dismissed');
+}
 
-// A group is open when the user said so, else when it opens by default (any item in it needs you).
-const groupOpen = reactive({});
-const gkey = (sid, g) => `${sid}:${g.topicId}`;
-const gid = (sid, g) => `now-group-${sid}-${String(g.topicId).replace(/[^a-zA-Z0-9_-]+/g, '-')}`;
-const isOpen = (sid, g) => (gkey(sid, g) in groupOpen ? groupOpen[gkey(sid, g)] : g.openByDefault);
-const toggleGroup = (sid, g) => { groupOpen[gkey(sid, g)] = !isOpen(sid, g); };
-const toggleWeak = () => { ui.nowWeak = !ui.nowWeak; persist(); };
+// A batch that changes the repo asks first. The board never merges by itself: confirming hands
+// the exact list to the chief in Chat, where the merge is done and reported back.
+const confirming = ref(null);
+// Acting on a row (or the row leaving) closes its inline answer and merge confirmation.
+watch(() => top.value && top.value.id, () => { answerOpen.value = false; answerLine.value = ''; confirming.value = null; });
+const batchKind = computed(() => (top.value && top.value.item && top.value.item.payload && top.value.item.payload.kind) || '');
+const batchBranches = computed(() => ((top.value && top.value.item && top.value.item.payload && top.value.item.payload.branches) || []));
+const batchCount = computed(() => ((top.value && top.value.item && top.value.item.payload && top.value.item.payload.count) || batchBranches.value.length));
+function askMerge() { confirming.value = top.value ? top.value.id : null; }
+function cancelMerge() { confirming.value = null; }
+function confirmMerge() {
+  const list = batchBranches.value.map(b => `${b.repo} ${b.branch}${b.pr ? ' (#' + b.pr + ')' : ''}`).join('\n');
+  chatDrafts.chief = `Please merge these ${batchCount.value} approved PR${batchCount.value === 1 ? '' : 's'}:\n${list}`;
+  saveChatTo('chief');
+  confirming.value = null;
+  openView({ type: 'chat' });
+}
+const copyReply = text => copyToClipboard(text).then(() => toast('Reply copied'));
 
-const releaseOne = () => { const first = queue.value[0]; if (first) releaseItems([first.id]); };
-
-// Width drag on the right edge: the same handle look and keys as a column's.
+// ---------- width drag on the right edge (same handle look and keys as a column's) ----------
 const w = computed(() => ui.nowW || 0);
 const clamp = n => Math.max(NOW_MIN, Math.min(NOW_MAX, Math.round(n)));
 function down(e) {
@@ -66,7 +135,8 @@ function key(e) {
 const resetW = () => { ui.nowW = 0; persist(); };
 
 // The server keeps when Now was last looked at: written on open and on close (a file-mode board
-// answers 409 and nothing happens, so the panel works the same either way).
+// answers 409 and nothing happens, so the panel works the same either way). Closing is the since-line's
+// anchor; opening never clears it.
 const look = open => postJson('/api/look', { open }).catch(() => {});
 onMounted(() => look(true));
 onBeforeUnmount(() => look(false));
@@ -78,65 +148,112 @@ onBeforeUnmount(() => look(false));
       class="now__handle d-resizable-handle d-resizable-handle--row" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Now panel"
       :aria-valuenow="w || undefined" :aria-valuemin="NOW_MIN" :aria-valuemax="NOW_MAX" @pointerdown.prevent="down" @keydown="key" @dblclick="resetW"
     ><div class="d-resizable-handle__indicator" /></div>
+
     <div class="now__head">
       <h2 class="now__title">Now</h2>
       <dt-button class="now__close" importance="clear" kind="muted" size="200" aria-label="Close Now" title="Close Now" @click="toggleNow">
         <template #startIcon><dt-icon-close size="200" /></template>
       </dt-button>
     </div>
-    <div class="now__queue">
-      <span class="now__queued">{{ queuedCount(nowItems) }} new</span>
-      <div class="now__queue-actions">
-        <dt-button importance="clear" kind="muted" size="100" :disabled="!queue.length" title="Mark the first new item seen" @click="releaseOne">
-          <template #startIcon><dt-icon-check size="200" /></template>
-          Mark one seen
-        </dt-button>
-        <dt-button importance="clear" kind="muted" size="100" :disabled="!queue.length" title="Mark every new item seen" @click="releaseItems()">
-          Mark all seen
-        </dt-button>
-        <span class="now__parked-n">{{ parked }} parked</span>
-      </div>
-    </div>
+
     <div class="now__body">
-      <section v-for="s in sections" :key="s.id" class="now__section" :class="{ 'now__section--parked': s.id === 'parked' }" :aria-label="s.label">
-        <button v-if="s.id === 'parked'" type="button" class="now__h now__h--btn" :aria-expanded="String(parkedOpen)" @click="parkedOpen = !parkedOpen">
-          <dt-icon-chevron-down size="200" :class="{ 'now__chev--closed': !parkedOpen }" /> {{ s.label }} <span class="now__n">{{ s.count }}</span>
+      <!-- since the last look -->
+      <div class="now__since">
+        <button type="button" class="now__since-h" :aria-expanded="String(sinceOpen)" aria-controls="now-updates" :class="{ 'is-quiet': since.none }" @click="sinceOpen = !sinceOpen">
+          <dt-icon-chevron-down size="200" class="now__chev" :class="{ 'now__chev--closed': !sinceOpen }" />
+          <span>{{ since.text }}</span>
         </button>
-        <h3 v-else class="now__h">{{ s.label }} <span class="now__n">{{ s.count }}</span></h3>
-        <template v-if="s.id !== 'parked' || parkedOpen">
-          <ul v-if="s.rows.length" class="now__list">
-            <template v-for="row in s.rows" :key="row.kind === 'group' ? 'g-' + row.topicId : 'i-' + row.item.id">
-              <li v-if="row.kind === 'group'" class="now__group">
-                <button type="button" class="now__group-h" :aria-expanded="String(isOpen(s.id, row))" :aria-controls="gid(s.id, row)" @click="toggleGroup(s.id, row)">
-                  <span class="now__group-top">
-                    <dt-icon-chevron-down size="200" class="now__group-chev" :class="{ 'now__chev--closed': !isOpen(s.id, row) }" />
-                    <span class="now__group-name">{{ groupName(row) }}</span>
-                  </span>
-                  <span class="now__group-meta">
-                    <span class="now__group-n">{{ row.items.length }} updates</span>
-                    <span v-if="row.needsYou" class="now__group-need">needs you</span>
-                  </span>
-                  <span class="now__brief now__brief--group">{{ row.newest.brief || row.newest.title }}</span>
-                  <span class="now__why now__why--group" :data-kind="row.newest.topic && row.newest.topic.kind">{{ row.newest.why }}</span>
-                </button>
-                <ul :id="gid(s.id, row)" v-show="isOpen(s.id, row)" class="now__list now__list--group">
-                  <now-item-row v-for="it in row.items" :key="it.id" :item="it" />
-                </ul>
-              </li>
-              <now-item-row v-else :item="row.item" />
-            </template>
-          </ul>
-          <p v-else class="now__empty">Nothing here.</p>
-          <template v-if="s.weakCount">
-            <button type="button" class="now__weak" :aria-expanded="String(ui.nowWeak)" :aria-controls="`now-weak-${s.id}`" @click="toggleWeak">
-              <dt-icon-chevron-down size="200" :class="{ 'now__chev--closed': !ui.nowWeak }" />
-              {{ ui.nowWeak ? 'Hide' : 'Show' }} {{ s.weakCount }} weaker {{ s.weakCount === 1 ? 'match' : 'matches' }}
-            </button>
-            <ul :id="`now-weak-${s.id}`" v-show="ui.nowWeak" class="now__list now__list--weak">
-              <now-item-row v-for="it in s.weak" :key="'w-' + it.id" :item="it" />
+        <div v-show="sinceOpen" id="now-updates" class="now__updates">
+          <div v-for="g in since.groups" :key="g.effortId || 'other'" class="now__upd-group">
+            <p class="now__upd-effort">{{ g.effort }} <span class="now__n">{{ g.count }}</span></p>
+            <ul class="now__upd-list">
+              <li v-for="u in g.items" :key="u.id" class="now__upd">{{ u.brief || u.title }}</li>
             </ul>
+          </div>
+          <p v-if="since.none" class="now__empty">Nothing changed.</p>
+          <dt-button class="now__seen" importance="outlined" kind="muted" size="100" title="Everything since this moment is no longer new" @click="seen">Seen</dt-button>
+        </div>
+      </div>
+
+      <!-- the pinned top -->
+      <section v-if="top" class="now__top" aria-label="Top item">
+        <p class="now__top-line">{{ topSentence({ item: top.item, card: topCard }) }}</p>
+        <div class="now__chips">
+          <span class="now__chip now__chip--window" :data-window="top.effectiveWindow">{{ topWindow }}</span>
+          <span v-if="top.review" class="now__chip now__chip--review">Review</span>
+          <span class="now__chip">{{ topEffort }}</span>
+          <span v-if="top.area" class="now__chip now__chip--area">{{ top.area }}</span>
+        </div>
+        <p class="now__wait">
+          <time v-if="waitMs != null" :datetime="top.waitingSince">{{ waited(waitMs) }}</time>
+          <span v-else class="now__muted">just arrived</span>
+          <span v-if="top.item && top.item.state === 'new'" class="now__fresh">· new</span>
+        </p>
+        <div class="now__actions now__actions--top">
+          <dt-button v-if="batchKind === 'merge'" importance="primary" size="100" @click="askMerge">Merge {{ batchCount }}…</dt-button>
+          <dt-button v-else importance="primary" size="100" @click="answer">{{ answerOpen ? 'Close' : (topCard && topCard.decision ? 'Answer' : batchBranches.length ? 'Branches' : 'Answer') }}</dt-button>
+          <dt-button importance="outlined" kind="muted" size="100" @click="later">Later</dt-button>
+          <dt-button importance="clear" kind="muted" size="100" @click="archive">Archive</dt-button>
+        </div>
+
+        <!-- merge confirmation: nothing merges until this is confirmed -->
+        <div v-if="confirming === top.id" class="now__confirm" role="group" aria-label="Confirm merge">
+          <p class="now__confirm-q">Merge {{ batchCount }} approved PR{{ batchCount === 1 ? '' : 's' }}? The board does not merge by itself: it hands the list to the chief.</p>
+          <ul class="now__confirm-list">
+            <li v-for="b in batchBranches" :key="b.repo + b.branch">{{ b.repo }} {{ b.branch }}<span v-if="b.pr"> #{{ b.pr }}</span></li>
+          </ul>
+          <div class="now__actions">
+            <dt-button importance="primary" size="100" @click="confirmMerge">Ask the chief to merge</dt-button>
+            <dt-button importance="clear" kind="muted" size="100" @click="cancelMerge">Cancel</dt-button>
+          </div>
+        </div>
+
+        <!-- answering inline: the open required questions, sent through the same form path as the drawer -->
+        <div v-if="answerOpen" class="now__answer">
+          <template v-if="topCard && topCard.decision">
+            <decision-item v-for="q in openQuestions" :key="q.id" :card="topCard" :item="q" />
+            <div class="now__actions">
+              <dt-button importance="primary" size="100" :disabled="!openQuestions.length" @click="send">Send answers</dt-button>
+              <span class="now__muted" role="status">{{ answerLine }}</span>
+            </div>
           </template>
-        </template>
+          <template v-else-if="threadList.length">
+            <div v-for="(t, i) in threadList" :key="i" class="now__thread">
+              <p class="now__thread-q">{{ t.text || 'A review thread' }}</p>
+              <p v-if="t.suggested" class="now__thread-a">{{ t.suggested }}</p>
+              <dt-button v-if="t.suggested" importance="clear" kind="muted" size="100" @click="copyReply(t.suggested)">Copy reply</dt-button>
+            </div>
+          </template>
+          <ul v-else-if="batchBranches.length" class="now__confirm-list">
+            <li v-for="b in batchBranches" :key="b.repo + b.branch">{{ b.repo }} {{ b.branch }}<span v-if="b.pr"> #{{ b.pr }}</span></li>
+          </ul>
+          <p v-else class="now__empty">Nothing to answer here: open the item for its full text.</p>
+        </div>
+      </section>
+      <p v-else class="now__empty now__empty--top">Nothing needs you right now.</p>
+
+      <!-- the rest of the queue -->
+      <div v-if="counts.more" class="now__more">
+        <button type="button" class="now__more-h" :aria-expanded="String(moreOpen)" aria-controls="now-ranked" @click="moreOpen = !moreOpen">
+          <dt-icon-chevron-down size="200" class="now__chev" :class="{ 'now__chev--closed': !moreOpen }" />
+          <span>{{ more }}</span>
+        </button>
+        <ul v-show="moreOpen" id="now-ranked" class="now__ranked">
+          <now-item-row v-for="r in rows.filter(x => x.id !== (top && top.id))" :key="r.id" :row="r" @pick="pinned = $event" />
+        </ul>
+      </div>
+
+      <!-- the review session, only when it has something -->
+      <section v-if="reviewRows.length" class="now__review" aria-label="Review session">
+        <h3 class="now__h">{{ saved }}</h3>
+        <ul class="now__list">
+          <li v-for="r in reviewRows" :key="r.cardId" class="now__review-row">
+            <button type="button" class="now__review-open" @click="openCard(r.cardId)">
+              <span class="now__review-title">{{ r.title }}</span>
+              <span class="now__meta">{{ r.effort }} · {{ r.waitingSince ? stamp(r.waitingSince) : 'no wait' }}</span>
+            </button>
+          </li>
+        </ul>
       </section>
     </div>
   </aside>
