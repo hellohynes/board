@@ -44,7 +44,8 @@ import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
-import { createDeriver, INTERVAL } from './lib/derive.mjs';
+import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
+import { updateBranchFromPr } from './lib/branches.mjs';
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
@@ -130,6 +131,7 @@ export async function startBoard(opts = {}) {
   const REPLIES_FILE = join(DIR, 'replies.json'), CARDS_DIR = join(DIR, 'cards');
   mkdirSync(CARDS_DIR, { recursive: true });
   const S = { board: null, error: null, boardAt: null, inbox: useDb() ? inboxFromDb() : readInbox(INBOX).map(r => ({ ...r })) , derived: null, decisions: { cards: [], errors: [] }, streamFiles: { streams: [], errors: [] }, replies: {}, repliesError: null, archive: {}, archiveError: null, cardFiles: { cards: new Map(), errors: [] }, scribe: null };
+  let lastReconcileAt = null; // the last completed full reconcile, for board health and freshness
   // replies.json (the chief's replies on cards that are not in board.json): a broken file keeps the last good replies and shows a banner
   function reloadReplies() {
     const before = JSON.stringify([S.replies, S.repliesError]);
@@ -226,10 +228,22 @@ export async function startBoard(opts = {}) {
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
   // Linear is read from the keychain key (never a file); with no key the source is simply unavailable.
   const linearClient = opts.linearClient ?? (NO_DERIVE ? null : (() => { const key = opts.linearKey ?? linearKey(); return key ? createLinearClient({ key }) : null; })());
+  // A refetched PR (a notification or a local push) folds into the branch ledger right away:
+  // importBranches writes one branch_stage event only when the stage changed, then the queue
+  // items are re-derived. The live map already has the PR, so the cards move on the next push.
+  const onPullRequest = ({ repo, number, branch, value, source }) => {
+    if (!useDb()) return;
+    try {
+      const r = updateBranchFromPr(db, { repo, branch, number, value, source: source || 'notifications' });
+      if (r.events) log(`branch_stage: ${repo} ${branch || '#' + number} (${r.events} event)`);
+      if (r.updated) deriveItems(db);
+    } catch (e) { log('branch update failed:', e.message); }
+  };
   const deriver = createDeriver({
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
+    runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
   });
   // The board.json envelope is not kept whole in store mode, so the Linear project map is read from the file.
   const boardMeta = () => { try { return JSON.parse(readFileSync(BOARD_FILE, 'utf8')); } catch { return {}; } };
@@ -245,9 +259,14 @@ export async function startBoard(opts = {}) {
     } catch (e) { log('linear shadow failed:', e.message); return null; }
   }
 
+  // The two clocks the header and board health read: the last notification poll and the last full reconcile.
+  function syncObject() {
+    const n = (S.derived && S.derived.sources && S.derived.sources.notifications) || {};
+    return { notificationsAt: n.at || null, notificationsOk: n.ok !== false, notificationsError: n.error || null, notificationsUnavailable: !!n.unavailable, reconcileAt: lastReconcileAt };
+  }
   function liveObject() {
     const base = S.derived || { generatedAt: new Date().toISOString(), sources: { github: { ok: true }, jira: { ok: true }, hc: { ok: true } }, prs: {}, jira: {}, agents: {} };
-    return { ...base, inbox: S.inbox.map(summary) };
+    return { ...base, inbox: S.inbox.map(summary), sync: syncObject() };
   }
   // The footer's "board updated": newest of board.json load, the newest event, and the scribe's last card write
   // (board.json alone is rarely edited now, so it showed the server start time and looked stale).
@@ -408,7 +427,7 @@ export async function startBoard(opts = {}) {
     onDecisionsChange(); onStreamsChange(); onRepliesChange(); onArchiveChange(); onCardsChange(); onScribeChange();
   }, 30000);
 
-  // ---- live derivation
+  // ---- live derivation and the GitHub event loop
   let refreshing = null;
   function refreshLive(force) {
     if (NO_DERIVE || !S.board) return Promise.resolve();
@@ -416,8 +435,40 @@ export async function startBoard(opts = {}) {
     refreshing = deriver.refresh(force).then(() => { S.derived = deriver.snapshot(); persistLive(); broadcast(); shadowPass(); }).catch(e => log('derive failed:', e.message)).finally(() => { refreshing = null; });
     return refreshing;
   }
-  const timer = NO_DERIVE ? null : setInterval(() => refreshLive(false), INTERVAL);
-  if (!NO_DERIVE) refreshLive(true); else persistLive();
+  // One reconcile: (optionally) re-read the files into the store, then a paced full derive.
+  // It runs on startup, every RECONCILE_INTERVAL as a backstop, and when the Refresh button asks.
+  async function reconcile({ force = true, reread = false } = {}) {
+    if (reread) {
+      if (useDb()) {
+        try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
+        catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
+        if (useDb()) deriveItems(db);
+        reloadAll();
+      } else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
+      broadcast();
+    }
+    await refreshLive(force);
+    lastReconcileAt = new Date().toISOString();
+    return lastReconcileAt;
+  }
+  const timer = NO_DERIVE ? null : setInterval(() => reconcile({ force: false }), RECONCILE_INTERVAL);
+  // The notifications poller is the main GitHub source now; the reconcile above is only the
+  // backstop. Paced by X-Poll-Interval (60 s by default) and backed off on failure.
+  let notifyTimer = null;
+  async function pollGithubEvents() {
+    if (NO_DERIVE) return;
+    let delay = 60e3;
+    try {
+      const r = await deriver.pollNotifications();
+      delay = (r && r.retryInMs) || deriver.nextPollMs();
+      // Push the poll time even on a 304: the header judges freshness from it, and one push a
+      // minute is what the old two-minute derive did anyway.
+      S.derived = deriver.snapshot(); persistLive(); broadcast();
+    } catch (e) { log('github events poll failed:', e.message); }
+    notifyTimer = setTimeout(pollGithubEvents, Math.max(5e3, delay));
+    if (notifyTimer.unref) notifyTimer.unref();
+  }
+  if (!NO_DERIVE) { reconcile({ force: true }); pollGithubEvents(); } else persistLive();
   const beat = setInterval(() => { for (const res of clients) res.write(': keepalive\n\n'); }, 25000);
 
   // ---- the scribe, in process: one pass now, then one every sweepMinutes. BOARD_NO_SCRIBE=1 turns it off (tests).
@@ -701,6 +752,35 @@ export async function startBoard(opts = {}) {
     return json(res, 200, { ok: true, cardId: card.id, later: r.later, at: r.at });
   }
 
+  // ---- a local push: POST /api/repo-event { repo, branch } ----
+  // The same targeted refetch a notification does: find the branch's PR, refresh only it,
+  // fold it into the ledger and re-derive the queue items. The git hook (bin/install-hooks.mjs) calls this.
+  function prForBranch(repo, branch) {
+    if (useDb()) {
+      const row = db.prepare('SELECT pr_number, data FROM branches WHERE repo = ? AND branch = ?').get(repo, branch);
+      if (row) { const d = JSON.parse(row.data || '{}') || {}; const n = row.pr_number || (d.pr && d.pr.number); if (n) return Number(n); }
+    }
+    for (const c of allCards()) {
+      if (c.branch !== branch) continue;
+      const p = (c.prs || []).find(p => (p.repo || repo) === repo && p.n);
+      if (p) return Number(p.n);
+    }
+    return null;
+  }
+  async function handleRepoEvent(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const repo = String(b.repo || '').trim(), branch = String(b.branch || '').trim();
+    if (!repo || !branch) return json(res, 400, { ok: false, error: 'repo and branch are required' });
+    const number = prForBranch(repo, branch);
+    if (!number) return json(res, 404, { ok: false, error: `no PR for ${repo} ${branch}` });
+    const v = await deriver.refetchPr(repo, number);
+    if (!v.value) return json(res, 502, { ok: false, error: v.error || 'GitHub did not answer' });
+    onPullRequest({ repo, number, branch: v.value.branch || branch, value: v.value, source: 'repo-event' });
+    S.derived = deriver.snapshot(); persistLive(); broadcast();
+    log('repo-event', `${repo} ${branch} #${number}`);
+    return json(res, 200, { ok: true, repo, branch, pr: number });
+  }
+
   // ---- routes
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
@@ -728,16 +808,11 @@ export async function startBoard(opts = {}) {
         res.write(`retry: 3000\nevent: state\ndata: ${JSON.stringify(statePayload())}\n\n`);
         clients.add(res); req.on('close', () => clients.delete(res)); return;
       }
-      if (req.method === 'POST' && url.pathname === '/api/refresh') { // the Refresh button: re-read every file now, then re-derive live data (the result arrives over the event stream)
-        if (useDb()) {
-          try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
-          catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
-          if (useDb()) deriveItems(db);
-          reloadAll();
-        } else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
-        broadcast(); refreshLive(true);
-        return json(res, 202, { ok: true, at: new Date().toISOString() });
+      if (req.method === 'POST' && url.pathname === '/api/refresh') { // the Refresh button: just one reconcile (re-read the files, then a paced full derive); the result arrives over the event stream
+        const at = await reconcile({ force: true, reread: true });
+        return json(res, 202, { ok: true, at });
       }
+      if (req.method === 'POST' && url.pathname === '/api/repo-event') return await handleRepoEvent(req, res);
       if (req.method === 'POST' && url.pathname === '/api/archive') return await handleArchive(req, res);
       if (req.method === 'POST' && url.pathname === '/api/card-event') return await handleCardEvent(req, res);
       if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
@@ -763,7 +838,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { clearInterval(timer); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { clearInterval(timer); clearTimeout(notifyTimer); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

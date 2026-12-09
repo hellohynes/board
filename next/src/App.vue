@@ -16,7 +16,10 @@ import ToastHost from './components/drawer/ToastHost.vue';
 import NoticeHost from './components/NoticeHost.vue';
 import Lightbox from './components/lightbox/Lightbox.vue';
 
-const health = computed(() => ({ items: healthItems(server.value.warnings) }));
+const health = computed(() => {
+  const items = healthItems(server.value.warnings, server.value.live && server.value.live.sync);
+  return { items, warn: items.some(h => h.warn !== false) };
+});
 const fmtTok = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n));
 const foot = computed(() => {
   const s = server.value.scribe; if (!s) return { text: '', warn: false };
@@ -89,7 +92,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
         <toast-host />
       </div>
     </div>
-    <footer v-if="foot.text || health.items.length" id="foot" class="foot" :class="{ 'foot--warn': foot.warn || health.items.length > 0 }" aria-label="Board health">
+    <footer v-if="foot.text || health.items.length" id="foot" class="foot" :class="{ 'foot--warn': foot.warn || health.warn }" aria-label="Board health">
       <span v-if="foot.text">{{ foot.text }}</span>
       <span v-for="h in health.items" :key="h.key" class="foot__problem" :title="h.details.join('\n')"><template v-if="foot.text"> · </template>{{ h.text }}</span>
     </footer>
