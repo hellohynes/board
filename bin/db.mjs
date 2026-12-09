@@ -19,6 +19,7 @@ import { deriveItems } from '../lib/items.mjs';
 import { exportBoard } from '../lib/exporter.mjs';
 import { canonicalizeStore } from '../lib/canonical.mjs';
 import { importBranches } from '../lib/branches.mjs';
+import { shadowStats } from '../lib/linearshadow.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -41,7 +42,11 @@ if (cmd === 'import') {
   const dir = resolve(flag('dir', process.env.BOARD_DIR || resolve('.')));
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
   const db = openDb(dbFile);
-  try { console.log(JSON.stringify({ db: dbFile, dir, ...exportBoard(db, { dir }) }, null, 2)); } finally { db.close(); }
+  try { console.log(JSON.stringify({ db: dbFile, dir, ...exportBoard(db, { dir, shadow: args.includes('--shadow') }) }, null, 2)); } finally { db.close(); }
+} else if (cmd === 'shadow-report') {
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
+  const db = openReadOnly(dbFile);
+  try { console.log(JSON.stringify({ db: dbFile, ...shadowStats(db) }, null, 2)); } finally { db.close(); }
 } else if (cmd === 'query') {
   const sql = pos.join(' ');
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }

@@ -367,6 +367,13 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "linearProjects": {
+          "type": "object",
+          "description": "Optional. Maps a Linear project id or name to a stream (effort) id, for shadow events whose ticket is on no card, branch or PR.",
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     },
@@ -601,7 +608,7 @@
         "card": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9:._/#-]{0,89}$",
-          "description": "card id (a cards/<slug>.json or board.json card, or a new slug)"
+          "description": "card id (a cards/<slug>.json or board.json card, or a new slug); a shadow event with no card uses \"linear\""
         },
         "kind": {
           "enum": [
@@ -617,13 +624,20 @@
             "card_answered",
             "card_needs_info",
             "card_resolved",
-            "branch_stage"
+            "branch_stage",
+            "issue_assigned",
+            "issue_status",
+            "issue_comment_mention"
           ]
         },
         "facts": {
           "type": "string",
           "minLength": 1,
           "description": "one or two plain sentences of raw facts, at most 600 characters"
+        },
+        "shadow": {
+          "type": "boolean",
+          "description": "true for a Linear fact kept for the shadow sample: it is not shown in the panel or the since-line"
         },
         "refs": {
           "type": "object",
@@ -644,6 +658,23 @@
             "stream": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]{0,60}$"
+            },
+            "ticket": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{1,9}-\\d+$",
+              "description": "Linear (or other) ticket id the fact is about"
+            },
+            "project": {
+              "type": "string",
+              "description": "Linear project id or name"
+            },
+            "comment": {
+              "type": "string",
+              "description": "Linear comment id, for a mention"
+            },
+            "linear": {
+              "type": "string",
+              "description": "Linear issue id"
             }
           }
         }

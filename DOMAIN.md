@@ -36,6 +36,14 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 
 Routing goes to the Dialpad chief or the Ada chief by stream (`ada-*`), terminal parent chain, or card id.
 
+## Linear (shadow)
+
+- **Access**: the Linear API key for the Ada workspace lives in the macOS keychain under the service name `board-linear` (`security find-generic-password -s board-linear -w`). The board server reads it in memory; it is never written to a file or a record, and with no key the Linear source is simply unavailable.
+- **Scope**: issues assigned to or created by the user in the AGI and LOOP teams, plus any issue a card, branch or PR names. One paginated list call per refresh.
+- **Stale check (live)**: an `AGI-`/`LOOP-` ticket on a card resolves through `live.linear`. A card whose linked tickets are all Done or Canceled is stale, like a merged PR. An unknown ticket never finishes a card.
+- **Shadow events**: `issue_assigned`, `issue_status` and `issue_comment_mention`, in the `events` table with `source = 'linear'` and `shadow = 1`. They stay out of the panel, the since-line and a normal export; `node bin/db.mjs export --shadow --dir now-feed-sample-v5` includes them.
+- **Join**: a shadow event takes the effort of its ticket (from a card's stream, a branch row's effort, or the card that names a PR); otherwise the effort of its Linear project. The project map is `linearProjects` in board.json: `{ "<project id or name>": "<stream id>" }`. An unjoined event keeps effort null.
+
 ## Where it lives
 
 - Files today are the source of truth: `board.json`, `cards/*.json`, `events.jsonl`, `inbox/`, `replies.json`, `archive.json`.

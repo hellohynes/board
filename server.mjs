@@ -42,6 +42,8 @@ import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, INTERVAL } from './lib/derive.mjs';
+import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
+import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -212,7 +214,26 @@ export async function startBoard(opts = {}) {
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
-  const deriver = createDeriver({ getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) } });
+  // Linear is read from the keychain key (never a file); with no key the source is simply unavailable.
+  const linearClient = opts.linearClient ?? (NO_DERIVE ? null : (() => { const key = opts.linearKey ?? linearKey(); return key ? createLinearClient({ key }) : null; })());
+  const deriver = createDeriver({
+    getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
+    linearClient,
+    getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
+  });
+  // The board.json envelope is not kept whole in store mode, so the Linear project map is read from the file.
+  const boardMeta = () => { try { return JSON.parse(readFileSync(BOARD_FILE, 'utf8')); } catch { return {}; } };
+  // Shadow pass: record Linear changes as events, joined to an effort. It never reaches the page: no broadcast.
+  function shadowPass() {
+    if (!useDb() || !linearClient || !S.derived) return null;
+    const issues = S.derived.linear || {};
+    if (!Object.keys(issues).length) return null;
+    try {
+      const r = applyShadow(db, { issues, ticketEffort: ticketEffortMapFromStore(db, { live: S.derived }), projectEffort: opts.projectEffort || projectEffortMap(boardMeta()) });
+      if (r.written) log(`linear shadow: ${r.written} event(s) written, ${r.joined} joined`);
+      return r;
+    } catch (e) { log('linear shadow failed:', e.message); return null; }
+  }
 
   function liveObject() {
     const base = S.derived || { generatedAt: new Date().toISOString(), sources: { github: { ok: true }, jira: { ok: true }, hc: { ok: true } }, prs: {}, jira: {}, agents: {} };
@@ -374,7 +395,7 @@ export async function startBoard(opts = {}) {
   function refreshLive(force) {
     if (NO_DERIVE || !S.board) return Promise.resolve();
     if (refreshing) return refreshing;
-    refreshing = deriver.refresh(force).then(() => { S.derived = deriver.snapshot(); persistLive(); broadcast(); }).catch(e => log('derive failed:', e.message)).finally(() => { refreshing = null; });
+    refreshing = deriver.refresh(force).then(() => { S.derived = deriver.snapshot(); persistLive(); broadcast(); shadowPass(); }).catch(e => log('derive failed:', e.message)).finally(() => { refreshing = null; });
     return refreshing;
   }
   const timer = NO_DERIVE ? null : setInterval(() => refreshLive(false), INTERVAL);
