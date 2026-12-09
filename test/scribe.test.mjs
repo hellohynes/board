@@ -219,3 +219,12 @@ test('the scribe never writes col for a card with a PR; a card without one still
   const d = applyFields({ events: [ev('decision')] }, 'c', { id: 'c', col: 'idle', status: 'Idle', prs: [], drawer: {} }, {}, meta);
   assert.equal(d.col, 'idle', 'a decision event says one was made: it never puts a card on your list');
 });
+
+test('an event with no card never makes the scribe write a card called null', async () => {
+  const { isCardFileId } = await import('../lib/cardfiles.mjs');
+  const { candidateIds } = await import('../lib/scribe.mjs');
+  assert.equal(isCardFileId(null), false);
+  assert.equal(isCardFileId(undefined), false);
+  assert.equal(isCardFileId('a-card'), true);
+  assert.deepEqual(candidateIds({ files: new Map([['x', {}]]), events: [{ card: null }, { card: undefined }, { card: 'y' }] }), ['x', 'y']);
+});
