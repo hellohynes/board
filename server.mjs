@@ -39,7 +39,7 @@ import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaus
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
-import { isUmbrellaCard } from './lib/umbrella.mjs';
+import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage, run as execRun } from './lib/hc.mjs';
@@ -214,7 +214,9 @@ export async function startBoard(opts = {}) {
     if (agents.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
     // replies first (they are part of a card's thread), then Responding from the inbox: a card is Responding while the user's newest comment or answer is newer than the newest reply
     const withLive = cs => cs.map(c => (c.prs && c.prs.length ? { ...c, prs: c.prs.map(p => { const v = p.repo && live.prs && live.prs[`${p.repo}#${p.n}`]; return v && v.state !== p.state ? { ...p, state: v.state } : p; }) } : c)); // a stored PR state never outranks live
-    const cards = applyArchive(withLive(applyAnswered(applyResponding(mergeReplies([...hand, ...S.decisions.cards, ...agents], S.replies), S.inbox), S.inbox, live)), S.archive);
+    const streamNames = new Map(streams.map(s => [s.id, s.name || s.id]));
+    const cards = applyArchive(withLive(applyAnswered(applyResponding(mergeReplies([...hand, ...S.decisions.cards, ...agents], S.replies), S.inbox), S.inbox, live)), S.archive)
+      .map(c => umbrellaOutOfReview(c, isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamNames.get(c.stream) : null)));
     // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
     const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : c));
