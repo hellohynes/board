@@ -5,7 +5,7 @@ import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTo
 import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
 import { activeCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
-import { fresh, sayKey, sayText } from '../lib/fresh.js';
+import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
 import SearchResults from './SearchResults.vue';
 import '../styles/header.css';
@@ -25,7 +25,7 @@ const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['streams', 'Streams'
 const onTabs = e => { if (e.selected && e.selected !== ui.page) emit('page', e.selected); };
 
 const ICONS = { connecting: DtIconRefresh, live: DtIconCheckCircleFilled, stale: DtIconAlertCircle, offline: DtIconWifiOff };
-const onRefresh = () => { if (!ui.online) reconnectNow(); else refresh(); };
+const onRefresh = () => { if (onRefreshIntent() === 'reconnect') reconnectNow(); else refresh(); };
 
 // Polite line for screen readers: set only when the state or the note changes, never on the 30 s age tick.
 const said = ref(''), refreshEl = ref(null);

@@ -17,7 +17,7 @@ Line numbers are for the files as of 2026-12-02. The Vue app changes none of thi
 | First load | B:1188 | `GET /api/state` -> `applyState(p)`, then `openFromHash()`, then opens the stream. A failed first load shows "not reachable" and still opens the stream. |
 | Live stream | S:323-327, B:1183-1187 | `GET /api/events` is `text/event-stream`. First frame is `retry: 3000`, then `event: state` with the full state JSON. `es.onerror` sets offline (banner and "Offline · reconnecting"); the browser's EventSource reconnects by itself. |
 | Keep-alive | S:169 | `: keepalive` comment every 25 s. |
-| What triggers a broadcast | S:125-148, 154-157 | file watchers (board.json, replies.json, archive.json, scribe files, cards/, stream files, session `decisions/` folders), each debounced 200-400 ms, plus a 30 s safety poll; live derive finishes (every 2 min, S:167); every send/delivery; `POST /api/refresh`. |
+| What triggers a broadcast | S:125-148, 154-157 | file watchers (board.json, replies.json, archive.json, scribe files, cards/, stream files, session `decisions/` folders), each debounced 200-400 ms, plus a 30 s safety poll; live derive finishes (on startup, every 30 min as a backstop, after each GitHub notifications poll or `POST /api/repo-event`); every send/delivery; `POST /api/refresh`. |
 | Manual reload | B:1007 | `reloadState()` = `GET /api/state` -> `applyState`. Used after archive/restore and refresh. |
 | Tick timers | B:561 | page-only, every 15 s: relative ages ("5m ago") and waiting timers. |
 
