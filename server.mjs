@@ -767,18 +767,24 @@ export async function startBoard(opts = {}) {
     }
     return null;
   }
+  // One targeted refetch for a branch: the notification poll, the local ref watcher, the events poll and a push all land here.
+  // `source` names the path that noticed the change ('repo-event', 'refs', 'events', ...). Never throws.
+  async function refetchBranch(repo, branch, source = 'repo-event') {
+    const number = prForBranch(repo, branch);
+    if (!number) return { ok: false, status: 404, error: `no PR for ${repo} ${branch}` };
+    const v = await deriver.refetchPr(repo, number);
+    if (!v.value) return { ok: false, status: 502, error: v.error || 'GitHub did not answer' };
+    onPullRequest({ repo, number, branch: v.value.branch || branch, value: v.value, source });
+    S.derived = deriver.snapshot(); persistLive(); broadcast();
+    log(source, `${repo} ${branch} #${number}`);
+    return { ok: true, repo, branch, pr: number };
+  }
   async function handleRepoEvent(req, res) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const repo = String(b.repo || '').trim(), branch = String(b.branch || '').trim();
     if (!repo || !branch) return json(res, 400, { ok: false, error: 'repo and branch are required' });
-    const number = prForBranch(repo, branch);
-    if (!number) return json(res, 404, { ok: false, error: `no PR for ${repo} ${branch}` });
-    const v = await deriver.refetchPr(repo, number);
-    if (!v.value) return json(res, 502, { ok: false, error: v.error || 'GitHub did not answer' });
-    onPullRequest({ repo, number, branch: v.value.branch || branch, value: v.value, source: 'repo-event' });
-    S.derived = deriver.snapshot(); persistLive(); broadcast();
-    log('repo-event', `${repo} ${branch} #${number}`);
-    return json(res, 200, { ok: true, repo, branch, pr: number });
+    const r = await refetchBranch(repo, branch, 'repo-event');
+    return json(res, r.ok ? 200 : r.status, r.ok ? { ok: true, repo, branch, pr: r.pr } : { ok: false, error: r.error });
   }
 
   // ---- routes
