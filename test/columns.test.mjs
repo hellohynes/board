@@ -69,7 +69,8 @@ test('several PRs: all merged -> Done; any open decides; the furthest-behind ope
   row(d([4, 7, 9]), 'needs', 'Conflicts');
   row(d([3, 9]), 'building', 'Working');
   assert.equal(d([99]).col, 'review', 'a PR with no live data but last seen open goes to review, never Done');
-  assert.equal(deriveColumn({ ...card([99]), prs: [{ n: 99, repo: 'o/r', state: 'merged' }] }, live, NOW_MS), null, 'an unknown PR with no open state is no evidence');
+  const lastSeenMerged = deriveColumn({ ...card([99]), prs: [{ n: 99, repo: 'o/r', state: 'merged' }] }, live, NOW_MS);
+  assert.equal(lastSeenMerged.col, 'done', 'unknown to live but last seen merged: finished and marked stale'); assert.equal(lastSeenMerged.stale, true);
 });
 
 test('terminals: working -> Building, finished terminal -> Idle, a PR beats the terminal', () => {
@@ -164,6 +165,15 @@ test('a Waiting card that asks something still moves to Building while its agent
 
 const NOW = Date.parse('2026-11-16T20:00:00Z'), H = 3600e3;
 const term = (address, name, status, hoursAgo, state = 'live') => ({ address, name, state, status, title: 'brief ' + name, since: NOW - hoursAgo * H, cwd: '~/x' });
+test('an unknown PR finishes a card only when it was last seen merged or closed, never when it was open', () => {
+  const base = { ...card([99]), col: 'review', status: 'Awaiting review', prs: [{ n: 99, repo: 'gone/repo', state: 'merged' }] };
+  const out = deriveColumn(base, live, NOW_MS);
+  assert.equal(out.col, 'done'); assert.equal(out.status, 'Done'); assert.equal(out.stale, true); assert.equal(out.prUnknown, true);
+  assert.equal(deriveColumn({ ...base, prs: [{ n: 99, repo: 'gone/repo', state: 'closed' }] }, live, NOW_MS).status, 'Closed, not merged');
+  assert.equal(deriveColumn({ ...base, prs: [{ n: 99, repo: 'gone/repo', state: 'merged' }, { n: 98, repo: 'gone/repo', state: 'open' }] }, live, NOW_MS).col, 'review', 'an unknown open PR wins');
+  assert.equal(deriveColumn({ ...base, prs: [{ n: 99, repo: 'gone/repo', state: 'merged' }, { n: 9, repo: 'o/r', state: 'open' }] }, live, NOW_MS).col, 'review', 'a live open PR wins');
+});
+
 test('agent cards: named agents only, live, not done for over six hours, not already on a hand card', () => {
   const terms = [term('a', 'worker-one', 'working', 1), term('b', 'builder-two', 'done', 2), term('c', 'review-old', 'done', 7), term('d', 'lead-gone', null, 1, 'finished'),
     term('e', 'board-server', 'working', 1), term('f', 'shell', 'working', 1), term('g', 'researcher-x', 'blocked', 1), term('h', 'worker-taken', 'working', 1), term('i', 'lead-callout-ui', 'working', 1)];

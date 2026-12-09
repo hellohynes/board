@@ -84,6 +84,7 @@ function showStream() {
           </span>
           <div class="card__row-right">
             <span v-if="detail" class="detail-hit"><hl text="Match in details" /></span>
+            <span v-if="card.prUnknown" class="stale-mark" title="GitHub did not answer for one of its PRs"><hl text="PR state unknown" /></span>
             <span v-if="card.stale" class="stale-mark"><hl text="Stale" /></span>
             <span v-if="newReply" class="reply-dot" title="New reply from the chief"><span class="reply-dot__dot" aria-hidden="true" /><span class="reply-dot__t"><hl text="New reply" /></span></span>
             <status-badge v-if="card.status !== COL_STATUS[card.col]" :status="card.status" />
