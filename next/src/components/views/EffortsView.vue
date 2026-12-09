@@ -17,6 +17,8 @@ const expanded = reactive({});
 const efforts = computed(() => server.value.efforts || []);
 // The review session: the review cards today's sitting should cover (see reviewSession in lib/efforts.mjs).
 const reviewSession = computed(() => server.value.reviewSession || []);
+// Cards filed under Other, each with a suggested effort. The board only suggests: it never moves them.
+const otherSuggestions = computed(() => server.value.otherSuggestions || []);
 const marks = e => countMarks(e.counts);
 const toggle = id => Object.assign(expanded, toggleExpanded(expanded, id));
 const updated = t => { const ms = Date.parse(t.updatedAt || ''); return isNaN(ms) ? '' : rel(ms); };
@@ -39,6 +41,18 @@ function ask(e, el) {
           <span class="rsession__meta">{{ [r.effort, r.window, cardWhen(r), r.later ? 'later' : ''].filter(Boolean).join(' · ') }}</span>
         </li>
       </ul>
+    </section>
+    <section v-if="otherSuggestions.length" class="osuggest" aria-label="Cards in Other">
+      <h2 class="osuggest__title">Cards in Other: where they may belong</h2>
+      <ul class="osuggest__list">
+        <li v-for="s in otherSuggestions" :key="s.cardId" class="osuggest__row">
+          <span class="osuggest__card">{{ s.title }}</span>
+          <span class="osuggest__arrow" aria-hidden="true">→</span>
+          <span class="osuggest__effort">{{ s.suggestedEffort ? s.suggestedEffort.name : 'No match yet' }}</span>
+          <span v-if="s.reason" class="osuggest__why">{{ s.reason }}</span>
+        </li>
+      </ul>
+      <p class="osuggest__note">Nothing moves until you say so.</p>
     </section>
     <p v-if="!efforts.length" class="empty">Nothing active in the last two weeks</p>
     <ul v-else class="elist" aria-label="Efforts by score">

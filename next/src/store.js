@@ -19,7 +19,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -65,7 +65,8 @@ export const live = computed(() => server.value.live);
 export const streamById = computed(() => Object.fromEntries(board.value.streams.map(s => [s.id, s])));
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
 // Archived cards are hidden from every column, count and filter; they only show in the Archived view.
-export const activeCards = computed(() => board.value.cards.filter(c => !c.archived));
+// Umbrella cards (one card for a whole effort) are hidden from the board too: the Efforts tab lists them.
+export const activeCards = computed(() => board.value.cards.filter(c => !c.archived && !c.umbrella));
 // The Now panel's rows, and the one queue number the Now tab badge, the header count and
 // "N more need you" + 1 all read.
 export const nowItems = computed(() => server.value.items || []);
@@ -223,6 +224,7 @@ export function applyState(p) {
     cardQueue: p.cardQueue === undefined ? cur.cardQueue : p.cardQueue,
     reviewSession: p.reviewSession === undefined ? cur.reviewSession : p.reviewSession,
     queue: p.queue === undefined ? cur.queue : p.queue,
+    otherSuggestions: p.otherSuggestions === undefined ? cur.otherSuggestions : p.otherSuggestions,
     look: p.look === undefined ? cur.look : p.look,
     seenAt: p.seenAt === undefined ? cur.seenAt : p.seenAt,
     board: cur.board,

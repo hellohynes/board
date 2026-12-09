@@ -106,8 +106,32 @@ test('/api/search finds events in the log, from the files and from the store', a
   assert.equal((await get({ dir, streamsDir: streams, sessions }, 'zzzznothing')).events.length, 0);
 });
 
-test('BOARD_NO_SCRIBE=1 turns the in-server scribe loop off', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'board-no-scribe-')), before = process.env.BOARD_NO_SCRIBE;
+test('the Now panel opening and closing writes now_last_look, and closing moves the seen anchor', async () => {
+  const { dir, streams, sessions } = fixture();
+  const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
+  importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions }); db.close();
+  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile });
+  const post = open => fetch(`http://127.0.0.1:${board.port}/api/look`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${board.port}`, 'x-board-request': '1' },
+    body: JSON.stringify({ open }),
+  }).then(r => r.json());
+  try {
+    const opened = await post(true);
+    assert.equal(opened.ok, true); assert.equal(opened.look.open, true, 'opening is stored');
+    await new Promise(r => setTimeout(r, 5));
+    const closed = await post(false);
+    assert.equal(closed.ok, true); assert.equal(closed.look.open, false, 'closing is stored');
+    assert.notEqual(closed.look.at, opened.look.at);
+    assert.equal(closed.seenAt, closed.look.at, 'closing is the since-line anchor');
+  } finally { await board.close(); }
+  const check = openDb(dbFile);
+  assert.equal(JSON.parse(check.prepare("SELECT value FROM meta WHERE key = 'now_last_look'").get().value).open, false, 'the row survives the panel');
+  assert.ok(check.prepare("SELECT value FROM meta WHERE key = 'now_seen_at'").get(), 'and so does the anchor');
+  check.close();
+});
+
+test('BOARD_NO_SCRIBE=1 turns the in-server scribe loop off', async () => {  const dir = mkdtempSync(join(tmpdir(), 'board-no-scribe-')), before = process.env.BOARD_NO_SCRIBE;
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));
   process.env.BOARD_NO_SCRIBE = '1';
   try {

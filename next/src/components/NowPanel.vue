@@ -10,14 +10,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
-import { nowItems, nowQueue, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
+import { cardById, nowItems, nowQueue, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
 import { pinTop, laterKind, rowCounts } from '../lib/items.js';
 import { age, fitSentence, lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topParts, windowLabel } from '../lib/brief.js';
 import { clock, stamp } from '../lib/clock.js';
 import { openCard, openView, setArchived, setItemState, setLater, toast } from '../lib/drawer.js';
 import { chatDrafts } from '../lib/draftsSync.js';
-import { sendDecision } from '../lib/forms.js';
-import { copyToClipboard } from '../lib/copy.js';
+import { sendComment, sendDecision } from '../lib/forms.js';
+import { initialThreadStates, threadAction, threadsFromPayload } from '../lib/threads.js';
 import DecisionItem from './drawer/DecisionItem.vue';
 import NowItemRow from './NowItemRow.vue';
 
@@ -99,8 +99,30 @@ const openQuestions = computed(() => {
 const threadList = computed(() => {
   const p = (top.value && top.value.item && top.value.item.payload) || {};
   if (p.kind !== 'threads') return [];
-  return (p.threads && p.threads.length ? p.threads : [{ text: p.thread, suggested: p.suggested }]).filter(t => t && (t.text || t.suggested));
+  return threadsFromPayload(p);
 });
+// The card an approved thread reply is sent on: the item's card, or the one the branch payload names.
+const threadCard = computed(() => {
+  if (topCard.value) return topCard.value;
+  const id = top.value && top.value.item && top.value.item.payload && top.value.item.payload.cardId;
+  return id ? cardById.value[id] || null : null;
+});
+// Per-thread state (pending / editing / approved / skipped and the reply text). It resets only when
+// the top item changes, so a live push never loses an approval.
+const threadStates = ref([]);
+watch(() => top.value && top.value.id, () => { threadStates.value = initialThreadStates(threadList.value); });
+threadStates.value = initialThreadStates(threadList.value);
+// Approve is the only action that posts, and only the click does it: it sends the reply through the
+// same comment path as the drawer. Edit changes the text first; Skip leaves the thread alone.
+function actThread(i, action) {
+  if (action === 'approve' && !threadCard.value) { toast('No card to send this reply on.'); return; }
+  const r = threadAction(threadStates.value, i, action);
+  threadStates.value = r.states;
+  if (r.error) { toast(r.error); return; }
+  if (!r.post) return;
+  const warning = sendComment(threadCard.value, r.post);
+  toast(warning || 'Reply approved and sent.');
+}
 function answer() {
   if (topCard.value && !topCard.value.decision) { openCard(topCard.value.id); return; }
   if (!top.value) return;
@@ -139,8 +161,6 @@ function confirmMerge() {
   confirming.value = null;
   openView({ type: 'chat' });
 }
-const copyReply = text => copyToClipboard(text).then(() => toast('Reply copied'));
-
 // ---------- width drag on the right edge (same handle look and keys as a column's) ----------
 const w = computed(() => ui.nowW || 0);
 const clamp = n => Math.max(NOW_MIN, Math.min(NOW_MAX, Math.round(n)));
@@ -213,7 +233,7 @@ onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
         </div>
         <div class="now__actions now__actions--top">
           <dt-button v-if="batchKind === 'merge'" importance="primary" size="100" @click="askMerge">Merge {{ batchCount }}…</dt-button>
-          <dt-button v-else importance="primary" size="100" @click="answer">{{ answerOpen ? 'Close' : isBatch ? 'Go through them' : (topCard && topCard.decision ? 'Answer' : batchBranches.length ? 'Branches' : 'Answer') }}</dt-button>
+          <dt-button v-else importance="primary" size="100" @click="answer">{{ isBatch ? 'Go through them' : (topCard && topCard.decision ? 'Answer' : batchBranches.length ? 'Branches' : 'Answer') }}</dt-button>
           <template v-if="!isBatch">
             <dt-button importance="outlined" kind="muted" size="100" @click="later">Later</dt-button>
             <dt-button importance="clear" kind="muted" size="100" @click="archive">Archive</dt-button>
@@ -252,9 +272,23 @@ onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
           </template>
           <template v-else-if="threadList.length">
             <div v-for="(t, i) in threadList" :key="i" class="now__thread">
-              <p class="now__thread-q">{{ t.text || 'A review thread' }}</p>
-              <p v-if="t.suggested" class="now__thread-a">{{ t.suggested }}</p>
-              <dt-button v-if="t.suggested" importance="clear" kind="muted" size="100" @click="copyReply(t.suggested)">Copy reply</dt-button>
+              <p class="now__thread-by">{{ t.author ? `Thread by ${t.author}` : 'A review thread' }}</p>
+              <p class="now__thread-q">{{ t.text || 'The ledger has no text for this thread.' }}</p>
+              <template v-if="threadStates[i]">
+                <textarea
+                  v-if="threadStates[i].status === 'editing'" v-model="threadStates[i].text" class="now__thread-edit" rows="3"
+                  aria-label="Reply to the thread"
+                />
+                <p v-else class="now__thread-a">{{ threadStates[i].text || 'No drafted reply yet.' }}</p>
+                <div class="now__actions">
+                  <template v-if="threadStates[i].status !== 'approved' && threadStates[i].status !== 'skipped'">
+                    <dt-button importance="primary" size="100" @click="actThread(i, 'approve')">Approve</dt-button>
+                    <dt-button importance="outlined" kind="muted" size="100" @click="actThread(i, 'edit')">Edit</dt-button>
+                    <dt-button importance="clear" kind="muted" size="100" @click="actThread(i, 'skip')">Skip</dt-button>
+                  </template>
+                  <span v-else class="now__muted">{{ threadStates[i].status === 'approved' ? 'Approved' : 'Skipped' }}</span>
+                </div>
+              </template>
             </div>
           </template>
           <ul v-else-if="batchBranches.length" class="now__confirm-list">
