@@ -23,6 +23,7 @@
 // Then: write the rows atomically as branches.json (one array), and the existing import
 // (`importBranches` in lib/branches.mjs) upserts them and writes one branch_stage event per change.
 // Refresh would call it before `deriveItems`, behind a flag, so a failed run leaves the last ledger.
+// A close-out that removes a worktree must go through `bin/remove-worktree.mjs` (it refuses dirty or unpushed ones; no force option).
 //
 // Run it with no arguments to print this plan.
 
