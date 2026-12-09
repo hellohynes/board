@@ -13,18 +13,21 @@ const hhmm = iso => { const t = Date.parse(iso || ''); if (Number.isNaN(t)) retu
 // The GitHub sync line: the last notification poll and the last full reconcile, with an
 // overdue or unavailable clock called out. null when the server sent no sync at all.
 export function syncHealth(sync = {}, now = Date.now()) {
-  if (!sync || (!sync.notificationsAt && !sync.reconcileAt && !sync.notificationsError)) return null;
+  if (!sync || (!sync.notificationsAt && !sync.reconcileAt && !sync.notificationsError && !sync.userEventsError)) return null;
   const over = syncOverdue(sync, now), n = hhmm(sync.notificationsAt), r = hhmm(sync.reconcileAt), parts = [];
   parts.push(n ? `events polled ${n}` : 'events not polled yet');
   if (sync.notificationsUnavailable) parts.push('notifications unavailable');
   else if (sync.notificationsError) parts.push(`events failing: ${sync.notificationsError}`);
+  // Your own GitHub events (work and personal login): said only when something is wrong, with the account named in the details.
+  if (sync.userEventsUnavailable) parts.push('user events unavailable');
+  else if (sync.userEventsError) parts.push(`user events failing: ${sync.userEventsError}`);
   parts.push(r ? `reconcile ${r}` : 'reconcile not run yet');
   if (over.notifications) parts.push('events overdue');
   if (over.reconcile) parts.push('reconcile overdue');
   return {
     key: 'sync', text: `GitHub sync · ${parts.join(' · ')}`,
-    details: [sync.notificationsError, sync.notificationsAt, sync.reconcileAt].filter(Boolean),
-    warn: over.notifications || over.reconcile || !!sync.notificationsError || !!sync.notificationsUnavailable,
+    details: [sync.notificationsError, sync.userEventsError, sync.notificationsAt, sync.reconcileAt].filter(Boolean),
+    warn: over.notifications || over.reconcile || !!sync.notificationsError || !!sync.notificationsUnavailable || !!sync.userEventsError || !!sync.userEventsUnavailable,
   };
 }
 

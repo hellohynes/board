@@ -27,3 +27,16 @@ test('board health shows the last notification poll and the last full reconcile,
   assert.match(unavailable.text, /notifications unavailable/); assert.equal(unavailable.warn, true);
   assert.deepEqual(healthItems([], {}, now), [], 'no sync sent, no line');
 });
+
+test('board health says when your own GitHub events cannot be read, and stays quiet when they are fine', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const base = { notificationsAt: '2026-12-09T11:59:00Z', reconcileAt: '2026-12-09T11:30:00Z' };
+  const fine = healthItems([], { ...base, userEventsAt: '2026-12-09T11:59:00Z', userEventsOk: true }, now).find(h => h.key === 'sync');
+  assert.doesNotMatch(fine.text, /user events/); assert.equal(fine.warn, false);
+  const noToken = healthItems([], { ...base, userEventsOk: false, userEventsUnavailable: true, userEventsError: 'hellohynes: no GitHub token for hellohynes' }, now).find(h => h.key === 'sync');
+  assert.match(noToken.text, /user events unavailable/); assert.equal(noToken.warn, true);
+  assert.ok(noToken.details.includes('hellohynes: no GitHub token for hellohynes'), 'the account is in the details');
+  const failing = healthItems([], { ...base, userEventsOk: false, userEventsError: 'hynes-dialpad: user events HTTP 500' }, now).find(h => h.key === 'sync');
+  assert.match(failing.text, /user events failing: hynes-dialpad/);
+  assert.ok(healthItems([], { userEventsError: 'x: y', userEventsOk: false }, now).find(h => h.key === 'sync'), 'a line shows even before the first poll');
+});
