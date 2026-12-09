@@ -25,8 +25,8 @@ Status: `done`, `next` (the slice to do now), `later` (identified, not started),
 
 ## E. Items and the Now panel `in progress`
 - The idea: items are transient signals (a message, an invite, an approval, a follow-up); tasks are durable work; an item can be promoted into a task.
-- Done: the `items` table and derivation (decisions, unreplied sends, recent events), ranking, `GET/POST /api/items`, the Now panel on the left (Needs you / Changed / Rest, open, seen, pause, dismiss), and paused cards in their own group (not archive).
-- Next: promoting an item into a task; source connectors (Slack, calendar, meetings, Linear); agent cleanup of worktrees and servers; the always-on chief agent that keeps the feed filled.
+- Done: the `items` table and derivation (decisions, unreplied sends, recent events), ranking, `GET/POST /api/items`, the Now panel on the left (Needs you / Changed / Rest, open, seen, pause, dismiss), and paused cards in their own group (not archive). The panel redesign: the since line, the pinned top, the ranked list, the review session, Later routing. A newer round supersedes an older one. One review item per PR, and the batches are always today.
+- Next: the branch ledger generator in this repo (`bin/branches-ledger.mjs` holds the plan; the snapshot is still made outside), promoting an item into a task; source connectors (Slack, calendar, meetings, Linear); agent cleanup of worktrees and servers; the always-on chief agent that keeps the feed filled.
 
 ## F. One agent surface `later`
 - The board as the main place agents run and talk: headless agents started and stopped from the page, their messages as items, your reply delivered back, live terminal output only when you watch one.

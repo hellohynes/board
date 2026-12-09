@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupItems, isParked, isWeak, itemGroup, nowCount, parkedCount, queuedCount, queuedItems, sectionRows, splitWeak, WEAK_SCORE } from '../src/lib/items.js';
+import { groupItems, isParked, isWeak, itemGroup, laterKind, nowCount, nowRows, parkedCount, pinTop, queuedCount, queuedItems, rowCounts, sectionRows, splitWeak, WEAK_SCORE } from '../src/lib/items.js';
 
 const it = (id, extra = {}) => ({ id, source: 'event', title: 't' + id, needsYou: false, state: 'new', priority: 'brief', ...extra });
 const topicIt = (id, topicId, extra = {}) => it(id, { topicId, topic: { id: topicId, name: topicId.split(':')[1], kind: 'stream' }, why: topicId + ': a stream you work in', score: 2, ...extra });
@@ -56,6 +56,43 @@ test('items group by task, or by a specific topic; a stream topic is too broad t
   assert.equal(byTopic.kind, 'group'); assert.equal(byTopic.topicId, 'repo:r');
   const calm = sectionRows([it(7, { taskId: 'c' }), it(8, { taskId: 'c' })])[0];
   assert.equal(calm.openByDefault, false, 'a group with nothing that needs you starts closed');
+});
+
+test('the top is pinned: a new arrival never reorders it, and it moves on only when it is gone', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(pinTop(null, rows), 'a');
+  assert.equal(pinTop('b', rows), 'b', 'the picked one stays the top');
+  assert.equal(pinTop('b', [{ id: 'new' }, ...rows]), 'b', 'a new first row does not steal the top');
+  assert.equal(pinTop('b', [{ id: 'a' }]), 'a', 'when the pinned item leaves, the first row takes over');
+  assert.equal(pinTop('b', []), null);
+});
+
+test('Later goes to the review session for a review row and snoozes anything else', () => {
+  assert.equal(laterKind({ review: true }), 'review');
+  assert.equal(laterKind({ review: false }), 'snooze');
+  assert.equal(laterKind(null), 'snooze');
+});
+
+test('nowRows joins each queue row to its item, card and effort, and drops parked or resolved ones', () => {
+  const items = [
+    { id: 1, taskId: 'c1', state: 'new', streamId: 's1' },
+    { id: 2, taskId: 'c2', state: 'parked', streamId: 's1' },
+    { id: 3, taskId: 'c3', state: 'dismissed', streamId: 's1' },
+    { id: 4, sourceId: 'batch:merge', state: 'new', streamId: 's1' },
+  ];
+  const queue = [
+    { id: 'card:c1', kind: 'card', cardId: 'c1', effortId: 's1', effectiveWindow: 'live', carriedOver: false },
+    { id: 'card:c2', kind: 'card', cardId: 'c2', effortId: 's1', effectiveWindow: 'today', carriedOver: false },
+    { id: 'card:c3', kind: 'card', cardId: 'c3', effortId: 's1', effectiveWindow: 'today', carriedOver: false },
+    { id: 'branch:batch:merge', kind: 'branch', itemId: 4, effortId: 's1', effectiveWindow: 'today', carriedOver: true },
+  ];
+  const rows = nowRows({ queue, items, cardById: { c1: { id: 'c1', title: 'Card one' } }, efforts: [{ id: 's1', name: 'One', area: 'Ada' }] });
+  assert.deepEqual(rows.map(r => r.id), ['card:c1', 'branch:batch:merge'], 'the parked and the dismissed rows are gone');
+  assert.equal(rows[0].card.title, 'Card one');
+  assert.equal(rows[0].effort.name, 'One');
+  assert.equal(rows[0].area, 'Ada');
+  assert.equal(rows[1].item.id, 4);
+  assert.deepEqual(rowCounts(rows), { more: 1, live: 0, today: 1, fresh: 2 });
 });
 
 test('the weak-match cutoff hides low topic scores from watch and brief, never from now or parked, and the toggle brings them back', () => {

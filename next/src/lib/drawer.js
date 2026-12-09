@@ -115,9 +115,10 @@ export function openChat(streamId, from) { if (streamId) ui.chatTo = streamId; r
 
 // ---------- items and pause ----------
 // The Now panel's actions: a user state on an item (seen, parked, done, dismissed, or back to new).
-export async function setItemState(id, state) {
+// `until` (ISO time) with parked snoozes it: hidden until then, back on its own after.
+export async function setItemState(id, state, until) {
   let j;
-  try { j = await postJson('/api/items', { id, state }); } catch { toast('Could not reach the board server.'); return; }
+  try { j = await postJson('/api/items', until ? { id, state, until } : { id, state }); } catch { toast('Could not reach the board server.'); return; }
   if (!j.ok) { toast('Could not update the item. ' + (j.error || 'Try again.')); return; }
   try { await reloadState(); } catch { toast('Could not reach the board server.'); }
 }

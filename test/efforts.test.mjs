@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { buildEfforts, effortScore, rankOf, rankEfforts, tierOrder, effectiveTierOrder, configRoot, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, EFFORT_WINDOWS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
+import { buildEfforts, cardQueue, effortScore, rankOf, rankEfforts, reviewSession, tierOrder, effectiveTierOrder, configRoot, EFFORT_WINDOW_DAYS, OPEN_PR_STATES, EFFORT_TIERS, EFFORT_WINDOWS, AGENT_WAIT_HOURS } from '../lib/efforts.mjs';
 import { dbStreams } from '../lib/dbsource.mjs';
 import { startBoard } from '../server.mjs';
 
@@ -157,6 +157,20 @@ test('rankOf orders window, then moot, agent-waiting, config agent, fewest quest
   const ranked = rankEfforts([e('leaf', { window: 'live', serves: 'sup' }), e('sup', { window: 'live', serves: 'hub' }), e('hub', { window: 'live', serves: 'hub' })]);
   assert.deepEqual(ranked.map(x => [x.id, x.rank]), [['hub', 0], ['sup', 1], ['leaf', 2]]);
   assert.equal(configRoot([e('a', { serves: 'b' }), e('b', { serves: 'b' }), e('c', { serves: 'b' })]), 'b');
+});
+
+test('a superseded round leaves its effort, the card queue and the review session', () => {
+  const db = openDb(':memory:');
+  db.prepare("INSERT INTO streams (id, name, status, window) VALUES ('s1', 'One', 'active', 'today')").run();
+  const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, updated_at, data) VALUES (?, ?, ?, ?, ?, ?)');
+  const dec = at => JSON.stringify({ title: 'Onboarding', updatedAt: at, decision: { items: [{ id: 'q1', title: 'Which?' }], questionIds: ['q1'] } });
+  ins.run('onboarding-rev1', 's1', 'waiting', 'Onboarding', '2026-12-08T10:00:00Z', dec('2026-12-08T10:00:00Z'));
+  ins.run('onboarding-rev4', 's1', 'waiting', 'Onboarding', '2026-12-08T14:00:00Z', dec('2026-12-08T14:00:00Z'));
+  const efforts = buildEfforts(db, { now: new Date('2026-12-08T15:00:00Z') });
+  assert.deepEqual(efforts[0].tasks.map(t => t.id), ['onboarding-rev4']);
+  assert.deepEqual(cardQueue(efforts).map(r => r.cardId), ['onboarding-rev4']);
+  assert.deepEqual(reviewSession(efforts), []);
+  db.close();
 });
 
 test('only a card_opened in the last 12 hours counts as agent-waiting', () => {

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
-import { deriveItems, listItems, setItemState, setLook, getLook } from '../lib/items.mjs';
+import { deriveItems, listItems, setItemState, setLook, getLook, getSeenAt } from '../lib/items.mjs';
 import { setTaskPaused } from '../lib/storewrites.mjs';
 import { startBoard } from '../server.mjs';
 
@@ -105,11 +105,34 @@ test('a snooze hides an item until its time and then returns it; the last look i
   const file = join(mkdtempSync(join(tmpdir(), 'board-look-')), 'board.db');
   const a = openDb(file);
   assert.deepEqual(setLook(a, { open: true, now }), { open: true, at: '2026-12-05T10:00:00.000Z' });
+  assert.equal(getSeenAt(a), null, 'opening is not a look yet');
   setLook(a, { open: false, now: new Date('2026-12-05T11:00:00Z') });
+  assert.equal(getSeenAt(a), '2026-12-05T11:00:00.000Z', 'closing sets the since-line anchor');
+  setLook(a, { open: true, now: new Date('2026-12-05T12:00:00Z') });
+  assert.equal(getSeenAt(a), '2026-12-05T11:00:00.000Z', 'reopening never clears what is new');
+  setLook(a, { open: true, seen: true, now: new Date('2026-12-05T13:00:00Z') });
+  assert.equal(getSeenAt(a), '2026-12-05T13:00:00.000Z', 'Seen resets it now');
   a.close();
   const b = openDb(file);
-  assert.deepEqual(getLook(b), { open: false, at: '2026-12-05T11:00:00.000Z' }, 'it survives a reopen');
+  assert.deepEqual(getLook(b), { open: true, at: '2026-12-05T13:00:00.000Z' }, 'it survives a reopen');
   b.close();
+});
+
+test('changed_at moves only when an item changes, so an idle derivation is not "new"', () => {
+  const { dir, streams, sessions } = fixture();
+  const db = load(dir, streams, sessions);
+  deriveItems(db, { now: new Date('2026-12-05T10:00:00Z') });
+  const first = db.prepare('SELECT id, created_at, changed_at FROM items ORDER BY id').all();
+  assert.ok(first.every(r => r.changed_at === r.created_at), 'a first pass is all new');
+  deriveItems(db, { now: new Date('2026-12-05T11:00:00Z') });
+  const second = db.prepare('SELECT id, changed_at FROM items ORDER BY id').all();
+  assert.equal(JSON.stringify(second), JSON.stringify(first.map(r => ({ id: r.id, changed_at: r.changed_at }))), 'a pass with nothing new moves nothing');
+  const decisionBefore = second.find(r => db.prepare('SELECT task_id FROM items WHERE id = ?').get(r.id).task_id.startsWith('decision:'));
+  db.prepare("UPDATE tasks SET title = 'Renamed card' WHERE id = 'hand-1'").run();
+  deriveItems(db, { now: new Date('2026-12-05T12:00:00Z') });
+  assert.equal(db.prepare("SELECT changed_at FROM items WHERE task_id = 'hand-1'").get().changed_at, '2026-12-05T12:00:00.000Z', 'the changed item moves');
+  assert.equal(db.prepare('SELECT changed_at FROM items WHERE id = ?').get(decisionBefore.id).changed_at, decisionBefore.changed_at, 'the untouched one does not');
+  db.close();
 });
 
 function post(port, path, body, headers = {}) {
@@ -171,6 +194,14 @@ test('the items and pause API: a foreign origin and a bad state are refused, and
     assert.equal(lookForeign.status, 403, 'the look endpoint keeps the request gate');
     const stateAfterLook = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
     assert.equal(stateAfterLook.look.open, true, 'the last look is in the state');
+    assert.equal(stateAfterLook.seenAt, null, 'opening does not move the since-line anchor');
+    const sawSeen = await post(board.port, '/api/look', { open: true, seen: true });
+    assert.equal(sawSeen.status, 200); assert.ok(sawSeen.body.seenAt);
+    const reopened = await post(board.port, '/api/look', { open: true });
+    assert.equal(reopened.body.seenAt, sawSeen.body.seenAt, 'reopening keeps the anchor');
+    const badSeen = await post(board.port, '/api/look', { open: true, seen: 'yes' });
+    assert.equal(badSeen.status, 400);
+    assert.equal((await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json()).seenAt, sawSeen.body.seenAt);
 
     const card = state.board.cards.find(c => c.id === 'hand-1');
     const before = card.col;

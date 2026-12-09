@@ -36,7 +36,8 @@ import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater } from './lib/storewrites.mjs';
-import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook } from './lib/items.mjs';
+import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
+import { supersededCards } from './lib/supersede.mjs';
 import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
@@ -208,9 +209,13 @@ export async function startBoard(opts = {}) {
     // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
     const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : c));
+    // A newer round of the same work supersedes an older open card (lib/supersede.mjs): only the newest round is shown.
+    // The superseded list rides along so the state read can write each one's single resolution event.
+    const superseded = supersededCards(shown.map(c => ({ id: c.id, stream: c.stream, title: c.title, at: (c.decision && c.decision.updatedAt) || c.updatedAt, archived: !!c.archived, done: c.col === 'done' })));
+    const supIds = new Set(superseded.map(s => s.id));
     const rctx = { streams, parents: live.parents || {}, chief: CHIEF, adaChief: ADA_CHIEF };
     // `review` is the card-level answer to "does this ask me to look at something" (lib/review.mjs), on every card.
-    return { ...S.board, streams, cards: shown.map(c => { const r = routeFor(c, rctx); return { ...c, review: isReviewCard(c), route: { owner: r.owner, label: r.label, note: r.note } }; }) };
+    return { ...S.board, streams, superseded, cards: shown.filter(c => !supIds.has(c.id)).map(c => { const r = routeFor(c, rctx); return { ...c, review: isReviewCard(c), route: { owner: r.owner, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
@@ -251,14 +256,15 @@ export async function startBoard(opts = {}) {
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
   function statePayload() {
     const board = mergedBoard();
-    // Reading the state is where a stale decision card is noticed: one card_resolved event, then never again.
-    if (board) noteStaleResolutions(board.cards);
+    // Reading the state is where a stale or superseded decision card is noticed: one card_resolved event, then never again.
+    if (board) { noteStaleResolutions(board.cards); noteSupersededResolutions(board.superseded); }
     const efforts = useDb() ? buildEfforts(db) : [];
     const items = useDb() ? listItems(db, { limit: 200 }) : [];
     // The combined queue: cards and branch items in one rank order. Branch items reach the panel
-    // through `items`; `queue` is the single ranked view of both.
-    const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch')) : [];
-    return { board, stages: useDb() ? listStages(db) : defaultStages(), items, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, look: useDb() ? getLook(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
+    // is not queued (a due snooze reads as new again in toItem).
+    const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
+    return { board, stages: useDb() ? listStages(db) : defaultStages(), items, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
@@ -328,6 +334,13 @@ export async function startBoard(opts = {}) {
     for (const c of cards) {
       if (!c.stale || !c.decision || hasCardEvent(c.id, 'card_resolved')) continue;
       writeCardEvent(c, 'card_resolved', `Decision card resolved as stale: ${c.title || c.id}`);
+    }
+  }
+  // An earlier round of the same work is resolved once, naming the round that superseded it.
+  function noteSupersededResolutions(superseded = []) {
+    for (const s of superseded) {
+      if (!s || !s.id || hasCardEvent(s.id, 'card_resolved')) continue;
+      writeCardEvent({ id: s.id, stream: s.stream, title: s.title }, 'card_resolved', `Card superseded by ${s.byId}: ${s.title || s.id}`);
     }
   }
   // A delivered answer: card_needs_info when every answer asked for more information, else
@@ -644,7 +657,8 @@ export async function startBoard(opts = {}) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     if (typeof b.open !== 'boolean') return json(res, 400, { ok: false, error: 'open must be true or false' });
-    return json(res, 200, { ok: true, look: setLook(db, { open: b.open }) });
+    if (b.seen != null && typeof b.seen !== 'boolean') return json(res, 400, { ok: false, error: 'seen must be true or false' });
+    return json(res, 200, { ok: true, look: setLook(db, { open: b.open, seen: b.seen === true }), seenAt: getSeenAt(db) });
   }
   async function handleRelease(req, res) {
     if (!useDb()) return storeOnly(res);

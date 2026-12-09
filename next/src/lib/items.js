@@ -83,3 +83,44 @@ export const parkedCount = items => (items || []).filter(it => isParked(it) && !
 export function nowCount(items) {
   return (items || []).filter(it => it && it.needsYou && !isResolved(it) && !isParked(it)).length;
 }
+
+// ---------- the pinned top ----------
+// The top item is pinned: it keeps its place across pushes and only changes when the user acts on
+// it or picks another. New arrivals never reorder what is being read.
+export function pinTop(prevId, rows) {
+  const list = rows || [];
+  if (!list.length) return null;
+  if (prevId && list.some(r => r.id === prevId)) return prevId;
+  return list[0].id;
+}
+
+// Later: a review item goes to the review session, anything else is snoozed until the next session.
+export function laterKind(row) {
+  return row && row.review ? 'review' : 'snooze';
+}
+
+// One queue row per piece of work, with its item, card and effort attached, minus what the user
+// already parked or resolved. `queue` is the server's combined rank order.
+export function nowRows({ queue = [], items = [], cardById = {}, efforts = [] } = {}) {
+  const byItem = new Map((items || []).map(i => [i.id, i]));
+  const byEffort = new Map((efforts || []).map(e => [e.id, e]));
+  const itemFor = r => (r.kind === 'branch' ? byItem.get(r.itemId) : (items || []).find(i => i.taskId === r.cardId));
+  return (queue || []).map(r => {
+    const item = itemFor(r) || null;
+    if (item && (isParked(item) || isResolved(item))) return null;
+    const effort = byEffort.get(r.effortId) || null;
+    return {
+      ...r, item, card: r.cardId ? cardById[r.cardId] || null : null, effort,
+      review: !!r.review, area: (effort && effort.area) || null,
+    };
+  }).filter(Boolean);
+}
+
+// The counts under the top item: how many more, split by window, and how many are still new.
+export function rowCounts(rows) {
+  const rest = (rows || []).slice(1);
+  const live = rest.filter(r => r.effectiveWindow === 'live' && !r.carriedOver).length;
+  const today = rest.length - live;
+  const fresh = (rows || []).filter(r => r.item && r.item.state === 'new').length;
+  return { more: rest.length, live, today, fresh };
+}
