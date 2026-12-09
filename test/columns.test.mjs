@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveColumn, applyColumns, allLinkedFinished, agentCards, selectAgents } from '../lib/columns.mjs';
+import { tmpdir } from 'node:os';
 import { createDeriver, changesBy } from '../lib/derive.mjs';
 
 const NOW_MS = Date.parse('2026-11-17T12:00:00Z'), daysAgo = n => new Date(NOW_MS - n * 864e5).toISOString();
@@ -220,6 +221,49 @@ test('the deriver keeps merge state, update time and who asked for changes (bots
   assert.equal(v.state, 'changes'); assert.equal(v.mergeState, 'BLOCKED'); assert.equal(v.updatedAt, '2026-11-17T22:29:01Z'); assert.equal(v.changesBy, 'automated review');
   assert.equal(changesBy([{ author: { login: 'jane' }, state: 'CHANGES_REQUESTED' }, { author: { login: 'coderabbitai' }, state: 'CHANGES_REQUESTED' }]), 'human');
   assert.equal(changesBy([{ author: { login: 'jane' }, state: 'APPROVED' }]), null);
+});
+
+const NOT_VISIBLE = "GraphQL: Could not resolve to a Repository with the name 'o/priv'. (repository)";
+const OK_PR = JSON.stringify({ state: 'OPEN', reviewDecision: '', url: 'u', title: 't', mergeable: 'MERGEABLE', isDraft: false, statusCheckRollup: [] });
+
+test('gh runs from a neutral folder: the gh shim picks the personal token from the cwd repo, and the board lives in a personal repo', async () => {
+  const cwds = [];
+  const runner = async (cmd, args, o) => { if (cmd === 'gh') cwds.push(o && o.cwd); return { ok: false, error: 'x' }; };
+  const d = createDeriver({ getBoard: () => ({ cards: [{ id: 'x', prs: [{ n: 5, repo: 'o/r', state: 'open' }] }] }), runner, now: () => NOW, sleep: async () => {}, jiraTokenFile: '/nonexistent' });
+  await d.refresh(true);
+  assert.ok(cwds.length > 0 && cwds.every(c => c === tmpdir()), `every gh call runs in ${tmpdir()}, saw ${[...new Set(cwds)]}`);
+});
+
+test('github stays unavailable while PRs still have no value, even on a poll where every failing PR is waiting out its backoff', async () => {
+  let t = NOW; const ok = new Set(['o/r#1']);
+  const runner = async (cmd, args) => (cmd === 'gh' ? (ok.has(`${args[args.indexOf('--repo') + 1]}#${args[2]}`) ? { ok: true, stdout: OK_PR } : { ok: false, error: NOT_VISIBLE }) : { ok: false, error: 'x' });
+  const prs = [1, 2, 3].map(n => ({ n, repo: n === 1 ? 'o/r' : 'o/priv', state: 'open' }));
+  const d = createDeriver({ getBoard: () => ({ cards: [{ id: 'x', prs }] }), runner, now: () => t, sleep: async () => {}, jiraTokenFile: '/nonexistent' });
+  await d.refresh(true); t += 60e3; await d.refresh(true); // two failures: PRs 2 and 3 now wait 4 minutes
+  t += 2 * 60e3; await d.refresh(false); // PR 1 is due and succeeds; 2 and 3 are not due and are not even tried
+  const g = d.snapshot().sources.github;
+  assert.equal(g.ok, false, 'a poll that only retried the healthy PR must not report success');
+  assert.equal(g.failed, 2); assert.equal(g.total, 3); assert.match(g.error, /2 of 3/); assert.match(g.error, /o\/priv/);
+  assert.ok(g.staleSince, 'stale since is kept across polls');
+});
+
+test('a repo GitHub cannot show is tried once per refresh, not once per PR and three times each', async () => {
+  let calls = 0;
+  const runner = async cmd => { if (cmd === 'gh') calls += 1; return { ok: false, error: NOT_VISIBLE }; };
+  const prs = Array.from({ length: 20 }, (_, i) => ({ n: i + 1, repo: 'o/priv', state: 'open' }));
+  const d = createDeriver({ getBoard: () => ({ cards: [{ id: 'x', prs }] }), runner, now: () => NOW, sleep: async () => {}, jiraTokenFile: '/nonexistent' });
+  await d.refresh(true);
+  assert.ok(calls <= 4, `at most one in-flight probe per worker, saw ${calls} calls`);
+  const g = d.snapshot().sources.github;
+  assert.equal(g.failed, 20); assert.equal(g.total, 20);
+});
+
+test('a flaky 502 is still retried in the same refresh', async () => {
+  let calls = 0;
+  const runner = async cmd => (cmd === 'gh' ? (++calls < 3 ? { ok: false, error: 'HTTP 502' } : { ok: true, stdout: OK_PR }) : { ok: false, error: 'x' });
+  const d = createDeriver({ getBoard: () => ({ cards: [{ id: 'x', prs: [{ n: 5, repo: 'o/r', state: 'open' }] }] }), runner, now: () => NOW, sleep: async () => {}, jiraTokenFile: '/nonexistent' });
+  await d.refresh(true);
+  assert.equal(d.snapshot().sources.github.ok, true); assert.equal(d.snapshot().prs['o/r#5'].state, 'open');
 });
 
 test('one dead terminal ref gives that card a "gone" agent and leaves the hc source healthy (hc reports not_found with an underscore)', async () => {
