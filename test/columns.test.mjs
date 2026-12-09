@@ -236,7 +236,14 @@ test('gh runs from a neutral folder: the gh shim picks the personal token from t
 
 test('github stays unavailable while PRs still have no value, even on a poll where every failing PR is waiting out its backoff', async () => {
   let t = NOW; const ok = new Set(['o/r#1']);
-  const runner = async (cmd, args) => (cmd === 'gh' ? (ok.has(`${args[args.indexOf('--repo') + 1]}#${args[2]}`) ? { ok: true, stdout: OK_PR } : { ok: false, error: NOT_VISIBLE }) : { ok: false, error: 'x' });
+  const runner = async (cmd, args) => {
+    if (cmd !== 'gh') return { ok: false, error: 'x' };
+    const repo = args[args.indexOf('--repo') + 1];
+    if (args[1] === 'list') return repo === 'o/r'
+      ? { ok: true, stdout: JSON.stringify([{ number: 1, state: 'OPEN', title: 't', url: 'u', reviewDecision: null, isDraft: false, mergeStateStatus: 'CLEAN', mergeable: 'MERGEABLE', updatedAt: 'T' }]) }
+      : { ok: false, error: NOT_VISIBLE };
+    return ok.has(`${repo}#${args[2]}`) ? { ok: true, stdout: OK_PR } : { ok: false, error: NOT_VISIBLE };
+  };
   const prs = [1, 2, 3].map(n => ({ n, repo: n === 1 ? 'o/r' : 'o/priv', state: 'open' }));
   const d = createDeriver({ getBoard: () => ({ cards: [{ id: 'x', prs }] }), runner, now: () => t, sleep: async () => {}, jiraTokenFile: '/nonexistent' });
   await d.refresh(true); t += 60e3; await d.refresh(true); // two failures: PRs 2 and 3 now wait 4 minutes
