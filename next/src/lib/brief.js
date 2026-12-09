@@ -1,3 +1,4 @@
+import { cleanThreadText } from './threads.js';
 // The Now panel's sentences, as templates in one place. Every line the panel writes about work
 // comes from here, so a model can write the same lines later by replacing these functions (same
 // inputs, same output shape) without touching the panel.
@@ -116,13 +117,15 @@ export function subjectOf({ card = null, effort = null } = {}) {
 
 // The top item as two parts: the subject (the only part that may be cut) and the rest, which carries the question and is never cut.
 // For an item that is not about one card (PR threads, batches) there is no subject: the whole sentence is `rest`.
+const THREAD_QUESTION_MAX = 140;
 export function topParts({ item = null, card = null, effort = null } = {}) {
   const p = (item && item.payload) || {};
   const whole = rest => ({ subject: '', rest });
   if (p.kind === 'threads') {
     const n = p.count || (p.threads || []).length || 1;
-    const q = ((p.threads || [])[0] || {}).text || p.thread || '';
-    return whole(`PR #${p.pr ?? p.branch} has ${plural(n, 'review thread', 'review threads')} waiting on a call from you${q ? `: ${q}` : '.'}`);
+    // The first comment rides in the sentence only when it is short; a long review comment is read in the thread list below.
+    const q = cleanThreadText(((p.threads || [])[0] || {}).text || p.thread || '');
+    return whole(`PR #${p.pr ?? p.branch} has ${plural(n, 'review thread', 'review threads')} waiting on a call from you${q && q.length <= THREAD_QUESTION_MAX ? `: ${q}` : '.'}`);
   }
   if (p.kind === 'merge') return whole(`Merge ${plural(p.count || (p.branches || []).length, 'approved PR', 'approved PRs')}: they are green and only need your go-ahead.`);
   if (p.kind === 'closeout') return whole(`Close out ${plural(p.count || (p.branches || []).length, 'merged branch', 'merged branches')}: the work is on the trunk and the branch can go.`);

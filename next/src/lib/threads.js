@@ -5,6 +5,12 @@
 // Approve is the only action that returns text to post: exactly once, with the reply as it stands
 // (the drafted one, or the edited one).
 
+// A review comment as a person reads it: the bot's hidden marker (<!-- ... -->) and markdown bold are dropped,
+// whitespace is collapsed. The stored text is never changed; this is only for showing it.
+export function cleanThreadText(text) {
+  return String(text || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+}
+
 export function threadsFromPayload(payload = {}) {
   const legacy = payload.thread != null || payload.suggested != null || payload.author != null;
   const list = Array.isArray(payload.threads) && payload.threads.length
@@ -12,7 +18,7 @@ export function threadsFromPayload(payload = {}) {
     : legacy ? [{ author: payload.author, text: payload.thread, suggested: payload.suggested }] : [];
   return list
     .filter(Boolean)
-    .map(t => ({ author: t.author || null, text: t.text || '', suggested: t.suggested || '' }));
+    .map(t => ({ author: t.author || null, text: cleanThreadText(t.text), suggested: t.suggested || '' }));
 }
 
 export function initialThreadStates(threads = []) {

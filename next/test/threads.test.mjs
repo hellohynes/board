@@ -38,3 +38,11 @@ test('an edited reply is what gets posted; an empty one is refused', () => {
   assert.match(r.error, /Write a reply/);
   assert.equal(r.states[0].status, 'pending', 'a refused approve leaves the thread as it was');
 });
+
+test('a review comment is shown without the bot marker and markdown bold, and the stored text is untouched', async () => {
+  const { cleanThreadText } = await import('../src/lib/threads.js');
+  assert.equal(cleanThreadText('<!-- ada-local-review v1 -->\n**[blocking]** A user  opens\na chat.'), '[blocking] A user opens a chat.');
+  const payload = { kind: 'threads', threads: [{ author: 'a', text: '<!-- x --> **[nit]** rename', suggested: 's' }] };
+  assert.equal(threadsFromPayload(payload)[0].text, '[nit] rename');
+  assert.equal(payload.threads[0].text, '<!-- x --> **[nit]** rename');
+});

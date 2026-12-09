@@ -101,3 +101,10 @@ test('the small lines: more, saved, window and wait', () => {
   assert.equal(age(2 * 3600e3 + 5 * 60e3), '2h 5m');
   assert.equal(age(22 * 864e5), '22d');
 });
+
+test('the thread sentence drops the bot marker, and leaves a long first comment to the thread list', () => {
+  const short = topSentence({ item: { id: 2, payload: { kind: 'threads', pr: 7, count: 2, threads: [{ text: '<!-- m --> **[nit]** Rename it?' }] } } });
+  assert.equal(short, 'PR #7 has 2 review threads waiting on a call from you: [nit] Rename it?');
+  const long = topSentence({ item: { id: 2, payload: { kind: 'threads', pr: 7, count: 2, threads: [{ text: 'x'.repeat(300) }] } } });
+  assert.equal(long, 'PR #7 has 2 review threads waiting on a call from you.');
+});
