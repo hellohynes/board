@@ -45,7 +45,7 @@ import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
-import { updateBranchFromPr } from './lib/branches.mjs';
+import { updateBranchFromPr, liveGate, prRefOf } from './lib/branches.mjs';
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
@@ -242,6 +242,7 @@ export async function startBoard(opts = {}) {
   const deriver = createDeriver({
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
+    getBranchPrs: () => (useDb() ? db.prepare('SELECT data FROM branches').all().map(r => { try { return prRefOf((JSON.parse(r.data || '{}').pr) || {}); } catch { return null; } }).filter(Boolean) : []),
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
   });
@@ -283,12 +284,14 @@ export async function startBoard(opts = {}) {
     // Reading the state is where a stale or superseded decision card is noticed: one card_resolved event, then never again.
     if (board) { noteStaleResolutions(board.cards); noteSupersededResolutions(board.superseded); }
     const efforts = useDb() ? buildEfforts(db) : [];
-    const items = useDb() ? listItems(db, { limit: 200 }) : [];
+    // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
+    const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
+    const items = gated ? gated.items : [];
     // The combined queue: cards and branch items in one rank order. Branch items reach the panel
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board, stages: useDb() ? listStages(db) : defaultStages(), items, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() ? otherSuggestions(db) : [], look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() ? otherSuggestions(db) : [], look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.

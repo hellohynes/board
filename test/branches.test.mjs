@@ -149,3 +149,53 @@ test('the combined queue mixes cards and branch items in one window order', () =
   assert.equal(q[1].title, 'Review thread', 'live branch before today branch');
   assert.deepEqual(q.map(r => r.rank), [0, 1, 2]);
 });
+
+// ---- live PR state gates the queue ----
+const threadRow = (n, over = {}) => me({ branch: `t${n}`, pr: { number: n, state: 'OPEN', url: `https://github.com/AdaSupport/monorepo/pull/${n}`, unresolved_threads: 1, threads: [{ author: 'a', text: 'q' }] }, ...over });
+
+test('a branch item whose live PR is merged or closed is left out of the queue input', async () => {
+  const { liveGate } = await import('../lib/branches.mjs');
+  const db = load([threadRow(1), threadRow(2), threadRow(3)]);
+  const items = branchItems(db).map(i => ({ ...i, id: i.sourceId }));
+  const live = { 'AdaSupport/monorepo#1': { state: 'merged' }, 'AdaSupport/monorepo#2': { state: 'closed' }, 'AdaSupport/monorepo#3': { state: 'open' } };
+  const r = liveGate(items, live);
+  assert.deepEqual(r.items.map(i => i.payload.pr), [3]);
+  assert.deepEqual(r.dropped.map(d => d.pr).sort(), [1, 2]);
+  db.close();
+});
+
+test('a branch item with no live entry or no url stays: it cannot be checked, so it is counted as unchecked', async () => {
+  const { liveGate } = await import('../lib/branches.mjs');
+  const db = load([threadRow(4), me({ branch: 'nourl', pr: { number: 9, state: 'OPEN', unresolved_threads: 1, threads: [{ author: 'a', text: 'q' }] } })]);
+  const items = branchItems(db);
+  const r = liveGate(items, {});
+  assert.equal(r.items.length, 2);
+  assert.equal(r.unchecked, 2);
+  db.close();
+});
+
+test('a merge batch loses its merged members and is retitled; an emptied batch disappears', async () => {
+  const { liveGate } = await import('../lib/branches.mjs');
+  const q = n => me({ branch: `q${n}`, pr: { number: n, state: 'OPEN', url: `https://github.com/AdaSupport/monorepo/pull/${n}` }, next: { action: 'merge', who: 'me', batch: 'queue-approved' } });
+  const db = load([q(10), q(11)]);
+  const items = branchItems(db);
+  const one = liveGate(items, { 'AdaSupport/monorepo#10': { state: 'merged' }, 'AdaSupport/monorepo#11': { state: 'approved' } });
+  assert.equal(one.items.length, 1);
+  assert.equal(one.items[0].title, 'Merge 1 approved PR');
+  assert.equal(one.items[0].payload.count, 1);
+  const none = liveGate(items, { 'AdaSupport/monorepo#10': { state: 'merged' }, 'AdaSupport/monorepo#11': { state: 'closed' } });
+  assert.equal(none.items.length, 0);
+  db.close();
+});
+
+test('a refetched PR updates the ledger row whose repo is an alias, matched by the PR url', async () => {
+  const { updateBranchFromPr } = await import('../lib/branches.mjs');
+  const db = load([threadRow(20)]);
+  const r = updateBranchFromPr(db, { repo: 'AdaSupport/monorepo', branch: 'jh/other-name', number: 20, value: { state: 'merged', updatedAt: '2026-12-09T10:00:00Z' }, source: 'notifications' });
+  assert.equal(r.updated, 1);
+  const rows = db.prepare('SELECT repo, branch, stage FROM branches').all();
+  assert.equal(rows.length, 1, 'no new row under the slug');
+  assert.equal(rows[0].repo, 'ada');
+  assert.equal(rows[0].stage, 'merged');
+  db.close();
+});
