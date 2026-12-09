@@ -42,7 +42,8 @@ import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/eff
 import { isUmbrellaCard } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
-import { hcSend, hcGet, formatMessage } from './lib/hc.mjs';
+import { hcSend, hcGet, formatMessage, run as execRun } from './lib/hc.mjs';
+import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
 import { updateBranchFromPr } from './lib/branches.mjs';
@@ -131,6 +132,7 @@ export async function startBoard(opts = {}) {
   const REPLIES_FILE = join(DIR, 'replies.json'), CARDS_DIR = join(DIR, 'cards');
   mkdirSync(CARDS_DIR, { recursive: true });
   const S = { board: null, error: null, boardAt: null, inbox: useDb() ? inboxFromDb() : readInbox(INBOX).map(r => ({ ...r })) , derived: null, decisions: { cards: [], errors: [] }, streamFiles: { streams: [], errors: [] }, replies: {}, repliesError: null, archive: {}, archiveError: null, cardFiles: { cards: new Map(), errors: [] }, scribe: null };
+  let refsState = null; // the local ref watcher's last scan: { ok, at, repos, error }
   let lastReconcileAt = null; // the last completed full reconcile, for board health and freshness
   // replies.json (the chief's replies on cards that are not in board.json): a broken file keeps the last good replies and shows a banner
   function reloadReplies() {
@@ -266,7 +268,8 @@ export async function startBoard(opts = {}) {
   }
   function liveObject() {
     const base = S.derived || { generatedAt: new Date().toISOString(), sources: { github: { ok: true }, jira: { ok: true }, hc: { ok: true } }, prs: {}, jira: {}, agents: {} };
-    return { ...base, inbox: S.inbox.map(summary), sync: syncObject() };
+    // The ref watcher is the board's own source, so its state is added here and survives a derive snapshot swap.
+    return { ...base, ...(refsState ? { sources: { ...base.sources, refs: refsState } } : {}), inbox: S.inbox.map(summary), sync: syncObject() };
   }
   // The footer's "board updated": newest of board.json load, the newest event, and the scribe's last card write
   // (board.json alone is rarely edited now, so it showed the server start time and looked stale).
@@ -787,6 +790,39 @@ export async function startBoard(opts = {}) {
     return json(res, r.ok ? 200 : r.status, r.ok ? { ok: true, repo, branch, pr: r.pr } : { ok: false, error: r.error });
   }
 
+  // ---- the local ref watcher: a push, commit or fetch in any checkout the board knows moves a branch ref,
+  // and that refetches the branch's PR. No git hooks are installed anywhere (the board repo's own pre-push
+  // hook stays as is); the watcher only reads refs. A branch with no known PR answers 404: that is normal.
+  // Off with noDerive or BOARD_NO_REFS=1; a test turns it on with opts.refWatch = { run, repos, intervalMs }.
+  const REF_OPTS = opts.refWatch === false || process.env.BOARD_NO_REFS === '1' ? null : opts.refWatch ? opts.refWatch : NO_DERIVE ? null : {};
+  let refTimer = null, refStopped = false;
+  // Directories the board knows are git checkouts: the ledger's worktrees and the live terminals' folders.
+  const homeRel = p => (p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
+  const knownCheckouts = () => [
+    ...(useDb() ? db.prepare('SELECT DISTINCT worktree FROM branches WHERE worktree IS NOT NULL').all().map(r => r.worktree) : []),
+    ...((S.derived && S.derived.terminals) || []).map(t => t.cwd && homeRel(t.cwd)),
+  ].filter(Boolean);
+  async function scanRefs() {
+    try { await refWatch.scan(); } catch (e) { log('ref scan failed:', e.message); }
+    const s = refWatch.state(), prev = refsState;
+    refsState = s;
+    // The scan time moves every pass; only a change in health or in the repo count is worth a push to the page.
+    if (!prev || prev.ok !== s.ok || prev.error !== s.error || prev.repos !== s.repos) { persistLive(); broadcast(); }
+    if (refStopped) return;
+    refTimer = setTimeout(scanRefs, REF_OPTS.intervalMs || REF_SCAN_MS);
+    if (refTimer.unref) refTimer.unref();
+  }
+  const refRun = (REF_OPTS && REF_OPTS.run) || execRun;
+  const refWatch = REF_OPTS && createRefWatch({
+    run: refRun,
+    repos: REF_OPTS.repos || createRepoFinder({ run: refRun, dirs: knownCheckouts, exists: existsSync }),
+    onMoved: async (slug, branch) => {
+      const r = await refetchBranch(slug, branch, 'refs'); // logs `refs <slug> <branch> #<pr>` itself when a PR is known
+      if (!r.ok) log(`refs ${slug} ${branch}${r.status === 404 ? '' : ' failed: ' + r.error}`);
+    },
+  });
+  if (refWatch) { refTimer = setTimeout(scanRefs, 0); if (refTimer.unref) refTimer.unref(); }
+
   // ---- routes
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
@@ -844,7 +880,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { clearInterval(timer); clearTimeout(notifyTimer); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
