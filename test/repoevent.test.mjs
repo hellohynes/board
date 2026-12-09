@@ -86,6 +86,24 @@ test('the queue is checked against live PR state every time it is built: a stale
   } finally { await board.close(); }
 });
 
+test('the repo-event endpoint finds a PR for a ledger row that names its repo by an alias, through the PR url', async () => {
+  const { dir, streams, sessions, dbFile } = fixture();
+  const db = openDb(dbFile);
+  importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions });
+  importBranches(db, [{ repo: 'alias', branch: 'feat', effort: 'other', stage: 'review', pr: { number: 8, state: 'OPEN', url: 'https://github.com/o/r/pull/8' }, next: { action: 'review', who: 'me' }, ownership: {} }]);
+  db.close();
+  const board = await startBoard({ port: 0, dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile, noBuild: true, noDerive: true, noScribe: true, notificationsToken: 'tok', runner: runner().fn });
+  try {
+    const r = await post(board.port, '/api/repo-event', { repo: 'o/r', branch: 'feat' });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).pr, 8);
+  } finally { await board.close(); }
+  const after = openDb(dbFile);
+  assert.equal(after.prepare('SELECT stage FROM branches').get().stage, 'approved', 'the alias row was updated, not a new row');
+  assert.equal(after.prepare('SELECT COUNT(*) AS n FROM branches').get().n, 1);
+  after.close();
+});
+
 test('install-hooks writes an executable pre-push hook for the repo\'s origin and refuses a foreign hook', () => {
   assert.equal(repoNameFromRemote('git@github.com:o/r.git'), 'o/r');
   assert.equal(repoNameFromRemote('https://github.com/o/r.git'), 'o/r');

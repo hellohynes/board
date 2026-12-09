@@ -765,6 +765,11 @@ export async function startBoard(opts = {}) {
     if (useDb()) {
       const row = db.prepare('SELECT pr_number, data FROM branches WHERE repo = ? AND branch = ?').get(repo, branch);
       if (row) { const d = JSON.parse(row.data || '{}') || {}; const n = row.pr_number || (d.pr && d.pr.number); if (n) return Number(n); }
+      // The ledger names a repo by an alias (ada); a slug lookup finds the branch by its PR url instead.
+      for (const r of db.prepare('SELECT pr_number, data FROM branches WHERE branch = ?').all(branch)) {
+        const d = JSON.parse(r.data || '{}') || {}; const ref = prRefOf(d.pr || {});
+        if (ref && ref.repo === repo) return ref.n;
+      }
     }
     for (const c of allCards()) {
       if (c.branch !== branch) continue;
