@@ -306,7 +306,15 @@ export async function startBoard(opts = {}) {
     const efforts = useDb() ? buildEfforts(db) : [];
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
-    const items = gated ? gated.items : [];
+    // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
+    const stampAsOf = it => {
+      const refs = it.payload && it.payload.uncheckedRefs;
+      if (!refs || !refs.length) return it;
+      const q = db.prepare('SELECT MAX(updated_at) AS t FROM branches WHERE repo = ? AND branch = ?');
+      const times = refs.map(r => (q.get(r.repo, r.branch) || {}).t).filter(Boolean).sort();
+      return { ...it, payload: { ...it.payload, asOf: times[times.length - 1] || null } };
+    };
+    const items = gated ? gated.items.map(stampAsOf) : [];
     // The combined queue: cards and branch items in one rank order. Branch items reach the panel
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).

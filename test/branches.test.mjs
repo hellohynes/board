@@ -210,3 +210,17 @@ test('queuePrKeys names the PRs behind the queue rows: branch items, batch membe
   const queue = [{ kind: 'branch', sourceId: 's1' }, { kind: 'branch', sourceId: 's2' }, { kind: 'card', cardId: 'c1' }, { kind: 'batch', cards: [{ cardId: 'c2' }] }, { kind: 'card', cardId: 'gone' }];
   assert.deepEqual(queuePrKeys({ queue, items, cards }).sort(), ['o/q#5', 'o/r#1', 'o/r#2', 'o/r#3', 'o/r#4']);
 });
+
+test('an item the live check could not verify lists its ledger rows, and a verified one carries nothing extra', async () => {
+  const { liveGate } = await import('../lib/branches.mjs');
+  const q = n => me({ branch: `q${n}`, pr: n === 20 ? null : { number: n, state: 'OPEN', url: `https://github.com/AdaSupport/monorepo/pull/${n}` }, next: { action: 'merge', who: 'me', batch: 'queue-approved' } });
+  const db = load([q(20), q(21)]);
+  const r = liveGate(branchItems(db), { 'AdaSupport/monorepo#21': { state: 'open' } });
+  assert.equal(r.items.length, 1);
+  assert.deepEqual(r.items[0].payload.uncheckedRefs, [{ repo: 'ada', branch: 'q20' }]);
+  const all = liveGate(branchItems(db), {});
+  assert.equal(all.items[0].payload.uncheckedRefs.length, 2);
+  const none = liveGate(branchItems(load([q(21)])), { 'AdaSupport/monorepo#21': { state: 'open' } });
+  assert.equal(none.items[0].payload.uncheckedRefs, undefined);
+  db.close();
+});

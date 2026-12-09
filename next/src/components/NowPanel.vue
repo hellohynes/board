@@ -229,7 +229,7 @@ onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
         <div class="now__chips now__chips--top">
           <span class="now__chip now__chip--window" :data-window="top.effectiveWindow">{{ topWindow }}</span>
           <span v-if="top.review" class="now__chip now__chip--review">Review</span>
-          <span class="now__top-effort">{{ topEffort }} · <time v-if="waitMs != null" :datetime="top.waitingSince">{{ age(waitMs) }}</time><span v-else>just arrived</span></span>
+          <span class="now__top-effort">{{ topEffort }} · <time v-if="waitMs != null" :datetime="top.waitingSince">{{ age(waitMs) }}</time><span v-else>just arrived</span><span v-if="top.asOf"> · as of {{ clock(top.asOf) }}</span></span>
         </div>
         <div class="now__actions now__actions--top">
           <dt-button v-if="batchKind === 'merge'" importance="primary" size="100" @click="askMerge">Merge {{ batchCount }}…</dt-button>

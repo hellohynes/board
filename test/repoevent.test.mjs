@@ -104,6 +104,21 @@ test('the repo-event endpoint finds a PR for a ledger row that names its repo by
   after.close();
 });
 
+test('a queue row whose PR cannot be checked carries as-of time, the ledger\'s last update', async () => {
+  const { dir, streams, sessions, dbFile } = fixture();
+  const db = openDb(dbFile);
+  importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions });
+  importBranches(db, [{ repo: 'alias', branch: 'quiet-1', effort: 'other', stage: 'quiet', pr: null, next: { action: 'keep or drop', who: 'me', batch: 'quiet' }, ownership: {} }]);
+  db.close();
+  const board = await startBoard({ port: 0, dir, streamsDir: streams, sessions, store: 'sqlite', db: dbFile, noBuild: true, noDerive: true, noScribe: true, runner: runner().fn });
+  try {
+    const st = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
+    const row = st.queue.find(r => /quiet branch/.test(r.title));
+    assert.ok(row, 'the quiet batch is queued');
+    assert.match(row.asOf, /^\d{4}-\d{2}-\d{2}T/);
+  } finally { await board.close(); }
+});
+
 test('install-hooks writes an executable pre-push hook for the repo\'s origin and refuses a foreign hook', () => {
   assert.equal(repoNameFromRemote('git@github.com:o/r.git'), 'o/r');
   assert.equal(repoNameFromRemote('https://github.com/o/r.git'), 'o/r');
