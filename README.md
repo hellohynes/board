@@ -54,12 +54,12 @@ The page is built into `next/dist`; the server serves it. It rebuilds on start w
 
 ## The Now briefing and its inputs
 
-The Now page (`GET /api/briefing`, contract in `briefing/CONTRACT.md`) is built from the board's state plus one input envelope per outside source (GitHub, Linear, Jira, calendar, Slack, transcripts, Drive, Confluence). The inputs live in `board.db` (tables `sources`, `signals`, `signals_fts`, `signal_topics`), so they can be searched as well as built into the briefing. `signal_topics` files a signal under the effort (and repo or Jira project) it names by exact reference or whole-phrase alias, with `why`; a signal that names nothing is unfiled. `node bin/briefing-ingest.mjs --db board.db --refile` files every stored signal again.
+The Now page (`GET /api/briefing`, contract in `briefing/CONTRACT.md`) is built from the board's state plus one input envelope per outside source (GitHub, Linear, Jira, calendar, Slack, transcripts, Drive, Confluence). The inputs live in `board.db` (tables `sources`, `signals`, `signals_fts`, `signal_topics`), so they can be searched as well as built into the briefing. `signal_topics` files a signal under any number of areas and projects (two-level topics, with `why` naming the rule), `signal_refs` records the tickets, PRs, branches, repos and people it names (facts to filter by, never buckets), and a signal that names nothing is unfiled. The rules are rows of `topic_rules` in the database, seeded from `briefing/topics.rules.json`: `--seed-topics` loads it, `--export-topics` writes it back, `POST /api/topics/rule` corrects one rule and refiles, and `node bin/briefing-ingest.mjs --db board.db --refile` files every stored signal again (contract section 7).
 
 - **Fetch:** the running server refreshes GitHub, Linear and Jira every 15 minutes into the store (`node bin/briefing-fetch.mjs --db board.db` does the same by hand; `--out <dir>` writes envelope files instead).
 - **Connectors:** agents that read the other sources write an envelope file to `briefing-inputs/<source>.json`, then run `node bin/briefing-ingest.mjs` (default store `board.db`, default files `briefing-inputs/*.json`). A malformed envelope is refused with the reason and left in place; an ingested file moves to `briefing-inputs/ingested/`.
 - **Snapshots:** an envelope replaces what the briefing sees for its source, but older items stay in `signals` as history (`current: false` in search).
-- **Search:** `GET /api/signals/search?q=tooltip&source=github`, the MCP tool `board_signals`, or SQL over `signals` with `board_query`.
+- **Search:** `GET /api/signals/search?q=tooltip&source=github` (add `ref=ticket:DLT-4007`, `pr:`, `branch:`, `repo:` or `person:` to filter by a fact), the MCP tool `board_signals`, or SQL over `signals` with `board_query`.
 - **Build by hand:** `node bin/briefing-build.mjs --state http://127.0.0.1:4177 --db board.db --out <dir>`.
 
 ## Development

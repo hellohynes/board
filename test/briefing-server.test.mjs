@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { startBoard } from '../server.mjs';
 import { openDb } from '../lib/db.mjs';
 import { ingestEnvelope } from '../lib/briefing/store.mjs';
+import { seedTopics } from '../lib/briefing/rules.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { FIX, NOW } from './briefing-helpers.mjs';
 
@@ -33,7 +34,7 @@ async function withBoard(fn, extra = {}) {
   const srv = await startBoard({ port: 0, dir, sessions: sess, streamsDir: streams, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true, db: dbFile, holding: hold, briefingNow: () => NOW, ...extra });
   const base = `http://127.0.0.1:${srv.port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   const api = {
-    dir, hold, log, base, srv, ingest,
+    dir, hold, log, base, srv, ingest, dbFile,
     get: path => fetch(base + path).then(async r => ({ status: r.status, body: await r.json() })),
     post: (path, body, headers = H) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) })),
     holding: () => (existsSync(hold) ? JSON.parse(readFileSync(hold, 'utf8')) : []),
@@ -129,12 +130,42 @@ test('the refresh hook runs the fetchers on an interval and is off by default', 
   assert.equal(calls, stopped, 'a server started without the option never calls it');
 });
 
+test('the ref filter of /api/signals/search, GET /api/topics and POST /api/topics/rule (which refiles) work behind the board gate', async () => {
+  await withBoard(async ({ get, post, base, ingest, dbFile }) => {
+    const seed = { areas: [{ id: 'dialtone', name: 'Dialtone', repos: [], jiraProjects: [], aliases: [], streams: [] }, { id: 'beacon', name: 'Beacon', repos: [], jiraProjects: [], aliases: [], streams: [] }],
+      projects: [{ id: 'resizable', name: 'Dialtone resizable', area: 'dialtone', streams: [], tickets: [], prs: [], branches: [], aliases: [] }] };
+    const c = openDb(dbFile); try { seedTopics(c, seed); } finally { c.close(); }
+    ingest({ source: 'github', status: 'connected', fetchedAt: '2026-12-09T16:00:00.000Z', orgs: ['dialpad'], data: { mergedPrs: [{ org: 'dialpad', repo: 'dialpad/dialtone', number: 1900, title: 'fix: DLT-4050 trade space', author: 'Sam Lee' }] } });
+    const hit = (await get('/api/signals/search?ref=' + encodeURIComponent('ticket:dlt-4050'))).body.results;
+    assert.deepEqual(hit.map(r => r.title), ['fix: DLT-4050 trade space']);
+    assert.ok(hit[0].refs.some(r => r.kind === 'repo' && r.value === 'dialpad/dialtone'));
+    assert.deepEqual((await get('/api/signals/search?ref=ticket:DLT-4050&ref=person:nobody')).body.results, [], 'every ref must hold');
+    assert.equal((await get('/api/signals/search?ref=color:red')).status, 400);
+    assert.equal((await get('/api/signals/search?ref=ticket:')).status, 400);
+    const before = (await get('/api/topics')).body.topics;
+    assert.deepEqual(before.map(t => [t.id, t.kind, t.parent, t.signals]), [['area:dialtone', 'area', null, 0], ['area:beacon', 'area', null, 0], ['project:resizable', 'project', 'area:dialtone', 0]]);
+    const add = await post('/api/topics/rule', { topic: 'project:resizable', kind: 'ticket', value: 'dlt-4050' });
+    assert.equal(add.status, 200, JSON.stringify(add.body)); assert.equal(add.body.changed, true); assert.equal(add.body.value, 'DLT-4050');
+    assert.ok(add.body.refiled.filed >= 1);
+    const after = (await get('/api/topics')).body.topics;
+    assert.equal(after.find(t => t.id === 'project:resizable').signals, 1); assert.equal(after.find(t => t.id === 'area:dialtone').signals, 1);
+    assert.deepEqual(after.find(t => t.id === 'project:resizable').counts, { ticket: 1 });
+    assert.deepEqual((await get('/api/signals/search?ref=ticket:DLT-4050')).body.results[0].topics.map(t => [t.id, t.why]), [['project:resizable', 'project-ref'], ['area:dialtone', 'area-via-project']]);
+    const gone = await post('/api/topics/rule', { topic: 'project:resizable', kind: 'ticket', value: 'DLT-4050', remove: true });
+    assert.equal(gone.status, 200); assert.equal(gone.body.refiled.filed, 0);
+    assert.equal((await post('/api/topics/rule', { topic: 'area:dialtone', kind: 'ticket', value: 'DLT-1' })).status, 400);
+    assert.equal((await post('/api/topics/rule', { topic: 'project:nope', kind: 'alias', value: 'a b' })).status, 400);
+    assert.equal((await post('/api/topics/rule', { topic: 'project:resizable', kind: 'alias', value: 'a b' }, { 'content-type': 'application/json' })).status, 403, 'no board origin, no change');
+    assert.equal((await fetch(base + '/api/topics', { headers: { origin: 'http://evil.example' } })).status, 403);
+  });
+});
+
 test('GET /api/signals/search finds signals across sources, marks what is no longer in the newest snapshot, and needs the board origin', async () => {
   await withBoard(async ({ get, base, ingest }) => {
     const hit = await get('/api/signals/search?q=' + encodeURIComponent('config agent') + '&kind=events');
     assert.equal(hit.status, 200); assert.equal(hit.body.query, 'config agent');
     assert.ok(hit.body.results.some(r => r.source === 'calendar' && r.title === 'Config Agent Sync' && r.current === true));
-    for (const r of hit.body.results) assert.deepEqual(Object.keys(r).sort(), ['at', 'current', 'id', 'kind', 'org', 'person', 'seen_at', 'snippet', 'source', 'title', 'topics', 'url']);
+    for (const r of hit.body.results) assert.deepEqual(Object.keys(r).sort(), ['at', 'current', 'id', 'kind', 'org', 'person', 'refs', 'seen_at', 'snippet', 'source', 'title', 'topics', 'url']);
     const gh = (await get('/api/signals/search?q=' + encodeURIComponent('config agent') + '&source=github&limit=1')).body.results;
     assert.deepEqual(gh.map(r => r.source), ['github'], 'the source filter and the limit apply');
     assert.deepEqual((await get('/api/signals/search?q=*')).body.results, [], 'a hostile query is only text');
