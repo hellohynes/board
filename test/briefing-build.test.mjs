@@ -140,6 +140,16 @@ test('Schedule on a Friday afternoon looks at Monday; with no meeting it says "N
   assert.deepEqual(mon.map(r => r.subject), ['Monday kickoff']); assert.equal(mon[0].rest, ': Nothing to prepare');
 });
 
+test('Schedule leaves out a meeting the user declined, and keeps one they accepted or have not answered', () => {
+  const inputs = fixtureInputs();
+  const base = inputs.calendar.data.events[0];
+  const mk = (id, responded) => ({ ...base, id, title: `Sync ${id}`, start: '2026-12-09T20:00:00Z', end: '2026-12-09T20:30:00Z', attendees: [{ name: 'Ana Lee', email: 'ana.lee@dialpad.com', responded: 'accepted' }, { name: 'Joshua Hynes', email: base.calendar, responded }] });
+  inputs.calendar.data.events.push(mk('dec', 'declined'), mk('acc', 'accepted'), mk('new', 'needsAction'));
+  const subjects = section(fixtureBuild({ inputs }), 'schedule').rows.map(r => r.subject);
+  assert.ok(!subjects.includes('Sync dec'), 'a declined invite is not on the day');
+  assert.ok(subjects.includes('Sync acc') && subjects.includes('Sync new'));
+});
+
 test('People: one row per person, no bots, nothing already answered, at most two "no reply needed", at most six rows, drafts are text only', () => {
   const b = fixtureBuild(), s = section(b, 'people');
   assert.deepEqual(s.rows.map(r => r.subject), ['Ana Lee', 'Priya Shah', 'Brad Kim', 'Konomi Th', 'Eli Fox', 'Gus Hall']);
