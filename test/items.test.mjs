@@ -233,3 +233,18 @@ test('the items and pause API: a foreign origin and a bad state are refused, and
     assert.equal(unlater.status, 200); assert.equal(unlater.body.later, false); assert.equal(unlater.body.at, null);
   } finally { await board.close(); }
 });
+
+test('a card item leaves Now when its card stops asking: archived or answered cards do not linger', () => {
+  const { dir, streams, sessions } = fixture();
+  const db = load(dir, streams, sessions);
+  deriveItems(db);
+  const ids = () => db.prepare("SELECT source_id FROM items WHERE source = 'card' ORDER BY source_id").all().map(r => r.source_id);
+  assert.ok(ids().includes('hand-1'), 'the unread chief reply is an item');
+  db.prepare("UPDATE inbox SET at = '2026-12-02T14:00:00.000Z' WHERE task_id = 'hand-1'").run();
+  db.prepare("INSERT INTO inbox (id, client_id, kind, task_id, text, status, at) VALUES ('rec-late', 'c9', 'comment', 'hand-1', 'Read it, thanks', 'sent', '2026-12-02T15:00:00.000Z')").run();
+  deriveItems(db);
+  assert.ok(!ids().includes('hand-1'), 'once you reply after the chief, the reply item is gone, not left behind');
+  const kept = ids();
+  assert.ok(kept.length >= 1, 'the open decision card is still an item');
+  assert.deepEqual(kept.filter(id => id.startsWith('hand')), [], 'only cards that still ask something remain');
+});
