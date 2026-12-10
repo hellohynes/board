@@ -213,3 +213,11 @@ test('sourceLines: a refreshed source says how long ago, a failing one says sinc
   assert.equal(lines.drive.text, 'Not connected');
   assert.equal(lines.github, undefined, 'only the connector sources are listed');
 });
+
+test('sourceLines: a source being refreshed says so and keeps the age of what is shown; a queued one waits', () => {
+  const now = Date.parse('2026-12-10T16:00:00Z');
+  const table = [{ source: 'calendar', org: 'dialpad', fetchedAt: '2026-12-10T15:20:00Z' }, { source: 'slack', org: 'dialpad', fetchedAt: '2026-12-10T15:20:00Z' }];
+  const lines = Object.fromEntries(sourceLines(table, now, 'America/New_York', [{ source: 'calendar', state: 'running' }, { source: 'slack', state: 'queued' }]).map(l => [l.source, l]));
+  assert.equal(lines.calendar.text, 'Refreshing calendar… (shown: 40 min ago)'); assert.equal(lines.calendar.refreshing, true);
+  assert.equal(lines.slack.text, 'Waiting to refresh (shown: 40 min ago)');
+});

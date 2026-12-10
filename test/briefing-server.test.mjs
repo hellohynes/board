@@ -141,6 +141,53 @@ test('the connector refresh has its own timer: it gets the store, never overlaps
   assert.equal(calls, stopped, 'off when not given');
 });
 
+// A fake connector runner that blocks until released, reporting progress the way runConnectors does.
+function fakeRunner() {
+  const calls = []; let release; let gate = new Promise(ok => { release = ok; });
+  return { calls, release: () => { release(); gate = Promise.resolve(); },
+    run: async ({ db, only, onProgress }) => { assert.ok(db); calls.push([...only]); for (const source of only) { onProgress({ source, phase: 'start' }); await gate; onProgress({ source, phase: 'end', ok: true }); } return { results: [] }; } };
+}
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+
+test('opening Now starts a background refresh of the stale connector sources only: fresh ones and a failure under 5 minutes old are skipped, and a second open while it runs does nothing', async () => {
+  const fr = fakeRunner();
+  await withBoard(async ({ get, post, dbFile }) => {
+    const c = openDb(dbFile), min = n => new Date(NOW.getTime() - n * 60e3).toISOString();
+    try {
+      recordConnectorRun(c, 'calendar', { at: min(5), ok: true });                     // fresh (threshold 30 min)
+      recordConnectorRun(c, 'slack', { at: min(40), ok: true }); recordConnectorRun(c, 'slack', { at: min(2), ok: false, error: 'timed out' }); // failed 2 min ago: wait
+      recordConnectorRun(c, 'confluence', { at: min(7 * 60), ok: true });               // older than 6 h
+      recordConnectorRun(c, 'transcripts', { at: min(10), ok: true }); recordConnectorRun(c, 'transcripts', { at: min(6), ok: false, error: 'x' }); // failed 6 min ago: retried
+    } finally { c.close(); }                                                            // drive: never tried
+    const t0 = Date.now();
+    assert.equal((await post('/api/look', { open: true })).status, 200);
+    assert.ok(Date.now() - t0 < 1500, 'the open does not wait for the refresh');
+    await sleep(30);
+    assert.deepEqual(fr.calls, [['drive', 'confluence', 'transcripts']], 'in fastest-first order, stale ones only');
+    assert.deepEqual((await get('/api/briefing')).body.refreshing, [{ source: 'drive', state: 'running' }, { source: 'confluence', state: 'queued' }, { source: 'transcripts', state: 'queued' }]);
+    await post('/api/look', { open: false }); await post('/api/look', { open: true });
+    await sleep(30);
+    assert.equal(fr.calls.length, 1, 'a second open while a refresh runs starts nothing');
+    fr.release(); await sleep(60);
+    assert.deepEqual((await get('/api/briefing')).body.refreshing, [], 'nothing is refreshing once it finished');
+  }, { connectorRun: fr.run, store: 'sqlite' });
+});
+
+test('POST /api/briefing/refresh: refreshes what is stale, ?force=1 refreshes the named sources anyway, and it answers 503 when the refresh is off', async () => {
+  const fr = fakeRunner(); fr.release();
+  await withBoard(async ({ post, dbFile }) => {
+    const c = openDb(dbFile);
+    try { for (const s of ['calendar', 'slack', 'drive', 'confluence', 'transcripts']) recordConnectorRun(c, s, { at: new Date(NOW.getTime() - 60e3).toISOString(), ok: true }); } finally { c.close(); }
+    let r = await post('/api/briefing/refresh', {});
+    assert.deepEqual([r.status, r.body.started, r.body.reason], [200, false, 'fresh']);
+    r = await post('/api/briefing/refresh?only=slack,calendar&force=1', {});
+    assert.deepEqual([r.body.started, r.body.sources], [true, ['calendar', 'slack']], 'named sources, fastest first');
+    await sleep(30); assert.deepEqual(fr.calls, [['calendar', 'slack']]);
+    assert.equal((await post('/api/briefing/refresh', {}, { 'content-type': 'application/json' })).status, 403, 'the same Origin gate as every other POST');
+  }, { connectorRun: fr.run });
+  await withBoard(async ({ post }) => { assert.equal((await post('/api/briefing/refresh', {})).status, 503); });
+});
+
 test('a failing connector refresh shows in /api/briefing/sources and in the briefing as stale since the first failure, with the last good fetch time', async () => {
   await withBoard(async ({ get, dbFile }) => {
     const c = openDb(dbFile);
@@ -201,5 +248,21 @@ test('GET /api/signals/search finds signals across sources, marks what is no lon
     const after = (await get('/api/signals/search?q=' + encodeURIComponent('Config Agent Sync') + '&kind=events')).body.results;
     assert.ok(after.length && after.every(r => r.current === false), 'kept as history, not current');
     assert.equal((await fetch(base + '/api/signals/search?q=x', { headers: { origin: 'http://evil.example' } })).status, 403);
+  });
+});
+
+test('GET /api/briefing: a PR kept as merged in the store is not asked of the user, and Slack rows open the app once the team id is stored', async () => {
+  await withBoard(async ({ get, ingest, dbFile }) => {
+    const slack = JSON.parse(readFileSync(join(FIX, 'inputs', 'slack.json'), 'utf8'));
+    slack.data.items[0].permalink = 'https://dialpad.slack.com/archives/D0C48MLEGKS/p1796845305496249';
+    ingest(slack);
+    const c = openDb(dbFile);
+    try {
+      c.prepare("INSERT INTO pr_final (key, state, value, at) VALUES ('dialpad/dialtone#1795', 'merged', '{}', ?)").run(T);
+      c.prepare("INSERT INTO meta (key, value) VALUES ('slack_teams', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run('{"dialpad.slack.com":"T0YS8AK7X"}');
+    } finally { c.close(); }
+    const rows = (await get('/api/briefing')).body.sections.find(s => s.id === 'people').rows;
+    assert.ok(!JSON.stringify(rows).includes('Fix tooltip focus'), 'the review request on merged 1795 is gone');
+    assert.equal(rows.find(r => r.subject === 'Ana Lee').appHref, 'slack://channel?team=T0YS8AK7X&id=D0C48MLEGKS&message=1796845305.496249');
   });
 });

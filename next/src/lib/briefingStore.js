@@ -27,12 +27,21 @@ export function loadBriefing() {
     .then(r => (r.ok ? r.json() : Promise.reject(new Error(`the server answered ${r.status}`))))
     .then(j => { const m = mergeBriefing(order, j); order = m.order; briefing.data = m.briefing; briefing.error = ''; })
     .catch(e => { briefing.error = e.message || 'could not reach the board server'; }) // the last briefing stays on screen
-    .then(() => { inflight = null; });
+    .then(() => { inflight = null; followWhileRefreshing(); });
   return inflight;
+}
+// While the server is refreshing connector sources, read the briefing again every few seconds (the same endpoint and the same loader as the
+// 20 s poll) so a finished source appears at once; it stops by itself when nothing is refreshing.
+const FOLLOW_MS = 3000;
+let follow = null;
+function followWhileRefreshing() {
+  if (follow || !(briefing.data && Array.isArray(briefing.data.refreshing) && briefing.data.refreshing.length)) return;
+  follow = setTimeout(() => { follow = null; loadBriefing(); }, FOLLOW_MS);
 }
 // Poll while the view is open, and refresh when the tab comes back. Returns the stop function.
 export function watchBriefing() {
   loadBriefing();
+  setTimeout(loadBriefing, 1500); // opening Now also asks the server to refresh stale sources; this read picks up that it started
   const timer = setInterval(loadBriefing, POLL_MS);
   const back = () => { if (!document.hidden) loadBriefing(); };
   document.addEventListener('visibilitychange', back); window.addEventListener('focus', back);

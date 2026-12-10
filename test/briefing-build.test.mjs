@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildTopicMap } from '../lib/briefing/topicmap.mjs';
+import { buildBriefing } from '../lib/briefing/build.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { sourcesMarkdown } from '../lib/briefing/sources-md.mjs';
 import { FIX, NOW, clone, fixtureState, fixtureInputs, fixtureHolding, fixtureBuild, section } from './briefing-helpers.mjs';
@@ -343,6 +344,18 @@ test('the user\'s own agent accounts never appear: not as a person, not as a rev
   assert.ok(JSON.stringify(own.sections).includes('Konomi Th on app'), 'with the list emptied in the overrides, the account is an ordinary author');
 });
 
+test('each default agent login (konomith, danilredko-ada, avukadin) is kept out of People, and a human\'s comment on the same PR still shows', () => {
+  const comment = (author, n) => ({ org: 'ada', repo: 'AdaSupport/monorepo', number: n, prTitle: 'AGI-9: Something', url: `https://github.com/AdaSupport/monorepo/pull/${n}#c`, author, authorIsBot: false, text: 'Auto review verdict: ready to merge. Please rebase onto the new base.', createdAt: '2026-12-09T12:00:00Z' });
+  for (const login of ['konomith', 'danilredko-ada', 'avukadin']) {
+    const inputs = fixtureInputs();
+    inputs.github.data.myPrComments.push(comment(login, 15950));
+    assert.ok(!JSON.stringify(fixtureBuild({ inputs }).sections).includes('15950'), `${login} is not a People row`);
+  }
+  const inputs = fixtureInputs();
+  inputs.github.data.myPrComments.push(comment('jane-human', 15951));
+  assert.ok(JSON.stringify(fixtureBuild({ inputs }).sections).includes('15951'), 'a human on the same kind of PR is shown');
+});
+
 test('People: a person on GitHub and in Slack is one row, named by the name Slack knows, saying where once', () => {
   const inputs = fixtureInputs();
   inputs.slack.data.items.push(slackItem('Francis Rupert', 3, { text: 'RE: Choice Card. I asked Brad for designs. Can you look at them tomorrow?' }));
@@ -417,4 +430,64 @@ test('Schedule: a mailing list invited to a meeting is not one of the people; a 
   const b = fixtureBuild({ inputs });
   assert.ok(!JSON.stringify(section(b, 'schedule').rows).includes('Android'));
   assert.ok(section(b, 'people').rows.some(r => r.subject === 'Francis R. Rupert'));
+});
+
+// ---- People: what the user is shown must be something addressed to them that still needs them, with the words.
+const peopleRows = inputs => section(fixtureBuild({ inputs }), 'people').rows;
+const ghRequest = (n, extra = {}) => ({ org: 'dialpad', repo: 'dialpad/claude-code-plugins', number: n, title: `Add thing ${n}`, url: `https://github.com/dialpad/claude-code-plugins/pull/${n}`, requestedBy: 'fbalboaDialpad', requestedAt: '2026-12-09T14:00:00Z', viaTeam: false, ...extra });
+const ghComment = (n, text, extra = {}) => ({ org: 'dialpad', repo: 'dialpad/dialtone', number: n, prTitle: `Change ${n}`, url: `https://github.com/dialpad/dialtone/pull/${n}#c`, author: 'francisrupert', authorIsBot: false, text, createdAt: '2026-12-09T14:00:00Z', kind: 'comment', ...extra });
+
+test('People: nothing on a merged or closed PR is listed, and an open one still is', () => {
+  const inputs = fixtureInputs();
+  inputs.github.data.reviewRequests.push(ghRequest(901), ghRequest(902, { requestedBy: 'someoneelse' }));
+  inputs.github.data.myPrComments.push(ghComment(903, 'Please rebase this.'), ghComment(904, 'Any update here?', { author: 'otherperson' }));
+  const state = fixtureState();
+  state.live = { ...(state.live || {}), prs: { ...((state.live || {}).prs || {}), 'dialpad/claude-code-plugins#901': { state: 'merged' }, 'dialpad/dialtone#903': { state: 'closed' }, 'dialpad/claude-code-plugins#902': { state: 'open' }, 'dialpad/dialtone#904': { state: 'open' } } };
+  const text = JSON.stringify(section(fixtureBuild({ state, inputs }), 'people').rows);
+  assert.ok(!text.includes('Add thing 901') && !text.includes('Please rebase this.'), 'merged and closed PRs leave the section');
+  assert.ok(text.includes('Add thing 902') && text.includes('Any update here?'), 'open PRs stay');
+  assert.ok(JSON.stringify(section(fixtureBuild({ inputs }), 'people').rows).includes('Add thing 901'), 'with no state for the PR it is still listed');
+});
+
+test('People: a review request that named a team is not asked of the user', () => {
+  const inputs = fixtureInputs();
+  inputs.github.data.reviewRequests.push(ghRequest(911, { requestedBy: 'kartikdeshpande', viaTeam: true }), ghRequest(912, { requestedBy: 'fbalboaDialpad', viaTeam: false }));
+  const text = JSON.stringify(peopleRows(inputs));
+  assert.ok(!text.includes('Add thing 911'));
+  assert.ok(text.includes('Add thing 912'));
+});
+
+test('People: a record with no words is not a row, and a row always carries a quote', () => {
+  const inputs = fixtureInputs();
+  inputs.github.data.myPrComments.push(ghComment(921, '', { author: 'silentapprover', kind: 'review', state: 'APPROVED' }), ghComment(922, '', { author: 'mixedperson', kind: 'review', state: 'APPROVED', createdAt: '2026-12-09T15:00:00Z' }), ghComment(923, 'The retry should back off, not loop.', { author: 'mixedperson', createdAt: '2026-12-09T13:00:00Z' }));
+  const rows = peopleRows(inputs);
+  assert.ok(!rows.some(r => /silentapprover/i.test(r.subject)), 'an approval with no text alone is nobody asking anything');
+  const mixed = rows.find(r => /mixedperson/i.test(r.subject));
+  assert.ok(mixed, 'the person who also wrote something is a row');
+  assert.match(mixed.rest, /: "The retry should back off, not loop"\.$/, 'the sentence carries their words, not the empty approval');
+  assert.equal(mixed.detail.items.length, 1);
+});
+
+test('People: the click-through carries what they wrote, newest first, whole up to a cap and cut at a sentence', () => {
+  const inputs = fixtureInputs();
+  const long = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} says something specific about the plan.`).join(' ');
+  inputs.github.data.myPrComments.push(ghComment(931, 'Older note about the plan.', { author: 'wordyperson', createdAt: '2026-12-08T10:00:00Z' }), ghComment(932, long, { author: 'wordyperson', createdAt: '2026-12-09T10:00:00Z' }));
+  const row = peopleRows(inputs).find(r => /wordyperson/i.test(r.subject));
+  const [first, second] = row.detail.items;
+  assert.equal(first.at, '2026-12-09T10:00:00.000Z'); assert.equal(second.quote, 'Older note about the plan.');
+  assert.ok(first.who && first.where, 'who and where are named');
+  assert.ok(first.quote.length <= 1204 && first.quote.length > 900, `capped near 1200, got ${first.quote.length}`);
+  assert.match(first.quote, /plan\. …$/, 'cut after a full sentence, marked');
+  assert.ok(row.rest.length < 200, 'the row sentence stays short');
+});
+
+test('People: Slack and Linear rows get an app link when the app is known, and keep the web link either way', () => {
+  const inputs = fixtureInputs();
+  inputs.slack.data.items.push(slackItem('Pablo Delfino', 3, { permalink: 'https://dialpad.slack.com/archives/D0C48MLEGKS/p1796845305496249' }));
+  const withTeam = buildBriefing({ state: fixtureState(), inputs, holding: fixtureHolding(), topicMap: buildTopicMap(fixtureState(), { now: NOW }), now: NOW, slackTeams: { 'dialpad.slack.com': 'T0YS8AK7X' } });
+  const pablo = section(withTeam, 'people').rows.find(r => r.subject === 'Pablo Delfino');
+  assert.equal(pablo.appHref, 'slack://channel?team=T0YS8AK7X&id=D0C48MLEGKS&message=1796845305.496249'); assert.equal(pablo.href, 'https://dialpad.slack.com/archives/D0C48MLEGKS/p1796845305496249');
+  assert.equal(peopleRows(inputs).find(r => r.subject === 'Pablo Delfino').appHref, undefined, 'no team id: web link only');
+  assert.ok(section(withTeam, 'people').rows.some(r => (r.appHref || '').startsWith('linear://')), 'a Linear mention opens Linear');
+  assert.deepEqual(validateBriefing(withTeam), []);
 });

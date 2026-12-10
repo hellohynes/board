@@ -16,12 +16,12 @@ const text = ref('');
 const data = computed(() => briefing.data);
 const sections = computed(() => (data.value ? data.value.sections : []).map(s => ({ ...s, note: sectionNote(s) })));
 const orgs = computed(() => (data.value && data.value.lastTwoWeeks ? data.value.lastTwoWeeks.orgs || [] : []));
-const sources = computed(() => sourceLines(data.value ? data.value.sourceTable : [], ui.now, data.value ? data.value.tz : undefined));
+const sources = computed(() => sourceLines(data.value ? data.value.sourceTable : [], ui.now, data.value ? data.value.tz : undefined, data.value ? data.value.refreshing : []));
 const limits = computed(() => (data.value && data.value.limits) || {});
 // The reader's own clock and zone: the date line and the greeting follow it and tick with the page.
 const hello = computed(() => greeting(hourOf(ui.now), data.value && data.value.user && data.value.user.firstName));
 const today = computed(() => dateLine(ui.now));
-const fullDay = computed(() => dayViewUrl(ui.now, data.value ? data.value.tz : undefined));
+const fullDay = computed(() => dayViewUrl(ui.now, data.value ? data.value.tz : undefined, data.value ? data.value.refreshing : []));
 
 async function send() { if (await sendInput(text.value)) text.value = ''; }
 const onKey = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } };

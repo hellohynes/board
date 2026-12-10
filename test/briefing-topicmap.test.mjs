@@ -80,9 +80,10 @@ test('a PR title finds its effort by its ticket (also as an alias), or by the on
   assert.equal(resolveTopic(merged, { text: 'fix(combobox): DLT-4008 lay out chips' }).id, 'dialtone-resizable', 'an alias that is a ticket key catches PR titles holding it');
 });
 
-test('agent accounts are a list in the overrides, konomith by default', () => {
+test('agent accounts are a list in the overrides; the Ada auto-review accounts are agents by default', () => {
+  const defaults = ['konomith', 'danilredko-ada', 'avukadin'];
   const map = buildTopicMap(fixtureState(), { now: NOW });
-  assert.deepEqual(mergeOverrides(map, null).agentLogins, ['konomith']);
-  assert.deepEqual(mergeOverrides(map, { topics: [] }).agentLogins, ['konomith']);
+  assert.deepEqual(mergeOverrides(map, null).agentLogins, defaults);
+  assert.deepEqual(mergeOverrides(map, { topics: [] }).agentLogins, defaults);
   assert.deepEqual(mergeOverrides(map, { agentLogins: ['konomith', 'my-bot'], topics: [{ id: 'x', name: 'x thing' }] }).agentLogins, ['konomith', 'my-bot']);
 });
