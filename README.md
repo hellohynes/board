@@ -52,6 +52,16 @@ By default the server reads decision pages from `~/notes/sessions` and stream fi
 
 The page is built into `next/dist`; the server serves it. It rebuilds on start when `next/src` is newer than `next/dist` (`BOARD_NO_BUILD=1` skips that).
 
+## The Now briefing and its inputs
+
+The Now page (`GET /api/briefing`, contract in `briefing/CONTRACT.md`) is built from the board's state plus one input envelope per outside source (GitHub, Linear, Jira, calendar, Slack, transcripts, Drive, Confluence). The inputs live in `board.db` (tables `sources`, `signals`, `signals_fts`, `signal_topics`), so they can be searched as well as built into the briefing.
+
+- **Fetch:** the running server refreshes GitHub, Linear and Jira every 15 minutes into the store (`node bin/briefing-fetch.mjs --db board.db` does the same by hand; `--out <dir>` writes envelope files instead).
+- **Connectors:** agents that read the other sources write an envelope file to `briefing-inputs/<source>.json`, then run `node bin/briefing-ingest.mjs` (default store `board.db`, default files `briefing-inputs/*.json`). A malformed envelope is refused with the reason and left in place; an ingested file moves to `briefing-inputs/ingested/`.
+- **Snapshots:** an envelope replaces what the briefing sees for its source, but older items stay in `signals` as history (`current: false` in search).
+- **Search:** `GET /api/signals/search?q=tooltip&source=github`, the MCP tool `board_signals`, or SQL over `signals` with `board_query`.
+- **Build by hand:** `node bin/briefing-build.mjs --state http://127.0.0.1:4177 --db board.db --out <dir>`.
+
 ## Development
 
 ```sh

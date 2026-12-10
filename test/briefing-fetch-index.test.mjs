@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runAll } from '../lib/briefing/fetch/index.mjs';
+import { openDb } from '../lib/db.mjs';
+import { readInputs } from '../lib/briefing/store.mjs';
 
 const NOW = Date.parse('2026-12-09T15:00:00Z');
 const dir = () => mkdtempSync(join(tmpdir(), 'briefing-fetch-'));
@@ -43,7 +45,27 @@ test('the CLI exits 0 with no key and no network when only linear is asked for a
   assert.match(p.stdout, /linear: not_connected/);
 });
 
-test('the CLI needs --out', () => {
+test('with a store, runAll ingests each envelope and writes no file; a store rejecting one is reported without stopping the rest', async () => {
+  const db = openDb(':memory:'), out = dir();
+  const r = await runAll({ db, only: ['github', 'jira'], deps: { now: () => NOW, fetchGithub: fake('github'), fetchJira: fake('jira') } });
+  assert.equal(r.github.file, null); assert.equal(r.github.ingested.rows, 0);
+  assert.equal(readInputs(db).github.status, 'connected'); assert.deepEqual(readInputs(db).github.data, { x: 1 });
+  assert.equal(readInputs(db).linear.status, 'not_connected', 'a source that was not fetched stays unset');
+  const bad = await runAll({ db, out, only: ['github', 'jira'], deps: { now: () => NOW + 1000, fetchGithub: async () => ({ source: 'github', status: 'bogus', data: {} }), fetchJira: fake('jira') } });
+  assert.equal(bad.github.status, 'error'); assert.match(bad.github.errors.join(' '), /not stored: status must be/);
+  assert.equal(bad.jira.ingested.rows, 0);
+  assert.deepEqual(readdirSync(out).sort(), ['github.json', 'jira.json'], 'with both, the file is written as well');
+  assert.equal(readInputs(db).github.fetchedAt, new Date(NOW).toISOString(), 'the rejected envelope left the stored one alone');
+});
+
+test('the CLI stores into --db and needs --out or --db', () => {
+  const db = join(dir(), 'board.db');
+  const p = spawnSync(process.execPath, [new URL('../bin/briefing-fetch.mjs', import.meta.url).pathname, '--db', db, '--only', 'linear'], { env: { ...process.env, PATH: '/nonexistent' }, encoding: 'utf8' });
+  assert.equal(p.status, 0, p.stderr); assert.match(p.stdout, /linear: not_connected/);
+  const d = openDb(db); try { assert.equal(readInputs(d).linear.status, 'not_connected'); assert.match(readInputs(d).linear.fetchedAt, /^20/, 'stored, not the "no input" stub'); } finally { d.close(); }
+});
+
+test('the CLI needs --out or --db', () => {
   const p = spawnSync(process.execPath, [new URL('../bin/briefing-fetch.mjs', import.meta.url).pathname], { encoding: 'utf8' });
   assert.equal(p.status, 2);
 });

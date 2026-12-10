@@ -3,16 +3,16 @@
 Three layers. Every agent works to this file; if a field must change, tell the lead, do not drift.
 
 ```
-fetchers (read-only)  ->  briefing-inputs/<source>.json  ->  builder  ->  /api/briefing (briefing.json)  ->  page
-board state (/api/state shape), holding.json, topic map ---^
+fetchers / connectors (read-only)  ->  envelope (JSON)  ->  ingest  ->  SQLite (sources, signals)  ->  builder  ->  /api/briefing  ->  page
+board state (/api/state shape), holding.json, topic map -----------------------------------------------^
 ```
 
-`<board dir>` is `~/notes/board` for the live server (tests use a temp dir). Inputs live in `<board dir>/briefing-inputs/` (gitignored: personal content).
+`<board dir>` is `~/notes/board` for the live server (tests use a temp dir). The inputs live in the board's SQLite store, `<board dir>/board.db` (gitignored: personal content). Envelope files are only the exchange format: `<board dir>/briefing-inputs/` is where a connector drops one for `node bin/briefing-ingest.mjs`, which moves it to `briefing-inputs/ingested/`.
 All timestamps are ISO 8601 UTC strings. The user's time zone for "today" is America/New_York. `org` is `"ada"` or `"dialpad"` everywhere. Personal items are never written.
 
-## 1. Input files (one per source)
+## 1. Inputs (one envelope per source)
 
-Envelope, identical for every file:
+Envelope, identical for every source. Connectors write it as `<source>.json`; `lib/briefing/store.mjs` `ingestEnvelope` (the only writer; `bin/briefing-ingest.mjs` and the server's fetch refresh call it) checks the shape and stores it. A malformed envelope (unknown `source`, `status` not one of the three, `fetchedAt` not an ISO string or null, `orgs`/`errors` not arrays, `fetched`/`data` not objects) is refused and nothing of it is written:
 
 ```json
 {
@@ -28,7 +28,13 @@ Envelope, identical for every file:
 - `status: "not_connected"` means nothing was attempted or the tool is not available; `data` is `{}`.
 - `status: "error"` means it was attempted and failed; `errors` says why. Partial results are allowed: `status: "connected"` with some `errors`.
 - Never invent content. Every item carries a `url` (permalink) when the system gives one; otherwise `null`.
-- Never write a token or key into a file.
+- Never write a token or key into an envelope.
+
+### How the store holds it
+- An envelope is a full snapshot of one source. `sources` has one row per (source, org) with `status`, `fetched_at`, `fetched`, `errors` as JSON, the non-array `data` fields (`meta`) and the names of the `data` arrays (`kinds`).
+- `signals` has one row per element of a `data` array: `kind` is the array's name (`reviewThreads`, `events`, `items`...), `source_id` the element's own `id`/`key`/url or a hash, `person`/`title`/`text`/`url`/`at` pulled out of it generically, `payload` the element unchanged, `ord` its place in the array. `signals_fts` (FTS5) indexes title, text and person; `signal_topics` files each signal under the board's topics (best effort).
+- Ingest upserts each element (`first_seen_at` kept, `seen_at` = the snapshot's `fetchedAt`) and never deletes: an element a newer snapshot lacks stays searchable as history, flagged `current: false`. The builder only gets the newest snapshot (`seen_at` equals the source's `fetched_at`), rebuilt exactly as the envelope was written, so `loadInputsFrom` over files and `readInputs` over the store give the same objects. A snapshot with an older `fetchedAt` than the stored one is skipped. A source never ingested reads as `not_connected`.
+- Search: `GET /api/signals/search?q=&source=&org=&kind=&limit=` and the MCP tool `board_signals`.
 
 ### github.json (source `github`, orgs ada + dialpad, via the hynes-dialpad account)
 ```json
@@ -157,6 +163,7 @@ The file is written only by the server's input handler (atomic write: temp file 
 ## 6. Server routes (added by the builder agent, in server.mjs)
 - `GET /api/briefing` -> the output above, built from live state + inputs + holding + topic map. Cheap (no network).
 - `GET /api/briefing/sources` -> `sourceTable`.
+- `GET /api/signals/search?q=&source=&org=&kind=&since=&limit=` -> `{ query, results: [{ id, source, org, kind, person, title, snippet, url, at, seen_at, current }] }`, full-text over every stored signal, best match first. Read-only, same Origin gate as other reads.
 - `POST /api/briefing/input` `{ text }` (same Origin + X-Board-Request gate as every state-changing call) -> `{ ok, routedTo: "holding" | "effort", holdingId?, effortId? }`. A note that names an effort (topic map match) is posted as a comment on that effort's card through the existing comment path (the agent reads it); everything else goes to Holding with `returnsWhen` parsed from the text ("when I meet Ana", "on Friday", "after config agent decisions are answered", else `none`).
 - `POST /api/briefing/holding/:id/done` -> marks done.
 - Nothing in these routes sends to any outside system.

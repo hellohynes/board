@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1), BOARD_ADA_CHIEF (default t19b),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function the server runs every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs; default off), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
@@ -53,7 +53,8 @@ import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
 import { buildBriefing } from './lib/briefing/build.mjs';
 import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
-import { loadInputs, sourceTable, inputFile, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
+import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
+import { readInputs, inputsRev, searchSignals } from './lib/briefing/store.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -903,8 +904,10 @@ export async function startBoard(opts = {}) {
   if (refWatch) { refTimer = setTimeout(scanRefs, 0); if (refTimer.unref) refTimer.unref(); }
 
   // ---- the Now briefing: GET /api/briefing, GET /api/briefing/sources, POST /api/briefing/input, POST /api/briefing/holding/:id/done
-  // The builder is pure (lib/briefing); this reads the inputs the fetchers wrote to <dir>/briefing-inputs/, the holding file and the
-  // topic-map overrides, and caches the built briefing for 15 s while the board state and those files are unchanged. No network here.
+  // The builder is pure (lib/briefing); this reads the inputs from the store (tables sources and signals, written by briefing-ingest or the
+  // refresh below), the holding file and the topic-map overrides, and caches the built briefing for 15 s while the board state, the
+  // inputs and those files are unchanged. No network here. With no store at all every source reads as not connected.
+  const briefingDb = mcpRw;
   const HOLDING_FILE = resolve(opts.holding ?? process.env.BOARD_HOLDING ?? defaultHoldingPath());
   const TOPIC_MAP_FILE = join(DIR, 'briefing-topic-map.json'), TOPIC_OVERRIDES_FILE = join(DIR, 'briefing-topic-map.overrides.json');
   const briefingNow = () => (opts.briefingNow ? new Date(opts.briefingNow()) : new Date());
@@ -924,11 +927,13 @@ export async function startBoard(opts = {}) {
     if (sig !== writtenMap) { try { writeTopicMap(TOPIC_MAP_FILE, generated); writtenMap = sig; } catch (e) { log('topic map not written:', e.message); } }
     return mergeOverrides(generated, readOverrides());
   }
+  const briefingInputs = () => { if (briefingDb) try { return readInputs(briefingDb); } catch (e) { log('briefing inputs not read:', e.message); } return Object.fromEntries(SOURCE_NAMES.map(n => [n, missing(n)])); };
+  function inputsKey() { try { return briefingDb ? inputsRev(briefingDb) : 0; } catch (e) { return 0; } }
   function briefingPayload() {
-    const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), ...SOURCE_NAMES.map(n => mtimeOf(inputFile(DIR, n)))]);
+    const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
     if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return briefingCache.value;
     const now = briefingNow(), state = statePayload();
-    const value = buildBriefing({ state, inputs: loadInputs(DIR), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now) });
+    const value = buildBriefing({ state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now) });
     briefingCache = { key, at: Date.now(), value };
     return value;
   }
@@ -963,6 +968,13 @@ export async function startBoard(opts = {}) {
     briefingCache = null;
     return json(res, 200, { ok: true, id, status: 'done' });
   }
+  // Full-text search over everything the briefing has been given, history included (`current` marks the newest snapshot).
+  function handleSignalSearch(res, url) {
+    const p = k => url.searchParams.get(k) || null, query = p('q') || '';
+    if (!briefingDb) return json(res, 200, { query, results: [], error: 'the board store is not available' });
+    try { return json(res, 200, { query, results: searchSignals(briefingDb, query, { source: p('source'), org: p('org'), kind: p('kind'), since: p('since'), limit: Number(p('limit')) || 20 }) }); }
+    catch (e) { return json(res, 500, { query, results: [], error: e.message }); }
+  }
   // opts.briefingRefresh: the fetchers' entry point, plugged in by whoever owns them. Never overlaps itself; a failure is logged.
   let briefingTimer = null, briefingRunning = false;
   if (typeof opts.briefingRefresh === 'function') {
@@ -991,7 +1003,8 @@ export async function startBoard(opts = {}) {
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
       if (req.method === 'GET' && url.pathname === '/api/briefing') return json(res, 200, briefingPayload());
-      if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(loadInputs(DIR)));
+      if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(briefingInputs()));
+      if (req.method === 'GET' && url.pathname === '/api/signals/search') return handleSignalSearch(res, url);
       if (req.method === 'POST' && url.pathname === '/api/briefing/input') return await handleBriefingInput(req, res);
       { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
@@ -1043,8 +1056,8 @@ export async function startBoard(opts = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  // Production: keep the briefing inputs fresh. Linear only runs when the keychain key exists, so a connector-written linear.json is never overwritten by a not_connected stub.
+  // Production: keep the briefing inputs fresh in the store. Linear only runs when the keychain key exists, so a connector-written linear envelope is never replaced by a not_connected stub.
   const { runAll } = await import('./lib/briefing/fetch/index.mjs');
   const { linearKey } = await import('./lib/linear.mjs');
-  startBoard({ briefingRefresh: ({ dir }) => runAll({ out: join(dir, 'briefing-inputs'), only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) });
+  startBoard({ briefingRefresh: ({ db }) => db ? runAll({ db, only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) : undefined });
 }

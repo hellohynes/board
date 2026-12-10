@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, copyFileSync, utimesSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startBoard } from '../server.mjs';
+import { openDb } from '../lib/db.mjs';
+import { ingestEnvelope } from '../lib/briefing/store.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { FIX, NOW } from './briefing-helpers.mjs';
 
@@ -23,13 +25,15 @@ async function withBoard(fn, extra = {}) {
     { id: 'notification-kit', group: 'Dialpad', name: 'Notification kit' },
     { id: 'other', group: 'Dialpad', name: 'Other' }], cards: [
     { id: 'ada-config-agent', col: 'idle', status: 'Idle', title: 'Config agent effort', stream: 'ada-config-agent', updatedAt: T, drawer: { waitingOn: 'Nothing.' } }] }));
-  mkdirSync(join(dir, 'briefing-inputs'));
-  for (const f of ['github', 'calendar', 'linear']) copyFileSync(join(FIX, 'inputs', f + '.json'), join(dir, 'briefing-inputs', f + '.json'));
+  // The briefing's inputs live in the store: ingest three fixture envelopes the way the ingest script does, through a second connection.
+  const dbFile = join(tmp(), 'board.db');
+  const ingest = env => { const c = openDb(dbFile); try { return ingestEnvelope(c, env); } finally { c.close(); } };
+  for (const f of ['github', 'calendar', 'linear']) ingest(JSON.parse(readFileSync(join(FIX, 'inputs', f + '.json'), 'utf8')));
   const old = process.env.HC_BIN; process.env.HC_BIN = join(bin, 'hc');
-  const srv = await startBoard({ port: 0, dir, sessions: sess, streamsDir: streams, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true, holding: hold, briefingNow: () => NOW, ...extra });
+  const srv = await startBoard({ port: 0, dir, sessions: sess, streamsDir: streams, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true, db: dbFile, holding: hold, briefingNow: () => NOW, ...extra });
   const base = `http://127.0.0.1:${srv.port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   const api = {
-    dir, hold, log, base, srv,
+    dir, hold, log, base, srv, ingest,
     get: path => fetch(base + path).then(async r => ({ status: r.status, body: await r.json() })),
     post: (path, body, headers = H) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) })),
     holding: () => (existsSync(hold) ? JSON.parse(readFileSync(hold, 'utf8')) : []),
@@ -37,7 +41,7 @@ async function withBoard(fn, extra = {}) {
   try { return await fn(api); } finally { await srv.close(); if (old === undefined) delete process.env.HC_BIN; else process.env.HC_BIN = old; }
 }
 
-test('GET /api/briefing builds from live state and the input files; a missing input file reads as not connected; GET never writes the holding file', async () => {
+test('GET /api/briefing builds from live state and the stored inputs; a source never ingested reads as not connected; GET never writes the holding file', async () => {
   await withBoard(async ({ get, dir, hold }) => {
     const r = await get('/api/briefing');
     assert.equal(r.status, 200);
@@ -46,7 +50,7 @@ test('GET /api/briefing builds from live state and the input files; a missing in
     const sec = id => r.body.sections.find(s => s.id === id);
     assert.equal(sec('schedule').status, 'ok');
     assert.equal(sec('schedule').rows[0].subject, 'Config Agent Sync');
-    assert.equal(sec('milestones').rows[0].subject, 'Cycle 41', 'Linear milestones came from briefing-inputs/linear.json');
+    assert.equal(sec('milestones').rows[0].subject, 'Cycle 41', 'Linear milestones came from the stored linear envelope');
     assert.deepEqual(r.body.sourceTable.filter(t => t.status === 'not_connected').map(t => `${t.source}/${t.org}`).sort(), ['calendar/ada', 'confluence/dialpad', 'drive/dialpad', 'jira/dialpad', 'slack/ada', 'slack/dialpad', 'transcripts/dialpad']);
     assert.equal(sec('needs_you').rows[0].subject, 'config agent', 'the human review thread is first and named by its topic');
     assert.equal(existsSync(hold), false);
@@ -56,13 +60,12 @@ test('GET /api/briefing builds from live state and the input files; a missing in
   });
 });
 
-test('the briefing is cached for a short time and rebuilt when a state or input file changes', async () => {
-  await withBoard(async ({ get, dir }) => {
+test('the briefing is cached for a short time and rebuilt when an input is ingested', async () => {
+  await withBoard(async ({ get, ingest }) => {
     const first = (await get('/api/briefing')).body;
     assert.equal((await get('/api/briefing')).body.generatedAt, first.generatedAt);
-    const file = join(dir, 'briefing-inputs', 'calendar.json'), cal = JSON.parse(readFileSync(file, 'utf8'));
-    cal.data.events = []; writeFileSync(file, JSON.stringify(cal));
-    const t = new Date(Date.now() + 5000); utimesSync(file, t, t);
+    const cal = JSON.parse(readFileSync(join(FIX, 'inputs', 'calendar.json'), 'utf8'));
+    cal.data.events = []; cal.fetchedAt = '2026-12-09T15:00:00.000Z'; ingest(cal);
     const second = (await get('/api/briefing')).body;
     assert.equal(second.sections.find(s => s.id === 'schedule').status, 'empty', 'the changed input was read');
   }, { briefingNow: () => new Date(NOW.getTime() + Math.floor(Math.random() * 1000)) });
@@ -124,4 +127,21 @@ test('the refresh hook runs the fetchers on an interval and is off by default', 
   assert.equal(calls, stopped, 'closing the server stops it');
   await withBoard(async () => { await new Promise(ok => setTimeout(ok, 60)); });
   assert.equal(calls, stopped, 'a server started without the option never calls it');
+});
+
+test('GET /api/signals/search finds signals across sources, marks what is no longer in the newest snapshot, and needs the board origin', async () => {
+  await withBoard(async ({ get, base, ingest }) => {
+    const hit = await get('/api/signals/search?q=' + encodeURIComponent('config agent') + '&kind=events');
+    assert.equal(hit.status, 200); assert.equal(hit.body.query, 'config agent');
+    assert.ok(hit.body.results.some(r => r.source === 'calendar' && r.title === 'Config Agent Sync' && r.current === true));
+    for (const r of hit.body.results) assert.deepEqual(Object.keys(r).sort(), ['at', 'current', 'id', 'kind', 'org', 'person', 'seen_at', 'snippet', 'source', 'title', 'url']);
+    const gh = (await get('/api/signals/search?q=' + encodeURIComponent('config agent') + '&source=github&limit=1')).body.results;
+    assert.deepEqual(gh.map(r => r.source), ['github'], 'the source filter and the limit apply');
+    assert.deepEqual((await get('/api/signals/search?q=*')).body.results, [], 'a hostile query is only text');
+    const cal = JSON.parse(readFileSync(join(FIX, 'inputs', 'calendar.json'), 'utf8'));
+    cal.data.events = []; cal.fetchedAt = '2026-12-09T15:00:00.000Z'; ingest(cal);
+    const after = (await get('/api/signals/search?q=' + encodeURIComponent('Config Agent Sync') + '&kind=events')).body.results;
+    assert.ok(after.length && after.every(r => r.current === false), 'kept as history, not current');
+    assert.equal((await fetch(base + '/api/signals/search?q=x', { headers: { origin: 'http://evil.example' } })).status, 403);
+  });
 });
