@@ -233,6 +233,23 @@ test('the deriver asks GitHub again when the merge state is still UNKNOWN, so a 
   row(c, 'ready', 'Mergeable');
 });
 
+test('a PR kept as merged is live at once after a restart, so its card leaves In review without a reconcile; only merged or closed PRs are kept', async () => {
+  const card = { id: 'x', col: 'review', prs: [{ n: 5, repo: 'o/r', state: 'open' }] };
+  // Before: nothing known to live, a PR last seen open keeps the card In review.
+  assert.equal(deriveColumn(card, createDeriver({ getBoard: () => ({ cards: [card] }), runner: async () => ({ ok: false, error: 'x' }), now: () => NOW, jiraTokenFile: '/nonexistent' }).snapshot(), NOW_MS).col, 'review');
+  // After: the earlier run kept it as merged.
+  const d = createDeriver({ getBoard: () => ({ cards: [card] }), runner: async () => ({ ok: false, error: 'x' }), now: () => NOW, jiraTokenFile: '/nonexistent', loadFinalPrs: () => [{ key: 'o/r#5', state: 'merged', value: {} }] });
+  const c = deriveColumn(card, d.snapshot(), NOW_MS);
+  assert.equal(c.col, 'done'); assert.equal(c.status, 'Done');
+  // A fetched PR is kept only once it is merged or closed.
+  const saved = [];
+  const states = { 5: 'MERGED', 6: 'OPEN', 7: 'CLOSED' };
+  const runner = async (cmd, args) => (cmd === 'gh' && args[0] === 'pr' && args[1] === 'view' ? { ok: true, stdout: JSON.stringify({ state: states[args[2]], reviewDecision: '', url: 'u', title: 't', mergeable: 'MERGEABLE', isDraft: false, statusCheckRollup: [] }) } : { ok: false, error: 'x' });
+  const d2 = createDeriver({ getBoard: () => ({ cards: [5, 6, 7].map(n => ({ id: 'c' + n, prs: [{ n, repo: 'o/r', state: 'open' }] })) }), runner, now: () => NOW, sleep: async () => {}, jiraTokenFile: '/nonexistent', saveFinalPr: (key, value) => saved.push([key, value.state]) });
+  await d2.refresh(true);
+  assert.deepEqual(saved.sort(), [['o/r#5', 'merged'], ['o/r#7', 'closed']]);
+});
+
 test('the deriver keeps merge state, update time and who asked for changes (bots are automated review)', async () => {
   const gh = { state: 'OPEN', reviewDecision: 'CHANGES_REQUESTED', url: 'u', title: 't', mergeable: 'MERGEABLE', isDraft: false, mergeStateStatus: 'BLOCKED', updatedAt: '2026-11-17T22:29:01Z', statusCheckRollup: [],
     latestReviews: [{ author: { login: 'chatgpt-codex-connector' }, state: 'COMMENTED' }, { author: { login: 'coderabbitai' }, state: 'CHANGES_REQUESTED' }] };

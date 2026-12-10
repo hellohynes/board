@@ -272,6 +272,8 @@ export async function startBoard(opts = {}) {
     linearClient,
     // The reconcile fetches the PRs behind the queue's rows first (see createDeriver).
     getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: allCards() }); } catch (e) { return []; } },
+    loadFinalPrs: () => (useDb() ? db.prepare('SELECT key, state, value FROM pr_final').all().map(r => ({ key: r.key, state: r.state, value: (() => { try { return JSON.parse(r.value || '{}'); } catch { return {}; } })() })) : []),
+    saveFinalPr: (key, value) => { if (useDb()) db.prepare('INSERT INTO pr_final (key, state, value, at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state, value = excluded.value, at = excluded.at').run(key, value.state, JSON.stringify(value), new Date().toISOString()); },
     getBranchPrs: () => (useDb() ? db.prepare('SELECT data FROM branches').all().map(r => { try { return prRefOf((JSON.parse(r.data || '{}').pr) || {}); } catch { return null; } }).filter(Boolean) : []),
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
