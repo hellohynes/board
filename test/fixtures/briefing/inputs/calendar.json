@@ -1,0 +1,213 @@
+{
+  "source": "calendar",
+  "orgs": [
+    "dialpad"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "6 events, 2026-12-09 to 2026-12-10",
+    "counts": {
+      "events": 6
+    }
+  },
+  "errors": [
+    "calendar ada: not connected in this session"
+  ],
+  "data": {
+    "events": [
+      {
+        "id": "e0",
+        "org": "dialpad",
+        "calendar": "jhynes@dialpad.com",
+        "title": "Standup",
+        "start": "2026-12-09T14:00:00Z",
+        "end": "2026-12-09T14:30:00Z",
+        "allDay": false,
+        "attendees": [
+          {
+            "name": "Ana Lee",
+            "email": "ana.lee@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Joshua Hynes",
+            "email": "jhynes@dialpad.com",
+            "responded": "accepted"
+          }
+        ],
+        "organizer": {
+          "name": "Ana Lee",
+          "email": "ana.lee@dialpad.com"
+        },
+        "description": "",
+        "docs": [],
+        "meetingUrl": "https://meet.example.com/e0",
+        "url": "https://calendar.example.com/event/e0"
+      },
+      {
+        "id": "e1",
+        "org": "dialpad",
+        "calendar": "jhynes@dialpad.com",
+        "title": "Config Agent Sync",
+        "start": "2026-12-09T15:30:00Z",
+        "end": "2026-12-09T16:00:00Z",
+        "allDay": false,
+        "attendees": [
+          {
+            "name": "Ana Lee",
+            "email": "ana.lee@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Raj Rao",
+            "email": "raj.rao@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Joshua Hynes",
+            "email": "jhynes@dialpad.com",
+            "responded": "accepted"
+          }
+        ],
+        "organizer": {
+          "name": "Ana Lee",
+          "email": "ana.lee@dialpad.com"
+        },
+        "description": "Agenda\n- Walk the GA checklist\n- Pricing page copy\nNotes below",
+        "docs": [
+          {
+            "title": "GA checklist",
+            "url": "https://docs.example.com/ga"
+          }
+        ],
+        "meetingUrl": "https://meet.example.com/e1",
+        "url": "https://calendar.example.com/event/e1"
+      },
+      {
+        "id": "e2",
+        "org": "dialpad",
+        "calendar": "jhynes@dialpad.com",
+        "title": "Design review",
+        "start": "2026-12-09T19:00:00Z",
+        "end": "2026-12-09T20:00:00Z",
+        "allDay": false,
+        "attendees": [
+          {
+            "name": "Sam Ortiz",
+            "email": "sam.ortiz@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Joshua Hynes",
+            "email": "jhynes@dialpad.com",
+            "responded": "accepted"
+          }
+        ],
+        "organizer": {
+          "name": "Sam Ortiz",
+          "email": "sam.ortiz@dialpad.com"
+        },
+        "description": "",
+        "docs": [],
+        "meetingUrl": "https://meet.example.com/e2",
+        "url": "https://calendar.example.com/event/e2"
+      },
+      {
+        "id": "e3",
+        "org": "dialpad",
+        "calendar": "jhynes@dialpad.com",
+        "title": "Dialtone sync",
+        "start": "2026-12-10T14:00:00Z",
+        "end": "2026-12-10T14:30:00Z",
+        "allDay": false,
+        "attendees": [
+          {
+            "name": "Priya Shah",
+            "email": "priya.shah@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Joshua Hynes",
+            "email": "jhynes@dialpad.com",
+            "responded": "accepted"
+          }
+        ],
+        "organizer": {
+          "name": "Priya Shah",
+          "email": "priya.shah@dialpad.com"
+        },
+        "description": "",
+        "docs": [],
+        "meetingUrl": "https://meet.example.com/e3",
+        "url": "https://calendar.example.com/event/e3"
+      },
+      {
+        "id": "e4",
+        "org": "dialpad",
+        "calendar": "jhynes@dialpad.com",
+        "title": "Later that day",
+        "start": "2026-12-10T18:00:00Z",
+        "end": "2026-12-10T18:30:00Z",
+        "allDay": false,
+        "attendees": [
+          {
+            "name": "Sam Ortiz",
+            "email": "sam.ortiz@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Joshua Hynes",
+            "email": "jhynes@dialpad.com",
+            "responded": "accepted"
+          }
+        ],
+        "organizer": {
+          "name": "Sam Ortiz",
+          "email": "sam.ortiz@dialpad.com"
+        },
+        "description": "",
+        "docs": [],
+        "meetingUrl": "https://meet.example.com/e4",
+        "url": "https://calendar.example.com/event/e4"
+      },
+      {
+        "id": "e5",
+        "org": "dialpad",
+        "calendar": "jhynes@dialpad.com",
+        "title": "Friday planning",
+        "start": "2026-12-11T15:00:00Z",
+        "end": "2026-12-11T16:00:00Z",
+        "allDay": false,
+        "attendees": [
+          {
+            "name": "Sam Ortiz",
+            "email": "sam.ortiz@dialpad.com",
+            "responded": "accepted"
+          },
+          {
+            "name": "Joshua Hynes",
+            "email": "jhynes@dialpad.com",
+            "responded": "accepted"
+          }
+        ],
+        "organizer": {
+          "name": "Sam Ortiz",
+          "email": "sam.ortiz@dialpad.com"
+        },
+        "description": "",
+        "docs": [],
+        "meetingUrl": "https://meet.example.com/e5",
+        "url": "https://calendar.example.com/event/e5"
+      }
+    ],
+    "ooo": [
+      {
+        "title": "Company holiday",
+        "start": "2026-12-25",
+        "end": "2026-12-25",
+        "who": "Everyone"
+      }
+    ]
+  }
+}

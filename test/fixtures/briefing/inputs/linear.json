@@ -1,0 +1,119 @@
+{
+  "source": "linear",
+  "orgs": [
+    "ada"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "",
+    "counts": {}
+  },
+  "errors": [],
+  "data": {
+    "me": {
+      "id": "u1",
+      "name": "Joshua Hynes"
+    },
+    "milestones": [
+      {
+        "kind": "project",
+        "name": "Config Agent GA",
+        "targetDate": "2026-12-14",
+        "url": "https://linear.app/ada/project/config-agent-ga",
+        "team": "AGI",
+        "issues": [
+          {
+            "id": "AGI-7561",
+            "title": "GA announcement",
+            "state": "In Progress",
+            "assignee": "Joshua Hynes",
+            "mine": true,
+            "url": "https://linear.app/ada/issue/AGI-7561"
+          },
+          {
+            "id": "AGI-7562",
+            "title": "Pricing page copy",
+            "state": "Todo",
+            "assignee": "Konomi Th",
+            "mine": false,
+            "url": "https://linear.app/ada/issue/AGI-7562"
+          }
+        ]
+      },
+      {
+        "kind": "cycle",
+        "name": "Cycle 41",
+        "targetDate": "2026-12-07",
+        "url": "https://linear.app/ada/cycle/41",
+        "team": "AGI",
+        "issues": [
+          {
+            "id": "AGI-7600",
+            "title": "Leftover",
+            "state": "Todo",
+            "assignee": null,
+            "mine": false,
+            "url": null
+          }
+        ]
+      },
+      {
+        "kind": "milestone",
+        "name": "Far away",
+        "targetDate": "2026-12-30",
+        "url": null,
+        "team": "AGI",
+        "issues": [
+          {
+            "id": "AGI-1",
+            "title": "x",
+            "state": "Todo",
+            "assignee": null,
+            "mine": false,
+            "url": null
+          }
+        ]
+      }
+    ],
+    "completed": [
+      {
+        "id": "AGI-1",
+        "title": "one",
+        "completedAt": "2026-12-08T15:00:00Z",
+        "url": null
+      },
+      {
+        "id": "AGI-2",
+        "title": "two",
+        "completedAt": "2026-12-08T16:00:00Z",
+        "url": null
+      },
+      {
+        "id": "AGI-3",
+        "title": "three",
+        "completedAt": "2026-11-27T16:00:00Z",
+        "url": null
+      }
+    ],
+    "mentions": [
+      {
+        "id": "AGI-7561",
+        "url": "https://linear.app/ada/issue/AGI-7561#c1",
+        "by": "Konomi Th",
+        "byAvatar": "https://img.example.com/k.png",
+        "text": "Can you confirm the launch date?",
+        "createdAt": "2026-12-09T10:00:00Z"
+      },
+      {
+        "id": "AGI-7561",
+        "url": "https://linear.app/ada/issue/AGI-7561#c2",
+        "by": "Linear Bot",
+        "byAvatar": null,
+        "text": "Status changed",
+        "createdAt": "2026-12-09T10:30:00Z"
+      }
+    ],
+    "assigned": []
+  }
+}

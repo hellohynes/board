@@ -1,0 +1,99 @@
+{
+  "source": "transcripts",
+  "orgs": [
+    "dialpad"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "",
+    "counts": {}
+  },
+  "errors": [],
+  "data": {
+    "recaps": [
+      {
+        "org": "dialpad",
+        "title": "Config Agent Sync",
+        "date": "2026-12-02T15:30:00Z",
+        "attendees": [
+          "Ana Lee",
+          "Raj Rao",
+          "Joshua Hynes"
+        ],
+        "actionItems": [
+          {
+            "text": "Send the GA checklist to Ana",
+            "owner": "Joshua Hynes"
+          },
+          {
+            "text": "Raj books the review room",
+            "owner": "Raj Rao"
+          },
+          {
+            "text": "Confirm the launch email list",
+            "owner": null
+          }
+        ],
+        "openQuestions": [
+          "Who approves the pricing copy?"
+        ],
+        "url": "https://meetings.example.com/r2",
+        "kind": "dialpad_meetings"
+      },
+      {
+        "org": "dialpad",
+        "title": "Config Agent Sync",
+        "date": "2026-11-25T15:30:00Z",
+        "attendees": [
+          "Ana Lee",
+          "Raj Rao",
+          "Joshua Hynes"
+        ],
+        "actionItems": [
+          {
+            "text": "Draft the FAQ",
+            "owner": "Joshua Hynes"
+          }
+        ],
+        "openQuestions": [],
+        "url": "https://meetings.example.com/r1",
+        "kind": "dialpad_meetings"
+      },
+      {
+        "org": "dialpad",
+        "title": "Config Agent Sync",
+        "date": "2026-11-18T15:30:00Z",
+        "attendees": [
+          "Ana Lee",
+          "Raj Rao",
+          "Joshua Hynes"
+        ],
+        "actionItems": [
+          {
+            "text": "Third-oldest item is not used",
+            "owner": null
+          }
+        ],
+        "openQuestions": [],
+        "url": "https://meetings.example.com/r0",
+        "kind": "dialpad_meetings"
+      },
+      {
+        "org": "dialpad",
+        "title": "Notification kit review",
+        "date": "2026-12-08T17:00:00Z",
+        "attendees": [
+          "Sam Ortiz",
+          "Joshua Hynes"
+        ],
+        "actionItems": [],
+        "openQuestions": [
+          "Do we need the Noto adapter?"
+        ],
+        "url": "https://meetings.example.com/n1",
+        "kind": "wispr"
+      }
+    ]
+  }
+}

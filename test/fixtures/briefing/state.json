@@ -1,0 +1,439 @@
+{
+  "board": {
+    "version": 1,
+    "streams": [
+      {
+        "id": "ada-config-agent",
+        "slug": "ada-config-agent",
+        "group": "Dialpad",
+        "name": "Ada config agent",
+        "status": "active",
+        "next": "User: answer cards chat-organization-r7 (2 calls) and merge #15706.",
+        "lead": {
+          "name": "Config agent lead",
+          "terminal": "t1jm"
+        }
+      },
+      {
+        "id": "notification-kit",
+        "slug": "notification-kit",
+        "group": "Dialpad",
+        "name": "Notification kit",
+        "status": "active",
+        "next": "User: say whether to build a Noto adapter into NotifyKit."
+      },
+      {
+        "id": "dialtone-resizable",
+        "slug": "dialtone-resizable",
+        "group": "Dialpad",
+        "name": "Dialtone resizable",
+        "status": "active",
+        "next": "User: say go to push the pointer-release fix."
+      },
+      {
+        "id": "ada-react19",
+        "slug": "ada-react19",
+        "group": "Dialpad",
+        "name": "Ada react19",
+        "status": "paused",
+        "next": "User: pick the React 19 upgrade order."
+      },
+      {
+        "id": "board",
+        "slug": "board",
+        "group": "Personal",
+        "name": "Board",
+        "status": "active",
+        "next": "Me to finish the store write path."
+      },
+      {
+        "id": "other",
+        "group": "Dialpad",
+        "name": "Other",
+        "noFile": true
+      }
+    ],
+    "cards": [
+      {
+        "id": "decision:2026-12-09/chat-organization-r7",
+        "auto": "decision",
+        "col": "waiting",
+        "status": "Awaiting you",
+        "title": "Chat organization round 7: a tidy list",
+        "stream": "ada-config-agent",
+        "ref": "",
+        "branch": "",
+        "prs": [],
+        "need": "Settle the grouping before the tickets are written",
+        "updatedAt": "2026-12-08T14:00:00.000Z",
+        "route": {
+          "owner": "ada"
+        },
+        "review": false,
+        "decision": {
+          "key": "k1",
+          "summary": "Two calls left on the grouping",
+          "questionIds": [
+            "group",
+            "sort",
+            "notes"
+          ],
+          "open": [
+            "group",
+            "sort"
+          ],
+          "items": [
+            {
+              "id": "group",
+              "title": "1. How should chats be grouped?",
+              "type": "choice",
+              "question": "1. How should chats be grouped?",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "By topic"
+                },
+                {
+                  "id": "b",
+                  "label": "By date"
+                }
+              ],
+              "recommended": "a"
+            },
+            {
+              "id": "sort",
+              "title": "2. Sort order?",
+              "type": "choice",
+              "question": "2. Sort order?",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Newest first"
+                },
+                {
+                  "id": "b",
+                  "label": "Pinned first"
+                }
+              ],
+              "recommended": "b"
+            },
+            {
+              "id": "notes",
+              "title": "3. Anything else?",
+              "type": "choice",
+              "question": "3. Anything else?",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Option A"
+                },
+                {
+                  "id": "b",
+                  "label": "Option B"
+                }
+              ],
+              "recommended": null
+            }
+          ]
+        }
+      },
+      {
+        "id": "cfg-task-1",
+        "col": "waiting",
+        "status": "Awaiting you",
+        "title": "Write the GA announcement draft",
+        "stream": "ada-config-agent",
+        "ref": "AGI-7561",
+        "branch": "jh/AGI-7561-ga-announcement",
+        "prs": [],
+        "need": "Draft the GA note",
+        "owner": "you",
+        "updatedAt": "2026-12-08T10:00:00.000Z",
+        "route": {
+          "owner": "ada"
+        },
+        "review": false
+      },
+      {
+        "id": "resizable-review",
+        "col": "review",
+        "status": "Awaiting review",
+        "title": "Try the resizable panels: review the screens",
+        "stream": "dialtone-resizable",
+        "ref": "",
+        "branch": "chore/NO-JIRA-resizable-neighbor",
+        "prs": [
+          {
+            "repo": "dialpad/dialtone",
+            "n": 1800,
+            "state": "open"
+          }
+        ],
+        "need": "Look at the screens",
+        "updatedAt": "2026-12-09T09:00:00.000Z",
+        "route": {
+          "owner": "dialpad"
+        },
+        "review": true
+      },
+      {
+        "id": "board-own",
+        "auto": "decision",
+        "col": "waiting",
+        "status": "Awaiting you",
+        "title": "Board store write path",
+        "stream": "board",
+        "updatedAt": "2026-12-09T09:00:00.000Z",
+        "route": {
+          "owner": "unknown"
+        },
+        "decision": {
+          "key": "k2",
+          "open": [
+            "x"
+          ],
+          "items": [
+            {
+              "id": "x",
+              "title": "Which store?",
+              "type": "choice",
+              "question": "Which store?",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Option A"
+                },
+                {
+                  "id": "b",
+                  "label": "Option B"
+                }
+              ],
+              "recommended": "a"
+            }
+          ]
+        }
+      },
+      {
+        "id": "react19-card",
+        "col": "waiting",
+        "status": "Awaiting you",
+        "title": "React 19 order",
+        "stream": "ada-react19",
+        "updatedAt": "2026-12-01T09:00:00.000Z",
+        "route": {
+          "owner": "ada"
+        },
+        "decision": {
+          "key": "k3",
+          "open": [
+            "y"
+          ],
+          "items": [
+            {
+              "id": "y",
+              "title": "Order?",
+              "type": "choice",
+              "question": "Order?",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "Option A"
+                },
+                {
+                  "id": "b",
+                  "label": "Option B"
+                }
+              ],
+              "recommended": "a"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "items": [
+    {
+      "id": 1,
+      "source": "branch",
+      "sourceId": "threads:dialtone:chore/NO-JIRA-resizable-neighbor",
+      "streamId": "dialtone-resizable",
+      "title": "Answer 1 review thread on dialtone #1800",
+      "payload": {
+        "kind": "threads",
+        "repo": "dialtone",
+        "branch": "chore/NO-JIRA-resizable-neighbor",
+        "pr": 1800,
+        "url": "https://github.com/dialpad/dialtone/pull/1800",
+        "count": 1,
+        "threads": [
+          {
+            "author": "francisrupert",
+            "text": "A fixed panel ends the search."
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "source": "branch",
+      "sourceId": "unshipped:ada",
+      "streamId": "ada-config-agent",
+      "title": "Unshipped branches",
+      "payload": {
+        "kind": "unshipped",
+        "count": 1,
+        "branches": [
+          {
+            "repo": "ada",
+            "branch": "jh/AGI-7561-ga-announcement",
+            "pr": 15256,
+            "url": "https://github.com/AdaSupport/monorepo/pull/15256"
+          }
+        ]
+      }
+    }
+  ],
+  "queue": [
+    {
+      "kind": "card",
+      "id": "card:decision:2026-12-09/chat-organization-r7",
+      "cardId": "decision:2026-12-09/chat-organization-r7",
+      "effortId": "ada-config-agent",
+      "requiredQuestions": 2,
+      "review": false,
+      "waitingSince": "2026-12-06T14:00:00.000Z",
+      "rank": 0,
+      "stage": "Waiting",
+      "effortRank": 0,
+      "window": "live",
+      "effectiveWindow": "live",
+      "carriedOver": false,
+      "later": false
+    },
+    {
+      "kind": "card",
+      "id": "card:cfg-task-1",
+      "cardId": "cfg-task-1",
+      "effortId": "ada-config-agent",
+      "requiredQuestions": 0,
+      "review": false,
+      "waitingSince": "2026-12-08T10:00:00.000Z",
+      "rank": 1,
+      "stage": "Waiting",
+      "effortRank": 0,
+      "window": "live",
+      "effectiveWindow": "live",
+      "carriedOver": false,
+      "later": false
+    },
+    {
+      "kind": "card",
+      "id": "card:resizable-review",
+      "cardId": "resizable-review",
+      "effortId": "dialtone-resizable",
+      "requiredQuestions": 0,
+      "review": true,
+      "waitingSince": "2026-12-09T09:00:00.000Z",
+      "rank": 2,
+      "stage": "Waiting",
+      "effortRank": 0,
+      "window": "live",
+      "effectiveWindow": "live",
+      "carriedOver": false,
+      "later": false
+    },
+    {
+      "kind": "card",
+      "id": "card:board-own",
+      "cardId": "board-own",
+      "effortId": "board",
+      "requiredQuestions": 1,
+      "review": false,
+      "waitingSince": "2026-12-09T09:00:00.000Z",
+      "rank": 3,
+      "stage": "Waiting",
+      "effortRank": 0,
+      "window": "live",
+      "effectiveWindow": "live",
+      "carriedOver": false,
+      "later": false
+    },
+    {
+      "kind": "branch",
+      "id": "branch:threads:dialtone:chore/NO-JIRA-resizable-neighbor",
+      "itemId": 1,
+      "sourceId": "threads:dialtone:chore/NO-JIRA-resizable-neighbor",
+      "title": "Answer 1 review thread on dialtone #1800",
+      "effortId": "dialtone-resizable",
+      "rank": 4
+    },
+    {
+      "kind": "branch",
+      "id": "branch:unshipped:ada",
+      "itemId": 2,
+      "sourceId": "unshipped:ada",
+      "title": "Unshipped branches",
+      "effortId": "ada-config-agent",
+      "rank": 5
+    }
+  ],
+  "efforts": [],
+  "cardQueue": [
+    {
+      "cardId": "decision:2026-12-09/chat-organization-r7",
+      "effortId": "ada-config-agent",
+      "requiredQuestions": 2,
+      "review": false,
+      "mine": false,
+      "waitsOnUser": false
+    },
+    {
+      "cardId": "cfg-task-1",
+      "effortId": "ada-config-agent",
+      "requiredQuestions": 0,
+      "review": false,
+      "mine": true,
+      "waitsOnUser": false
+    },
+    {
+      "cardId": "resizable-review",
+      "effortId": "dialtone-resizable",
+      "requiredQuestions": 0,
+      "review": true,
+      "mine": false,
+      "waitsOnUser": false
+    }
+  ],
+  "serverTime": "2026-12-09T15:00:00.000Z",
+  "live": {
+    "terminals": [
+      {
+        "address": "t1jm",
+        "name": "lead-config",
+        "state": "live"
+      }
+    ],
+    "prs": {},
+    "inbox": [
+      {
+        "id": "i1",
+        "kind": "answer",
+        "at": "2026-12-07T16:00:00.000Z",
+        "cardId": "decision:2026-12-09/chat-organization-r7",
+        "delivery": {
+          "status": "sent"
+        }
+      },
+      {
+        "id": "i2",
+        "kind": "comment",
+        "at": "2026-11-20T16:00:00.000Z",
+        "cardId": "resizable-review",
+        "text": "older than five days",
+        "delivery": {
+          "status": "sent"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "source": "jira",
+  "orgs": [
+    "dialpad"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "",
+    "counts": {}
+  },
+  "errors": [],
+  "data": {
+    "resolved": [
+      {
+        "key": "DDT-1",
+        "title": "a",
+        "resolvedAt": "2026-12-03T15:00:00Z",
+        "url": null
+      },
+      {
+        "key": "DDT-2",
+        "title": "b",
+        "resolvedAt": "2026-12-03T16:00:00Z",
+        "url": null
+      }
+    ],
+    "mentions": [],
+    "versions": [
+      {
+        "name": "Dialtone 10.17.0",
+        "releaseDate": "2026-12-12",
+        "url": "https://example.atlassian.net/projects/DLT/versions/1",
+        "issues": [
+          {
+            "key": "DLT-4051",
+            "title": "Chip slots",
+            "status": "In Review",
+            "assignee": "Joshua Hynes",
+            "mine": true,
+            "url": "https://example.atlassian.net/browse/DLT-4051"
+          }
+        ]
+      }
+    ],
+    "assigned": []
+  }
+}

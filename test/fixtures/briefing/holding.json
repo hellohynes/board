@@ -1,0 +1,56 @@
+[
+  {
+    "id": "h_1",
+    "text": "ask Ana about the layout",
+    "createdAt": "2026-12-05T15:00:00.000Z",
+    "returnsWhen": {
+      "type": "meeting",
+      "person": "Ana Lee"
+    },
+    "status": "holding",
+    "doneAt": null
+  },
+  {
+    "id": "h_2",
+    "text": "check the Friday release notes",
+    "createdAt": "2026-12-06T15:00:00.000Z",
+    "returnsWhen": {
+      "type": "date",
+      "date": "2026-12-12"
+    },
+    "status": "holding",
+    "doneAt": null
+  },
+  {
+    "id": "h_3",
+    "text": "rethink the sort order",
+    "createdAt": "2026-12-06T16:00:00.000Z",
+    "returnsWhen": {
+      "type": "effort",
+      "effortId": "ada-config-agent",
+      "event": "decisions answered"
+    },
+    "status": "holding",
+    "doneAt": null
+  },
+  {
+    "id": "h_4",
+    "text": "a thought with no time",
+    "createdAt": "2026-12-07T16:00:00.000Z",
+    "returnsWhen": {
+      "type": "none"
+    },
+    "status": "holding",
+    "doneAt": null
+  },
+  {
+    "id": "h_5",
+    "text": "finished thing",
+    "createdAt": "2026-12-01T16:00:00.000Z",
+    "returnsWhen": {
+      "type": "none"
+    },
+    "status": "done",
+    "doneAt": "2026-12-02T16:00:00.000Z"
+  }
+]

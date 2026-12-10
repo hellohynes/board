@@ -1,0 +1,191 @@
+{
+  "source": "github",
+  "orgs": [
+    "ada",
+    "dialpad"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "5 merged PRs, 3 review threads",
+    "counts": {
+      "mergedPrs": 5
+    }
+  },
+  "errors": [],
+  "data": {
+    "me": {
+      "login": "hynes-dialpad"
+    },
+    "mergedPrs": [
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15700,
+        "title": "a",
+        "mergedAt": "2026-12-08T20:00:00Z",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15700"
+      },
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15701,
+        "title": "b",
+        "mergedAt": "2026-12-08T21:00:00Z",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15701"
+      },
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15690,
+        "title": "c",
+        "mergedAt": "2026-11-30T21:00:00Z",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15690"
+      },
+      {
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1790,
+        "title": "d",
+        "mergedAt": "2026-12-04T15:00:00Z",
+        "url": "https://github.com/dialpad/dialtone/pull/1790"
+      },
+      {
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1700,
+        "title": "too old",
+        "mergedAt": "2026-11-10T15:00:00Z",
+        "url": "https://github.com/dialpad/dialtone/pull/1700"
+      }
+    ],
+    "reviewThreads": [
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15706,
+        "title": "Add config agent page shell",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15706",
+        "threadUrl": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
+        "author": "konomith",
+        "authorIsBot": false,
+        "text": "This should read the saved draft before it renders. <!-- hidden -->",
+        "createdAt": "2026-12-08T12:00:00Z",
+        "path": "app/page.tsx",
+        "isResolved": false,
+        "isOutdated": false
+      },
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15706,
+        "title": "Add config agent page shell",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15706",
+        "threadUrl": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r2",
+        "author": "konomith",
+        "authorIsBot": false,
+        "text": "Name this prop in plain words.",
+        "createdAt": "2026-12-08T13:00:00Z",
+        "path": "app/shell.tsx",
+        "isResolved": false,
+        "isOutdated": false
+      },
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15706,
+        "title": "Add config agent page shell",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15706",
+        "threadUrl": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r3",
+        "author": "coderabbitai[bot]",
+        "authorIsBot": true,
+        "text": "Nitpick from the bot.",
+        "createdAt": "2026-12-08T13:30:00Z",
+        "path": null,
+        "isResolved": false,
+        "isOutdated": false
+      },
+      {
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1801,
+        "title": "Another PR",
+        "url": "https://github.com/dialpad/dialtone/pull/1801",
+        "threadUrl": "https://github.com/dialpad/dialtone/pull/1801#discussion_r9",
+        "author": "francisrupert",
+        "authorIsBot": false,
+        "text": "Already handled.",
+        "createdAt": "2026-12-08T13:30:00Z",
+        "path": null,
+        "isResolved": true,
+        "isOutdated": false
+      }
+    ],
+    "reviewRequests": [
+      {
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1795,
+        "title": "Fix tooltip focus",
+        "url": "https://github.com/dialpad/dialtone/pull/1795",
+        "requestedBy": "Priya Shah",
+        "requestedAt": "2026-12-09T13:00:00Z"
+      }
+    ],
+    "myPrComments": [
+      {
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1800,
+        "prTitle": "Resize neighbor panels",
+        "url": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-1",
+        "author": "Brad Kim",
+        "authorIsBot": false,
+        "text": "Can you add a story for the fixed-panel case?",
+        "createdAt": "2026-12-09T12:00:00Z"
+      },
+      {
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15706,
+        "prTitle": "Add config agent page shell",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15706#issuecomment-2",
+        "author": "konomith",
+        "authorIsBot": false,
+        "text": "Duplicate of a thread above.",
+        "createdAt": "2026-12-09T11:00:00Z"
+      },
+      {
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1800,
+        "prTitle": "Resize neighbor panels",
+        "url": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-3",
+        "author": "github-actions[bot]",
+        "authorIsBot": true,
+        "text": "Deploy preview ready.",
+        "createdAt": "2026-12-09T11:30:00Z"
+      }
+    ],
+    "activity": [
+      {
+        "kind": "push",
+        "org": "ada",
+        "repo": "AdaSupport/monorepo",
+        "number": 15256,
+        "branch": "jh/AGI-7561-ga-announcement",
+        "at": "2026-12-08T18:00:00Z",
+        "url": "https://github.com/AdaSupport/monorepo/pull/15256"
+      },
+      {
+        "kind": "comment",
+        "org": "dialpad",
+        "repo": "dialpad/dialtone",
+        "number": 1800,
+        "branch": null,
+        "at": "2026-12-01T18:00:00Z",
+        "url": "https://github.com/dialpad/dialtone/pull/1800"
+      }
+    ]
+  }
+}

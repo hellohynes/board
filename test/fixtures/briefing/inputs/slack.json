@@ -1,0 +1,124 @@
+{
+  "source": "slack",
+  "orgs": [
+    "dialpad"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "",
+    "counts": {}
+  },
+  "errors": [
+    "slack ada: not connected in this session"
+  ],
+  "data": {
+    "items": [
+      {
+        "org": "dialpad",
+        "workspace": "Dialpad",
+        "kind": "dm",
+        "fromName": "Ana Lee",
+        "fromAvatar": "https://img.example.com/ana.png",
+        "fromIsBot": false,
+        "channel": "DM",
+        "text": "Can you check the GA checklist before the sync?",
+        "ts": "2026-12-09T13:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/D1/p1",
+        "addressedToMe": true,
+        "iReplied": false,
+        "iReacted": false,
+        "isQuestion": true
+      },
+      {
+        "org": "dialpad",
+        "workspace": "Dialpad",
+        "kind": "mention",
+        "fromName": "Pagerbot",
+        "fromAvatar": null,
+        "fromIsBot": true,
+        "channel": "#alerts",
+        "text": "Alert fired",
+        "ts": "2026-12-09T13:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/C1/p2",
+        "addressedToMe": true,
+        "iReplied": false,
+        "iReacted": false,
+        "isQuestion": false
+      },
+      {
+        "org": "dialpad",
+        "workspace": "Dialpad",
+        "kind": "dm",
+        "fromName": "Dee Cho",
+        "fromAvatar": null,
+        "fromIsBot": false,
+        "channel": "DM",
+        "text": "Already answered this one?",
+        "ts": "2026-12-09T12:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/D2/p3",
+        "addressedToMe": true,
+        "iReplied": true,
+        "iReacted": false,
+        "isQuestion": true
+      },
+      {
+        "org": "dialpad",
+        "workspace": "Dialpad",
+        "kind": "mention",
+        "fromName": "Eli Fox",
+        "fromAvatar": null,
+        "fromIsBot": false,
+        "channel": "#design",
+        "text": "FYI the mocks are posted",
+        "ts": "2026-12-09T11:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/C2/p4",
+        "addressedToMe": true,
+        "iReplied": false,
+        "iReacted": false,
+        "isQuestion": false
+      },
+      {
+        "org": "dialpad",
+        "workspace": "Dialpad",
+        "kind": "mention",
+        "fromName": "Gus Hall",
+        "fromAvatar": null,
+        "fromIsBot": false,
+        "channel": "#design",
+        "text": "FYI the build is green",
+        "ts": "2026-12-09T10:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/C2/p5",
+        "addressedToMe": true,
+        "iReplied": false,
+        "iReacted": false,
+        "isQuestion": false
+      },
+      {
+        "org": "dialpad",
+        "workspace": "Dialpad",
+        "kind": "mention",
+        "fromName": "Hal Ito",
+        "fromAvatar": null,
+        "fromIsBot": false,
+        "channel": "#design",
+        "text": "FYI the doc moved",
+        "ts": "2026-12-09T09:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/C2/p6",
+        "addressedToMe": true,
+        "iReplied": false,
+        "iReacted": false,
+        "isQuestion": false
+      }
+    ],
+    "mine": [
+      {
+        "org": "dialpad",
+        "channel": "#notifykit",
+        "text": "Leaning towards skipping the notification kit Noto adapter for now",
+        "ts": "2026-12-08T20:00:00Z",
+        "permalink": "https://dialpad.slack.com/archives/C3/p7"
+      }
+    ]
+  }
+}

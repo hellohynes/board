@@ -1,0 +1,14 @@
+{
+  "source": "confluence",
+  "orgs": [],
+  "status": "not_connected",
+  "fetchedAt": null,
+  "fetched": {
+    "summary": "",
+    "counts": {}
+  },
+  "errors": [
+    "confluence: the Atlassian connector is not available in this session"
+  ],
+  "data": {}
+}

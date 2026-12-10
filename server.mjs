@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1), BOARD_ADA_CHIEF (default t19b),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function the server runs every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs; default off), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
@@ -51,6 +51,10 @@ import { LATENCY_FILE, appendEntry, readEntries, summarize } from './lib/gh-late
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
+import { buildBriefing } from './lib/briefing/build.mjs';
+import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
+import { loadInputs, sourceTable, inputFile, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
+import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -337,7 +341,9 @@ export async function startBoard(opts = {}) {
     return { events: events.filter(e => terms.every(t => (String(e.facts) + ' ' + e.kind + ' ' + e.card).toLowerCase().includes(t))).slice(-limit).reverse().map(e => ({ at: e.at, kind: e.kind, taskId: e.card, snippet: clip(e.facts, 160) })) };
   }
   function persistLive() { try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
+  let stateRev = 0; // moves on every state push: the briefing cache is keyed on it
   function broadcast() {
+    stateRev += 1;
     const data = JSON.stringify(statePayload());
     for (const res of clients) res.write(`event: state\ndata: ${data}\n\n`);
   }
@@ -622,25 +628,31 @@ export async function startBoard(opts = {}) {
   async function handlePost(kind, req, res) {
     let b;
     try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const r = await processPost(kind, b);
+    return json(res, r.code, r.body);
+  }
+  // The answer / comment / chat write path, shared by the page's POST routes and the briefing's input box. Returns { code, body }.
+  async function processPost(kind, b) {
+    const reply = (code, body) => ({ code, body });
     const clientId = String(b.clientId || '').slice(0, 80);
-    if (!/^[\w-]{8,80}$/.test(clientId)) return json(res, 400, { ok: false, error: 'missing clientId' });
+    if (!/^[\w-]{8,80}$/.test(clientId)) return reply(400, { ok: false, error: 'missing clientId' });
     const prior = byClient.get(clientId);
     if (prior) { // a retry: do not write twice, deliver again only if it failed
-      if (prior.rec.delivery && prior.rec.delivery.status === 'sent') return json(res, 200, { ok: true, record: summary(prior.rec), delivery: prior.rec.delivery });
+      if (prior.rec.delivery && prior.rec.delivery.status === 'sent') return reply(200, { ok: true, record: summary(prior.rec), delivery: prior.rec.delivery });
       const d = await deliver(prior, prior.target);
-      return json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, record: summary(prior.rec), delivery: d, error: d.error });
+      return reply(d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, record: summary(prior.rec), delivery: d, error: d.error });
     }
     const text = String(b.text ?? b.notes ?? '').slice(0, 20000);
     const ups = (Array.isArray(b.uploads) ? b.uploads : []).slice(0, 10).map(id => uploads.get(String(id)));
-    if (ups.some(u => !u || u.used)) return json(res, 400, { ok: false, error: 'an attachment is missing; send it again' });
+    if (ups.some(u => !u || u.used)) return reply(400, { ok: false, error: 'an attachment is missing; send it again' });
     const rec = { kind, clientId, text };
     let target = CHIEF, decisionCard = null, answeredCard = null, second = false;
     if (kind === 'chat') {
       const to = String(b.to || 'chief'); const st = baseStreams().find(s => s.id === to);
-      if (!['chief', 'ada-chief'].includes(to) && !st) return json(res, 400, { ok: false, error: 'unknown recipient' });
+      if (!['chief', 'ada-chief'].includes(to) && !st) return reply(400, { ok: false, error: 'unknown recipient' });
       rec.to = to === 'chief' ? { id: 'chief', label: 'Chief of staff' } : to === 'ada-chief' ? { id: 'ada-chief', label: 'Ada chief of staff' } : { id: st.id, label: st.lead ? st.lead.name : st.name + ' lead' };
       if (b.effort === true) { // New effort: a chat to a chief that also opens its own card (cards/<id>.json), so replies via reply.mjs <card id> show there
-        if (!['chief', 'ada-chief'].includes(to)) return json(res, 400, { ok: false, error: 'a new effort goes to a chief of staff' });
+        if (!['chief', 'ada-chief'].includes(to)) return reply(400, { ok: false, error: 'a new effort goes to a chief of staff' });
         const title = effortTitle(text), known = new Set([...(S.board ? S.board.cards : []).map(c => c.id), ...[...S.cardFiles.cards.values()].map(c => c.id)]);
         const id = effortCardId({ title, ada: to === 'ada-chief', cardsDir: CARDS_DIR, taken: x => known.has(x) });
         rec.effort = true; rec.card = { id, title, stream: EFFORT_STREAM, streamName: EFFORT_STREAM_NAME };
@@ -649,7 +661,7 @@ export async function startBoard(opts = {}) {
       else if (st) target = st.lead && st.lead.terminal ? st.lead.terminal : routeFor({ stream: st.id }, routeCtx()).target; // a lead without a terminal falls back to its own chief
     } else {
       const card = cardById(String(b.cardId || ''));
-      if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+      if (!card) return reply(400, { ok: false, error: 'unknown card' });
       answeredCard = card;
       const st = streamOf(card);
       rec.card = { id: card.id, title: card.title, stream: card.stream, streamName: st ? st.name : card.stream };
@@ -657,23 +669,23 @@ export async function startBoard(opts = {}) {
       if (kind === 'comment') rec.lead = st && st.lead ? st.lead.name : '';
       if (kind === 'answer' && card.auto === 'decision') {
         const v = validateAnswers(card, b.answers);
-        if (v.error) return json(res, 400, { ok: false, error: v.error });
+        if (v.error) return reply(400, { ok: false, error: v.error });
         rec.answers = v.answers; rec.key = card.decision.key; rec.answersFile = join(card.decision.dir, 'board-answers.json'); decisionCard = card;
         second = !!(card.decision.answered || [...byClient.values()].some(x => x.rec.card && x.rec.card.id === card.id && x.rec.delivery && x.rec.delivery.status !== 'failed'));
       } else if (kind === 'answer') {
         const oid = b.optionId ? String(b.optionId) : null;
         const opt = oid && (card.drawer.options || []).find(o => o.id === oid);
-        if (oid && !opt) return json(res, 400, { ok: false, error: 'unknown option' });
+        if (oid && !opt) return reply(400, { ok: false, error: 'unknown option' });
         rec.option = opt ? { id: opt.id, label: opt.label } : null;
       }
     }
-    if (!text.trim() && !ups.length && kind !== 'answer') return json(res, 400, { ok: false, error: 'nothing to send' });
+    if (!text.trim() && !ups.length && kind !== 'answer') return reply(400, { ok: false, error: 'nothing to send' });
     let written;
     try {
       written = useDb()
         ? createInboxRecord(db, { inboxDir: INBOX, rec: { ...rec, delivery: { status: 'pending', target } }, uploads: ups })
         : writeRecord(INBOX, { ...rec, delivery: { status: 'pending', target } }, ups);
-    } catch (e) { return json(res, 413, { ok: false, error: e.message }); }
+    } catch (e) { return reply(413, { ok: false, error: e.message }); }
     for (const u of ups) u.used = true;
     const entry = { rec: written.record, file: written.file, target, decisionCard };
     byClient.set(clientId, entry); S.inbox.push(written.record);
@@ -684,7 +696,7 @@ export async function startBoard(opts = {}) {
     const d = await deliver(entry, target);
     if (kind === 'answer') noteAnswerEvents(answeredCard, entry.rec, d.status === 'sent');
     log(kind, entry.rec.id, d.status, d.error || '');
-    json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, second, record: summary(entry.rec), delivery: d, error: d.error });
+    return reply(d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, second, record: summary(entry.rec), delivery: d, error: d.error });
   }
 
   // Sends an already-saved record to the chief its card belongs to now, once, when it first went to the wrong one.
@@ -890,6 +902,80 @@ export async function startBoard(opts = {}) {
   });
   if (refWatch) { refTimer = setTimeout(scanRefs, 0); if (refTimer.unref) refTimer.unref(); }
 
+  // ---- the Now briefing: GET /api/briefing, GET /api/briefing/sources, POST /api/briefing/input, POST /api/briefing/holding/:id/done
+  // The builder is pure (lib/briefing); this reads the inputs the fetchers wrote to <dir>/briefing-inputs/, the holding file and the
+  // topic-map overrides, and caches the built briefing for 15 s while the board state and those files are unchanged. No network here.
+  const HOLDING_FILE = resolve(opts.holding ?? process.env.BOARD_HOLDING ?? defaultHoldingPath());
+  const TOPIC_MAP_FILE = join(DIR, 'briefing-topic-map.json'), TOPIC_OVERRIDES_FILE = join(DIR, 'briefing-topic-map.overrides.json');
+  const briefingNow = () => (opts.briefingNow ? new Date(opts.briefingNow()) : new Date());
+  const mtimeOf = f => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+  let briefingCache = null, writtenMap = '';
+  function userEvents(now) {
+    const since = new Date(now.getTime() - 6 * 864e5).toISOString();
+    try {
+      if (useDb()) return db.prepare("SELECT at, kind, task_id AS card, stream_id AS stream, facts FROM events WHERE kind IN ('card_answered', 'card_needs_info') AND shadow = 0 AND at >= ?").all(since);
+      return readEvents(join(DIR, 'events.jsonl')).events.filter(e => ['card_answered', 'card_needs_info'].includes(e.kind) && e.at >= since).map(e => ({ at: e.at, kind: e.kind, card: e.card, stream: e.refs && e.refs.stream, facts: e.facts }));
+    } catch (e) { return []; }
+  }
+  function readOverrides() { try { return JSON.parse(readFileSync(TOPIC_OVERRIDES_FILE, 'utf8')); } catch { return null; } }
+  function currentTopicMap(state, now) {
+    const generated = buildTopicMap(state, { now });
+    const sig = JSON.stringify(generated.topics);
+    if (sig !== writtenMap) { try { writeTopicMap(TOPIC_MAP_FILE, generated); writtenMap = sig; } catch (e) { log('topic map not written:', e.message); } }
+    return mergeOverrides(generated, readOverrides());
+  }
+  function briefingPayload() {
+    const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), ...SOURCE_NAMES.map(n => mtimeOf(inputFile(DIR, n)))]);
+    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return briefingCache.value;
+    const now = briefingNow(), state = statePayload();
+    const value = buildBriefing({ state, inputs: loadInputs(DIR), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now) });
+    briefingCache = { key, at: Date.now(), value };
+    return value;
+  }
+  // The card a note about an effort is posted on: the effort's umbrella card, else the card named like the effort. None -> Holding.
+  function effortCardFor(topic) {
+    const cards = allCards().filter(c => c.stream === topic.streamId);
+    return cards.find(c => c.umbrella) || cards.find(c => c.id === topic.streamId) || null;
+  }
+  async function handleBriefingInput(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const text = String(b.text || '').trim().slice(0, 4000);
+    if (!text) return json(res, 400, { ok: false, error: 'nothing to send' });
+    const now = briefingNow(), state = statePayload(), map = currentTopicMap(state, now);
+    const route = routeInput(text, map, now);
+    if (route.target === 'effort') {
+      const card = effortCardFor(route.topic);
+      if (card) {
+        const r = await processPost('comment', { clientId: 'briefing-' + randomUUID(), cardId: card.id, text });
+        return json(res, r.code, r.code === 200 ? { ok: true, routedTo: 'effort', effortId: route.topic.streamId, cardId: card.id } : { ...r.body, routedTo: 'effort', effortId: route.topic.streamId, cardId: card.id });
+      }
+    }
+    const returnsWhen = route.target === 'holding' ? route.returnsWhen : { type: 'none' };
+    const r = addHolding(HOLDING_FILE, { text, returnsWhen }, now);
+    if (r.error) return json(res, 500, { ok: false, error: r.error });
+    briefingCache = null;
+    return json(res, 200, { ok: true, routedTo: 'holding', holdingId: r.item.id, returnsWhen });
+  }
+  function handleHoldingDone(res, id) {
+    const r = markDone(HOLDING_FILE, id, briefingNow());
+    if (r.notFound) return json(res, 404, { ok: false, error: 'unknown holding item' });
+    if (r.error) return json(res, 500, { ok: false, error: r.error });
+    briefingCache = null;
+    return json(res, 200, { ok: true, id, status: 'done' });
+  }
+  // opts.briefingRefresh: the fetchers' entry point, plugged in by whoever owns them. Never overlaps itself; a failure is logged.
+  let briefingTimer = null, briefingRunning = false;
+  if (typeof opts.briefingRefresh === 'function') {
+    const run = async () => {
+      if (briefingRunning || closing) return;
+      briefingRunning = true;
+      try { await opts.briefingRefresh({ dir: DIR }); briefingCache = null; } catch (e) { log('briefing refresh failed:', e.message); } finally { briefingRunning = false; }
+    };
+    run();
+    briefingTimer = setInterval(run, opts.briefingRefreshMs ?? 15 * 60e3);
+    if (briefingTimer.unref) briefingTimer.unref();
+  }
+
   // ---- routes
   let boundPort = PORT; // the real port once listening (PORT may be 0 in tests)
   const server = createServer(async (req, res) => {
@@ -904,6 +990,10 @@ export async function startBoard(opts = {}) {
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
+      if (req.method === 'GET' && url.pathname === '/api/briefing') return json(res, 200, briefingPayload());
+      if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(loadInputs(DIR)));
+      if (req.method === 'POST' && url.pathname === '/api/briefing/input') return await handleBriefingInput(req, res);
+      { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
       if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
@@ -948,7 +1038,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(briefingTimer); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

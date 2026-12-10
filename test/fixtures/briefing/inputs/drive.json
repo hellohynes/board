@@ -1,0 +1,27 @@
+{
+  "source": "drive",
+  "orgs": [
+    "dialpad"
+  ],
+  "status": "connected",
+  "fetchedAt": "2026-12-09T14:58:00.000Z",
+  "fetched": {
+    "summary": "",
+    "counts": {}
+  },
+  "errors": [],
+  "data": {
+    "mentions": [
+      {
+        "org": "dialpad",
+        "system": "drive",
+        "title": "GA launch plan",
+        "by": "Ana Lee",
+        "byAvatar": null,
+        "text": "Josh, please review section 3",
+        "createdAt": "2026-12-08T09:00:00Z",
+        "url": "https://docs.example.com/launch#c1"
+      }
+    ]
+  }
+}
