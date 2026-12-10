@@ -248,3 +248,14 @@ test('a card item leaves Now when its card stops asking: archived or answered ca
   assert.ok(kept.length >= 1, 'the open decision card is still an item');
   assert.deepEqual(kept.filter(id => id.startsWith('hand')), [], 'only cards that still ask something remain');
 });
+
+test('an archived card never makes an item, even with an open decision', () => {
+  const { dir, streams, sessions } = fixture();
+  const db = load(dir, streams, sessions);
+  deriveItems(db);
+  const open = db.prepare("SELECT source_id FROM items WHERE source = 'card' AND source_id LIKE 'decision:%'").all().map(r => r.source_id);
+  assert.ok(open.length >= 1, 'the fixture has an open decision card');
+  for (const id of open) db.prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run('2026-12-03T00:00:00.000Z', id);
+  deriveItems(db);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM items WHERE source = 'card' AND source_id LIKE 'decision:%'").get().n, 0);
+});
