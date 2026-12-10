@@ -1,6 +1,6 @@
 <script setup>
-// The Now panel: a narrow column of what needs the user, over the server's combined queue
-// (cards and branch items in one rank order). Top to bottom:
+// The Now panel: the written briefing (BriefingBody: headline, Needs you, Schedule, People, ...) and, under "Everything waiting on you (N)", the
+// old card queue. ?briefing=0 shows the old queue alone. The queue is the server's combined queue (cards and branch items in one rank order). Top to bottom:
 //   - the since line (what changed since the last look, grouped by effort, with Seen),
 //   - the pinned top item (one sentence, chips, how long it waited, Answer / Later / Archive),
 //   - "N more need you" (the ranked list, tapping one makes it the top),
@@ -10,7 +10,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconClose } from '@dialpad/dialtone-icons/vue';
-import { cardById, nowItems, nowQueue, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
+import { briefingOn } from '../lib/briefingStore.js';
+import { cardById, nowItems, nowQueue, nowQueueCount, persist, postJson, reloadState, saveChatTo, server, toggleNow, ui } from '../store.js';
 import { pinTop, laterKind, rowCounts } from '../lib/items.js';
 import { age, fitSentence, lastLook, moreLine, savedLine, SESSION_GAP_MS, sinceLine, topParts, windowLabel } from '../lib/brief.js';
 import { clock, stamp } from '../lib/clock.js';
@@ -20,8 +21,9 @@ import { sendComment, sendDecision } from '../lib/forms.js';
 import { initialThreadStates, threadAction, threadsFromPayload } from '../lib/threads.js';
 import DecisionItem from './drawer/DecisionItem.vue';
 import NowItemRow from './NowItemRow.vue';
+import BriefingBody from './briefing/BriefingBody.vue';
 
-const NOW_MIN = 240, NOW_MAX = 640;
+const NOW_MIN = 240, NOW_MAX = 800;
 
 // ---------- the rows ----------
 // The queue is shared with the header (store.js), so the panel and both badges count the same rows.
@@ -34,6 +36,9 @@ const topCard = computed(() => (top.value && top.value.card) || null);
 const counts = computed(() => rowCounts(rows.value));
 const more = computed(() => moreLine(counts.value));
 const moreOpen = ref(false);
+// With the briefing on, the old queue sits under one muted line; opening it also opens its ranked list.
+const queueOpen = ref(!briefingOn);
+function toggleQueue() { queueOpen.value = !queueOpen.value; if (queueOpen.value) moreOpen.value = true; }
 const waitMs = computed(() => {
   const t = Date.parse((top.value && top.value.waitingSince) || '');
   return Number.isNaN(t) ? null : Math.max(0, ui.now - t);
@@ -191,7 +196,7 @@ onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
 </script>
 
 <template>
-  <aside id="now-panel" class="now" :style="ui.nowW ? { '--now-w': ui.nowW + 'px' } : null" aria-label="Now">
+  <aside id="now-panel" class="now" :class="{ 'now--briefing': briefingOn }" :style="ui.nowW ? { '--now-w': ui.nowW + 'px' } : null" aria-label="Now">
     <div
       class="now__handle d-resizable-handle d-resizable-handle--row" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Now panel"
       :aria-valuenow="w || undefined" :aria-valuemin="NOW_MIN" :aria-valuemax="NOW_MAX" @pointerdown.prevent="down" @keydown="key" @dblclick="resetW"
@@ -205,6 +210,14 @@ onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
     </div>
 
     <div class="now__body">
+      <briefing-body v-if="briefingOn" @open="openCard" />
+      <section v-if="briefingOn" class="now__all" aria-label="The old queue">
+        <button type="button" class="now__all-h" :aria-expanded="String(queueOpen)" aria-controls="now-queue" @click="toggleQueue">
+          <dt-icon-chevron-down size="200" class="now__chev" :class="{ 'now__chev--closed': !queueOpen }" />
+          <span>Everything waiting on you ({{ nowQueueCount }})</span>
+        </button>
+      </section>
+      <div v-if="queueOpen" id="now-queue" class="now__queue-old">
       <!-- since the last look -->
       <div class="now__since">
         <button type="button" class="now__since-h" :aria-expanded="String(sinceOpen)" aria-controls="now-updates" :class="{ 'is-quiet': since.none }" @click="sinceOpen = !sinceOpen">
@@ -322,6 +335,7 @@ onBeforeUnmount(() => { look(false); if (lineWatch) lineWatch.disconnect(); });
           </li>
         </ul>
       </section>
+      </div>
     </div>
   </aside>
 </template>

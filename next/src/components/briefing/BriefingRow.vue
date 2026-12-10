@@ -1,10 +1,11 @@
 <script setup>
-// One line of the briefing, written as a sentence: the subject in bold, then the rest. Nothing here sends anything:
-// a drafted reply is only shown and copied, and a link only opens its target.
+// One line of the briefing. Four shapes: a Needs-you line (a sentence with its subject in bold and a chevron that opens the detail), a meeting
+// (its time in a left column, its title, up to four agenda bullets), a person (avatar, name, source and place, one sentence, one action) and the
+// plain line of the other sections. Nothing here sends anything: a drafted reply is only shown and copied, and a link only opens its target.
 import { computed, ref } from 'vue';
 import { DtButton, DtLink, DtText } from '@dialpad/dialtone-vue';
-import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
-import { agendaBullets, cardIdFromHref, subjectLine } from '../../lib/briefing.js';
+import { DtIconChevronDown, DtIconChevronRight } from '@dialpad/dialtone-icons/vue';
+import { agendaBullets, capFirst, cardIdFromHref, meetingWhen } from '../../lib/briefing.js';
 import { copyToClipboard } from '../../lib/copy.js';
 import BriefingAvatar from './BriefingAvatar.vue';
 
@@ -21,15 +22,18 @@ const origin = window.location.origin;
 const open = ref(false), draftOpen = ref(false), copied = ref(false);
 const detailId = computed(() => `brow-detail-${props.row.id.replace(/[^\w-]/g, '_')}`);
 const person = computed(() => props.row.person || null);
-const bullets = computed(() => (props.row.meeting ? agendaBullets(props.row, props.limit) : []));
-const detail = computed(() => (props.row.meeting ? null : props.row.detail));
+const meeting = computed(() => props.row.meeting || null);
+const when = computed(() => (meeting.value ? meetingWhen(meeting.value, props.now, props.tz) : null));
+const bullets = computed(() => (meeting.value ? agendaBullets(props.row, props.limit) : []));
+const isNeed = computed(() => props.sectionId === 'needs_you');
+const detail = computed(() => (meeting.value ? null : props.row.detail));
 const hasDetail = computed(() => !!detail.value && !!(detail.value.summary || (detail.value.items || []).length));
-// A row with a link is a link; a row with detail and no link is opened by clicking its text. The caret works on either.
-const textOpens = computed(() => hasDetail.value && !props.row.href && !person.value);
-const subject = computed(() => (person.value ? person.value.name : subjectLine(props.row, props.now, props.tz)));
+// A plain line with a link is a link; a plain line with detail and no link is opened by clicking its text. The caret works on either.
+const textOpens = computed(() => hasDetail.value && !props.row.href);
+const subject = computed(() => (isNeed.value || props.sectionId === 'milestones' ? capFirst(props.row.subject) : props.row.subject));
 const cardOf = href => cardIdFromHref(href, origin);
 const draft = computed(() => (props.row.action && props.row.action.kind === 'draft_reply' ? props.row.action.draft : null));
-const openLabel = computed(() => (props.row.action && props.row.action.kind === 'open' && props.row.action.label) || 'Open link');
+const openLabel = computed(() => (props.row.action && props.row.action.kind === 'open' && props.row.action.label) || 'Open');
 
 // Board cards open in this page's drawer; every other link opens in a new tab.
 function follow(e, href) {
@@ -44,20 +48,79 @@ function copy() {
 </script>
 
 <template>
-  <li class="brow" :data-row="row.id" :data-org="row.org || undefined" :class="{ 'brow--person': person }">
+  <!-- a Needs-you line: the click opens its detail inline -->
+  <li v-if="isNeed" class="brow brow--need" :data-row="row.id" :data-org="row.org || undefined">
+    <button type="button" class="brow__need" :aria-expanded="String(open)" :aria-controls="detailId" @click="open = !open">
+      <dt-text as="span" variant="body-md" class="brow__sentence"><strong class="brow__subject">{{ subject }}</strong>{{ row.rest }}</dt-text>
+      <component :is="open ? DtIconChevronDown : DtIconChevronRight" size="200" class="brow__go" aria-hidden="true" />
+    </button>
+    <div v-show="open" :id="detailId" class="brow__detail">
+      <p v-if="detail.summary" class="brow__summary">{{ detail.summary }}</p>
+      <ul v-if="(detail.items || []).length" class="brow__items">
+        <li v-for="(it, i) in detail.items" :key="i">
+          <dt-link v-if="it.url" :href="it.url" v-bind="ext(it.url)" @click="follow($event, it.url)">{{ it.text }}</dt-link>
+          <template v-else>{{ it.text }}</template>
+        </li>
+      </ul>
+      <div class="brow__actions">
+        <dt-button v-if="draft" importance="outlined" kind="muted" size="100" :aria-expanded="String(draftOpen)" :aria-controls="`${detailId}-draft`" @click="draftOpen = !draftOpen">{{ draftOpen ? 'Hide the draft' : 'Draft a reply' }}</dt-button>
+        <dt-link v-if="row.href" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)">{{ draft ? 'Open the thread' : openLabel }}</dt-link>
+      </div>
+      <div v-if="draft && draftOpen" :id="`${detailId}-draft`" class="brow__draft">
+        <p class="brow__draft-text">{{ draft }}</p>
+        <dt-button importance="outlined" kind="muted" size="100" @click="copy">{{ copied ? 'Copied' : 'Copy' }}</dt-button>
+        <dt-text as="span" variant="body-sm" tone="secondary">A draft only. Nothing is sent.</dt-text>
+      </div>
+    </div>
+  </li>
+
+  <!-- a meeting: the time in its own column, the same left edge for every meeting -->
+  <li v-else-if="meeting" class="brow brow--meeting" :data-row="row.id" :data-org="row.org || undefined">
+    <div class="brow__when"><span class="brow__time">{{ when.time }}</span><span v-if="when.day" class="brow__day">{{ when.day }}</span></div>
+    <div class="brow__what">
+      <dt-text as="p" variant="body-md" class="brow__title">
+        <a v-if="row.href" class="brow__link" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)"><strong class="brow__subject">{{ row.subject }}</strong></a>
+        <strong v-else class="brow__subject">{{ row.subject }}</strong>
+      </dt-text>
+      <ul v-if="bullets.length" class="brow__agenda" :aria-label="`Agenda for ${row.subject}`">
+        <li v-for="(b, i) in bullets" :key="i">
+          <dt-link v-if="b.url" :href="b.url" v-bind="ext(b.url)" @click="follow($event, b.url)">{{ b.text }}</dt-link>
+          <template v-else>{{ b.text }}</template>
+        </li>
+      </ul>
+      <dt-text v-else as="p" variant="body-md" tone="secondary" class="brow__none">Nothing to prepare</dt-text>
+    </div>
+  </li>
+
+  <!-- a person -->
+  <li v-else-if="person" class="brow brow--person" :data-row="row.id" :data-org="row.org || undefined">
+    <briefing-avatar class="brow__avatar" :name="person.name" :src="person.avatar" />
+    <div class="brow__what">
+      <p class="brow__who"><strong class="brow__subject">{{ person.name }}</strong> <span class="brow__where">{{ person.where }}</span></p>
+      <dt-text as="p" variant="body-md" class="brow__says">{{ row.rest }}</dt-text>
+      <div class="brow__actions">
+        <button v-if="draft" type="button" class="brow__act" :aria-expanded="String(draftOpen)" :aria-controls="`${detailId}-draft`" @click="draftOpen = !draftOpen">{{ draftOpen ? 'Hide the draft' : 'Draft a reply' }}</button>
+        <dt-link v-if="row.href" :tone="draft ? 'muted' : null" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)">{{ draft ? 'Open' : openLabel }}</dt-link>
+        <dt-text v-if="person.noReplyNeeded" as="span" variant="body-sm" tone="secondary">No reply needed</dt-text>
+      </div>
+      <div v-if="draft && draftOpen" :id="`${detailId}-draft`" class="brow__draft">
+        <p class="brow__draft-text">{{ draft }}</p>
+        <dt-button importance="outlined" kind="muted" size="100" @click="copy">{{ copied ? 'Copied' : 'Copy' }}</dt-button>
+        <dt-text as="span" variant="body-sm" tone="secondary">A draft only. Nothing is sent.</dt-text>
+      </div>
+    </div>
+  </li>
+
+  <!-- the plain line: milestones, what I am pushing on, Holding -->
+  <li v-else class="brow" :data-row="row.id" :data-org="row.org || undefined">
     <div class="brow__line">
       <button v-if="hasDetail" type="button" class="brow__caret" :aria-expanded="String(open)" :aria-controls="detailId" :aria-label="open ? 'Hide detail' : 'Show detail'" @click="open = !open">
         <dt-icon-chevron-down size="200" class="brow__chev" :class="{ 'brow__chev--closed': !open }" />
       </button>
       <span v-else class="brow__caret" aria-hidden="true" />
-      <briefing-avatar v-if="person" class="brow__avatar" :name="person.name" :src="person.avatar" />
-      <div class="brow__main">
+      <div class="brow__what">
         <dt-text as="p" variant="body-md" class="brow__text">
-          <template v-if="person">
-            <strong class="brow__subject">{{ subject }}</strong>
-            <span>{{ ' ' + row.rest.trim() }}</span>
-          </template>
-          <button v-else-if="textOpens" type="button" class="brow__link" :aria-expanded="String(open)" :aria-controls="detailId" @click="open = !open"><strong class="brow__subject">{{ subject }}</strong>{{ row.rest }}</button>
+          <button v-if="textOpens" type="button" class="brow__link" :aria-expanded="String(open)" :aria-controls="detailId" @click="open = !open"><strong class="brow__subject">{{ subject }}</strong>{{ row.rest }}</button>
           <a v-else-if="row.href" class="brow__link" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)"><strong class="brow__subject">{{ subject }}</strong>{{ row.rest }}</a>
           <template v-else><strong class="brow__subject">{{ subject }}</strong>{{ row.rest }}</template>
           <span v-if="sectionId === 'milestones' && row.mine" class="brow__mine"> · yours</span>
@@ -68,29 +131,9 @@ function copy() {
             </template>
           </span>
         </dt-text>
-
-        <ul v-if="bullets.length" class="brow__agenda" :aria-label="`Agenda for ${row.subject}`">
-          <li v-for="(b, i) in bullets" :key="i">
-            <dt-link v-if="b.url" :href="b.url" v-bind="ext(b.url)" @click="follow($event, b.url)">{{ b.text }}</dt-link>
-            <template v-else>{{ b.text }}</template>
-          </li>
-        </ul>
-
-        <div v-if="person || sectionId === 'holding'" class="brow__actions">
-          <template v-if="person">
-            <dt-button v-if="draft" importance="outlined" kind="muted" size="100" :aria-expanded="String(draftOpen)" :aria-controls="`${detailId}-draft`" @click="draftOpen = !draftOpen">{{ draftOpen ? 'Hide the draft' : 'Draft a reply' }}</dt-button>
-            <dt-link v-if="row.href && (draft || openLabel)" :tone="draft ? 'muted' : null" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)">{{ draft ? 'Open' : openLabel }}</dt-link>
-            <dt-text v-if="person.noReplyNeeded" as="span" variant="body-sm" tone="secondary">No reply needed</dt-text>
-          </template>
-          <dt-button v-if="sectionId === 'holding'" importance="outlined" kind="muted" size="100" :aria-label="`Done: ${row.subject}`" @click="emit('done', row)">Done</dt-button>
+        <div v-if="sectionId === 'holding'" class="brow__actions">
+          <dt-button importance="outlined" kind="muted" size="100" :aria-label="`Done: ${row.subject}`" @click="emit('done', row)">Done</dt-button>
         </div>
-
-        <div v-if="draft && draftOpen" :id="`${detailId}-draft`" class="brow__draft">
-          <p class="brow__draft-text">{{ draft }}</p>
-          <dt-button importance="outlined" kind="muted" size="100" @click="copy">{{ copied ? 'Copied' : 'Copy' }}</dt-button>
-          <dt-text as="span" variant="body-sm" tone="secondary">A draft only. Nothing is sent.</dt-text>
-        </div>
-
         <div v-if="hasDetail" v-show="open" :id="detailId" class="brow__detail">
           <p v-if="detail.summary" class="brow__summary">{{ detail.summary }}</p>
           <ul v-if="(detail.items || []).length" class="brow__items">

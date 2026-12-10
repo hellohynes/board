@@ -2,12 +2,13 @@
 // No Vue and no DOM here, so every rule runs in node tests (next/test/briefing.test.mjs).
 
 // ---------- the flag ----------
-// ?briefing=1 turns the view on and keeps it on; ?briefing=0 turns it off. `store` is what to write to localStorage (null: leave it).
+// The briefing is the Now panel. ?briefing=0 turns it off (the old card queue shows alone) and keeps it off; ?briefing=1 turns it back on.
+// `store` is what to write to localStorage (null: leave it; '' removes it; '0' is the stored off switch).
 export function flagFrom(search, stored) {
   const q = new URLSearchParams(search || '').get('briefing');
-  if (q === '1') return { on: true, store: '1' };
-  if (q === '0') return { on: false, store: '' };
-  return { on: stored === '1', store: null };
+  if (q === '0') return { on: false, store: '0' };
+  if (q === '1') return { on: true, store: '' };
+  return { on: stored !== '0', store: null };
 }
 
 // ---------- never reorder what is being read ----------
@@ -44,10 +45,34 @@ export function meetingTime(meeting, now, tz) {
   const day = diff === 1 ? 'Tomorrow' : new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(start);
   return `${day} ${time}`;
 }
-// The bold part of a row. A meeting leads with its time, then its title.
-export function subjectLine(row, now, tz) {
-  const t = row.meeting ? meetingTime(row.meeting, now, tz) : '';
-  return t ? `${t} ${row.subject}` : row.subject;
+// The left column of a meeting: "10:30" for the morning, "1:30 PM" for the afternoon, and a day word under it for another day.
+export function meetingWhen(meeting, now, tz) {
+  const t = meetingTime(meeting, now, tz);
+  if (!t) return { time: '', day: '' };
+  const m = /^(?:(Tomorrow|[A-Z][a-z]{2}) )?(\d{1,2}:\d{2}) (AM|PM)$/.exec(t);
+  if (!m) return { time: t, day: '' };
+  return { time: m[3] === 'PM' ? `${m[2]} PM` : m[2], day: m[1] || '' };
+}
+// The first letter of a line's subject in capitals when the whole first word is lower case ("config agent" -> "Config agent"); "iOS Weekly Sync" stays.
+export const capFirst = text => (/^[a-z]+(?:\s|$)/.test(String(text || '')) ? text[0].toUpperCase() + text.slice(1) : String(text || ''));
+// "Good morning, Josh." by the reader's local hour (morning until 11:59, afternoon until 4:59 PM, then evening); no name, no comma.
+export function greeting(hour, name) {
+  const part = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening';
+  return `Good ${part}${name ? `, ${name}` : ''}.`;
+}
+// "Wednesday, Dec 9 · 9:40 AM" in the given zone (the reader's own when none is given).
+export function dateLine(ms, tz) {
+  const d = new Date(ms);
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', month: 'short', day: 'numeric' }).format(d);
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d).replace(/\s/g, ' ');
+  return `${day} \u00b7 ${time}`;
+}
+// The reader's hour in the given zone (the reader's own when none is given).
+export const hourOf = (ms, tz) => Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(ms)));
+// Google Calendar's day view for the day of `ms` in `tz`: what "Full day" opens.
+export function dayViewUrl(ms, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return `https://calendar.google.com/calendar/u/0/r/day/${p.year}/${p.month}/${p.day}`;
 }
 export function initials(name) {
   const w = String(name || '').trim().split(/\s+/).filter(Boolean);

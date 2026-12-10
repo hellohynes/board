@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stripTitle, plainTitle, shortPhrase, firstSentence, outcomeSentence, milestoneName, slugPhrase, loginToName, joinNames } from '../lib/briefing/language.mjs';
+import { stripTitle, plainTitle, shortPhrase, firstSentence, outcomeSentence, milestoneName, slugPhrase, loginToName, joinNames, deadlineOf } from '../lib/briefing/language.mjs';
 
 test('a title loses its commit prefix, ticket keys, PR numbers and a truncated last word', () => {
   assert.equal(stripTitle('fix(combobox-multi-select): DLT-4008 lay out chips and text in one wrapping row inside DtInput'), 'lay out chips and text in one wrapping row inside DtInput');
@@ -53,6 +53,16 @@ test('a card id becomes the name of what it asks about', () => {
   assert.equal(slugPhrase('decision:2026-12-08/onboarding-spike'), 'onboarding');
   assert.equal(slugPhrase('decision:2026-12-09/chat-organization-r7'), 'chat organization');
   assert.equal(slugPhrase('decision:2026-12-09/edit-hours-review'), 'edit hours');
+  assert.equal(slugPhrase('decision:2026-12-09/layout-rev2'), 'layout');
+});
+
+test('a deadline is a date or a weekday, the nearest one that has not passed; a weekday alone is its next occurrence', () => {
+  assert.deepEqual(deadlineOf('GA is Monday 2026-12-14.', '2026-12-10'), { word: 'GA', date: '2026-12-14' });
+  assert.deepEqual(deadlineOf('GA is Monday.', '2026-12-10'), { word: 'GA', date: '2026-12-14' });
+  assert.deepEqual(deadlineOf('GA is Thursday.', '2026-12-10'), { word: 'GA', date: '2026-12-10' }, 'today counts');
+  assert.deepEqual(deadlineOf('launch is 2026-12-20, GA is 2026-12-14', '2026-12-10'), { word: 'GA', date: '2026-12-14' });
+  assert.equal(deadlineOf('GA is 2026-12-01.', '2026-12-10'), null, 'a past date is no deadline');
+  assert.equal(deadlineOf('nothing due', '2026-12-10'), null);
 });
 
 test('a login becomes a person name: a known name wins, else a readable form without the company suffix', () => {

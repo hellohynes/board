@@ -113,7 +113,7 @@ The builder is a pure function over the same objects `statePayload()` in server.
 ## 4. Output: `GET /api/briefing` (and the file `briefing.json`)
 ```json
 {
-  "generatedAt": "...", "tz": "America/New_York", "version": 1,
+  "generatedAt": "...", "tz": "America/New_York", "version": 1, "user": { "firstName": "first name of the signed-in user, or null" },
   "headline": { "text": "one sentence", "rule": "...", "sources": [ { "system": "board", "link": null, "rule": "top of needs_you" } ] },
   "sections": [
     {
@@ -134,7 +134,7 @@ The builder is a pure function over the same objects `statePayload()` in server.
           "detail": { "summary": "text shown on click", "items": [ { "text": "...", "url": "...", "kind": "question | thread | agenda | issue | doc" } ] },
           "sources": [ { "system": "board | github | linear | jira | calendar | slack | drive | confluence | transcripts | holding", "link": "permalink or null", "rule": "plain words: why this line is here" } ],
           "action": { "kind": "open | draft_reply | none", "label": "Open", "draft": "drafted reply text or null" },
-          "person": { "name": "...", "avatar": "url or null", "where": "Slack #channel", "noReplyNeeded": false },
+          "person": { "name": "...", "avatar": "url or null", "where": "Slack #channel", "source": "github | slack | ...", "noReplyNeeded": false },
           "meeting": { "start": "...", "end": "...", "attendees": ["..."] }
         }
       ],

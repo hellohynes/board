@@ -1,14 +1,49 @@
-/* The Briefing view: a written note. One reading column, no boxes, badges or chips; Dialtone supplies the components, these rules only space them. Tokens only. */
+/* The Now panel's briefing: a written note. One reading column, no boxes, badges or chips; Dialtone supplies the components, these rules only space them. Tokens only. */
 @layer board {
-  .briefing { position: relative; z-index: 0; isolation: isolate; flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: var(--dt-spacing-500) var(--dt-spacing-300) var(--dt-spacing-700); }
-  .briefing__page { max-inline-size: var(--dt-layout-1200); margin-inline: auto; display: flex; flex-direction: column; gap: var(--dt-spacing-500); }
+  /* the panel is wider than the old queue (a note reads better at about 48rem (480px; Dialtone's rem is 10px)); its own width, once dragged, still wins */
+  .now--briefing { flex-basis: min(var(--now-w, 48rem), 100%); width: min(var(--now-w, 48rem), 100%); }
+  .now__queue-old { display: flex; flex-direction: column; gap: var(--dt-spacing-300); }
+  .now__all { border-block-start: var(--dt-size-border-100) solid var(--dt-color-border-subtle); padding-block-start: var(--dt-spacing-200); }
+  .now__all-h { display: inline-flex; align-items: center; gap: var(--dt-spacing-100); padding: 0; border: 0; background: none; font: inherit; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-tertiary); cursor: pointer; }
+  .now__all-h:hover { color: var(--dt-color-foreground-secondary); }
+
+  .briefing { display: flex; flex-direction: column; gap: var(--dt-spacing-500); padding-block: var(--dt-spacing-100); }
   .briefing__head { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
-  .briefing__headline, .briefing__h, .briefing__asof, .briefing__note, .briefing__quiet { margin: 0; }
+  .briefing__date { margin: 0; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-secondary); }
+  .briefing__hello { margin: 0; font-size: var(--dt-font-size-600); font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-200); letter-spacing: normal; }
+  .briefing__headline { margin: 0; font-size: var(--dt-font-size-300); line-height: var(--dt-font-line-height-300); color: var(--dt-color-foreground-primary); }
+  .briefing__note, .briefing__quiet { margin: 0; }
   .briefing__quiet { color: var(--dt-color-foreground-tertiary); }
   .briefing__quiet--warn { color: var(--dt-color-foreground-secondary); font-weight: var(--dt-font-weight-semi-bold); }
-  .briefing__col { display: flex; flex-direction: column; gap: var(--dt-spacing-500); min-width: 0; }
-  .briefing__section { display: flex; flex-direction: column; gap: var(--dt-spacing-150); min-width: 0; }
-  .briefing__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-150); }
+  .briefing__section { display: flex; flex-direction: column; gap: var(--dt-spacing-200); min-width: 0; }
+  .briefing__h-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--dt-spacing-200); }
+  .briefing__h { margin: 0; font-size: var(--dt-font-size-300); font-weight: var(--dt-font-weight-semi-bold); color: var(--dt-color-foreground-secondary); }
+  .briefing__fullday { font-size: var(--dt-font-size-200); }
+  .briefing__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+
+  /* a Needs-you line: the sentence, a chevron on the right, the detail opens under it */
+  .brow--need { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .brow__need { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dt-spacing-200); inline-size: 100%; cursor: pointer; border-radius: var(--dt-size-radius-200); }
+  .brow__need:hover .brow__go { color: var(--dt-color-foreground-primary); }
+  .brow__need:focus-visible, .brow__act:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .brow__sentence { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .brow__go { flex: none; margin-block-start: var(--dt-spacing-25); color: var(--dt-color-foreground-tertiary); }
+
+  /* a meeting: the time in a column of its own, so every meeting's time starts at one left edge */
+  .brow--meeting { display: grid; grid-template-columns: var(--dt-layout-125) minmax(0, 1fr); column-gap: var(--dt-spacing-200); align-items: start; }
+  .brow__when { display: flex; flex-direction: column; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .brow__day { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .brow__title, .brow__none, .brow__says, .briefing__sent { margin: 0; }
+  .brow--meeting .brow__what { display: flex; flex-direction: column; gap: var(--dt-spacing-75); }
+
+  /* a person: avatar, name and where in muted text, one sentence, one action */
+  .brow--person { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--dt-spacing-200); align-items: start; }
+  .brow--person .brow__what { display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .brow__who { margin: 0; overflow-wrap: anywhere; }
+  .brow__where { margin-inline-start: var(--dt-spacing-100); font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-tertiary); }
+  .brow__act { all: unset; cursor: pointer; font-size: var(--dt-font-size-200); color: var(--dt-color-link-primary); border-radius: var(--dt-size-radius-200); }
+  .brow__act:hover { color: var(--dt-color-link-primary-hover); text-decoration: underline; }
+  .brow--person .brow__actions { align-items: baseline; font-size: var(--dt-font-size-200); }
 
   /* a row: caret, optional avatar, the sentence */
   .brow { animation: brow-in var(--dt-motion-duration-300, .3s) ease-out; }
@@ -20,7 +55,7 @@
   .brow__caret:focus-visible, .brow__link:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
   .brow__chev { transition: transform var(--dt-motion-duration-100, .1s) ease; }
   .brow__chev--closed { transform: rotate(-90deg); }
-  .brow__avatar { flex: none; margin-block-start: var(--dt-spacing-25); }
+  .brow__avatar { flex: none; }
   .brow__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-75); }
   .brow__text { margin: 0; overflow-wrap: anywhere; }
   .brow__subject { font-weight: var(--dt-font-weight-semi-bold); }
@@ -60,16 +95,7 @@
   @keyframes brow-in { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .brow { animation: none; } .brow__chev { transition: none; } }
 
-  /* a wide window gets two columns (the first three sections, then the rest) instead of empty sides; which column a section is in never depends on its content */
-  .briefing__cols { display: flex; flex-direction: column; gap: var(--dt-spacing-500); }
-  @media (min-width: 1800px) {
-    .briefing { padding-block-start: var(--dt-spacing-600); }
-    .briefing__page { max-inline-size: calc(var(--dt-layout-1200) * 2 + var(--dt-spacing-700)); }
-    .briefing__cols { flex-direction: row; align-items: flex-start; gap: var(--dt-spacing-700); }
-    .briefing__col { flex: 1 1 0; }
-  }
   @media (max-width: 760px) {
-    .briefing { padding-inline: var(--dt-spacing-200); }
     .briefing__grids { gap: var(--dt-spacing-300); }
   }
 }

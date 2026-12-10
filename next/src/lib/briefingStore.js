@@ -1,4 +1,4 @@
-// The Briefing view's state: the flag, the last briefing the server built, and the two things the page may do (tell it something, mark a holding item done).
+// The Now panel's briefing state: the flag, the last briefing the server built, and the two things the page may do (tell it something, mark a holding item done).
 // Nothing here sends to an outside system; the server's routes only write the user's own notes (see briefing/CONTRACT.md, section 6).
 import { reactive } from 'vue';
 import { postJson } from '../store.js';
@@ -9,12 +9,12 @@ const lget = () => { try { return window.localStorage.getItem(KEY); } catch { re
 const lput = v => { try { if (v) window.localStorage.setItem(KEY, v); else window.localStorage.removeItem(KEY); } catch { /* storage unavailable: the flag lasts for this load */ } };
 const flag = flagFrom(window.location.search, lget());
 if (flag.store !== null) lput(flag.store);
-export const briefingOn = flag.on;
+export const briefingOn = flag.on; // false only with ?briefing=0: the Now panel then shows the old card queue alone
 
-// ?briefing=1&fixture=1 reads /briefing-fixture.json (next/public) instead of the server, for looking at the view without the builder.
+// ?fixture=1 reads /briefing-fixture.json (next/public) instead of the server, for looking at the view without the builder.
 // fixture=<name> reads /briefing-fixture-<name>.json.
 const fixture = new URLSearchParams(window.location.search).get('fixture');
-const SOURCE = briefingOn && fixture && /^[a-z0-9-]+$/.test(fixture) ? `/briefing-fixture${fixture === '1' ? '' : '-' + fixture}.json` : '/api/briefing';
+const SOURCE = fixture && /^[a-z0-9-]+$/.test(fixture) ? `/briefing-fixture${fixture === '1' ? '' : '-' + fixture}.json` : '/api/briefing';
 
 export const POLL_MS = 20000;
 export const briefing = reactive({ data: null, error: '', sent: '', sending: false });

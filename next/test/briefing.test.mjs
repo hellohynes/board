@@ -2,18 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  agendaBullets, cardIdFromHref, cellTitle, flagFrom, gridWeeks, holdingIdOf, initials, levelFor,
-  meetingTime, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, subjectLine,
+  agendaBullets, capFirst, cardIdFromHref, cellTitle, dateLine, dayViewUrl, flagFrom, greeting, gridWeeks, holdingIdOf, initials, levelFor,
+  meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote,
 } from '../src/lib/briefing.js';
 
 const row = (id, extra = {}) => ({ id, subject: id, rest: '', ...extra });
 
-test('the flag turns on from the URL, persists, and a stored 1 keeps it on', () => {
-  assert.deepEqual(flagFrom('?briefing=1', null), { on: true, store: '1' });
-  assert.deepEqual(flagFrom('', '1'), { on: true, store: null });
-  assert.deepEqual(flagFrom('', null), { on: false, store: null });
-  assert.deepEqual(flagFrom('?briefing=0', '1'), { on: false, store: '' });
-  assert.deepEqual(flagFrom('?other=1', '0'), { on: false, store: null });
+test('the briefing is on by default; ?briefing=0 turns it off and keeps it off, ?briefing=1 turns it back on', () => {
+  assert.deepEqual(flagFrom('', null), { on: true, store: null });
+  assert.deepEqual(flagFrom('?briefing=0', null), { on: false, store: '0' });
+  assert.deepEqual(flagFrom('', '0'), { on: false, store: null });
+  assert.deepEqual(flagFrom('?briefing=1', '0'), { on: true, store: '' });
+  assert.deepEqual(flagFrom('?other=1', '1'), { on: true, store: null });
 });
 
 test('orderRows keeps existing rows in place, drops the gone, appends new ones in incoming order', () => {
@@ -60,10 +60,31 @@ test('meetingTime is in the given zone, with a day word only for another day', (
   assert.equal(meetingTime({ start: 'nope' }, now, tz), '');
 });
 
-test('subjectLine puts the meeting time before the subject only for meetings', () => {
+test('meetingWhen drops AM in the morning and keeps PM, with a day word only for another day', () => {
   const tz = 'America/New_York', now = '2026-12-09T15:00:00.000Z';
-  assert.equal(subjectLine(row('m', { subject: 'Config Agent Sync', meeting: { start: '2026-12-09T15:30:00.000Z' } }), now, tz), '10:30 AM Config Agent Sync');
-  assert.equal(subjectLine(row('n', { subject: 'config agent' }), now, tz), 'config agent');
+  assert.deepEqual(meetingWhen({ start: '2026-12-09T15:30:00.000Z' }, now, tz), { time: '10:30', day: '' });
+  assert.deepEqual(meetingWhen({ start: '2026-12-09T18:30:00.000Z' }, now, tz), { time: '1:30 PM', day: '' });
+  assert.deepEqual(meetingWhen({ start: '2026-12-10T14:00:00.000Z' }, now, tz), { time: '9:00', day: 'Tomorrow' });
+  assert.deepEqual(meetingWhen(null, now, tz), { time: '', day: '' });
+});
+
+test('capFirst capitalizes a lower-case first word and leaves names alone', () => {
+  assert.equal(capFirst('config agent'), 'Config agent');
+  assert.equal(capFirst('iOS Weekly Sync'), 'iOS Weekly Sync');
+  assert.equal(capFirst(''), '');
+});
+
+test('the greeting follows the local hour and drops the comma without a name', () => {
+  assert.equal(greeting(9, 'Josh'), 'Good morning, Josh.');
+  assert.equal(greeting(12, 'Josh'), 'Good afternoon, Josh.');
+  assert.equal(greeting(17, null), 'Good evening.');
+  assert.equal(greeting(2, ''), 'Good evening.');
+});
+
+test('the date line and the day view use the given zone', () => {
+  const ms = Date.parse('2026-12-10T03:40:00Z'); // still Dec 9 in New York
+  assert.equal(dateLine(ms, 'America/New_York'), 'Wednesday, Dec 9 \u00b7 10:40 PM');
+  assert.equal(dayViewUrl(ms, 'America/New_York'), 'https://calendar.google.com/calendar/u/0/r/day/2026/12/9');
 });
 
 test('initials come from the first and last word of the name', () => {

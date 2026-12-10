@@ -5,7 +5,6 @@ import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTo
 import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
 import { activeCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
-import { briefingOn } from '../lib/briefingStore.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
 import SearchResults from './SearchResults.vue';
@@ -21,8 +20,7 @@ const shown = computed(() => {
   return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
-// The Briefing tab shows only with the flag on (?briefing=1, kept in localStorage board.briefing).
-const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['streams', 'Streams'], ['archived', 'Archived'], ...(briefingOn ? [['briefing', 'Briefing']] : [])];
+const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['streams', 'Streams'], ['archived', 'Archived']];
 // DtTabGroup: manual activation (arrows move focus and wrap, Home/End, Enter or Space open the focused tab), roving tabindex.
 const onTabs = e => { if (e.selected && e.selected !== ui.page) emit('page', e.selected); };
 
