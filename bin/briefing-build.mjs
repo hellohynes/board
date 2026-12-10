@@ -10,6 +10,7 @@ import { buildTopicMap, mergeOverrides } from '../lib/briefing/topicmap.mjs';
 import { loadInputsFrom, sourceTable } from '../lib/briefing/inputs.mjs';
 import { readInputs } from '../lib/briefing/store.mjs';
 import { openReadOnly } from '../lib/db.mjs';
+import { parseSlackTeams } from '../lib/briefing/deeplink.mjs';
 import { readHolding, defaultHoldingPath } from '../lib/briefing/holding.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { sourcesMarkdown } from '../lib/briefing/sources-md.mjs';
@@ -31,12 +32,13 @@ const overridesFile = resolve(flag('overrides') || join(inputsDir ? join(inputsD
 let overrides = null; try { overrides = JSON.parse(readFileSync(overridesFile, 'utf8')); } catch { /* none */ }
 const now = flag('now') ? new Date(flag('now')) : new Date();
 let inputs;
-if (dbFile) { const db = openReadOnly(resolve(dbFile)); try { inputs = readInputs(db); } finally { db.close(); } } // the newest snapshot of each source
+let slackTeams = parseSlackTeams(process.env.BOARD_SLACK_TEAMS);
+if (dbFile) { const db = openReadOnly(resolve(dbFile)); try { inputs = readInputs(db); if (!process.env.BOARD_SLACK_TEAMS) { const r = db.prepare("SELECT value FROM meta WHERE key = 'slack_teams'").get(); slackTeams = parseSlackTeams(r && r.value); } } finally { db.close(); } } // the newest snapshot of each source
 else inputs = loadInputsFrom(resolve(inputsDir));
 const holding = readHolding(resolve(flag('holding') || defaultHoldingPath()));
 const generated = buildTopicMap(state, { now });
 const topicMap = mergeOverrides(generated, overrides);
-const briefing = buildBriefing({ state, inputs, holding: holding.items, topicMap, now });
+const briefing = buildBriefing({ state, inputs, holding: holding.items, topicMap, now, slackTeams });
 const problems = validateBriefing(briefing);
 if (problems.length) { console.error('the briefing does not match the contract:\n  ' + problems.join('\n  ')); process.exit(1); }
 

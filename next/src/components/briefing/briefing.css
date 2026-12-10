@@ -68,6 +68,10 @@
   .brow__agenda, .brow__items { margin: 0; padding-inline-start: var(--dt-spacing-300); list-style: disc; display: flex; flex-direction: column; gap: var(--dt-spacing-50); color: var(--dt-color-foreground-secondary); }
   .brow__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-100) var(--dt-spacing-200); }
   .brow__draft { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--dt-spacing-100); padding-inline-start: var(--dt-spacing-200); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-default); }
+  .brow__said { display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+  .brow__quote { margin: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .brow__quote-head { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); overflow-wrap: anywhere; }
+  .brow__quote-text { margin: 0; padding-inline-start: var(--dt-spacing-200); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-default); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--dt-color-foreground-secondary); }
   .brow__draft-text { flex: 1 1 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .brow__detail { display: flex; flex-direction: column; gap: var(--dt-spacing-75); padding-inline-start: var(--dt-spacing-200); border-inline-start: var(--dt-size-border-100) solid var(--dt-color-border-subtle); }
   .brow__summary { margin: 0; color: var(--dt-color-foreground-secondary); }

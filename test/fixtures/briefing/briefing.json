@@ -395,12 +395,20 @@
               {
                 "text": "a Dialpad Slack DM: Can you check the GA checklist before the sync?",
                 "url": "https://dialpad.slack.com/archives/D1/p1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Ana Lee",
+                "where": "a Dialpad Slack DM",
+                "at": "2026-12-09T13:00:00.000Z",
+                "quote": "Can you check the GA checklist before the sync?"
               },
               {
                 "text": "Drive, in \"GA launch plan\": Josh, please review section 3",
                 "url": "https://docs.example.com/launch#c1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Ana Lee",
+                "where": "Drive, in \"GA launch plan\"",
+                "at": "2026-12-08T09:00:00.000Z",
+                "quote": "Josh, please review section 3"
               }
             ]
           },
@@ -448,7 +456,11 @@
               {
                 "text": "GitHub review request: Fix tooltip focus",
                 "url": "https://github.com/dialpad/dialtone/pull/1795",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Priya Shah",
+                "where": "GitHub review request",
+                "at": "2026-12-09T13:00:00.000Z",
+                "quote": "Fix tooltip focus"
               }
             ]
           },
@@ -491,7 +503,11 @@
               {
                 "text": "GitHub, on \"Resize neighbor panels\": Can you add a story for the fixed-panel case?",
                 "url": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Brad Kim",
+                "where": "GitHub, on \"Resize neighbor panels\"",
+                "at": "2026-12-09T12:00:00.000Z",
+                "quote": "Can you add a story for the fixed-panel case?"
               }
             ]
           },
@@ -521,6 +537,7 @@
           "subject": "Konomi Th",
           "rest": "Asks about config agent: \"Can you confirm the launch date?\".",
           "href": "https://linear.app/ada/issue/AGI-7561#c1",
+          "appHref": "linear://ada/issue/AGI-7561",
           "refs": [
             {
               "label": "AGI-7561",
@@ -534,7 +551,11 @@
               {
                 "text": "Linear: Can you confirm the launch date?",
                 "url": "https://linear.app/ada/issue/AGI-7561#c1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Konomi Th",
+                "where": "Linear",
+                "at": "2026-12-09T10:00:00.000Z",
+                "quote": "Can you confirm the launch date?"
               }
             ]
           },
@@ -572,7 +593,11 @@
               {
                 "text": "Dialpad Slack #design: FYI the mocks are posted",
                 "url": "https://dialpad.slack.com/archives/C2/p4",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Eli Fox",
+                "where": "Dialpad Slack #design",
+                "at": "2026-12-09T11:00:00.000Z",
+                "quote": "FYI the mocks are posted"
               }
             ]
           },
@@ -610,7 +635,11 @@
               {
                 "text": "Dialpad Slack #design: FYI the build is green",
                 "url": "https://dialpad.slack.com/archives/C2/p5",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Gus Hall",
+                "where": "Dialpad Slack #design",
+                "at": "2026-12-09T10:00:00.000Z",
+                "quote": "FYI the build is green"
               }
             ]
           },

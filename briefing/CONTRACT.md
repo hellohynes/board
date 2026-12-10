@@ -129,9 +129,10 @@ The builder is a pure function over the same objects `statePayload()` in server.
           "subject": "config agent",          // the bold part, my name for the work
           "rest": " needs 4 decisions before the tickets are written", // one sentence, standalone: what, needed, why now
           "href": "board card or PR or source link, or null",
+          "appHref": "optional, People rows only: the desktop-app link for href (slack://..., linear://...) when the app and, for Slack, the workspace team id are known; href stays the web link",
           "refs": [ { "label": "AGI-7561", "url": "..." } ],          // small references only
           "mine": true,
-          "detail": { "summary": "text shown on click", "items": [ { "text": "...", "url": "...", "kind": "question | thread | agenda | issue | doc" } ] },
+          "detail": { "summary": "text shown on click", "items": [ { "text": "...", "url": "...", "kind": "question | thread | agenda | issue | doc", "who": "optional: People rows", "where": "optional", "at": "optional ISO time", "quote": "optional: what they wrote, whole up to 1200 characters, newest item first" } ] },
           "sources": [ { "system": "board | github | linear | jira | calendar | slack | drive | confluence | transcripts | holding", "link": "permalink or null", "rule": "plain words: why this line is here" } ],
           "action": { "kind": "open | draft_reply | none", "label": "Open", "draft": "drafted reply text or null" },
           "person": { "name": "...", "avatar": "url or null", "where": "Slack #channel", "source": "github | slack | ...", "noReplyNeeded": false },

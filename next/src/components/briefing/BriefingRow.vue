@@ -5,7 +5,7 @@
 import { computed, ref } from 'vue';
 import { DtButton, DtLink, DtText } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconChevronRight } from '@dialpad/dialtone-icons/vue';
-import { agendaBullets, capFirst, cardIdFromHref, meetingWhen } from '../../lib/briefing.js';
+import { agendaBullets, capFirst, cardIdFromHref, dateLine, meetingWhen } from '../../lib/briefing.js';
 import { copyToClipboard } from '../../lib/copy.js';
 import BriefingAvatar from './BriefingAvatar.vue';
 
@@ -19,7 +19,7 @@ const props = defineProps({
 const emit = defineEmits(['open', 'done']);
 
 const origin = window.location.origin;
-const open = ref(false), draftOpen = ref(false), copied = ref(false);
+const open = ref(false), draftOpen = ref(false), copied = ref(false), saidOpen = ref(false);
 const detailId = computed(() => `brow-detail-${props.row.id.replace(/[^\w-]/g, '_')}`);
 const person = computed(() => props.row.person || null);
 const meeting = computed(() => props.row.meeting || null);
@@ -33,6 +33,11 @@ const textOpens = computed(() => hasDetail.value && !props.row.href);
 const subject = computed(() => (isNeed.value || props.sectionId === 'milestones' ? capFirst(props.row.subject) : props.row.subject));
 const cardOf = href => cardIdFromHref(href, origin);
 const draft = computed(() => (props.row.action && props.row.action.kind === 'draft_reply' ? props.row.action.draft : null));
+// A person's words, newest first, each as a quote with who, where and when. Only the People rows carry them.
+const said = computed(() => (person.value && props.row.detail ? (props.row.detail.items || []).filter(it => it.quote) : []));
+// The app link (Slack, Linear) opens the desktop app; the web link stays as "Open in browser". No target: a custom scheme in a new tab leaves a blank one.
+const appHref = computed(() => props.row.appHref || null);
+const saidWhen = at => (at ? dateLine(Date.parse(at), props.tz) : '');
 const openLabel = computed(() => (props.row.action && props.row.action.kind === 'open' && props.row.action.label) || 'Open');
 
 // Board cards open in this page's drawer; every other link opens in a new tab.
@@ -100,8 +105,16 @@ function copy() {
       <dt-text as="p" variant="body-md" class="brow__says">{{ row.rest }}</dt-text>
       <div class="brow__actions">
         <button v-if="draft" type="button" class="brow__act" :aria-expanded="String(draftOpen)" :aria-controls="`${detailId}-draft`" @click="draftOpen = !draftOpen">{{ draftOpen ? 'Hide the draft' : 'Draft a reply' }}</button>
-        <dt-link v-if="row.href" :tone="draft ? 'muted' : null" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)">{{ draft ? 'Open' : openLabel }}</dt-link>
+        <button v-if="said.length" type="button" class="brow__act" :aria-expanded="String(saidOpen)" :aria-controls="`${detailId}-said`" @click="saidOpen = !saidOpen">{{ saidOpen ? 'Hide what they said' : 'What they said' }}</button>
+        <dt-link v-if="appHref" :tone="draft ? 'muted' : null" :href="appHref">{{ draft ? 'Open' : openLabel }}</dt-link>
+        <dt-link v-if="row.href" :tone="draft || appHref ? 'muted' : null" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)">{{ appHref ? 'Open in browser' : draft ? 'Open' : openLabel }}</dt-link>
         <dt-text v-if="person.noReplyNeeded" as="span" variant="body-sm" tone="secondary">No reply needed</dt-text>
+      </div>
+      <div v-if="said.length && saidOpen" :id="`${detailId}-said`" class="brow__said">
+        <figure v-for="(it, i) in said" :key="i" class="brow__quote">
+          <figcaption class="brow__quote-head">{{ it.who }} · {{ it.where }}<template v-if="it.at"> · {{ saidWhen(it.at) }}</template></figcaption>
+          <blockquote class="brow__quote-text">{{ it.quote }}</blockquote>
+        </figure>
       </div>
       <div v-if="draft && draftOpen" :id="`${detailId}-draft`" class="brow__draft">
         <p class="brow__draft-text">{{ draft }}</p>

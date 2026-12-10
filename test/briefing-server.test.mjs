@@ -176,3 +176,19 @@ test('GET /api/signals/search finds signals across sources, marks what is no lon
     assert.equal((await fetch(base + '/api/signals/search?q=x', { headers: { origin: 'http://evil.example' } })).status, 403);
   });
 });
+
+test('GET /api/briefing: a PR kept as merged in the store is not asked of the user, and Slack rows open the app once the team id is stored', async () => {
+  await withBoard(async ({ get, ingest, dbFile }) => {
+    const slack = JSON.parse(readFileSync(join(FIX, 'inputs', 'slack.json'), 'utf8'));
+    slack.data.items[0].permalink = 'https://dialpad.slack.com/archives/D0C48MLEGKS/p1796845305496249';
+    ingest(slack);
+    const c = openDb(dbFile);
+    try {
+      c.prepare("INSERT INTO pr_final (key, state, value, at) VALUES ('dialpad/dialtone#1795', 'merged', '{}', ?)").run(T);
+      c.prepare("INSERT INTO meta (key, value) VALUES ('slack_teams', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run('{"dialpad.slack.com":"T0YS8AK7X"}');
+    } finally { c.close(); }
+    const rows = (await get('/api/briefing')).body.sections.find(s => s.id === 'people').rows;
+    assert.ok(!JSON.stringify(rows).includes('Fix tooltip focus'), 'the review request on merged 1795 is gone');
+    assert.equal(rows.find(r => r.subject === 'Ana Lee').appHref, 'slack://channel?team=T0YS8AK7X&id=D0C48MLEGKS&message=1796845305.496249');
+  });
+});

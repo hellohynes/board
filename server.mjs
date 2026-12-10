@@ -52,6 +52,7 @@ import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
 import { buildBriefing } from './lib/briefing/build.mjs';
+import { parseSlackTeams } from './lib/briefing/deeplink.mjs';
 import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
 import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
 import { readInputs, inputsRev, searchSignals } from './lib/briefing/store.mjs';
@@ -999,11 +1000,27 @@ export async function startBoard(opts = {}) {
   }
   const briefingInputs = () => { if (briefingDb) try { return readInputs(briefingDb); } catch (e) { log('briefing inputs not read:', e.message); } return Object.fromEntries(SOURCE_NAMES.map(n => [n, missing(n)])); };
   function inputsKey() { try { return briefingDb ? inputsRev(briefingDb) : 0; } catch (e) { return 0; } }
+  // The builder only reads PR state from the payload. Live state already holds the merged and closed PRs kept across restarts; this adds any the
+  // payload still lacks, so a PR that is done is never listed as needing the user.
+  function withFinalPrs(state) {
+    if (!briefingDb) return state;
+    try {
+      const have = (state.live && state.live.prs) || {};
+      const extra = {};
+      for (const f of briefingDb.prepare('SELECT key, state FROM pr_final').all()) if (!have[f.key]) extra[f.key] = { state: f.state };
+      return Object.keys(extra).length ? { ...state, live: { ...(state.live || {}), prs: { ...have, ...extra } } } : state;
+    } catch (e) { return state; }
+  }
+  // Slack team ids per workspace host, for app links: BOARD_SLACK_TEAMS (JSON) wins, else the meta key slack_teams. None -> web links only.
+  function slackTeams() {
+    if (process.env.BOARD_SLACK_TEAMS) return parseSlackTeams(process.env.BOARD_SLACK_TEAMS);
+    try { const r = briefingDb && briefingDb.prepare("SELECT value FROM meta WHERE key = 'slack_teams'").get(); return r ? parseSlackTeams(r.value) : {}; } catch (e) { return {}; }
+  }
   function briefingPayload() {
     const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
     if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return briefingCache.value;
-    const now = briefingNow(), state = statePayload();
-    const value = buildBriefing({ state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now) });
+    const now = briefingNow(), state = withFinalPrs(statePayload());
+    const value = buildBriefing({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now) });
     briefingCache = { key, at: Date.now(), value };
     return value;
   }
