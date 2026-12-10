@@ -55,6 +55,9 @@ import { buildBriefing } from './lib/briefing/build.mjs';
 import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
 import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
 import { readInputs, inputsRev, searchSignals } from './lib/briefing/store.mjs';
+import { REF_KINDS } from './lib/briefing/refs.mjs';
+import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
+import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -972,8 +975,37 @@ export async function startBoard(opts = {}) {
   function handleSignalSearch(res, url) {
     const p = k => url.searchParams.get(k) || null, query = p('q') || '';
     if (!briefingDb) return json(res, 200, { query, results: [], error: 'the board store is not available' });
-    try { return json(res, 200, { query, results: searchSignals(briefingDb, query, { source: p('source'), org: p('org'), kind: p('kind'), since: p('since'), limit: Number(p('limit')) || 20 }) }); }
+    // ref=ticket:DLT-4007 (also pr:, branch:, repo:, person:), repeatable; every ref must hold.
+    const refs = [];
+    for (const raw of url.searchParams.getAll('ref')) {
+      const i = raw.indexOf(':'), kind = raw.slice(0, i), value = raw.slice(i + 1).trim();
+      if (i < 1 || !REF_KINDS.includes(kind) || !value) return json(res, 400, { query, results: [], error: `ref must be one of ${REF_KINDS.join(', ')} then a colon and a value (got ${JSON.stringify(raw)})` });
+      refs.push({ kind, value });
+    }
+    try { return json(res, 200, { query, results: searchSignals(briefingDb, query, { source: p('source'), org: p('org'), kind: p('kind'), since: p('since'), refs, limit: Number(p('limit')) || 20 }) }); }
     catch (e) { return json(res, 500, { query, results: [], error: e.message }); }
+  }
+  // GET /api/topics: the areas and projects, each with its parent, its rules and how many signals it holds.
+  function handleTopics(res) {
+    if (!briefingDb) return json(res, 200, { topics: [], error: 'the board store is not available' });
+    try {
+      const held = new Map(briefingDb.prepare('SELECT topic_id, COUNT(*) AS n FROM signal_topics GROUP BY topic_id').all().map(r => [r.topic_id, r.n]));
+      return json(res, 200, { topics: readModel(briefingDb).topics.map(t => ({ id: t.id, name: t.name, kind: t.kind, parent: t.parent, signals: held.get(t.id) || 0, counts: t.rules.reduce((c, r) => ({ ...c, [r.kind]: (c[r.kind] || 0) + 1 }), {}), rules: t.rules })) });
+    } catch (e) { return json(res, 500, { topics: [], error: e.message }); }
+  }
+  // POST /api/topics/rule { topic, kind, value, remove? }: adds or removes one rule, then files every signal again (synchronously: about a second
+  // for a few thousand signals) so the answer already shows the effect.
+  async function handleTopicRule(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    if (!briefingDb) return json(res, 503, { ok: false, error: 'the board store is not available' });
+    try {
+      const r = setRule(briefingDb, { topic: b.topic, kind: b.kind, value: b.value, remove: b.remove === true });
+      const f = refileAll(briefingDb);
+      return json(res, 200, { ok: true, ...r, refiled: { signals: f.signals, filed: f.filed, unfiled: f.unfiled } });
+    } catch (e) {
+      if (e instanceof RulesError) return json(res, 400, { ok: false, error: e.message, problems: e.problems });
+      return json(res, 500, { ok: false, error: e.message });
+    }
   }
   // opts.briefingRefresh: the fetchers' entry point, plugged in by whoever owns them. Never overlaps itself; a failure is logged.
   let briefingTimer = null, briefingRunning = false;
@@ -1005,6 +1037,8 @@ export async function startBoard(opts = {}) {
       if (req.method === 'GET' && url.pathname === '/api/briefing') return json(res, 200, briefingPayload());
       if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(briefingInputs()));
       if (req.method === 'GET' && url.pathname === '/api/signals/search') return handleSignalSearch(res, url);
+      if (req.method === 'GET' && url.pathname === '/api/topics') return handleTopics(res);
+      if (req.method === 'POST' && url.pathname === '/api/topics/rule') return await handleTopicRule(req, res);
       if (req.method === 'POST' && url.pathname === '/api/briefing/input') return await handleBriefingInput(req, res);
       { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));

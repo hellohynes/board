@@ -1,0 +1,779 @@
+{
+  "areas": [
+    {
+      "id": "dialtone",
+      "name": "Dialtone",
+      "repos": [
+        "dialpad/dialtone",
+        "dialpad/dialtone-reports"
+      ],
+      "jiraProjects": [
+        "DLT"
+      ],
+      "aliases": [
+        "dialtone-vue",
+        "dialtone-css",
+        "dialtone-tokens",
+        "dialtone-icons",
+        "Dialtone 10"
+      ],
+      "streams": [
+        "dialtone"
+      ]
+    },
+    {
+      "id": "beacon",
+      "name": "Beacon",
+      "repos": [
+        "dialpad/beacon-app"
+      ],
+      "jiraProjects": [],
+      "aliases": [
+        "beacon-app",
+        "Beacon app",
+        "Beacon prototype"
+      ],
+      "streams": []
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "repos": [],
+      "jiraProjects": [],
+      "aliases": [
+        "Studio prototype",
+        "Studio prototypes",
+        "design-studio",
+        "Studio templates"
+      ],
+      "streams": []
+    },
+    {
+      "id": "dialpad",
+      "name": "Dialpad",
+      "repos": [
+        "dialpad/firespotter",
+        "dialpad/web-clients"
+      ],
+      "jiraProjects": [
+        "DP"
+      ],
+      "aliases": [
+        "ubervoice",
+        "admin-settings",
+        "web-clients",
+        "Dialpad web app"
+      ],
+      "streams": []
+    },
+    {
+      "id": "dialpad-meetings",
+      "name": "Dialpad Meetings",
+      "repos": [],
+      "jiraProjects": [
+        "UC"
+      ],
+      "aliases": [
+        "uc_client",
+        "Dialpad Meetings",
+        "Meetings app"
+      ],
+      "streams": [
+        "uc-27688"
+      ]
+    },
+    {
+      "id": "ui-kits",
+      "name": "UI Kits",
+      "repos": [
+        "dialpad/dialpad-uikits"
+      ],
+      "jiraProjects": [],
+      "aliases": [
+        "CallbarKit",
+        "NotifyKit",
+        "ChatKit",
+        "dialpad-uikits",
+        "UI kits"
+      ],
+      "streams": []
+    },
+    {
+      "id": "world-engine",
+      "name": "World Engine",
+      "repos": [],
+      "jiraProjects": [],
+      "aliases": [
+        "world-engine",
+        "world-firestore",
+        "mock-company",
+        "mock company",
+        "prototype-data-model"
+      ],
+      "streams": []
+    },
+    {
+      "id": "callouts",
+      "name": "Callouts",
+      "repos": [],
+      "jiraProjects": [],
+      "aliases": [
+        "Callout comments",
+        "shared prototype comments",
+        "callout-mcp"
+      ],
+      "streams": [
+        "callout"
+      ]
+    },
+    {
+      "id": "ada-byron",
+      "name": "Ada Byron",
+      "repos": [],
+      "jiraProjects": [
+        "AGI"
+      ],
+      "aliases": [
+        "Byron design system",
+        "Byron Resizable",
+        "Byron Tooltip",
+        "Byron Button",
+        "Byron PageShell",
+        "Byron Banner"
+      ],
+      "streams": []
+    },
+    {
+      "id": "config-agent",
+      "name": "Config Agent",
+      "repos": [],
+      "jiraProjects": [
+        "LOOP"
+      ],
+      "aliases": [
+        "config-agent",
+        "ada-optimize",
+        "adacli",
+        "Ask Ada",
+        "Ada config agent"
+      ],
+      "streams": [
+        "ada-config-agent"
+      ]
+    },
+    {
+      "id": "board",
+      "name": "Board",
+      "repos": [
+        "hellohynes/board"
+      ],
+      "jiraProjects": [],
+      "aliases": [
+        "Agents Board",
+        "agents-board",
+        "board.db"
+      ],
+      "streams": [
+        "board"
+      ]
+    },
+    {
+      "id": "company-skills",
+      "name": "Company skills",
+      "repos": [
+        "dialpad/claude-code-plugins"
+      ],
+      "jiraProjects": [],
+      "aliases": [
+        "claude-code-plugins",
+        "claude-code-marketplace",
+        "dialpad-design plugin",
+        "Dialpad skills",
+        "Ada skills"
+      ],
+      "streams": []
+    },
+    {
+      "id": "project-skills",
+      "name": "Project skills",
+      "repos": [],
+      "jiraProjects": [],
+      "aliases": [
+        "Project skills",
+        "repo skills"
+      ],
+      "streams": []
+    },
+    {
+      "id": "dialtone-mcp",
+      "name": "Dialtone MCP",
+      "repos": [],
+      "jiraProjects": [],
+      "aliases": [
+        "dialtone-mcp-server",
+        "dialtone-mcp",
+        "Dialtone MCP",
+        "use-dialtone",
+        "Dialtone skills",
+        "dialtone-cli",
+        "dialtone-query-core"
+      ],
+      "streams": []
+    },
+    {
+      "id": "personal-skills",
+      "name": "Personal skills",
+      "repos": [],
+      "jiraProjects": [],
+      "aliases": [
+        "Personal skills",
+        "personal skills"
+      ],
+      "streams": []
+    },
+    {
+      "id": "personal",
+      "name": "Personal projects",
+      "repos": [
+        "hellohynes/ryte",
+        "hellohynes/character-studio"
+      ],
+      "jiraProjects": [],
+      "aliases": [
+        "Ryte notes",
+        "Character Studio"
+      ],
+      "streams": []
+    }
+  ],
+  "projects": [
+    {
+      "id": "dialtone-lint",
+      "name": "Dialtone lint",
+      "area": "dialtone",
+      "streams": [
+        "lint"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Dialtone text styles",
+        "Dialtone lint warnings",
+        "ux-papercuts",
+        "lint-burndown"
+      ]
+    },
+    {
+      "id": "dialtone-documentation",
+      "name": "Dialtone Documentation",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-content-casing"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Dialtone docs",
+        "dialtone-docs",
+        "content guides",
+        "sentence case"
+      ]
+    },
+    {
+      "id": "dialtone-kpis",
+      "name": "Dialtone KPIs",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-kpis"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "KPI dashboard",
+        "dialtone-reports"
+      ]
+    },
+    {
+      "id": "dialtone-resizable",
+      "name": "Dialtone resizable",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-resizable"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "DtResizable"
+      ]
+    },
+    {
+      "id": "dialtone-tooltip",
+      "name": "Dialtone tooltip",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-tooltip"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "DtTooltip"
+      ]
+    },
+    {
+      "id": "dialtone-combobox-refresh",
+      "name": "Dialtone combobox refresh",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-combobox-refresh"
+      ],
+      "tickets": [
+        "DLT-2952"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "DtCombobox",
+        "combobox refresh"
+      ]
+    },
+    {
+      "id": "dttext-slide",
+      "name": "DtText slide",
+      "area": "dialtone",
+      "streams": [
+        "dttext-slide"
+      ],
+      "tickets": [
+        "DLT-3825",
+        "DLT-3871"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "DtText"
+      ]
+    },
+    {
+      "id": "dialtone-next-prep",
+      "name": "Dialtone Next prep",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-next-prep"
+      ],
+      "tickets": [
+        "DLT-3908"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Dialtone Next"
+      ]
+    },
+    {
+      "id": "dialtone-phone-format",
+      "name": "Dialtone phone format",
+      "area": "dialtone",
+      "streams": [
+        "dialtone-phone-format"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "formatPhoneNumber",
+        "phone format"
+      ]
+    },
+    {
+      "id": "beacon-live-data",
+      "name": "Beacon live data",
+      "area": "beacon",
+      "streams": [
+        "beacon-live-data"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "beacon-test-slimdown",
+      "name": "Beacon test slimdown",
+      "area": "beacon",
+      "streams": [
+        "beacon-test-slimdown"
+      ],
+      "tickets": [
+        "DDT-2623"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "beacon-messaging",
+      "name": "Beacon messaging",
+      "area": "beacon",
+      "streams": [
+        "messaging"
+      ],
+      "tickets": [
+        "DDT-1768"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Inbox composer",
+        "channel archive"
+      ]
+    },
+    {
+      "id": "beacon-notifications",
+      "name": "Beacon notifications",
+      "area": "beacon",
+      "streams": [
+        "notifications"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "read-attention-cursor",
+      "name": "Read attention cursor",
+      "area": "beacon",
+      "streams": [
+        "read-attention-cursor"
+      ],
+      "tickets": [
+        "DDT-1891"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "beacon-contact-center",
+      "name": "Beacon contact center",
+      "area": "beacon",
+      "streams": [
+        "contact-center"
+      ],
+      "tickets": [
+        "DDT-1869",
+        "DDT-2677"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Contact-center History"
+      ]
+    },
+    {
+      "id": "apps-and-connect",
+      "name": "Apps and connect",
+      "area": "beacon",
+      "streams": [
+        "apps-and-connect"
+      ],
+      "tickets": [
+        "DDT-2437"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "connect-api"
+      ]
+    },
+    {
+      "id": "agent-studio-design",
+      "name": "Agent Studio design",
+      "area": "beacon",
+      "streams": [
+        "agent-studio-design"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Agent Studio"
+      ]
+    },
+    {
+      "id": "studio-platform-and-templates",
+      "name": "Studio platform and templates",
+      "area": "studio",
+      "streams": [
+        "studio"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "arctic-launch",
+      "name": "Arctic launch",
+      "area": "studio",
+      "streams": [
+        "arctic-launch"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "edit-hours-popover",
+      "name": "Edit hours popover",
+      "area": "dialpad",
+      "streams": [
+        "edit-hours-popover"
+      ],
+      "tickets": [
+        "DP-222219"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Edit hours",
+        "Business hours"
+      ]
+    },
+    {
+      "id": "local-setup-guide",
+      "name": "Local setup guide",
+      "area": "dialpad",
+      "streams": [
+        "local-setup-guide"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "callbarkit",
+      "name": "CallbarKit",
+      "area": "ui-kits",
+      "streams": [
+        "callbarkit"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "callbarkit-and-ui-kits"
+      ]
+    },
+    {
+      "id": "notifykit",
+      "name": "NotifyKit",
+      "area": "ui-kits",
+      "streams": [
+        "notification-kit"
+      ],
+      "tickets": [
+        "DP-220992"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Notification kit"
+      ]
+    },
+    {
+      "id": "data-model",
+      "name": "Data Model",
+      "area": "world-engine",
+      "streams": [
+        "data-model"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "prototype-data-model",
+        "data model spec"
+      ]
+    },
+    {
+      "id": "mock-engine-to-firebase",
+      "name": "Mock engine to Firebase",
+      "area": "world-engine",
+      "streams": [
+        "mock-engine"
+      ],
+      "tickets": [
+        "DDT-2551"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "mock-engine",
+        "mock engine"
+      ]
+    },
+    {
+      "id": "byron-review",
+      "name": "Byron review",
+      "area": "ada-byron",
+      "streams": [
+        "ada-byron-review"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Byron Storybook"
+      ]
+    },
+    {
+      "id": "byron-vs-dialtone",
+      "name": "Byron vs Dialtone",
+      "area": "ada-byron",
+      "streams": [
+        "ada-byron-dialtone"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Byron Dialtone"
+      ]
+    },
+    {
+      "id": "react-19",
+      "name": "Ada React 19",
+      "area": "ada-byron",
+      "streams": [
+        "ada-react19"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "React 19"
+      ]
+    },
+    {
+      "id": "simulations-banner-overlap",
+      "name": "Simulations banner overlap",
+      "area": "ada-byron",
+      "streams": [
+        "ada-sim-banner-overlap"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Simulations list"
+      ]
+    },
+    {
+      "id": "ask-ada-surface",
+      "name": "Ask Ada surface",
+      "area": "config-agent",
+      "streams": [
+        "ask-ada-surface"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "harbourline-agent",
+      "name": "Harbourline agent",
+      "area": "config-agent",
+      "streams": [
+        "ada-harbourline-agent",
+        "ada-harbourline-seed"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Harbourline e-bike"
+      ]
+    },
+    {
+      "id": "herdr-decisions-inbox",
+      "name": "Herdr decisions inbox",
+      "area": "board",
+      "streams": [
+        "herdr-decisions-inbox"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "Herdr Island",
+        "Herdr Desktop"
+      ]
+    },
+    {
+      "id": "chief-of-staff-skill",
+      "name": "Chief of staff skill",
+      "area": "company-skills",
+      "streams": [
+        "cos-skill"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "chief-of-staff",
+        "agent-memory",
+        "decision-surface"
+      ]
+    },
+    {
+      "id": "dialtone-mcp-server",
+      "name": "Dialtone MCP Server",
+      "area": "dialtone-mcp",
+      "streams": [
+        "skills"
+      ],
+      "tickets": [
+        "DLT-3647"
+      ],
+      "prs": [],
+      "branches": [],
+      "aliases": [
+        "MCP server",
+        "install-skill"
+      ]
+    },
+    {
+      "id": "ryte",
+      "name": "Ryte",
+      "area": "personal",
+      "streams": [
+        "ryte"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    },
+    {
+      "id": "character-studio",
+      "name": "Character Studio",
+      "area": "personal",
+      "streams": [
+        "agent-character"
+      ],
+      "tickets": [],
+      "prs": [],
+      "branches": [],
+      "aliases": []
+    }
+  ]
+}

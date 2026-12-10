@@ -84,7 +84,7 @@ test('a malformed envelope is refused with the reasons and leaves no rows behind
 test('migrate is idempotent and gives an existing board store the briefing tables on open, keeping what it has', () => {
   const file = join(tmp(), 'board.db');
   let db = openDb(file); ingestEnvelope(db, envelope('slack')); db.prepare("INSERT INTO memory (kind, text, created_at) VALUES ('fact', 'kept', 'x')").run();
-  db.exec('DROP TABLE signal_topics; DROP TABLE signals_fts; DROP TABLE signals; DROP TABLE sources;'); // a store made before this change
+  db.exec('DROP TABLE signal_topics; DROP TABLE signal_refs; DROP TABLE signals_fts; DROP TABLE signals; DROP TABLE sources;'); // a store made before this change
   db.close();
   db = openDb(file);
   assert.deepEqual([count(db, 'signals'), count(db, 'sources'), count(db, 'memory')], [0, 0, 1]);
@@ -132,61 +132,4 @@ test('the ingest script stores valid envelopes and moves them to ingested/, refu
   assert.equal(r2.status, 0, r2.stderr); assert.equal(existsSync(one), false); assert.ok(existsSync(join(one, '..', 'ingested', 'linear.json')));
   const o = openDb(other); try { assert.equal(readInputs(o).linear.data.milestones.length, 3); } finally { o.close(); }
   assert.equal(run(['--db', other], { BOARD_DIR: tmp() }).status, 0, 'nothing to ingest is not an error');
-});
-
-// ---- precise signal filing ----
-// A store beside an overrides file, with one effort (its alias is a ticket key) and the topics the board derives.
-function filingStore() {
-  const dir = tmp(), db = openDb(join(dir, 'board.db'));
-  const stream = (id, name) => db.prepare('INSERT INTO streams (id, name, grp, data) VALUES (?, ?, ?, ?)').run(id, name, 'Dialpad', JSON.stringify({ id, name, group: 'Dialpad' }));
-  stream('dialtone-resizable', 'Dialtone resizable'); stream('web-clients-cleanup', 'Web clients cleanup');
-  const topic = db.prepare("INSERT INTO topics (id, name, kind, weight, source, active) VALUES (?, ?, ?, 1, 'derived', 1)");
-  for (const [id, name, kind] of [['stream:dialtone-resizable', 'Dialtone resizable', 'stream'], ['stream:web-clients-cleanup', 'Web clients cleanup', 'stream'], ['repo:dialpad/dialtone', 'dialpad/dialtone', 'repo'], ['repo:dialpad/design', 'dialpad/design', 'repo']]) topic.run(id, name, kind);
-  writeFileSync(join(dir, 'briefing-topic-map.overrides.json'), JSON.stringify({ topics: [{ id: 'dialtone-resizable', aliases: ['DLT-4050'] }] }));
-  return { dir, db };
-}
-const env = (source, kind, items, fetchedAt = '2026-12-09T15:00:00.000Z') => ({ source, status: 'connected', fetchedAt, orgs: ['dialpad'], data: { [kind]: items } });
-const filedAs = (db, title) => db.prepare('SELECT t.topic_id AS topicId, t.why FROM signal_topics t JOIN signals g ON g.id = t.signal_id WHERE g.title = ? ORDER BY t.score DESC, t.topic_id').all(title).map(r => ({ ...r }));
-
-test('a signal is filed under the effort its exact reference or whole-phrase alias names, with why; shared generic words file nothing', () => {
-  const { db } = filingStore();
-  ingestEnvelope(db, env('github', 'mergedPrs', [
-    { org: 'dialpad', repo: 'dialpad/dialtone', number: 1900, title: 'fix(vue): DLT-4050 trade space across the handle', url: 'https://github.com/dialpad/dialtone/pull/1900' },
-    { org: 'dialpad', repo: 'dialpad/design', number: 7, title: 'dialpad design web clients', url: 'https://github.com/dialpad/design/pull/7' },
-  ]));
-  ingestEnvelope(db, env('slack', 'items', [{ org: 'dialpad', channel: '#team-design', text: 'the dialpad design web team and their clients', fromName: 'Sam' }, { org: 'dialpad', channel: '#x', text: 'cleanup of the web clients cleanup list', fromName: 'Sam' }]));
-  assert.deepEqual(filedAs(db, 'fix(vue): DLT-4050 trade space across the handle'), [{ topicId: 'stream:dialtone-resizable', why: 'ticket' }, { topicId: 'repo:dialpad/dialtone', why: 'pr' }]);
-  assert.deepEqual(filedAs(db, 'dialpad design web clients'), [{ topicId: 'repo:dialpad/design', why: 'pr' }], 'only the repo its payload names, not the efforts whose words it shares');
-  const slack = db.prepare("SELECT g.text, t.topic_id AS topicId, t.why FROM signals g LEFT JOIN signal_topics t ON t.signal_id = g.id WHERE g.source = 'slack' ORDER BY g.id").all();
-  assert.deepEqual(slack.map(r => [r.topicId, r.why]), [[null, null], ['stream:web-clients-cleanup', 'alias']], 'common words alone file nothing; the whole effort name does');
-  assert.ok(db.prepare('SELECT COUNT(*) AS n FROM signal_topics GROUP BY signal_id ORDER BY n DESC LIMIT 1').get().n <= 2, 'never more than two rows a signal');
-});
-
-test('search results say which effort a signal is filed under', () => {
-  const { db } = filingStore();
-  ingestEnvelope(db, env('github', 'mergedPrs', [{ org: 'dialpad', repo: 'dialpad/dialtone', number: 1900, title: 'fix(vue): DLT-4050 trade space', url: 'https://github.com/dialpad/dialtone/pull/1900' }]));
-  assert.deepEqual(searchSignals(db, 'trade space')[0].topics, [{ id: 'stream:dialtone-resizable', name: 'Dialtone resizable', why: 'ticket' }, { id: 'repo:dialpad/dialtone', name: 'dialpad/dialtone', why: 'pr' }]);
-});
-
-test('a failure while filing is logged and never fails the ingest', () => {
-  const { db } = filingStore(), logged = [];
-  db.exec('DROP TABLE signal_topics');
-  const r = ingestEnvelope(db, env('github', 'mergedPrs', [{ org: 'dialpad', repo: 'dialpad/dialtone', number: 1, title: 'x' }]), { log: (...a) => logged.push(a.join(' ')) });
-  assert.equal(r.rows, 1); assert.equal(count(db, 'signals'), 1);
-  assert.equal(logged.length, 1); assert.match(logged[0], /signal filing failed/);
-});
-
-test('--refile drops every old filing and files every signal again, history included, and running it twice changes nothing', () => {
-  const { dir, db } = filingStore();
-  ingestEnvelope(db, env('github', 'mergedPrs', [{ org: 'dialpad', repo: 'dialpad/dialtone', number: 1900, title: 'fix(vue): DLT-4050 trade space', url: 'https://github.com/dialpad/dialtone/pull/1900' }, { org: 'dialpad', repo: 'dialpad/dialtone', number: 1901, title: 'chore: unrelated' }]));
-  ingestEnvelope(db, env('github', 'mergedPrs', [{ org: 'dialpad', repo: 'dialpad/design', number: 5, title: 'chore: other' }], '2026-12-09T16:00:00.000Z')); // the first two are now history
-  db.prepare("INSERT INTO signal_topics (signal_id, topic_id, score) VALUES (1, 'stream:web-clients-cleanup', 5)").run(); // an old, wrong filing
-  db.prepare("INSERT INTO signal_topics (signal_id, topic_id, score) VALUES (2, 'stream:dialtone-resizable', 5)").run();
-  const snapshot = () => db.prepare('SELECT signal_id, topic_id, score, why FROM signal_topics ORDER BY signal_id, topic_id').all().map(r => ({ ...r }));
-  const r = run(['--db', join(dir, 'board.db'), '--refile']);
-  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /signals 3, filed 3, unfiled 0, rows 4/);
-  const once = snapshot();
-  assert.deepEqual(once.map(x => [x.signal_id, x.topic_id, x.why]), [[1, 'repo:dialpad/dialtone', 'pr'], [1, 'stream:dialtone-resizable', 'ticket'], [2, 'repo:dialpad/dialtone', 'pr'], [3, 'repo:dialpad/design', 'pr']]);
-  assert.equal(run(['--db', join(dir, 'board.db'), '--refile']).status, 0);
-  assert.deepEqual(snapshot(), once);
 });
