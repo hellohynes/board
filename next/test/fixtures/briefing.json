@@ -1,0 +1,1021 @@
+{
+  "generatedAt": "2026-12-09T13:30:00.000Z",
+  "tz": "America/New_York",
+  "version": 1,
+  "headline": {
+    "text": "Config agent GA is Monday. Four things need you, all on it, and your 10:30 is the place to settle most of them.",
+    "rule": "nearest deadline, top of needs you, next meeting",
+    "sources": [
+      {
+        "system": "board",
+        "link": null,
+        "rule": "top of needs_you"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "needs_you",
+      "title": "Needs you",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "",
+      "rows": [
+        {
+          "id": "board:decision:2026-12-08/config-agent-scope",
+          "org": "ada",
+          "subject": "config agent",
+          "rest": " needs 4 decisions before the tickets are written; the GA date is Monday",
+          "href": "#card=decision%3A2026-12-08%2Fconfig-agent-scope",
+          "refs": [
+            {
+              "label": "AGI-7561",
+              "url": "https://linear.app/ada/issue/AGI-7561"
+            }
+          ],
+          "mine": true,
+          "detail": {
+            "summary": "Four required questions are open on the scope card. Your 10:30 is the place to settle most of them.",
+            "items": [
+              {
+                "text": "Which customers see the config agent at GA?",
+                "url": "#card=decision%3A2026-12-08%2Fconfig-agent-scope",
+                "kind": "question"
+              },
+              {
+                "text": "Does onboarding ship in the same release?",
+                "url": "#card=decision%3A2026-12-08%2Fconfig-agent-scope",
+                "kind": "question"
+              },
+              {
+                "text": "Who owns the follow-up tickets?",
+                "url": "#card=decision%3A2026-12-08%2Fconfig-agent-scope",
+                "kind": "question"
+              },
+              {
+                "text": "Is the MCP tool list frozen?",
+                "url": "#card=decision%3A2026-12-08%2Fconfig-agent-scope",
+                "kind": "question"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "board",
+              "link": null,
+              "rule": "open decision card with 4 required questions, GA date is the nearest deadline"
+            }
+          ],
+          "action": {
+            "kind": "open",
+            "label": "Open",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "github:AdaSupport/monorepo#15706",
+          "org": "ada",
+          "subject": "config agent",
+          "rest": " has a review thread from Konomi that blocks the merge",
+          "href": "https://github.com/AdaSupport/monorepo/pull/15706",
+          "refs": [
+            {
+              "label": "#15706",
+              "url": "https://github.com/AdaSupport/monorepo/pull/15706"
+            }
+          ],
+          "mine": true,
+          "detail": {
+            "summary": "Konomi asks whether the tool schema can change after GA. A reply is drafted under People.",
+            "items": [
+              {
+                "text": "Thread on packages/agent/tools.ts",
+                "url": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
+                "kind": "thread"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "github",
+              "link": "https://github.com/AdaSupport/monorepo/pull/15706",
+              "rule": "unresolved human review thread on my open PR"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "board:dialtone-combobox",
+          "org": "dialpad",
+          "subject": "combobox refresh",
+          "rest": " needs your Percy approval on 2 PRs before they can merge",
+          "href": "#card=s-combobox",
+          "refs": [
+            {
+              "label": "#1808",
+              "url": "https://github.com/dialpad/dialtone/pull/1808"
+            },
+            {
+              "label": "#1809",
+              "url": "https://github.com/dialpad/dialtone/pull/1809"
+            }
+          ],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "board",
+              "link": null,
+              "rule": "review card waiting on me for 3 days"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "board:messaging-draft",
+          "org": "dialpad",
+          "subject": "messaging",
+          "rest": " needs a call on whether typed text wins when a stored draft loads late",
+          "href": "#card=s-messaging-draft",
+          "refs": [],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "board",
+              "link": null,
+              "rule": "task card assigned to me"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "board:skills-label",
+          "org": "dialpad",
+          "subject": "skills and plugins",
+          "rest": " needs the no-visual-test label added to #1770 before it can merge",
+          "href": "https://github.com/dialpad/dialtone/pull/1770",
+          "refs": [
+            {
+              "label": "DLT-3902",
+              "url": "https://dialpad.atlassian.net/browse/DLT-3902"
+            }
+          ],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "board",
+              "link": "https://github.com/dialpad/dialtone/pull/1770",
+              "rule": "task card assigned to me"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "schedule",
+      "title": "Schedule",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "Nothing to prepare",
+      "rows": [
+        {
+          "id": "calendar:cfg-sync",
+          "org": "ada",
+          "subject": "Config Agent Sync",
+          "rest": " with Ana Lee, Konomi Ito and 2 others",
+          "href": "https://calendar.google.com/calendar/event?eid=cfg-sync",
+          "refs": [],
+          "mine": true,
+          "detail": {
+            "summary": "Config Agent Sync, 4 things to settle first.",
+            "items": [
+              {
+                "text": "Settle the 4 open scope decisions on the card",
+                "url": "#card=decision%3A2026-12-08%2Fconfig-agent-scope",
+                "kind": "agenda"
+              },
+              {
+                "text": "Konomi's thread on #15706: tool schema after GA",
+                "url": "https://github.com/AdaSupport/monorepo/pull/15706",
+                "kind": "agenda"
+              },
+              {
+                "text": "Ana's notes from the last sync: onboarding order",
+                "url": "https://docs.google.com/document/d/ana-notes",
+                "kind": "agenda"
+              },
+              {
+                "text": "Holding: ask Ana about the layout",
+                "url": null,
+                "kind": "agenda"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "calendar",
+              "link": null,
+              "rule": "meeting today, ends after now"
+            },
+            {
+              "system": "board",
+              "link": null,
+              "rule": "effort linked to the meeting: config agent"
+            },
+            {
+              "system": "holding",
+              "link": null,
+              "rule": "held for a meeting with Ana Lee"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": {
+            "start": "2026-12-09T15:30:00.000Z",
+            "end": "2026-12-09T16:00:00.000Z",
+            "attendees": [
+              "Ana Lee",
+              "Konomi Ito",
+              "Raj Patel",
+              "Sam Ortega"
+            ]
+          }
+        },
+        {
+          "id": "calendar:dt-weekly",
+          "org": "dialpad",
+          "subject": "Dialtone weekly",
+          "rest": " with Francis and Brad",
+          "href": "https://calendar.google.com/calendar/event?eid=dt-weekly",
+          "refs": [],
+          "mine": false,
+          "detail": {
+            "summary": "Two things to bring.",
+            "items": [
+              {
+                "text": "Percy snapshots for #1808 and #1809",
+                "url": "https://github.com/dialpad/dialtone/pull/1808",
+                "kind": "agenda"
+              },
+              {
+                "text": "DLT-2952 scope after the soft updates",
+                "url": "https://dialpad.atlassian.net/browse/DLT-2952",
+                "kind": "agenda"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "calendar",
+              "link": null,
+              "rule": "meeting today, ends after now"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": {
+            "start": "2026-12-09T19:00:00.000Z",
+            "end": "2026-12-09T19:30:00.000Z",
+            "attendees": [
+              "Francis Tran",
+              "Brad Wells"
+            ]
+          }
+        },
+        {
+          "id": "calendar:design-crit",
+          "org": "dialpad",
+          "subject": "Design crit",
+          "rest": " Nothing to prepare",
+          "href": "https://calendar.google.com/calendar/event?eid=design-crit",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "calendar",
+              "link": null,
+              "rule": "first meeting of the next working day"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": {
+            "start": "2026-12-10T14:30:00.000Z",
+            "end": "2026-12-10T15:00:00.000Z",
+            "attendees": [
+              "Lin Park"
+            ]
+          }
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "people",
+      "title": "People",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "Nobody is waiting on you",
+      "rows": [
+        {
+          "id": "slack:ana-layout",
+          "org": "dialpad",
+          "subject": "Ana Lee",
+          "rest": " asks whether the empty state keeps the illustration or switches to text only.",
+          "href": "https://dialpad.slack.com/archives/D1/p1",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "slack",
+              "link": "https://dialpad.slack.com/archives/D1/p1",
+              "rule": "a question addressed to me"
+            }
+          ],
+          "action": {
+            "kind": "draft_reply",
+            "label": "Draft a reply",
+            "draft": "Keep the illustration at 1440 and up; text only below 760. I will send the spec after the sync."
+          },
+          "person": {
+            "name": "Ana Lee",
+            "avatar": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%23c2410c'/%3E%3Ccircle cx='32' cy='26' r='12' fill='%23fed7aa'/%3E%3Cpath d='M8 64c4-16 16-22 24-22s20 6 24 22z' fill='%23fed7aa'/%3E%3C/svg%3E",
+            "where": "Slack DM",
+            "noReplyNeeded": false
+          },
+          "meeting": null
+        },
+        {
+          "id": "github:konomi-15706",
+          "org": "ada",
+          "subject": "Konomi Ito",
+          "rest": " wants to know if the tool schema can change after GA.",
+          "href": "https://github.com/AdaSupport/monorepo/pull/15706",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "github",
+              "link": "https://github.com/AdaSupport/monorepo/pull/15706",
+              "rule": "a question addressed to me"
+            }
+          ],
+          "action": {
+            "kind": "draft_reply",
+            "label": "Draft a reply",
+            "draft": "It is frozen at GA; changes go through a new tool name and the old one stays for one release."
+          },
+          "person": {
+            "name": "Konomi Ito",
+            "avatar": null,
+            "where": "GitHub review on #15706",
+            "noReplyNeeded": false
+          },
+          "meeting": null
+        },
+        {
+          "id": "linear:kim-7561",
+          "org": "ada",
+          "subject": "Kim Soto",
+          "rest": " asked who owns the onboarding follow-up tickets.",
+          "href": "https://linear.app/ada/issue/AGI-7561#comment-1",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "linear",
+              "link": "https://linear.app/ada/issue/AGI-7561#comment-1",
+              "rule": "a question addressed to me"
+            }
+          ],
+          "action": {
+            "kind": "open",
+            "label": "Open link",
+            "draft": null
+          },
+          "person": {
+            "name": "Kim Soto",
+            "avatar": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%231d4ed8'/%3E%3Ccircle cx='32' cy='26' r='12' fill='%23bfdbfe'/%3E%3Cpath d='M8 64c4-16 16-22 24-22s20 6 24 22z' fill='%23bfdbfe'/%3E%3C/svg%3E",
+            "where": "Linear AGI-7561",
+            "noReplyNeeded": false
+          },
+          "meeting": null
+        },
+        {
+          "id": "github:review-1799",
+          "org": "dialpad",
+          "subject": "Marcus Obi",
+          "rest": " asks for your review on the resizable pointer-release fix.",
+          "href": "https://github.com/dialpad/dialtone/pull/1799",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "github",
+              "link": "https://github.com/dialpad/dialtone/pull/1799",
+              "rule": "a question addressed to me"
+            }
+          ],
+          "action": {
+            "kind": "open",
+            "label": "Open link",
+            "draft": null
+          },
+          "person": {
+            "name": "Marcus Obi",
+            "avatar": null,
+            "where": "GitHub review request",
+            "noReplyNeeded": false
+          },
+          "meeting": null
+        },
+        {
+          "id": "slack:sam-fyi",
+          "org": "dialpad",
+          "subject": "Sam Ortega",
+          "rest": " tagged you in the release notes thread, for information only.",
+          "href": "https://dialpad.slack.com/archives/C1/p2",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "slack",
+              "link": "https://dialpad.slack.com/archives/C1/p2",
+              "rule": "a question addressed to me"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": {
+            "name": "Sam Ortega",
+            "avatar": null,
+            "where": "Slack #design-updates",
+            "noReplyNeeded": true
+          },
+          "meeting": null
+        },
+        {
+          "id": "confluence:priya",
+          "org": "dialpad",
+          "subject": "Priya Nair",
+          "rest": " left a comment on the notifications plan, no question in it.",
+          "href": "https://dialpad.atlassian.net/wiki/x/1",
+          "refs": [],
+          "mine": false,
+          "detail": null,
+          "sources": [
+            {
+              "system": "confluence",
+              "link": "https://dialpad.atlassian.net/wiki/x/1",
+              "rule": "a question addressed to me"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": {
+            "name": "Priya Nair",
+            "avatar": null,
+            "where": "Confluence comment",
+            "noReplyNeeded": true
+          },
+          "meeting": null
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "milestones",
+      "title": "Milestones in the next 14 days",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "No milestones in the next 14 days",
+      "rows": [
+        {
+          "id": "linear:config-ga",
+          "org": "ada",
+          "subject": "config agent GA",
+          "rest": " on Monday Dec 14: 6 issues still open, 2 are yours",
+          "href": "https://linear.app/ada/project/config-agent-ga",
+          "refs": [],
+          "mine": true,
+          "detail": {
+            "summary": "Remaining on the project, plus the board cards and branches tied to it.",
+            "items": [
+              {
+                "text": "AGI-7561 Write the scope tickets (yours, In Progress)",
+                "url": "https://linear.app/ada/issue/AGI-7561",
+                "kind": "issue"
+              },
+              {
+                "text": "AGI-7570 Freeze the MCP tool list (yours, Todo)",
+                "url": "https://linear.app/ada/issue/AGI-7570",
+                "kind": "issue"
+              },
+              {
+                "text": "AGI-7566 Onboarding copy (Kim Soto, In Review)",
+                "url": "https://linear.app/ada/issue/AGI-7566",
+                "kind": "issue"
+              },
+              {
+                "text": "Branch jh/config-agent-tools has 3 commits not pushed",
+                "url": null,
+                "kind": "issue"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "linear",
+              "link": "https://linear.app/ada/project/config-agent-ga",
+              "rule": "project with a target date in the next 14 days"
+            },
+            {
+              "system": "board",
+              "link": null,
+              "rule": "open cards and a local branch tied to those issues"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "jira:dialtone-10.18",
+          "org": "dialpad",
+          "subject": "Dialtone 10.18",
+          "rest": " on Wednesday Dec 16: 3 issues still open, 1 is yours",
+          "href": "https://dialpad.atlassian.net/projects/DLT/versions/10018",
+          "refs": [],
+          "mine": true,
+          "detail": {
+            "summary": "Open on the release.",
+            "items": [
+              {
+                "text": "DLT-3902 Skills and plugins label (yours, Code Review)",
+                "url": "https://dialpad.atlassian.net/browse/DLT-3902",
+                "kind": "issue"
+              },
+              {
+                "text": "DLT-4007 Combobox chip props (Francis Tran, Code Review)",
+                "url": "https://dialpad.atlassian.net/browse/DLT-4007",
+                "kind": "issue"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "jira",
+              "link": null,
+              "rule": "release with a date in the next 14 days that holds my ticket"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "pushing",
+      "title": "What I'm pushing on",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "Nothing in motion",
+      "rows": [
+        {
+          "id": "effort:chat-org",
+          "org": "ada",
+          "subject": "chat organization",
+          "rest": ": finish the proposal and plan it out",
+          "href": "#card=s-chat-org",
+          "refs": [],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "board",
+              "link": null,
+              "rule": "I answered the proposal card 2 days ago"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "effort:notifykit",
+          "org": "dialpad",
+          "subject": "NotifyKit",
+          "rest": ": decide whether to build the Noto adapter once the Ubervoice bump lands",
+          "href": "#card=s-notifykit",
+          "refs": [],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "github",
+              "link": null,
+              "rule": "I pushed to the NotifyKit branch yesterday"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "effort:resizable",
+          "org": "dialpad",
+          "subject": "resizable",
+          "rest": ": get the pointer-release fix and the stack reviewed",
+          "href": "#card=s-resizable",
+          "refs": [],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "slack",
+              "link": null,
+              "rule": "I brought it up in Slack on Monday"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "holding",
+      "title": "Holding for me",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "Nothing is holding",
+      "rows": [
+        {
+          "id": "h_1733790000000",
+          "org": "dialpad",
+          "subject": "Ana Lee",
+          "rest": " Ask about the layout, when you meet Ana Lee (today at 10:30 AM)",
+          "href": null,
+          "refs": [],
+          "mine": true,
+          "detail": {
+            "summary": "Added Dec 8 through the input box.",
+            "items": []
+          },
+          "sources": [
+            {
+              "system": "holding",
+              "link": null,
+              "rule": "you asked to raise this with Ana Lee"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        },
+        {
+          "id": "h_1733800000000",
+          "org": "ada",
+          "subject": "config agent",
+          "rest": " Check the GA checklist after the decisions are answered",
+          "href": null,
+          "refs": [],
+          "mine": true,
+          "detail": null,
+          "sources": [
+            {
+              "system": "holding",
+              "link": null,
+              "rule": "you asked to hear back when the config agent decisions are answered"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": null
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "last_two_weeks",
+      "title": "Last two weeks",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "",
+      "rows": [],
+      "grid": null
+    }
+  ],
+  "lastTwoWeeks": {
+    "orgs": [
+      {
+        "org": "ada",
+        "label": "Ada",
+        "days": [
+          {
+            "date": "2026-11-26",
+            "prs": 1,
+            "tickets": 2
+          },
+          {
+            "date": "2026-11-27",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-28",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-29",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-30",
+            "prs": 2,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-01",
+            "prs": 3,
+            "tickets": 2
+          },
+          {
+            "date": "2026-12-02",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-03",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-04",
+            "prs": 1,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-05",
+            "prs": 0,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-06",
+            "prs": 2,
+            "tickets": 3
+          },
+          {
+            "date": "2026-12-07",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-08",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-09",
+            "prs": 1,
+            "tickets": 0
+          }
+        ],
+        "totalLine": "11 PRs merged, 10 tickets closed"
+      },
+      {
+        "org": "dialpad",
+        "label": "Dialpad",
+        "days": [
+          {
+            "date": "2026-11-26",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-27",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-11-28",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-29",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-30",
+            "prs": 1,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-01",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-02",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-03",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-04",
+            "prs": 2,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-05",
+            "prs": 1,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-06",
+            "prs": 1,
+            "tickets": 2
+          },
+          {
+            "date": "2026-12-07",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-08",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-09",
+            "prs": 2,
+            "tickets": 1
+          }
+        ],
+        "totalLine": "10 PRs merged, 7 tickets closed"
+      }
+    ]
+  },
+  "holding": [
+    {
+      "id": "h_1733790000000",
+      "text": "Ask about the layout",
+      "createdAt": "2026-12-08T01:00:00.000Z",
+      "returnsWhen": {
+        "type": "meeting",
+        "label": "when you meet Ana Lee",
+        "person": "Ana Lee",
+        "date": null,
+        "effortId": null
+      },
+      "status": "due"
+    },
+    {
+      "id": "h_1733800000000",
+      "text": "Check the GA checklist",
+      "createdAt": "2026-12-08T04:00:00.000Z",
+      "returnsWhen": {
+        "type": "effort",
+        "label": "after config agent decisions are answered",
+        "person": null,
+        "date": null,
+        "effortId": "ada-config-agent"
+      },
+      "status": "holding"
+    }
+  ],
+  "topicMap": {
+    "generatedAt": "2026-12-09T13:00:00.000Z",
+    "topics": [
+      {
+        "id": "ada-config-agent",
+        "name": "config agent",
+        "org": "ada",
+        "streamId": "ada-config-agent",
+        "aliases": [
+          "Ask Ada"
+        ],
+        "tickets": [
+          "AGI-7561"
+        ],
+        "prs": [
+          "AdaSupport/monorepo#15706"
+        ],
+        "branches": [],
+        "terminals": [],
+        "cards": [],
+        "source": "stream name"
+      }
+    ]
+  },
+  "sourceTable": [
+    {
+      "source": "calendar",
+      "org": "dialpad",
+      "status": "connected",
+      "fetchedAt": "2026-12-09T13:25:00.000Z",
+      "fetched": "11 events",
+      "errors": []
+    }
+  ],
+  "limits": {
+    "needs_you": 5,
+    "people": 6,
+    "pushing": 5,
+    "agenda_per_meeting": 4,
+    "noReplyNeeded": 2
+  }
+}

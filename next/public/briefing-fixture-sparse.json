@@ -1,0 +1,333 @@
+{
+  "generatedAt": "2026-12-09T13:30:00.000Z",
+  "tz": "America/New_York",
+  "version": 1,
+  "headline": {
+    "text": "Nothing is due this week. Your 2:00 is the only meeting today.",
+    "rule": "nearest deadline, top of needs you, next meeting",
+    "sources": [
+      {
+        "system": "board",
+        "link": null,
+        "rule": "top of needs_you"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "needs_you",
+      "title": "Needs you",
+      "status": "empty",
+      "notConnected": [],
+      "emptyLine": "Nothing needs you right now",
+      "rows": [],
+      "grid": null
+    },
+    {
+      "id": "schedule",
+      "title": "Schedule",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "Nothing to prepare",
+      "rows": [
+        {
+          "id": "calendar:dt-weekly",
+          "org": "dialpad",
+          "subject": "Dialtone weekly",
+          "rest": " with Francis and Brad",
+          "href": "https://calendar.google.com/calendar/event?eid=dt-weekly",
+          "refs": [],
+          "mine": false,
+          "detail": {
+            "summary": "Two things to bring.",
+            "items": [
+              {
+                "text": "Percy snapshots for #1808 and #1809",
+                "url": "https://github.com/dialpad/dialtone/pull/1808",
+                "kind": "agenda"
+              },
+              {
+                "text": "DLT-2952 scope after the soft updates",
+                "url": "https://dialpad.atlassian.net/browse/DLT-2952",
+                "kind": "agenda"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "calendar",
+              "link": null,
+              "rule": "meeting today, ends after now"
+            }
+          ],
+          "action": {
+            "kind": "none",
+            "label": "",
+            "draft": null
+          },
+          "person": null,
+          "meeting": {
+            "start": "2026-12-09T19:00:00.000Z",
+            "end": "2026-12-09T19:30:00.000Z",
+            "attendees": [
+              "Francis Tran",
+              "Brad Wells"
+            ]
+          }
+        }
+      ],
+      "grid": null
+    },
+    {
+      "id": "people",
+      "title": "People",
+      "status": "not_connected",
+      "notConnected": [
+        "Ada Slack",
+        "Dialpad messaging"
+      ],
+      "emptyLine": "Nobody is waiting on you",
+      "rows": [],
+      "grid": null
+    },
+    {
+      "id": "milestones",
+      "title": "Milestones in the next 14 days",
+      "status": "not_connected",
+      "notConnected": [
+        "Linear",
+        "Jira"
+      ],
+      "emptyLine": "No milestones in the next 14 days",
+      "rows": [],
+      "grid": null
+    },
+    {
+      "id": "pushing",
+      "title": "What I'm pushing on",
+      "status": "empty",
+      "notConnected": [],
+      "emptyLine": "Nothing in motion",
+      "rows": [],
+      "grid": null
+    },
+    {
+      "id": "holding",
+      "title": "Holding for me",
+      "status": "empty",
+      "notConnected": [],
+      "emptyLine": "Nothing is holding",
+      "rows": [],
+      "grid": null
+    },
+    {
+      "id": "last_two_weeks",
+      "title": "Last two weeks",
+      "status": "ok",
+      "notConnected": [],
+      "emptyLine": "",
+      "rows": [],
+      "grid": null
+    }
+  ],
+  "lastTwoWeeks": {
+    "orgs": [
+      {
+        "org": "ada",
+        "label": "Ada",
+        "days": [
+          {
+            "date": "2026-11-26",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-27",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-28",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-29",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-30",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-01",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-02",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-03",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-04",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-05",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-06",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-07",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-08",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-09",
+            "prs": 0,
+            "tickets": 0
+          }
+        ],
+        "totalLine": "0 PRs merged, 0 tickets closed"
+      },
+      {
+        "org": "dialpad",
+        "label": "Dialpad",
+        "days": [
+          {
+            "date": "2026-11-26",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-27",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-11-28",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-29",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-11-30",
+            "prs": 1,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-01",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-02",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-03",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-04",
+            "prs": 2,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-05",
+            "prs": 1,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-06",
+            "prs": 1,
+            "tickets": 2
+          },
+          {
+            "date": "2026-12-07",
+            "prs": 0,
+            "tickets": 0
+          },
+          {
+            "date": "2026-12-08",
+            "prs": 1,
+            "tickets": 1
+          },
+          {
+            "date": "2026-12-09",
+            "prs": 2,
+            "tickets": 1
+          }
+        ],
+        "totalLine": "10 PRs merged, 7 tickets closed"
+      }
+    ]
+  },
+  "holding": [],
+  "topicMap": {
+    "generatedAt": "2026-12-09T13:00:00.000Z",
+    "topics": [
+      {
+        "id": "ada-config-agent",
+        "name": "config agent",
+        "org": "ada",
+        "streamId": "ada-config-agent",
+        "aliases": [
+          "Ask Ada"
+        ],
+        "tickets": [
+          "AGI-7561"
+        ],
+        "prs": [
+          "AdaSupport/monorepo#15706"
+        ],
+        "branches": [],
+        "terminals": [],
+        "cards": [],
+        "source": "stream name"
+      }
+    ]
+  },
+  "sourceTable": [
+    {
+      "source": "calendar",
+      "org": "dialpad",
+      "status": "connected",
+      "fetchedAt": "2026-12-09T13:25:00.000Z",
+      "fetched": "11 events",
+      "errors": []
+    }
+  ],
+  "limits": {
+    "needs_you": 5,
+    "people": 6,
+    "pushing": 5,
+    "agenda_per_meeting": 4,
+    "noReplyNeeded": 2
+  }
+}

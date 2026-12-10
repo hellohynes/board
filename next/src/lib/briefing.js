@@ -1,0 +1,119 @@
+// The Briefing view's pure rules: the flag, the order a reader keeps, and the text and grid shapes the view draws.
+// No Vue and no DOM here, so every rule runs in node tests (next/test/briefing.test.mjs).
+
+// ---------- the flag ----------
+// ?briefing=1 turns the view on and keeps it on; ?briefing=0 turns it off. `store` is what to write to localStorage (null: leave it).
+export function flagFrom(search, stored) {
+  const q = new URLSearchParams(search || '').get('briefing');
+  if (q === '1') return { on: true, store: '1' };
+  if (q === '0') return { on: false, store: '' };
+  return { on: stored === '1', store: null };
+}
+
+// ---------- never reorder what is being read ----------
+// Rows already shown keep their place; rows that are gone drop; new rows go to the end, in the order the server sent them.
+// The newest content wins for a row that stays.
+export function orderRows(prevIds, rows) {
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const kept = (prevIds || []).filter(id => byId.has(id));
+  const known = new Set(kept);
+  return kept.map(id => byId.get(id)).concat(rows.filter(r => !known.has(r.id)));
+}
+// `order` is { sectionId: [rowIds] }, kept for the session. Returns the briefing with every section's rows ordered, and the order for the next refresh.
+// Everything outside the rows (headline, grid, holding list) is taken as sent: it updates in place.
+export function mergeBriefing(order, briefing) {
+  const next = {};
+  const sections = (briefing.sections || []).map(s => {
+    const rows = orderRows((order || {})[s.id], s.rows || []);
+    next[s.id] = rows.map(r => r.id);
+    return { ...s, rows };
+  });
+  return { briefing: { ...briefing, sections }, order: next };
+}
+
+// ---------- text ----------
+const dayKey = (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const dayNum = key => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 864e5;
+// "10:30 AM" for a meeting today, "Tomorrow 9:00 AM" or "Mon 9:00 AM" for another day, in the briefing's zone.
+export function meetingTime(meeting, now, tz) {
+  const start = meeting && new Date(meeting.start);
+  if (!start || Number.isNaN(start.getTime())) return '';
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(start).replace(/\s/g, ' ');
+  const diff = dayNum(dayKey(start, tz)) - dayNum(dayKey(new Date(now), tz));
+  if (diff === 0) return time;
+  const day = diff === 1 ? 'Tomorrow' : new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(start);
+  return `${day} ${time}`;
+}
+// The bold part of a row. A meeting leads with its time, then its title.
+export function subjectLine(row, now, tz) {
+  const t = row.meeting ? meetingTime(row.meeting, now, tz) : '';
+  return t ? `${t} ${row.subject}` : row.subject;
+}
+export function initials(name) {
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return '?';
+  return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
+}
+export const notConnectedLine = names => `Not connected: ${(names || []).join(', ')}`;
+// What a section shows when it has no rows to draw.
+export function sectionNote(s) {
+  if (s.status === 'not_connected') return { kind: 'not_connected', text: notConnectedLine(s.notConnected) };
+  if (!(s.rows || []).length) return { kind: 'empty', text: s.emptyLine || 'Nothing here' };
+  return { kind: 'rows', text: '' };
+}
+// A meeting's agenda bullets: the agenda items (all items when none is tagged), at most `max`.
+export function agendaBullets(row, max = 4) {
+  const items = (row.detail && row.detail.items) || [];
+  const agenda = items.filter(i => i.kind === 'agenda');
+  return (agenda.length ? agenda : items.filter(i => !i.kind)).slice(0, max);
+}
+// The card a link opens inside this page, or '' for any other link (those open in a new tab).
+export function cardIdFromHref(href, origin) {
+  const m = /^(.*?)\/?#card=(.+)$/.exec(String(href || ''));
+  if (!m || (m[1] && m[1] !== origin)) return '';
+  try { return decodeURIComponent(m[2]); } catch { return m[2]; }
+}
+// The line under the input box once the server answered.
+export function routedLine(res, topicMap) {
+  if (!res || !res.ok) return res && res.error ? `Not sent: ${res.error}` : 'Not sent. Try again.';
+  if (res.routedTo !== 'effort') return 'Saved to Holding';
+  const t = ((topicMap && topicMap.topics) || []).find(x => x.id === res.effortId || x.streamId === res.effortId);
+  return `Sent to ${t ? t.name : res.effortId || 'the effort'}`;
+}
+// The holding entry a Holding row stands for: its id, or "holding:<id>".
+export function holdingIdOf(row, holding) {
+  const id = String(row.id).replace(/^holding:/, '');
+  if (!holding) return /^h_/.test(id) ? id : null;
+  return holding.some(h => h.id === id) ? id : null;
+}
+
+// ---------- the contribution grid ----------
+// Five levels (0 to 4) from the count of PRs and tickets. The scale never drops under 4, so a single item is the lightest shade, not the darkest.
+export function levelFor(count, max) {
+  if (!count) return 0;
+  return Math.min(4, Math.ceil((count / Math.max(max, 4)) * 4));
+}
+const utc = date => new Date(`${date}T00:00:00Z`);
+// Week columns, Sunday on top (like GitHub's), the days outside the range left empty. Returns { weeks: [[cell|null x 7]], max }.
+export function gridWeeks(days) {
+  if (!days || !days.length) return { weeks: [], max: 0 };
+  const cells = days.map(d => ({ ...d, count: (d.prs || 0) + (d.tickets || 0) }));
+  const max = Math.max(...cells.map(c => c.count));
+  const first = utc(cells[0].date), start = first.getTime() - first.getUTCDay() * 864e5;
+  const weeks = [];
+  cells.forEach(c => {
+    const t = utc(c.date), w = Math.floor((t.getTime() - start) / (7 * 864e5));
+    if (!weeks[w]) weeks[w] = Array(7).fill(null);
+    weeks[w][t.getUTCDay()] = { ...c, level: levelFor(c.count, max) };
+  });
+  return { weeks: Array.from(weeks, w => w || Array(7).fill(null)), max };
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// The tooltip and screen-reader text of one day.
+export function cellTitle(d) {
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(utc(d.date)).replace(',', '');
+  const parts = [];
+  if (d.prs) parts.push(`${plural(d.prs, 'PR', 'PRs')} merged`);
+  if (d.tickets) parts.push(`${plural(d.tickets, 'ticket', 'tickets')} closed`);
+  return `${day}: ${parts.join(', ') || 'nothing'}`;
+}

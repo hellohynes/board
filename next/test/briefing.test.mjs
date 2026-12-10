@@ -1,0 +1,176 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  agendaBullets, cardIdFromHref, cellTitle, flagFrom, gridWeeks, holdingIdOf, initials, levelFor,
+  meetingTime, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, subjectLine,
+} from '../src/lib/briefing.js';
+
+const row = (id, extra = {}) => ({ id, subject: id, rest: '', ...extra });
+
+test('the flag turns on from the URL, persists, and a stored 1 keeps it on', () => {
+  assert.deepEqual(flagFrom('?briefing=1', null), { on: true, store: '1' });
+  assert.deepEqual(flagFrom('', '1'), { on: true, store: null });
+  assert.deepEqual(flagFrom('', null), { on: false, store: null });
+  assert.deepEqual(flagFrom('?briefing=0', '1'), { on: false, store: '' });
+  assert.deepEqual(flagFrom('?other=1', '0'), { on: false, store: null });
+});
+
+test('orderRows keeps existing rows in place, drops the gone, appends new ones in incoming order', () => {
+  const rows = [row('c'), row('a'), row('new1'), row('b'), row('new2')];
+  assert.deepEqual(orderRows(['a', 'b', 'gone', 'c'], rows).map(r => r.id), ['a', 'b', 'c', 'new1', 'new2']);
+  assert.deepEqual(orderRows([], rows).map(r => r.id), ['c', 'a', 'new1', 'b', 'new2'], 'the first load keeps the builder order');
+  assert.deepEqual(orderRows(['a'], []).map(r => r.id), []);
+});
+
+test('orderRows shows the new content of a row that keeps its place', () => {
+  const out = orderRows(['a', 'b'], [row('b', { rest: ' new text' }), row('a')]);
+  assert.deepEqual(out.map(r => r.id), ['a', 'b']);
+  assert.equal(out[1].rest, ' new text');
+});
+
+test('mergeBriefing orders each section on its own and returns the order for the next refresh', () => {
+  const first = { headline: { text: 'one' }, sections: [{ id: 'needs_you', rows: [row('a'), row('b')] }, { id: 'people', rows: [row('p1')] }], lastTwoWeeks: { orgs: [] } };
+  const m1 = mergeBriefing({}, first);
+  assert.deepEqual(m1.order, { needs_you: ['a', 'b'], people: ['p1'] });
+  const second = { headline: { text: 'two' }, sections: [{ id: 'needs_you', rows: [row('z'), row('b'), row('a')] }, { id: 'people', rows: [row('p2'), row('p1')] }], lastTwoWeeks: { orgs: [{ org: 'ada' }] } };
+  const m2 = mergeBriefing(m1.order, second);
+  assert.deepEqual(m2.briefing.sections.map(s => s.rows.map(r => r.id)), [['a', 'b', 'z'], ['p1', 'p2']]);
+  assert.equal(m2.briefing.headline.text, 'two', 'the headline updates in place');
+  assert.equal(m2.briefing.lastTwoWeeks.orgs.length, 1, 'the grid updates in place');
+  assert.deepEqual(m2.order, { needs_you: ['a', 'b', 'z'], people: ['p1', 'p2'] });
+  assert.deepEqual(first.sections[0].rows.map(r => r.id), ['a', 'b'], 'the input is not changed');
+});
+
+test('mergeBriefing keeps the order of a section that is empty for a while', () => {
+  const gone = mergeBriefing({ needs_you: ['a'] }, { sections: [{ id: 'needs_you', rows: [] }] });
+  assert.deepEqual(gone.order.needs_you, []);
+  const none = mergeBriefing({}, { sections: [{ id: 'needs_you' }] });
+  assert.deepEqual(none.briefing.sections[0].rows, []);
+});
+
+test('meetingTime is in the given zone, with a day word only for another day', () => {
+  const tz = 'America/New_York';
+  const now = '2026-12-09T15:00:00.000Z'; // Wed 10:00 in New York
+  assert.equal(meetingTime({ start: '2026-12-09T15:30:00.000Z' }, now, tz), '10:30 AM');
+  assert.equal(meetingTime({ start: '2026-12-10T14:00:00.000Z' }, now, tz), 'Tomorrow 9:00 AM');
+  assert.equal(meetingTime({ start: '2026-12-14T14:00:00.000Z' }, now, tz), 'Mon 9:00 AM');
+  assert.equal(meetingTime({ start: '2026-12-10T04:30:00.000Z' }, '2026-12-10T03:30:00.000Z', tz), '11:30 PM', 'the day is the New York day, not the UTC one');
+  assert.equal(meetingTime(null, now, tz), '');
+  assert.equal(meetingTime({ start: 'nope' }, now, tz), '');
+});
+
+test('subjectLine puts the meeting time before the subject only for meetings', () => {
+  const tz = 'America/New_York', now = '2026-12-09T15:00:00.000Z';
+  assert.equal(subjectLine(row('m', { subject: 'Config Agent Sync', meeting: { start: '2026-12-09T15:30:00.000Z' } }), now, tz), '10:30 AM Config Agent Sync');
+  assert.equal(subjectLine(row('n', { subject: 'config agent' }), now, tz), 'config agent');
+});
+
+test('initials come from the first and last word of the name', () => {
+  assert.equal(initials('Ana Lee'), 'AL');
+  assert.equal(initials('  ana  maria  lee '), 'AL');
+  assert.equal(initials('Prince'), 'P');
+  assert.equal(initials(''), '?');
+  assert.equal(initials(null), '?');
+});
+
+test('a not connected section reads exactly "Not connected: a, b"; empty shows its line; rows show nothing extra', () => {
+  assert.equal(notConnectedLine(['Ada calendar', 'Ada Slack']), 'Not connected: Ada calendar, Ada Slack');
+  assert.deepEqual(sectionNote({ status: 'not_connected', notConnected: ['Ada Slack'], rows: [] }), { kind: 'not_connected', text: 'Not connected: Ada Slack' });
+  assert.deepEqual(sectionNote({ status: 'empty', emptyLine: 'Nothing to prepare', rows: [] }), { kind: 'empty', text: 'Nothing to prepare' });
+  assert.deepEqual(sectionNote({ status: 'ok', rows: [row('a')] }), { kind: 'rows', text: '' });
+  assert.deepEqual(sectionNote({ status: 'empty', rows: [] }), { kind: 'empty', text: 'Nothing here' }, 'a missing emptyLine does not leave a blank');
+});
+
+test('agendaBullets takes at most the limit, agenda items first, and keeps links', () => {
+  const items = [
+    { text: 'q1', url: 'u1', kind: 'question' }, { text: 'a1', url: 'u2', kind: 'agenda' }, { text: 'a2', url: null, kind: 'agenda' },
+    { text: 'a3', url: 'u3', kind: 'agenda' }, { text: 'a4', url: 'u4', kind: 'agenda' }, { text: 'a5', url: 'u5', kind: 'agenda' },
+  ];
+  assert.deepEqual(agendaBullets({ detail: { items } }).map(i => i.text), ['a1', 'a2', 'a3', 'a4']);
+  assert.deepEqual(agendaBullets({ detail: { items } }, 2).map(i => i.text), ['a1', 'a2']);
+  assert.deepEqual(agendaBullets({ detail: { items: [{ text: 'x', url: null }] } }).map(i => i.text), ['x'], 'items without a kind still count when there is no agenda kind');
+  assert.deepEqual(agendaBullets({}), []);
+});
+
+test('cardIdFromHref reads a board card link and leaves every other link external', () => {
+  assert.equal(cardIdFromHref('#card=s8', 'http://127.0.0.1:4177'), 's8');
+  assert.equal(cardIdFromHref('/#card=decision%3A2026-11-19%2Flint-chips', 'http://127.0.0.1:4177'), 'decision:2026-11-19/lint-chips');
+  assert.equal(cardIdFromHref('http://127.0.0.1:4177/#card=s8', 'http://127.0.0.1:4177'), 's8');
+  assert.equal(cardIdFromHref('http://localhost:4177/#card=s8', 'http://127.0.0.1:4177'), '', 'another origin is a different page');
+  assert.equal(cardIdFromHref('https://github.com/dialpad/dialtone/pull/1', 'http://127.0.0.1:4177'), '');
+  assert.equal(cardIdFromHref(null, 'http://127.0.0.1:4177'), '');
+  assert.equal(cardIdFromHref('https://example.com/#card=x', 'http://127.0.0.1:4177'), '');
+});
+
+test('levelFor gives five levels, zero only for none, and a lone item is not the darkest', () => {
+  assert.equal(levelFor(0, 8), 0);
+  assert.equal(levelFor(1, 8), 1);
+  assert.equal(levelFor(3, 8), 2);
+  assert.equal(levelFor(5, 8), 3);
+  assert.equal(levelFor(8, 8), 4);
+  assert.equal(levelFor(1, 1), 1, 'a quiet two weeks does not paint one item as the busiest day');
+  assert.equal(levelFor(4, 4), 4);
+});
+
+test('gridWeeks lays 14 days in week columns, Sunday on top, padded with empty cells, counts are prs + tickets', () => {
+  const days = [];
+  for (let d = 26; d <= 30; d++) days.push({ date: `2026-11-${d}`, prs: d === 26 ? 1 : 0, tickets: d === 26 ? 2 : 0 });
+  for (let d = 1; d <= 9; d++) days.push({ date: `2026-12-0${d}`, prs: 0, tickets: d === 3 ? 1 : 0 });
+  const g = gridWeeks(days);
+  assert.equal(days.length, 14);
+  assert.equal(g.weeks.length, 3);
+  assert.ok(g.weeks.every(w => w.length === 7));
+  const flat = g.weeks.flat().filter(Boolean);
+  assert.equal(flat.length, 14);
+  assert.equal(g.weeks[0][4].date, '2026-11-26', 'Thursday is the fifth row');
+  assert.equal(g.weeks[0][0], null, 'Sunday 22 November is before the range');
+  assert.equal(g.weeks[0][4].count, 3);
+  assert.equal(g.weeks[0][4].level, 3);
+  assert.equal(g.weeks[1][4].level, 1, '1 item is the lightest shade');
+  assert.equal(g.max, 3);
+  assert.deepEqual(gridWeeks([]).weeks, []);
+});
+
+test('cellTitle gives the date and both numbers in words', () => {
+  assert.equal(cellTitle({ date: '2026-11-26', prs: 1, tickets: 2 }), 'Thu Nov 26: 1 PR merged, 2 tickets closed');
+  assert.equal(cellTitle({ date: '2026-11-27', prs: 0, tickets: 0 }), 'Fri Nov 27: nothing');
+  assert.equal(cellTitle({ date: '2026-11-28', prs: 2, tickets: 1 }), 'Sat Nov 28: 2 PRs merged, 1 ticket closed');
+});
+
+test('routedLine says where the note went, with the effort name from the topic map', () => {
+  const topicMap = { topics: [{ id: 'ada-config-agent', name: 'config agent', streamId: 'ada-config-agent' }] };
+  assert.equal(routedLine({ ok: true, routedTo: 'holding' }, topicMap), 'Saved to Holding');
+  assert.equal(routedLine({ ok: true, routedTo: 'effort', effortId: 'ada-config-agent' }, topicMap), 'Sent to config agent');
+  assert.equal(routedLine({ ok: true, routedTo: 'effort', effortId: 'other' }, topicMap), 'Sent to other');
+  assert.equal(routedLine({ ok: true, routedTo: 'effort' }, null), 'Sent to the effort');
+  assert.equal(routedLine({ ok: false, error: 'text is empty' }, topicMap), 'Not sent: text is empty');
+  assert.equal(routedLine({ ok: false }, topicMap), 'Not sent. Try again.');
+});
+
+test('holdingIdOf finds the holding entry a Holding row stands for', () => {
+  const holding = [{ id: 'h_1', text: 'ask Ana' }, { id: 'h_2', text: 'ask Bo' }];
+  assert.equal(holdingIdOf(row('h_2'), holding), 'h_2');
+  assert.equal(holdingIdOf(row('holding:h_1'), holding), 'h_1');
+  assert.equal(holdingIdOf(row('nope'), holding), null);
+  assert.equal(holdingIdOf(row('h_1'), undefined), 'h_1', 'a row id that looks like a holding id works without the list');
+});
+
+// The fixtures stand in for the builder's output (briefing/CONTRACT.md section 4): they must keep its shape, and the copies the page serves must match.
+const fixture = (dir, name) => readFileSync(new URL(`${dir}${name}`, import.meta.url), 'utf8');
+for (const [name, copy] of [['briefing.json', 'briefing-fixture.json'], ['briefing-sparse.json', 'briefing-fixture-sparse.json']]) {
+  test(`${name} keeps the contract shape and its public copy is identical`, () => {
+    const b = JSON.parse(fixture('./fixtures/', name));
+    assert.deepEqual(b.sections.map(s => s.id), ['needs_you', 'schedule', 'people', 'milestones', 'pushing', 'holding', 'last_two_weeks']);
+    for (const s of b.sections) {
+      if (s.status === 'not_connected') assert.ok(s.notConnected.length && !s.rows.length, `${s.id}: no rows when not connected`);
+      for (const r of s.rows) assert.ok(r.sources.length && r.sources.every(x => x.rule), `${s.id}/${r.id} needs a source rule`);
+    }
+    const rows = id => b.sections.find(s => s.id === id).rows;
+    assert.ok(rows('needs_you').length <= b.limits.needs_you && rows('people').length <= b.limits.people && rows('pushing').length <= b.limits.pushing);
+    assert.ok(rows('people').filter(r => r.person.noReplyNeeded).length <= b.limits.noReplyNeeded);
+    assert.ok(rows('schedule').every(r => agendaBullets(r, 99).length <= b.limits.agenda_per_meeting));
+    assert.ok(b.lastTwoWeeks.orgs.every(o => o.days.length === 14));
+    assert.equal(fixture('../public/', copy), fixture('./fixtures/', name));
+  });
+}
