@@ -151,7 +151,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: () => { deriveItems(db); afterWrite(reloadArchive); } }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 

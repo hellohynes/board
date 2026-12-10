@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { server, streamById, ui, visible } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
+import { archivedNote } from '../../lib/archivedNote.js';
 
 const emit = defineEmits(['open', 'restore']);
 
@@ -19,6 +20,7 @@ const streamName = c => (streamById.value[c.stream] || { name: c.stream }).name;
     <article v-for="c in shown" :key="c.id" class="arow" :class="{ 'arow--selected': ui.sel === c.id }" :data-arow="c.id">
       <div class="arow__main">
         <h3 class="arow__title"><button type="button" class="arow__open" :data-open="c.id" :title="c.title" @click="emit('open', c.id, $event.currentTarget)">{{ c.title }}</button></h3>
+        <p v-if="archivedNote(c.archived)" class="arow__note">{{ archivedNote(c.archived) }}</p>
         <div class="arow__meta">
           <span class="stream-tag">{{ streamName(c) }}</span>
           <span>Archived {{ stamp(c.archived.at) }}</span>

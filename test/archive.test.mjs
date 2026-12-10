@@ -36,7 +36,7 @@ test('an update or reply after archiving marks "new activity" but the card stays
     { id: 'quiet', updatedAt: T('09:00') }, { id: 'replied', updatedAt: T('09:00'), lastReplyAt: T('10:30') },
     { id: 'updated', updatedAt: T('11:00') }, { id: 'commented', respond: { at: T('10:05') } }, { id: 'live', updatedAt: T('11:00') },
   ], archive).map(c => [c.id, c]));
-  assert.deepEqual(out.quiet.archived, { at: T('10:00'), newActivity: false });
+  assert.deepEqual(out.quiet.archived, { at: T('10:00'), newActivity: false, reason: null, by: 'user' });
   assert.equal(out.replied.archived.newActivity, true); assert.equal(out.updated.archived.newActivity, true); assert.equal(out.commented.archived.newActivity, true);
   assert.equal(out.live.archived, undefined);
 });

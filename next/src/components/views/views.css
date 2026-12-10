@@ -13,6 +13,7 @@
   .arow__title { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-medium); }
   .arow__open { all: unset; cursor: pointer; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .arow__open:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .arow__note { margin: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
   .arow__meta { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50); align-items: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .arow .d-btn { flex: none; }
   /* brand-tinted label next to the brand dot; link-primary is under 4.5:1 on 47 of 98 theme/mode pairs, the -hover value passes all of them */

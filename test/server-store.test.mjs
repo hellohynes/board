@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
+import { TOOLS } from '../lib/mcp.mjs';
 import { startBoard } from '../server.mjs';
 
 // The same fixture the DB source parity test uses: a hand card, a card file that wins over a hand card,
@@ -81,7 +82,7 @@ test('/mcp serves MCP without the board header, and still refuses a foreign Host
     assert.equal(rpcBody(init).result.serverInfo.name, 'board');
     const list = await mcpPost(board.port, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
     assert.equal(list.status, 200);
-    assert.equal(rpcBody(list).result.tools.length, 15);
+    assert.deepEqual(rpcBody(list).result.tools.map(t => t.name).sort(), TOOLS.map(t => t.name).sort());
     const foreignOrigin = await mcpPost(board.port, { jsonrpc: '2.0', id: 3, method: 'tools/list' }, { origin: 'https://evil.example' });
     assert.equal(foreignOrigin.status, 403);
     const foreignHost = await mcpPost(board.port, { jsonrpc: '2.0', id: 4, method: 'tools/list' }, { host: 'evil.example:' + board.port });
