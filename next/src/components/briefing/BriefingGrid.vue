@@ -1,30 +1,30 @@
 <script setup>
-// One contribution grid for an org: 14 days in week columns, five shades from the day's PRs plus tickets.
-// A real table, so a screen reader gets the date and both numbers for each day.
+// One contribution grid for an org: 14 days, one column per week (Monday on top), five shades from the day's PRs plus tickets.
+// A list of cells, so a screen reader gets the date and both numbers for each day; days outside the two weeks are empty cells.
 import { computed } from 'vue';
 import { DtText } from '@dialpad/dialtone-vue';
 import { cellTitle, gridWeeks } from '../../lib/briefing.js';
 
 const props = defineProps({ org: { type: Object, required: true } });
 const grid = computed(() => gridWeeks(props.org.days));
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 </script>
 
 <template>
   <figure class="bgrid" :data-org="org.org">
     <dt-text as="figcaption" variant="body-md" tone="secondary" class="bgrid__label">{{ org.label }}</dt-text>
-    <table class="bgrid__table">
-      <caption class="sr-only">{{ org.label }}: pull requests merged and tickets closed, by day, last two weeks</caption>
-      <tbody>
-        <tr v-for="(name, r) in WEEKDAYS" :key="name">
-          <th scope="row" class="bgrid__dow"><span class="sr-only">{{ name }}</span><span aria-hidden="true">{{ r % 2 ? name.slice(0, 3) : '' }}</span></th>
-          <template v-for="(week, w) in grid.weeks" :key="w">
-            <td v-if="week[r]" class="bgrid__cell" :data-level="week[r].level" :title="cellTitle(week[r])"><span class="sr-only">{{ cellTitle(week[r]) }}</span></td>
-            <td v-else class="bgrid__cell bgrid__cell--out" />
-          </template>
-        </tr>
-      </tbody>
-    </table>
+    <div class="bgrid__body">
+      <div class="bgrid__dows" aria-hidden="true">
+        <span v-for="(name, r) in WEEKDAYS" :key="name" class="bgrid__dow">{{ r % 2 === 0 ? name : '' }}</span>
+      </div>
+      <ol class="bgrid__cells" :aria-label="`${org.label}: pull requests merged and tickets closed, by day, last two weeks`">
+        <template v-for="(week, w) in grid.weeks" :key="w">
+          <li v-for="(cell, r) in week" :key="r" class="bgrid__cell" :class="{ 'bgrid__cell--out': !cell }" :data-level="cell ? cell.level : undefined" :data-date="cell ? cell.date : undefined" :title="cell ? cellTitle(cell) : undefined" :aria-hidden="cell ? undefined : 'true'">
+            <span v-if="cell" class="sr-only">{{ cellTitle(cell) }}</span>
+          </li>
+        </template>
+      </ol>
+    </div>
     <dt-text as="p" variant="body-md" tone="secondary" class="bgrid__total">{{ org.totalLine }}</dt-text>
   </figure>
 </template>

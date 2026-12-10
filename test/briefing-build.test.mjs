@@ -39,16 +39,16 @@ test('Needs you: human review threads first with a drafted reply, then the board
   assert.equal(s.status, 'ok');
   assert.deepEqual(s.rows.map(r => [r.subject, r.sources[0].system]), [['config agent', 'github'], ['config agent', 'board'], ['config agent', 'board'], ['Dialtone resizable', 'board'], ['Dialtone resizable', 'board']]);
   const [thread, decision, task, review, branch] = s.rows;
-  assert.match(thread.rest, /has 2 unresolved review comments from konomith: "This should read the saved draft before it renders\."/);
-  assert.equal(thread.action.kind, 'draft_reply'); assert.match(thread.action.draft, /^Thanks konomith,/);
+  assert.match(thread.rest, /^ has 2 unresolved review comments from Konomi Th on Add config agent page shell$/, 'a login reads as the name Slack knows; the quoted code stays out of the line; the PR is named because another row is on the same effort');
+  assert.equal(thread.action.kind, 'draft_reply'); assert.match(thread.action.draft, /^Thanks Konomi,/);
   assert.equal(thread.href, 'https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1');
   assert.equal(thread.detail.items.length, 2);
-  assert.equal(decision.rest, ' needs 2 decisions from you: Settle the grouping before the tickets are written, waiting 3 days');
+  assert.equal(decision.rest, ' needs you to answer the two questions on chat organization: settle the grouping before the tickets are written, waiting 3 days');
   assert.equal(decision.href, '#card=decision%3A2026-12-09%2Fchat-organization-r7');
   assert.deepEqual(decision.detail.items.map(i => i.text), ['1. How should chats be grouped?. Recommended: By topic.', '2. Sort order?. Recommended: Pinned first.']);
-  assert.match(task.rest, /has a task for you: Write the GA announcement draft/); assert.deepEqual(task.refs, [{ label: 'AGI-7561', url: null }]);
-  assert.match(review.rest, /needs your review: Try the resizable panels: review the screens/);
-  assert.match(branch.rest, /has 1 review comment from francisrupert waiting for your reply/); assert.equal(branch.href, 'https://github.com/dialpad/dialtone/pull/1800');
+  assert.equal(task.rest, ' has a task for you: Write the GA announcement draft, waiting 1 day'); assert.deepEqual(task.refs, [{ label: 'AGI-7561', url: null }]);
+  assert.equal(review.rest, ' needs you to review Try the resizable panels: new today');
+  assert.match(branch.rest, /^ has 1 review comment from Francisrupert waiting for your reply on /); assert.equal(branch.href, 'https://github.com/dialpad/dialtone/pull/1800');
   assert.ok(!JSON.stringify(s).includes('Board store write path'), 'a personal stream card is excluded');
 });
 
@@ -67,11 +67,12 @@ test('Needs you is capped at five and says how many it left out; a branch item f
   assert.equal(s.rows.filter(r => r.sources[0].rule.startsWith('Board queue item')).length, 0);
 });
 
-test('Schedule: only meetings still to come today plus the first of the next working day, each with up to four linked bullets in priority order', () => {
+test('Schedule: meetings still to come today plus every meeting of the next working day, each with up to four linked bullets in priority order', () => {
   const s = section(fixtureBuild(), 'schedule');
-  assert.deepEqual(s.rows.map(r => r.subject), ['Config Agent Sync', 'Design review', 'Dialtone sync'], 'the 9:00 standup already ended; the second meeting tomorrow is not the first');
+  assert.deepEqual(s.rows.map(r => r.subject), ['Config Agent Sync', 'Design review', 'Dialtone sync', 'Later that day'], 'the 9:00 standup already ended; tomorrow has two meetings and both are listed');
   const [sync, design, tomorrow] = s.rows;
-  assert.equal(sync.rest, ' today at 10:30 AM with Ana Lee, Raj Rao: 4 things to cover');
+  assert.equal(sync.rest, ' with Ana and Raj: 4 things to cover', 'the page puts the time first, so the sentence does not repeat it; first names only');
+  assert.equal(sync.org, 'ada', 'the topic map says the config agent sync is Ada work, though it sits on a Dialpad calendar');
   assert.deepEqual(sync.detail.items.map(i => i.text), [
     'Raise: ask Ana about the layout',
     '2 open decisions on config agent, across 1 card',
@@ -84,7 +85,7 @@ test('Schedule: only meetings still to come today plus the first of the next wor
   assert.deepEqual(sync.sources.map(x => x.system), ['calendar', 'holding', 'board', 'transcripts']);
   assert.deepEqual(sync.meeting, { start: '2026-12-09T15:30:00Z', end: '2026-12-09T16:00:00Z', attendees: ['Ana Lee', 'Raj Rao'] });
   assert.deepEqual(design.detail.items.map(i => i.text), ['Still open from Dec 8: Do we need the Noto adapter?'], 'a recap with the same people supplies open questions');
-  assert.equal(tomorrow.rest, ' tomorrow at 9:00 AM with Priya Shah: nothing to prepare');
+  assert.equal(tomorrow.rest, ' with Priya: Nothing to prepare');
   assert.deepEqual(s.notConnected, ['Ada calendar', 'Ada Slack', 'Dialpad Confluence']);
 });
 
@@ -113,7 +114,7 @@ test('Schedule on a Friday afternoon looks at Monday; with no meeting it says "N
   const inputs = fixtureInputs();
   inputs.calendar.data.events.push({ ...inputs.calendar.data.events[0], id: 'mon', title: 'Monday kickoff', start: '2026-12-14T15:00:00Z', end: '2026-12-14T16:00:00Z', attendees: [] });
   const mon = section(fixtureBuild({ now, inputs }), 'schedule').rows;
-  assert.deepEqual(mon.map(r => r.subject), ['Monday kickoff']); assert.match(mon[0].rest, /^ on Monday at 10:00 AM/);
+  assert.deepEqual(mon.map(r => r.subject), ['Monday kickoff']); assert.equal(mon[0].rest, ': Nothing to prepare');
 });
 
 test('People: one row per person, no bots, nothing already answered, at most two "no reply needed", at most six rows, drafts are text only', () => {
@@ -121,7 +122,7 @@ test('People: one row per person, no bots, nothing already answered, at most two
   assert.deepEqual(s.rows.map(r => r.subject), ['Ana Lee', 'Priya Shah', 'Brad Kim', 'Konomi Th', 'Eli Fox', 'Gus Hall']);
   assert.equal(s.rows.filter(r => r.person.noReplyNeeded).length, 2, 'Hal Ito is the third FYI and is cut');
   const ana = s.rows[0];
-  assert.equal(ana.person.avatar, 'https://img.example.com/ana.png'); assert.equal(ana.person.where, 'Dialpad Slack DM');
+  assert.equal(ana.person.avatar, 'https://img.example.com/ana.png'); assert.equal(ana.person.where, 'Slack and Drive', 'one person in two places is one row that says where');
   assert.equal(ana.action.kind, 'draft_reply'); assert.match(ana.action.draft, /^Thanks Ana,/);
   assert.deepEqual(ana.sources.map(x => x.system), ['slack', 'drive'], 'a person with two things is one row with both sources');
   assert.ok(!JSON.stringify(s).includes('Duplicate of a thread above'), 'a comment on a PR that Needs you already covers is not repeated');
@@ -151,7 +152,7 @@ test('What I am pushing on: only efforts the user acted on in the last five days
   const b = fixtureBuild(), s = section(b, 'pushing');
   assert.deepEqual(s.rows.map(r => [r.subject, r.rest]), [
     ['notification kit', ': say whether to build a Noto adapter into NotifyKit'],
-    ['config agent', ': answer cards chat-organization-r7 (2 calls) and merge #15706'],
+    ['config agent', ': answer the open cards and merge the PR'],
   ]);
   assert.deepEqual(s.rows[1].sources.map(x => x.system).sort(), ['board', 'github']);
   // Terminal and card activity by agents is not the user acting.
@@ -171,7 +172,7 @@ test('What I am pushing on: only efforts the user acted on in the last five days
   const s4 = fixtureState();
   s4.board.streams.find(x => x.id === 'ada-config-agent').next = 'User, 2026-12-09 evening: answer cards (14 calls incl. the go/no-go). Then merge.';
   s4.board.streams.find(x => x.id === 'notification-kit').next = 'Nobody: paused by the user.';
-  assert.deepEqual(section(fixtureBuild({ state: s4 }), 'pushing').rows.map(r => [r.subject, r.rest]), [['config agent', ': answer cards (14 calls incl. the go/no-go)']]);
+  assert.deepEqual(section(fixtureBuild({ state: s4 }), 'pushing').rows.map(r => [r.subject, r.rest]), [['config agent', ': answer cards']]);
   // Five lines at most.
   const s3 = fixtureState(), i3 = fixtureInputs();
   for (let n = 0; n < 7; n += 1) { s3.board.streams.push({ id: `topic-${n}`, group: 'Dialpad', name: `Topic number${n}`, status: 'active', next: 'User: do the next thing' }); i3.slack.data.mine.push({ org: 'dialpad', channel: '#x', text: `working on Topic number${n}`, ts: `2026-12-09T1${n}:00:00Z`, permalink: null }); }
@@ -186,10 +187,10 @@ test('Holding: due items first (a meeting today, a date that arrived), the rest 
   const rows = section(b, 'holding').rows;
   assert.equal(rows[0].subject, 'Ana Lee'); assert.match(rows[0].rest, /due now, you meet Ana Lee/);
   assert.equal(rows[0].action.kind, 'none');
-  // A meeting with the person later on the next working day also makes it due, though Schedule shows only the first meeting of that day.
+  // A meeting with the person later on the next working day also makes it due.
   const later = fixtureInputs(); later.calendar.data.events.find(e => e.id === 'e4').attendees.push({ name: 'Zoe Park', email: 'zoe.park@dialpad.com', responded: 'accepted' });
   const zoe = fixtureBuild({ inputs: later, holding: [{ id: 'h_z', text: 'ask Zoe for the logo', createdAt: '2026-12-05T15:00:00.000Z', returnsWhen: { type: 'meeting', person: 'Zoe' }, status: 'holding', doneAt: null }] });
-  assert.equal(zoe.holding[0].status, 'due'); assert.ok(!section(zoe, 'schedule').rows.some(r => r.subject === 'Later that day'));
+  assert.equal(zoe.holding[0].status, 'due'); assert.ok(section(zoe, 'schedule').rows.some(r => r.subject === 'Later that day'));
   // Friday arrives and the config agent decisions are answered.
   const state = fixtureState();
   state.board.cards[0].decision.open = [];
@@ -235,7 +236,7 @@ test('the source table lists every source and org, with the org that is not conn
 });
 
 test('the headline is one sentence from the top of Needs you, the nearest deadline and the next meeting', () => {
-  assert.equal(fixtureBuild().headline.text, 'Dialtone 10.17.0 is Saturday; five things need you, starting with config agent, and your 10:30 AM Config Agent Sync is next.');
+  assert.equal(fixtureBuild().headline.text, 'Dialtone 10.17.0 is due Saturday; five things need you, starting with config agent, and your Config Agent Sync at 10:30 AM is next.');
   const state = fixtureState(); state.board.cards[0].due = '2026-12-10';
   const h = fixtureBuild({ state }).headline;
   assert.match(h.text, /^Config agent is due tomorrow; /);
@@ -258,4 +259,119 @@ test('the same inputs always give the same briefing and the same row ids, even w
   assert.deepEqual(buildTopicMap(fixtureState(), { now: NOW }).topics, a.topicMap.topics);
   assert.equal(a.holding.length, fixtureHolding().length - 1);
   assert.equal(clone(a).generatedAt, NOW.toISOString());
+});
+
+const issue = (id, extra = {}) => ({ id, title: `Issue ${id}`, state: 'In Progress', assignee: null, mine: false, url: null, ...extra });
+const hasHeadlineTrouble = text => /…|\.\.\.|[A-Z][A-Z0-9]+-\d+|\bNO-JIRA\b|\b(?:fix|feat|chore)\(|(^|\s)#\d{3,}\b/.test(text);
+
+test('no line in any section carries a ticket key, a commit prefix, a PR number or an ellipsis in its subject or sentence', () => {
+  const state = fixtureState(), inputs = fixtureInputs();
+  inputs.github.data.reviewThreads.push({ org: 'dialpad', repo: 'dialpad/dialtone', number: 1809, title: 'fix(combobox-multi-select): DLT-4008 lay out chips and text in one wrapping row inside DtInput', url: 'https://github.com/dialpad/dialtone/pull/1809', threadUrl: 'https://github.com/dialpad/dialtone/pull/1809#discussion_r9', author: 'francisrupert', authorIsBot: false, text: 'At 200 and 300 the row with the text box is taller than a chip row: 24.19 vs 22.', createdAt: '2026-12-08T12:00:00Z', path: null, isResolved: false, isOutdated: false });
+  inputs.github.data.reviewRequests.push({ org: 'dialpad', repo: 'dialpad/claude-code-plugins', number: 289, title: 'NO-JIRA: Add jira-cli guidance for smart links, comment edits, and Markdown bugs for everyone', url: 'https://github.com/dialpad/claude-code-plugins/pull/289', requestedBy: 'fbalboaDialpad', requestedAt: '2026-12-09T14:00:00Z' });
+  const b = fixtureBuild({ state, inputs });
+  for (const s of b.sections.filter(x => x.id !== 'holding')) for (const r of s.rows) assert.equal(hasHeadlineTrouble(r.subject + r.rest), false, `${s.id}: ${r.subject}${r.rest}`);
+  assert.equal(hasHeadlineTrouble(b.headline.text), false, b.headline.text);
+  const pr = section(b, 'needs_you').rows.find(r => r.refs.some(x => x.label === 'dialtone#1809'));
+  assert.equal(pr.subject, 'lay out chips and text in one wrapping row', 'a PR with no effort leads with its title in plain words');
+  assert.match(pr.rest, /^ has 1 unresolved review comment from Francisrupert/);
+  assert.ok(pr.detail.items[0].text.includes('At 200 and 300'), 'the quote is behind the click');
+  assert.match(section(b, 'people').rows.find(r => r.person.name === 'Fbalboa').rest, /^ asked for your review of "Add jira-cli guidance for smart links, comment edits" in GitHub$/);
+});
+
+test('a PR whose title scope names an effort leads with that effort, and two rows on one effort say which PR is which', () => {
+  const state = fixtureState(), inputs = fixtureInputs();
+  const thread = (number, title) => ({ org: 'dialpad', repo: 'dialpad/dialtone', number, title, url: `https://github.com/dialpad/dialtone/pull/${number}`, threadUrl: `https://github.com/dialpad/dialtone/pull/${number}#r`, author: 'francisrupert', authorIsBot: false, text: 'A comment.', createdAt: '2026-12-08T12:00:00Z', path: null, isResolved: false, isOutdated: false });
+  inputs.github.data.reviewThreads.push(thread(1900, 'fix(resizable-panels): DLT-9001 keep the handle in view'), thread(1901, 'fix(resizable-panels): DLT-9002 restore the saved width'));
+  const rows = section(fixtureBuild({ state, inputs }), 'needs_you').rows.filter(r => r.subject === 'Dialtone resizable' && r.refs.some(x => /#190\d/.test(x.label)));
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].rest, / on keep the handle in view$/); assert.match(rows[1].rest, / on restore the saved width$/);
+});
+
+test('the user\'s own agent accounts never appear: not as a person, not as a review that needs the user', () => {
+  const inputs = fixtureInputs();
+  const base = { org: 'ada', repo: 'AdaSupport/monorepo', number: 15900, title: 'AGI-1: Something', url: 'https://github.com/AdaSupport/monorepo/pull/15900', author: 'konomith', authorIsBot: false, text: 'Auto review whole-pr verdict APPROVE: record.', createdAt: '2026-12-09T12:00:00Z' };
+  inputs.github.data.reviewThreads.push({ ...base, threadUrl: base.url + '#r', path: null, isResolved: false, isOutdated: false });
+  inputs.github.data.myPrComments.push({ ...base, prTitle: base.title });
+  inputs.github.data.reviewRequests.push({ org: 'ada', repo: base.repo, number: 15901, title: 'x', url: base.url, requestedBy: 'konomith', requestedAt: '2026-12-09T12:00:00Z' });
+  const b = fixtureBuild({ inputs });
+  assert.ok(!JSON.stringify(b.sections).toLowerCase().includes('konomith'), 'the agent login is nowhere');
+  assert.ok(!JSON.stringify(b.sections).includes('15900'));
+  const own = fixtureBuild({ inputs, topicMap: { ...fixtureBuild().topicMap, agentLogins: [] } });
+  assert.ok(JSON.stringify(own.sections).includes('Konomi Th on app'), 'with the list emptied in the overrides, the account is an ordinary author');
+});
+
+test('People: a person on GitHub and in Slack is one row, named by the name Slack knows, saying where once', () => {
+  const inputs = fixtureInputs();
+  inputs.slack.data.items.push(slackItem('Francis Rupert', 3, { text: 'RE: Choice Card. I asked Brad for designs. Can you look at them tomorrow?' }));
+  inputs.github.data.myPrComments.push({ org: 'dialpad', repo: 'dialpad/dialtone', number: 1800, prTitle: 'fix(vue): DLT-4050 trade resizable resizePanel space', url: 'https://github.com/dialpad/dialtone/pull/1800#c1', author: 'francisrupert', authorIsBot: false, text: 'The four Unit Tests failures come from staging, not this push. Please rebase.', createdAt: '2026-12-09T14:00:00Z' });
+  const rows = section(fixtureBuild({ inputs }), 'people').rows.filter(r => /Francis/i.test(r.subject));
+  assert.equal(rows.length, 1);
+  const [f] = rows;
+  assert.equal(f.subject, 'Francis Rupert'); assert.equal(f.person.where, 'GitHub and Slack');
+  assert.match(f.rest, /^ (asks|says)( about [\w ]+)? in GitHub and Slack: "[^"]+", and 1 more from them$/);
+  assert.equal((f.rest.match(/fix\(|resizePanel/g) || []).length, 0, 'the PR title is not in the sentence');
+  assert.equal(f.detail.items.length, 2); assert.ok(f.detail.items.some(i => i.text.startsWith('GitHub, on "trade resizable resizePanel space"')));
+  assert.deepEqual(f.sources.map(x => x.system).sort(), ['github', 'slack']);
+});
+
+test('People: a message too long to quote whole is not quoted in the line; the text is behind the click', () => {
+  const inputs = fixtureInputs();
+  inputs.slack.data.items.push(slackItem('Long Writer', 4, { text: 'Do you think we could set up a time to talk through the whole hiring plan for the second half of the year, including who joins which loop' + '?' }));
+  const row = section(fixtureBuild({ inputs }), 'people').rows.find(r => r.subject === 'Long Writer');
+  assert.ok(row, 'the row is there');
+  assert.equal(row.rest, ' has a question for you in a Dialpad Slack DM');
+  assert.ok(row.detail.items[0].text.includes('hiring plan'));
+});
+
+test('Milestones: due in the next 14 days, plus at most two that are under a week late and still open; nothing with no open issue', () => {
+  const inputs = fixtureInputs();
+  const ms = (name, targetDate, issues, kind = 'project') => ({ kind, name, targetDate, url: null, team: 'AGI', issues });
+  inputs.linear.data.milestones = [
+    ms('Release 1 · Old and late', '2026-11-25', [issue('AGI-1')]), // 14 days late: out
+    ms('Late A', '2026-12-07', [issue('AGI-2')]), ms('Late B', '2026-12-04', [issue('AGI-3')]), ms('Late C', '2026-12-05', [issue('AGI-4')]), // three under a week: the two least late stay
+    ms('Cycle 4', '2026-12-21', [], 'cycle'), // nothing open: out
+    ms('M2 · Ground and gate', '2026-12-18', [issue('AGI-5')], 'milestone'), ms('Too far', '2026-12-30', [issue('AGI-6')]),
+    ms('Solutions consolidation P0: Contain', '2026-12-14', [issue('AGI-7'), issue('AGI-8')]),
+  ];
+  inputs.jira.data.versions = [];
+  const b = fixtureBuild({ inputs }), s = section(b, 'milestones');
+  assert.deepEqual(s.rows.map(r => r.subject), ['Late C', 'Late A', 'Solutions consolidation P0: Contain', 'Ground and gate'], 'ordered by date');
+  assert.deepEqual(s.rows.map(r => r.rest.split(':')[0]), [' was due Dec 5', ' was due Dec 7', ' is due Monday', ' is due Dec 18']);
+  assert.ok(b.headline.text.startsWith('Solutions consolidation is due Monday; '), b.headline.text);
+});
+
+test('the headline reads as one sentence with no colon, and names the effort that has the nearest deadline in its short form', () => {
+  const inputs = fixtureInputs();
+  inputs.linear.data.milestones = [{ kind: 'project', name: 'Solutions consolidation P0: Contain', targetDate: '2026-12-14', url: null, team: 'AGI', issues: [issue('AGI-7')] }];
+  inputs.jira.data.versions = [];
+  const h = fixtureBuild({ inputs }).headline.text;
+  assert.doesNotMatch(h, /:(?!\d\d)/, 'no colon but the one in a time'); assert.equal(h.split('. ').length, 1);
+  assert.match(h, /^Solutions consolidation is due Monday; five things need you, starting with config agent, and your Config Agent Sync at 10:30 AM is next\.$/);
+});
+
+test('Schedule: every meeting of the next working day is listed when today is over, and an Ada effort meeting on a Dialpad calendar is Ada', () => {
+  const now = new Date('2026-12-10T04:40:00Z'); // 11:40 PM on Dec 9 in New York: the day is over
+  const b = fixtureBuild({ now }), s = section(b, 'schedule');
+  assert.deepEqual(s.rows.map(r => r.subject), ['Dialtone sync', 'Later that day']);
+  assert.ok(s.rows.every(r => r.rest.startsWith(' with ') || r.rest.startsWith(':')), 'no day or time in the sentence');
+  assert.ok(s.rows.every(r => r.detail.items.length <= 4));
+});
+
+test('Pushing: the line is one short sentence; the full next step stays in the detail', () => {
+  const state = fixtureState();
+  const next = 'User, 2026-12-09 evening: answer cards onboarding-r9 (14 calls), chat-organization-r7 (10 calls; then send the layout); review the preview on :7300 (branch jh/x, head 41f35d2ed89). Nothing running. GA is 2026-12-14.';
+  state.board.streams.find(x => x.id === 'ada-config-agent').next = next;
+  const row = section(fixtureBuild({ state }), 'pushing').rows.find(r => r.subject === 'config agent');
+  assert.equal(row.rest, ': answer the open cards, since GA is Monday');
+  assert.ok(row.detail.summary.includes(next));
+});
+
+test('Schedule: a mailing list invited to a meeting is not one of the people; a fetched GitHub profile name is used for a login', () => {
+  const inputs = fixtureInputs();
+  inputs.calendar.data.events.find(e => e.id === 'e4').attendees.push({ name: 'Android', email: 'android@dialpad.com', responded: 'accepted' });
+  inputs.github.data.users = { francisrupert: 'Francis R. Rupert' };
+  inputs.github.data.myPrComments.push({ org: 'dialpad', repo: 'dialpad/dialtone', number: 1800, prTitle: 'Resize', url: 'u', author: 'francisrupert', authorIsBot: false, text: 'Can you rebase?', createdAt: '2026-12-09T14:00:00Z' });
+  const b = fixtureBuild({ inputs });
+  assert.ok(!JSON.stringify(section(b, 'schedule').rows).includes('Android'));
+  assert.ok(section(b, 'people').rows.some(r => r.subject === 'Francis R. Rupert'));
 });

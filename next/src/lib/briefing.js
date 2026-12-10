@@ -94,17 +94,18 @@ export function levelFor(count, max) {
   return Math.min(4, Math.ceil((count / Math.max(max, 4)) * 4));
 }
 const utc = date => new Date(`${date}T00:00:00Z`);
-// Week columns, Sunday on top (like GitHub's), the days outside the range left empty. Returns { weeks: [[cell|null x 7]], max }.
+// Week columns, Monday on top, Sunday at the bottom, the days outside the range left empty. Returns { weeks: [[cell|null x 7]], max }.
+const mondayIndex = t => (t.getUTCDay() + 6) % 7;
 export function gridWeeks(days) {
   if (!days || !days.length) return { weeks: [], max: 0 };
   const cells = days.map(d => ({ ...d, count: (d.prs || 0) + (d.tickets || 0) }));
   const max = Math.max(...cells.map(c => c.count));
-  const first = utc(cells[0].date), start = first.getTime() - first.getUTCDay() * 864e5;
+  const first = utc(cells[0].date), start = first.getTime() - mondayIndex(first) * 864e5;
   const weeks = [];
   cells.forEach(c => {
     const t = utc(c.date), w = Math.floor((t.getTime() - start) / (7 * 864e5));
     if (!weeks[w]) weeks[w] = Array(7).fill(null);
-    weeks[w][t.getUTCDay()] = { ...c, level: levelFor(c.count, max) };
+    weeks[w][mondayIndex(t)] = { ...c, level: levelFor(c.count, max) };
   });
   return { weeks: Array.from(weeks, w => w || Array(7).fill(null)), max };
 }

@@ -113,7 +113,7 @@ test('levelFor gives five levels, zero only for none, and a lone item is not the
   assert.equal(levelFor(4, 4), 4);
 });
 
-test('gridWeeks lays 14 days in week columns, Sunday on top, padded with empty cells, counts are prs + tickets', () => {
+test('gridWeeks lays 14 days in week columns, Monday on top, padded with empty cells, counts are prs + tickets', () => {
   const days = [];
   for (let d = 26; d <= 30; d++) days.push({ date: `2026-11-${d}`, prs: d === 26 ? 1 : 0, tickets: d === 26 ? 2 : 0 });
   for (let d = 1; d <= 9; d++) days.push({ date: `2026-12-0${d}`, prs: 0, tickets: d === 3 ? 1 : 0 });
@@ -123,11 +123,13 @@ test('gridWeeks lays 14 days in week columns, Sunday on top, padded with empty c
   assert.ok(g.weeks.every(w => w.length === 7));
   const flat = g.weeks.flat().filter(Boolean);
   assert.equal(flat.length, 14);
-  assert.equal(g.weeks[0][4].date, '2026-11-26', 'Thursday is the fifth row');
-  assert.equal(g.weeks[0][0], null, 'Sunday 22 November is before the range');
-  assert.equal(g.weeks[0][4].count, 3);
-  assert.equal(g.weeks[0][4].level, 3);
-  assert.equal(g.weeks[1][4].level, 1, '1 item is the lightest shade');
+  assert.equal(g.weeks[0][3].date, '2026-11-26', 'Thursday is the fourth row');
+  assert.deepEqual(g.weeks[0].map(c => c && c.date), [null, null, null, '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'], 'Monday to Wednesday of the first week are before the range');
+  assert.deepEqual(g.weeks[2].map(c => c && c.date), ['2026-12-07', '2026-12-08', '2026-12-09', null, null, null, null], 'the last week stops at today');
+  assert.equal(g.weeks[1][0].date, '2026-11-30', 'Monday starts the second column');
+  assert.equal(g.weeks[0][3].count, 3);
+  assert.equal(g.weeks[0][3].level, 3);
+  assert.equal(g.weeks[1][3].level, 1, '1 item is the lightest shade');
   assert.equal(g.max, 3);
   assert.deepEqual(gridWeeks([]).weeks, []);
 });

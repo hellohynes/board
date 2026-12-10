@@ -55,7 +55,6 @@ function copy() {
         <dt-text as="p" variant="body-md" class="brow__text">
           <template v-if="person">
             <strong class="brow__subject">{{ subject }}</strong>
-            <span class="brow__where">{{ ' ' + person.where }}</span>
             <span>{{ ' ' + row.rest.trim() }}</span>
           </template>
           <button v-else-if="textOpens" type="button" class="brow__link" :aria-expanded="String(open)" :aria-controls="detailId" @click="open = !open"><strong class="brow__subject">{{ subject }}</strong>{{ row.rest }}</button>

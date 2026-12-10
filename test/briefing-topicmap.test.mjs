@@ -70,3 +70,19 @@ test('the generated map is written atomically to the file asked for', () => {
   writeTopicMap(file, map);
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), JSON.parse(JSON.stringify(map)));
 });
+
+test('a PR title finds its effort by its ticket (also as an alias), or by the one effort its scope names', () => {
+  const map = buildTopicMap(fixtureState(), { now: NOW });
+  const id = title => (resolveTopic(map, { text: title, title }) || {}).id;
+  assert.equal(id('fix(resizable-panels): lay out the handle'), 'dialtone-resizable', 'the scope names the effort');
+  assert.equal(id('fix(vue): lay out the handle'), undefined, 'a scope no effort owns resolves to nothing');
+  const merged = mergeOverrides(map, { topics: [{ id: 'dialtone-resizable', aliases: ['DLT-4008'] }] });
+  assert.equal(resolveTopic(merged, { text: 'fix(combobox): DLT-4008 lay out chips' }).id, 'dialtone-resizable', 'an alias that is a ticket key catches PR titles holding it');
+});
+
+test('agent accounts are a list in the overrides, konomith by default', () => {
+  const map = buildTopicMap(fixtureState(), { now: NOW });
+  assert.deepEqual(mergeOverrides(map, null).agentLogins, ['konomith']);
+  assert.deepEqual(mergeOverrides(map, { topics: [] }).agentLogins, ['konomith']);
+  assert.deepEqual(mergeOverrides(map, { agentLogins: ['konomith', 'my-bot'], topics: [{ id: 'x', name: 'x thing' }] }).agentLogins, ['konomith', 'my-bot']);
+});

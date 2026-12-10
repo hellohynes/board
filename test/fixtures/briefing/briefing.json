@@ -3,7 +3,7 @@
   "tz": "America/New_York",
   "version": 1,
   "headline": {
-    "text": "Dialtone 10.17.0 is Saturday; five things need you, starting with config agent, and your 10:30 AM Config Agent Sync is next.",
+    "text": "Dialtone 10.17.0 is due Saturday; five things need you, starting with config agent, and your Config Agent Sync at 10:30 AM is next.",
     "rule": "Top of Needs you, the nearest deadline (a milestone date or a card due date; none is not mentioned) and the next meeting that has not started",
     "sources": [
       {
@@ -34,7 +34,7 @@
           "id": "github_071174f31b",
           "org": "ada",
           "subject": "config agent",
-          "rest": " has 2 unresolved review comments from konomith: \"This should read the saved draft before it renders.\"",
+          "rest": " has 2 unresolved review comments from Konomi Th on Add config agent page shell",
           "href": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
           "refs": [
             {
@@ -47,12 +47,12 @@
             "summary": "Add config agent page shell: 2 review comments waiting for your reply.",
             "items": [
               {
-                "text": "konomith on app/page.tsx: This should read the saved draft before it renders.",
+                "text": "Konomi Th on app/page.tsx: This should read the saved draft before it renders.",
                 "url": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
                 "kind": "thread"
               },
               {
-                "text": "konomith on app/shell.tsx: Name this prop in plain words.",
+                "text": "Konomi Th on app/shell.tsx: Name this prop in plain words.",
                 "url": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r2",
                 "kind": "thread"
               }
@@ -68,14 +68,14 @@
           "action": {
             "kind": "draft_reply",
             "label": "Draft reply",
-            "draft": "Thanks konomith, I'm looking at this now. I'll reply here with what I change."
+            "draft": "Thanks Konomi, I'm looking at this now. I'll reply here with what I change."
           }
         },
         {
           "id": "board_7a83fa8c8d",
           "org": "ada",
           "subject": "config agent",
-          "rest": " needs 2 decisions from you: Settle the grouping before the tickets are written, waiting 3 days",
+          "rest": " needs you to answer the two questions on chat organization: settle the grouping before the tickets are written, waiting 3 days",
           "href": "#card=decision%3A2026-12-09%2Fchat-organization-r7",
           "refs": [],
           "mine": true,
@@ -111,7 +111,7 @@
           "id": "board_75fa293370",
           "org": "ada",
           "subject": "config agent",
-          "rest": " has a task for you: Write the GA announcement draft",
+          "rest": " has a task for you: Write the GA announcement draft, waiting 1 day",
           "href": "#card=cfg-task-1",
           "refs": [
             {
@@ -141,7 +141,7 @@
           "id": "board_dc34db50cc",
           "org": "dialpad",
           "subject": "Dialtone resizable",
-          "rest": " needs your review: Try the resizable panels: review the screens",
+          "rest": " needs you to review Try the resizable panels: new today",
           "href": "#card=resizable-review",
           "refs": [],
           "mine": true,
@@ -166,7 +166,7 @@
           "id": "board_8408c1a18d",
           "org": "dialpad",
           "subject": "Dialtone resizable",
-          "rest": " has 1 review comment from francisrupert waiting for your reply",
+          "rest": " has 1 review comment from Francisrupert waiting for your reply on Answer 1 review thread on dialtone",
           "href": "https://github.com/dialpad/dialtone/pull/1800",
           "refs": [
             {
@@ -176,10 +176,10 @@
           ],
           "mine": true,
           "detail": {
-            "summary": "Answer 1 review thread on dialtone #1800",
+            "summary": "Answer 1 review thread on dialtone",
             "items": [
               {
-                "text": "francisrupert: A fixed panel ends the search.",
+                "text": "Francisrupert: A fixed panel ends the search.",
                 "url": "https://github.com/dialpad/dialtone/pull/1800",
                 "kind": "thread"
               }
@@ -215,9 +215,9 @@
       "rows": [
         {
           "id": "calendar_0b32b3bc53",
-          "org": "dialpad",
+          "org": "ada",
           "subject": "Config Agent Sync",
-          "rest": " today at 10:30 AM with Ana Lee, Raj Rao: 4 things to cover",
+          "rest": " with Ana and Raj: 4 things to cover",
           "href": "https://calendar.example.com/event/e1",
           "refs": [],
           "mine": true,
@@ -286,7 +286,7 @@
           "id": "calendar_d85fdf9f49",
           "org": "dialpad",
           "subject": "Design review",
-          "rest": " today at 2:00 PM with Sam Ortiz: 1 thing to cover",
+          "rest": " with Sam: 1 thing to cover",
           "href": "https://calendar.example.com/event/e2",
           "refs": [],
           "mine": true,
@@ -329,7 +329,7 @@
           "id": "calendar_20ac543bd2",
           "org": "dialpad",
           "subject": "Dialtone sync",
-          "rest": " tomorrow at 9:00 AM with Priya Shah: nothing to prepare",
+          "rest": " with Priya: Nothing to prepare",
           "href": "https://calendar.example.com/event/e3",
           "refs": [],
           "mine": true,
@@ -356,6 +356,49 @@
               "Priya Shah"
             ]
           }
+        },
+        {
+          "id": "calendar_92e154547b",
+          "org": "dialpad",
+          "subject": "Later that day",
+          "rest": " with Sam: 1 thing to cover",
+          "href": "https://calendar.example.com/event/e4",
+          "refs": [],
+          "mine": true,
+          "detail": {
+            "summary": "1:00 PM to 1:30 PM with Sam Ortiz",
+            "items": [
+              {
+                "text": "Still open from Dec 8: Do we need the Noto adapter?",
+                "url": "https://meetings.example.com/n1",
+                "kind": "question"
+              }
+            ]
+          },
+          "sources": [
+            {
+              "system": "calendar",
+              "link": "https://calendar.example.com/event/e4",
+              "rule": "First meeting on your calendar on the next working day"
+            },
+            {
+              "system": "transcripts",
+              "link": "https://meetings.example.com/n1",
+              "rule": "Open question from your meeting \"Notification kit review\" on Dec 8 with the same people"
+            }
+          ],
+          "action": {
+            "kind": "open",
+            "label": "Open",
+            "draft": null
+          },
+          "meeting": {
+            "start": "2026-12-10T18:00:00Z",
+            "end": "2026-12-10T18:30:00Z",
+            "attendees": [
+              "Sam Ortiz"
+            ]
+          }
         }
       ],
       "more": 0,
@@ -375,15 +418,15 @@
           "id": "person_0a3e72c08e",
           "org": "dialpad",
           "subject": "Ana Lee",
-          "rest": " asks in Dialpad Slack DM: \"Can you check the GA checklist before the sync?\", and 1 more from them",
+          "rest": " asks in Slack and Drive: \"Can you check the GA checklist before the sync?\", and 1 more from them",
           "href": "https://dialpad.slack.com/archives/D1/p1",
           "refs": [],
           "mine": false,
           "detail": {
-            "summary": "Ana Lee in Dialpad Slack DM",
+            "summary": "Ana Lee in Slack and Drive",
             "items": [
               {
-                "text": "Dialpad Slack DM: Can you check the GA checklist before the sync?",
+                "text": "a Dialpad Slack DM: Can you check the GA checklist before the sync?",
                 "url": "https://dialpad.slack.com/archives/D1/p1",
                 "kind": "thread"
               },
@@ -414,7 +457,7 @@
           "person": {
             "name": "Ana Lee",
             "avatar": "https://img.example.com/ana.png",
-            "where": "Dialpad Slack DM",
+            "where": "Slack and Drive",
             "noReplyNeeded": false
           }
         },
@@ -422,7 +465,7 @@
           "id": "person_7a58080e95",
           "org": "dialpad",
           "subject": "Priya Shah",
-          "rest": " asked for your review of \"Fix tooltip focus\" on GitHub",
+          "rest": " asked for your review of \"Fix tooltip focus\" in GitHub",
           "href": "https://github.com/dialpad/dialtone/pull/1795",
           "refs": [
             {
@@ -435,7 +478,7 @@
             "summary": "Priya Shah in GitHub",
             "items": [
               {
-                "text": "GitHub: Fix tooltip focus",
+                "text": "GitHub review request: Fix tooltip focus",
                 "url": "https://github.com/dialpad/dialtone/pull/1795",
                 "kind": "thread"
               }
@@ -464,7 +507,7 @@
           "id": "person_75d8cb973f",
           "org": "dialpad",
           "subject": "Brad Kim",
-          "rest": " asks about Dialtone resizable in GitHub, on \"Resize neighbor panels\": \"Can you add a story for the fixed-panel case?\"",
+          "rest": " asks about Dialtone resizable in GitHub: \"Can you add a story for the fixed-panel case?\"",
           "href": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-1",
           "refs": [
             {
@@ -474,7 +517,7 @@
           ],
           "mine": false,
           "detail": {
-            "summary": "Brad Kim in GitHub, on \"Resize neighbor panels\"",
+            "summary": "Brad Kim in GitHub",
             "items": [
               {
                 "text": "GitHub, on \"Resize neighbor panels\": Can you add a story for the fixed-panel case?",
@@ -498,7 +541,7 @@
           "person": {
             "name": "Brad Kim",
             "avatar": null,
-            "where": "GitHub, on \"Resize neighbor panels\"",
+            "where": "GitHub",
             "noReplyNeeded": false
           }
         },
@@ -548,7 +591,7 @@
           "id": "person_d8e788f4e4",
           "org": "dialpad",
           "subject": "Eli Fox",
-          "rest": " says in Dialpad Slack #design: \"FYI the mocks are posted\" (no reply needed)",
+          "rest": " says in Dialpad Slack #design: \"FYI the mocks are posted\"",
           "href": "https://dialpad.slack.com/archives/C2/p4",
           "refs": [],
           "mine": false,
@@ -585,7 +628,7 @@
           "id": "person_00a9aa1e63",
           "org": "dialpad",
           "subject": "Gus Hall",
-          "rest": " says in Dialpad Slack #design: \"FYI the build is green\" (no reply needed)",
+          "rest": " says in Dialpad Slack #design: \"FYI the build is green\"",
           "href": "https://dialpad.slack.com/archives/C2/p5",
           "refs": [],
           "mine": false,
@@ -651,7 +694,7 @@
             {
               "system": "linear",
               "link": "https://linear.app/ada/cycle/41",
-              "rule": "Linear cycle with a date in the next 14 days (or past due and still open)"
+              "rule": "Linear cycle with a date in the next 14 days (or less than a week late and still open)"
             }
           ],
           "action": {
@@ -682,7 +725,7 @@
             {
               "system": "jira",
               "link": "https://example.atlassian.net/projects/DLT/versions/1",
-              "rule": "Jira release with a date in the next 14 days (or past due and still open)"
+              "rule": "Jira release with a date in the next 14 days (or less than a week late and still open)"
             }
           ],
           "action": {
@@ -728,7 +771,7 @@
             {
               "system": "linear",
               "link": "https://linear.app/ada/project/config-agent-ga",
-              "rule": "Linear project with a date in the next 14 days (or past due and still open)"
+              "rule": "Linear project with a date in the next 14 days (or less than a week late and still open)"
             }
           ],
           "action": {
@@ -759,7 +802,7 @@
           "refs": [],
           "mine": true,
           "detail": {
-            "summary": "You last acted on this Dec 8.",
+            "summary": "You last acted on this Dec 8. The stream's next step, in full: User: say whether to build a Noto adapter into NotifyKit.",
             "items": [
               {
                 "text": "You wrote in Slack #notifykit on Dec 8",
@@ -795,12 +838,12 @@
           "id": "board_c81c2e22f1",
           "org": "ada",
           "subject": "config agent",
-          "rest": ": answer cards chat-organization-r7 (2 calls) and merge #15706",
+          "rest": ": answer the open cards and merge the PR",
           "href": "https://github.com/AdaSupport/monorepo/pull/15256",
           "refs": [],
           "mine": true,
           "detail": {
-            "summary": "You last acted on this Dec 8.",
+            "summary": "You last acted on this Dec 8. The stream's next step, in full: User: answer cards chat-organization-r7 (2 calls) and merge #15706.",
             "items": [
               {
                 "text": "You pushed on Dec 8",
@@ -1501,6 +1544,9 @@
         ],
         "source": "stream name"
       }
+    ],
+    "agentLogins": [
+      "konomith"
     ]
   },
   "sourceTable": [

@@ -51,7 +51,7 @@ onUnmounted(() => { if (stop) stop(); });
               </div>
               <dt-text v-else-if="s.note.kind !== 'rows'" as="p" variant="body-md" tone="secondary" class="briefing__note">{{ s.note.text }}</dt-text>
 
-              <ul v-if="s.rows.length" class="briefing__rows">
+              <ul v-if="s.rows.length && !(s.id === 'last_two_weeks' && orgs.length)" class="briefing__rows">
                 <briefing-row
                   v-for="r in s.rows" :key="r.id" :row="r" :section-id="s.id" :now="data.generatedAt" :tz="data.tz" :limit="limits.agenda_per_meeting || 4"
                   @open="id => emit('open', id)" @done="markHoldingDone"

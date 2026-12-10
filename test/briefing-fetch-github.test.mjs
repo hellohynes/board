@@ -277,3 +277,12 @@ test('merged list follows the cursor, and a PR just outside the 14 days is cut b
   const out = await fetchGithub({ run: paged, now: () => NOW, sleep: noSleep });
   assert.deepEqual(out.data.mergedPrs.filter(p => p.org === 'dialpad').map(p => p.number), [9, 6, 8]);
 });
+
+test('a profile name that GitHub gives for an author lands in data.users, so a login can be shown as a name', async () => {
+  const dialpad = dialpadData();
+  dialpad.open.nodes[0].reviewThreads.nodes[0].comments.nodes[0].author.name = 'Francis Rupert';
+  dialpad.requested.nodes[0].timelineItems.nodes[0].actor.name = 'Sam Lee';
+  const { runner } = fakeRunner({ dialpad });
+  const out = await fetchGithub({ run: runner, now: () => NOW, sleep: noSleep });
+  assert.deepEqual(out.data.users, { francis: 'Francis Rupert', sam: 'Sam Lee' });
+});
