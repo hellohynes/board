@@ -5,7 +5,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { DtButton, DtInput, DtLink, DtText } from '@dialpad/dialtone-vue';
 import { ui } from '../../store.js';
-import { dateLine, dayViewUrl, greeting, hourOf, sectionNote } from '../../lib/briefing.js';
+import { dateLine, dayViewUrl, greeting, hourOf, sectionNote, sourceLines } from '../../lib/briefing.js';
 import { briefing, markHoldingDone, sendInput, watchBriefing } from '../../lib/briefingStore.js';
 import BriefingGrid from './BriefingGrid.vue';
 import BriefingRow from './BriefingRow.vue';
@@ -16,6 +16,7 @@ const text = ref('');
 const data = computed(() => briefing.data);
 const sections = computed(() => (data.value ? data.value.sections : []).map(s => ({ ...s, note: sectionNote(s) })));
 const orgs = computed(() => (data.value && data.value.lastTwoWeeks ? data.value.lastTwoWeeks.orgs || [] : []));
+const sources = computed(() => sourceLines(data.value ? data.value.sourceTable : [], ui.now, data.value ? data.value.tz : undefined));
 const limits = computed(() => (data.value && data.value.limits) || {});
 // The reader's own clock and zone: the date line and the greeting follow it and tick with the page.
 const hello = computed(() => greeting(hourOf(ui.now), data.value && data.value.user && data.value.user.firstName));
@@ -60,6 +61,15 @@ onUnmounted(() => { if (stop) stop(); });
         </ul>
       </section>
     </template>
+
+    <section v-if="data" class="briefing__section briefing__sources" aria-label="Sources">
+      <h3 class="briefing__h">Sources</h3>
+      <ul class="briefing__sourcelist">
+        <li v-for="s in sources" :key="s.source" :class="{ 'briefing__source--stale': s.stale }">
+          <dt-text as="span" variant="body-sm"  tone="secondary"><strong>{{ s.label }}</strong> {{ s.text }}</dt-text>
+        </li>
+      </ul>
+    </section>
 
     <section class="briefing__section briefing__input" aria-label="Tell me anything">
       <dt-input id="briefing-text" v-model="text" type="textarea" rows="3" label="Tell me anything." placeholder="A thought, a follow-up or a reminder goes to Holding. A note about an effort goes to that effort." @keydown="onKey" />

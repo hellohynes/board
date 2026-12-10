@@ -39,6 +39,7 @@
   /* a person: avatar, name and where in muted text, one sentence, one action */
   .brow--person { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--dt-spacing-200); align-items: start; }
   .brow--person .brow__what { display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .briefing__source--stale, .briefing__source--stale * { color: var(--dt-color-foreground-warning); }
   .brow__who { margin: 0; overflow-wrap: anywhere; }
   .brow__where { margin-inline-start: var(--dt-spacing-100); font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-tertiary); }
   .brow__act { all: unset; cursor: pointer; font-size: var(--dt-font-size-200); color: var(--dt-color-link-primary); border-radius: var(--dt-size-radius-200); }
@@ -87,6 +88,9 @@
   .bgrid__cell[data-level="2"] { background: color-mix(in oklab, var(--dt-color-surface-positive-strong) 50%, var(--dt-color-surface-moderate)); }
   .bgrid__cell[data-level="3"] { background: color-mix(in oklab, var(--dt-color-surface-positive-strong) 75%, var(--dt-color-surface-moderate)); }
   .bgrid__cell[data-level="4"] { background: var(--dt-color-surface-positive-strong); }
+
+  /* sources: one quiet line each; a stale one turns warning-colored */
+  .briefing__sourcelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
 
   /* the input box, last on the page */
   .briefing__input { padding-block-start: var(--dt-spacing-300); border-block-start: var(--dt-size-border-100) solid var(--dt-color-border-subtle); }

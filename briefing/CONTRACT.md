@@ -101,6 +101,14 @@ Envelope, identical for every source. Connectors write it as `<source>.json`; `l
 ```
 - Comments, mentions and action items addressed to me in the last 14 days, not from bots.
 
+### Connector refresh (calendar, slack, drive, confluence, transcripts)
+The board server cannot call claude.ai connectors, so `lib/briefing/connectors/` asks a headless `claude -p` run for each source (`node bin/briefing-connectors.mjs [--only calendar,slack] [--dry-run]`; the server runs what is due on its own timer, off with `BOARD_CONNECTOR_REFRESH=0`). Calendar and Slack run once per login (Dialpad: `~/.claude`, Ada: `~/.claude-ada`) and the records are merged into one envelope; Drive, Confluence and recaps run for Dialpad only.
+- Read-only: `--tools ""`, `--permission-mode dontAsk`, `--allowedTools` is only read tools, `--disallowedTools` names every write tool of the same connectors. Each source file in `lib/briefing/connectors/` holds its prompt, tools, model, interval and record checks.
+- The model answers `{ status, errors, checked, data }`. Code sets `source`, `orgs`, `fetchedAt`, `fetched` and each record's `org`.
+- A snapshot is stored only after it parsed, passed `validateEnvelope` and the source's record checks, and was not empty (no records and `checked` 0). Otherwise the last good snapshot stays and `connector_runs` records the error and `stale_since` (the first failed attempt of the streak). `/api/briefing/sources` and `sourceTable` rows then carry `lastAttemptAt`, `staleSince` and `refreshError`.
+- A login whose connector is missing, or whose tools a headless run cannot load, is listed in `errors` and left out of `orgs`; if no login is connected the snapshot is `not_connected` with no data.
+- Calendar events carry the user's own answer: `calendar` is the user's own address on the event and the attendee with that email has `responded`; the builder drops events that entry declined.
+
 ## 2. Board inputs (read by the builder in-process, never fetched over HTTP)
 The builder is a pure function over the same objects `statePayload()` in server.mjs already builds: `board.cards` (with `col`, `status`, `decision`, `need`, `prs`, `branch`, `stream`, `owner`, `route`, `review`, `umbrella`), `efforts` (with `name`, `tasks`), `queue`, `items`, `live.prs`, `live.terminals`. It also reads the store's events (what I did: `answered` card events, comments I sent, etc.: look at lib/events.mjs / the events table for the user actor) to decide section 6.
 

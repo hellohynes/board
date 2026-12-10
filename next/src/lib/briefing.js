@@ -143,3 +143,28 @@ export function cellTitle(d) {
   if (d.tickets) parts.push(`${plural(d.tickets, 'ticket', 'tickets')} closed`);
   return `${day}: ${parts.join(', ') || 'nothing'}`;
 }
+
+// ---------- sources ----------
+// The sources a connector refreshes on a timer; the page lists when each last refreshed and, when a refresh keeps failing, since when.
+export const CONNECTOR_SOURCES = [['calendar', 'Calendar'], ['slack', 'Slack'], ['drive', 'Drive'], ['confluence', 'Confluence'], ['transcripts', 'Meeting recaps']];
+const clock = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+export function agoText(iso, now) {
+  const min = Math.max(0, Math.round((new Date(now) - new Date(iso)) / 60000));
+  if (min < 2) return 'just now';
+  if (min < 90) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  return h < 36 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+}
+// sourceTable rows (GET /api/briefing/sources) -> [{ source, label, text, stale }] for the connector sources. A source that is stale says since when
+// the refresh has been failing and what the last good copy is; one never fetched says so.
+export function sourceLines(table, now, tz = 'America/New_York') {
+  return CONNECTOR_SOURCES.map(([source, label]) => {
+    const rows = (table || []).filter(r => r.source === source);
+    const fetched = rows.map(r => r.fetchedAt).filter(Boolean).sort().pop() || null;
+    const stale = rows.map(r => r.staleSince).find(Boolean) || null;
+    const err = rows.map(r => r.refreshError).find(Boolean) || '';
+    if (stale) return { source, label, stale: true, text: `Stale since ${clock(stale, tz)}${fetched ? `, last refreshed ${agoText(fetched, now)}` : ''}${err ? `: ${err}` : ''}` };
+    if (fetched) return { source, label, stale: false, text: `Refreshed ${agoText(fetched, now)}` };
+    return { source, label, stale: false, text: 'Not connected' };
+  });
+}

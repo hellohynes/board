@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   agendaBullets, capFirst, cardIdFromHref, cellTitle, dateLine, dayViewUrl, flagFrom, greeting, gridWeeks, holdingIdOf, initials, levelFor,
-  meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote,
+  meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, sourceLines,
 } from '../src/lib/briefing.js';
 
 const row = (id, extra = {}) => ({ id, subject: id, rest: '', ...extra });
@@ -197,3 +197,19 @@ for (const [name, copy] of [['briefing.json', 'briefing-fixture.json'], ['briefi
     assert.equal(fixture('../public/', copy), fixture('./fixtures/', name));
   });
 }
+
+test('sourceLines: a refreshed source says how long ago, a failing one says since when and why, a never-fetched one says not connected', () => {
+  const now = Date.parse('2026-12-10T16:00:00Z');
+  const table = [
+    { source: 'calendar', org: 'dialpad', fetchedAt: '2026-12-10T15:48:00Z', staleSince: null },
+    { source: 'calendar', org: 'ada', fetchedAt: null, staleSince: null },
+    { source: 'slack', org: 'dialpad', fetchedAt: '2026-12-10T13:00:00Z', staleSince: '2026-12-10T14:30:00Z', refreshError: 'timed out after 480 s' },
+    { source: 'github', org: 'dialpad', fetchedAt: '2026-12-10T15:59:00Z' },
+  ];
+  const lines = Object.fromEntries(sourceLines(table, now).map(l => [l.source, l]));
+  assert.deepEqual([lines.calendar.stale, lines.calendar.text], [false, 'Refreshed 12 min ago']);
+  assert.equal(lines.slack.stale, true);
+  assert.equal(lines.slack.text, 'Stale since Thu 9:30 AM, last refreshed 3 h ago: timed out after 480 s');
+  assert.equal(lines.drive.text, 'Not connected');
+  assert.equal(lines.github, undefined, 'only the connector sources are listed');
+});

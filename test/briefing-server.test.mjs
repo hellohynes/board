@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startBoard } from '../server.mjs';
 import { openDb } from '../lib/db.mjs';
-import { ingestEnvelope } from '../lib/briefing/store.mjs';
+import { ingestEnvelope, recordConnectorRun } from '../lib/briefing/store.mjs';
 import { seedTopics } from '../lib/briefing/rules.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { FIX, NOW } from './briefing-helpers.mjs';
@@ -123,11 +123,38 @@ test('marking a holding item done keeps it out of the briefing; an unknown id is
 
 test('the refresh hook runs the fetchers on an interval and is off by default', async () => {
   let calls = 0;
-  await withBoard(async () => { for (let i = 0; i < 60 && calls < 3; i += 1) await new Promise(ok => setTimeout(ok, 25)); assert.ok(calls >= 3, `ran ${calls} times`); }, { briefingRefresh: async ({ dir }) => { assert.ok(dir); calls += 1; }, briefingRefreshMs: 20 });
+  await withBoard(async () => { for (let i = 0; i < 60 && calls < 3; i += 1) await new Promise(ok => setTimeout(ok, 25)); assert.ok(calls >= 3, `ran ${calls} times`); }, { briefingRefresh: async ({ dir, db }) => { assert.ok(dir); assert.ok(db, 'the store is handed over, or no fetch ever lands'); calls += 1; }, briefingRefreshMs: 20 });
   const stopped = calls; await new Promise(ok => setTimeout(ok, 120));
   assert.equal(calls, stopped, 'closing the server stops it');
   await withBoard(async () => { await new Promise(ok => setTimeout(ok, 60)); });
   assert.equal(calls, stopped, 'a server started without the option never calls it');
+});
+
+test('the connector refresh has its own timer: it gets the store, never overlaps itself, never delays the 15-minute path, and is off unless given', async () => {
+  let running = 0, overlaps = 0, calls = 0, fast = 0;
+  await withBoard(async () => { for (let i = 0; i < 80 && calls < 2; i += 1) await new Promise(ok => setTimeout(ok, 25)); },
+    { briefingRefresh: async () => { fast += 1; }, briefingRefreshMs: 15, connectorRefreshFirstMs: 5, connectorRefreshMs: 10,
+      connectorRefresh: async ({ db, dir }) => { assert.ok(db && dir); running += 1; calls += 1; if (running > 1) overlaps += 1; await new Promise(ok => setTimeout(ok, 60)); running -= 1; } });
+  assert.ok(calls >= 2, `ran ${calls} times`); assert.equal(overlaps, 0, 'a slow run is never started twice'); assert.ok(fast >= 3, `the fast path still ran ${fast} times while a connector run was in progress`);
+  const stopped = calls; await new Promise(ok => setTimeout(ok, 120)); assert.equal(calls, stopped, 'closing the server stops it');
+  await withBoard(async () => { await new Promise(ok => setTimeout(ok, 60)); });
+  assert.equal(calls, stopped, 'off when not given');
+});
+
+test('a failing connector refresh shows in /api/briefing/sources and in the briefing as stale since the first failure, with the last good fetch time', async () => {
+  await withBoard(async ({ get, dbFile }) => {
+    const c = openDb(dbFile);
+    try {
+      recordConnectorRun(c, 'calendar', { at: '2026-12-09T14:00:00Z', ok: false, error: 'timed out after 240 s' });
+      recordConnectorRun(c, 'calendar', { at: '2026-12-09T14:30:00Z', ok: false, error: 'timed out after 240 s' });
+    } finally { c.close(); }
+    const rows = (await get('/api/briefing/sources')).body.filter(r => r.source === 'calendar' && r.org === 'dialpad');
+    assert.equal(rows[0].staleSince, '2026-12-09T14:00:00.000Z'); assert.equal(rows[0].refreshError, 'timed out after 240 s');
+    assert.ok(rows[0].fetchedAt, 'the last good snapshot is still what is shown');
+    const b = (await get('/api/briefing')).body;
+    assert.equal(b.sourceTable.find(r => r.source === 'calendar' && r.org === 'dialpad').staleSince, '2026-12-09T14:00:00.000Z', 'recording a run busts the briefing cache');
+    assert.equal(b.sourceTable.find(r => r.source === 'github').staleSince, undefined, 'a source no connector runs carries no refresh fields');
+  });
 });
 
 test('the ref filter of /api/signals/search, GET /api/topics and POST /api/topics/rule (which refiles) work behind the board gate', async () => {

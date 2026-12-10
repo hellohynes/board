@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1) and BOARD_ADA_CHIEF (default t19b), which only seed the agent registry (lib/agents.mjs: it decides who holds each chief role),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRefresh (the same shape, on its own timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; refreshes the connector-only sources that are due; default off, BOARD_CONNECTOR_REFRESH=0 turns it off in production), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
@@ -54,7 +54,7 @@ import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREA
 import { buildBriefing } from './lib/briefing/build.mjs';
 import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
 import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
-import { readInputs, inputsRev, searchSignals } from './lib/briefing/store.mjs';
+import { readInputs, inputsRev, searchSignals, readConnectorRuns } from './lib/briefing/store.mjs';
 import { REF_KINDS } from './lib/briefing/refs.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
@@ -998,12 +998,13 @@ export async function startBoard(opts = {}) {
     return mergeOverrides(generated, readOverrides());
   }
   const briefingInputs = () => { if (briefingDb) try { return readInputs(briefingDb); } catch (e) { log('briefing inputs not read:', e.message); } return Object.fromEntries(SOURCE_NAMES.map(n => [n, missing(n)])); };
+  const connectorRuns = () => { if (briefingDb) try { return readConnectorRuns(briefingDb); } catch (e) { log('connector runs not read:', e.message); } return {}; };
   function inputsKey() { try { return briefingDb ? inputsRev(briefingDb) : 0; } catch (e) { return 0; } }
   function briefingPayload() {
     const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
     if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return briefingCache.value;
     const now = briefingNow(), state = statePayload();
-    const value = buildBriefing({ state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now) });
+    const value = buildBriefing({ state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), runs: connectorRuns() });
     briefingCache = { key, at: Date.now(), value };
     return value;
   }
@@ -1075,16 +1076,31 @@ export async function startBoard(opts = {}) {
     }
   }
   // opts.briefingRefresh: the fetchers' entry point, plugged in by whoever owns them. Never overlaps itself; a failure is logged.
-  let briefingTimer = null, briefingRunning = false;
+  let briefingTimer = null, briefingRunning = false, connectorFirst = null;
   if (typeof opts.briefingRefresh === 'function') {
     const run = async () => {
       if (briefingRunning || closing) return;
       briefingRunning = true;
-      try { await opts.briefingRefresh({ dir: DIR }); briefingCache = null; } catch (e) { log('briefing refresh failed:', e.message); } finally { briefingRunning = false; }
+      try { await opts.briefingRefresh({ dir: DIR, db: briefingDb }); briefingCache = null; } catch (e) { log('briefing refresh failed:', e.message); } finally { briefingRunning = false; }
     };
     run();
     briefingTimer = setInterval(run, opts.briefingRefreshMs ?? 15 * 60e3);
     if (briefingTimer.unref) briefingTimer.unref();
+  }
+  // opts.connectorRefresh: refreshes the sources only a connector can read (lib/briefing/connectors). Its own timer and flag, so a slow
+  // model run can never delay the 15-minute path above. It runs whatever is due on each tick, never overlaps itself, and is not awaited at start.
+  let connectorTimer = null, connectorRunning = false;
+  if (typeof opts.connectorRefresh === 'function') {
+    const run = async () => {
+      if (connectorRunning || closing) return;
+      connectorRunning = true;
+      try { await opts.connectorRefresh({ dir: DIR, db: briefingDb }); briefingCache = null; } catch (e) { log('connector refresh failed:', e.message); } finally { connectorRunning = false; }
+    };
+    const first = setTimeout(run, opts.connectorRefreshFirstMs ?? 20e3); // after startup, not during it
+    if (first.unref) first.unref();
+    connectorTimer = setInterval(run, opts.connectorRefreshMs ?? 5 * 60e3);
+    if (connectorTimer.unref) connectorTimer.unref();
+    connectorFirst = first;
   }
 
   // ---- routes
@@ -1102,7 +1118,7 @@ export async function startBoard(opts = {}) {
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
       if (req.method === 'GET' && url.pathname === '/api/briefing') return json(res, 200, briefingPayload());
-      if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(briefingInputs()));
+      if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(briefingInputs(), connectorRuns()));
       if (req.method === 'GET' && url.pathname === '/api/signals/search') return handleSignalSearch(res, url);
       if (req.method === 'GET' && url.pathname === '/api/topics') return handleTopics(res);
       if (req.method === 'POST' && url.pathname === '/api/topics/rule') return await handleTopicRule(req, res);
@@ -1153,7 +1169,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
@@ -1161,5 +1177,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Production: keep the briefing inputs fresh in the store. Linear only runs when the keychain key exists, so a connector-written linear envelope is never replaced by a not_connected stub.
   const { runAll } = await import('./lib/briefing/fetch/index.mjs');
   const { linearKey } = await import('./lib/linear.mjs');
-  startBoard({ briefingRefresh: ({ db }) => db ? runAll({ db, only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) : undefined });
+  // The connector-only sources (calendar, Slack, Drive, Confluence, recaps) refresh through headless read-only claude runs on a slower
+  // timer of their own; BOARD_CONNECTOR_REFRESH=0 turns that off.
+  const { runConnectors } = await import('./lib/briefing/connectors/index.mjs');
+  startBoard({
+    briefingRefresh: ({ db }) => db ? runAll({ db, only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) : undefined,
+    ...(process.env.BOARD_CONNECTOR_REFRESH === '0' ? {} : { connectorRefresh: ({ db, dir }) => db ? runConnectors({ db, dir, only: 'due' }) : undefined }),
+  });
 }
