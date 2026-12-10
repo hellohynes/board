@@ -1042,4 +1042,9 @@ export async function startBoard(opts = {}) {
   }));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) startBoard();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Production: keep the briefing inputs fresh. Linear only runs when the keychain key exists, so a connector-written linear.json is never overwritten by a not_connected stub.
+  const { runAll } = await import('./lib/briefing/fetch/index.mjs');
+  const { linearKey } = await import('./lib/linear.mjs');
+  startBoard({ briefingRefresh: ({ dir }) => runAll({ out: join(dir, 'briefing-inputs'), only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) });
+}
