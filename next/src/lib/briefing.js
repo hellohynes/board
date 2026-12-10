@@ -165,10 +165,11 @@ export function sourceLines(table, now, tz = 'America/New_York', refreshing = []
     const fetched = rows.map(r => r.fetchedAt).filter(Boolean).sort().pop() || null;
     const stale = rows.map(r => r.staleSince).find(Boolean) || null;
     const err = rows.map(r => r.refreshError).find(Boolean) || '';
+    const via = { direct: ' (direct)', connector: ' (connector run)' }[rows.map(r => r.path).find(Boolean)] || '';
     const age = fetched ? ` (shown: ${agoText(fetched, now)})` : '';
     if (busy) return { source, label, stale: false, refreshing: true, text: `${busy.state === 'running' ? `Refreshing ${label.toLowerCase()}…` : 'Waiting to refresh'}${age}` };
     if (stale) return { source, label, stale: true, text: `Stale since ${clock(stale, tz)}${fetched ? `, last refreshed ${agoText(fetched, now)}` : ''}${err ? `: ${err}` : ''}` };
-    if (fetched) return { source, label, stale: false, text: `Refreshed ${agoText(fetched, now)}` };
+    if (fetched) return { source, label, stale: false, text: `Refreshed ${agoText(fetched, now)}${via}` };
     return { source, label, stale: false, text: 'Not connected' };
   });
 }

@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1) and BOARD_ADA_CHIEF (default t19b), which only seed the agent registry (lib/agents.mjs: it decides who holds each chief role),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
@@ -1104,7 +1104,7 @@ export async function startBoard(opts = {}) {
   function startConnectorRefresh({ only, force = false } = {}) {
     if (typeof opts.connectorRun !== 'function' || !briefingDb || closing) return { started: false, reason: 'off', sources: [] };
     if (connectorState.running) return { started: false, reason: 'running', sources: [...connectorState.queue] };
-    const sources = selectOnOpen(briefingDb, briefingNow().getTime(), { only, force });
+    const sources = selectOnOpen(briefingDb, briefingNow().getTime(), { only, force, direct: !!opts.connectorDirect });
     if (!sources.length) return { started: false, reason: 'fresh', sources: [] };
     Object.assign(connectorState, { running: true, queue: [...sources], current: sources[0] });
     briefingCache = null;
@@ -1113,7 +1113,7 @@ export async function startBoard(opts = {}) {
       else connectorState.queue = connectorState.queue.filter(x => x !== p.source);
       briefingCache = null;
     };
-    Promise.resolve().then(() => opts.connectorRun({ db: briefingDb, dir: DIR, only: sources, onProgress: progress }))
+    Promise.resolve().then(() => opts.connectorRun({ db: briefingDb, dir: DIR, only: sources, onProgress: progress, force, direct: !!opts.connectorDirect }))
       .then(r => { if (r && r.skipped) log('connector refresh skipped:', r.skipped); })
       .catch(e => log('connector refresh failed:', e.message))
       .finally(() => { Object.assign(connectorState, { running: false, queue: [], current: null }); briefingCache = null; });
@@ -1150,6 +1150,25 @@ export async function startBoard(opts = {}) {
     connectorTimer = setInterval(run, opts.connectorRefreshMs ?? 5 * 60e3);
     if (connectorTimer.unref) connectorTimer.unref();
     connectorFirst = first;
+  }
+
+  // opts.directPoll: reads the direct sources (calendar, confluence) every few minutes. One timer and one running flag per source, so a slow
+  // read never overlaps itself; it skips a source while the on-open refresh is already reading it. It never starts a model run and never
+  // waits on the connector lock, so it cannot delay the paths above.
+  const directTimers = [];
+  if (typeof opts.directPoll === 'function') {
+    for (const { source, everyMs, firstMs = 10e3 } of opts.directPollSources || []) {
+      let busy = false;
+      const run = async () => {
+        if (busy || closing || !briefingDb || connectorState.current === source) return;
+        busy = true;
+        try { await opts.directPoll({ db: briefingDb, dir: DIR, only: [source] }); briefingCache = null; } catch (e) { log(`direct ${source} read failed:`, e.message); } finally { busy = false; }
+      };
+      const first = setTimeout(run, firstMs), every = setInterval(run, everyMs);
+      if (first.unref) first.unref();
+      if (every.unref) every.unref();
+      directTimers.push(first, every);
+    }
   }
 
   // ---- routes
@@ -1219,7 +1238,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
@@ -1230,11 +1249,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // The connector-only sources (calendar, Slack, Drive, Confluence, recaps) refresh through headless read-only claude runs when the Now panel
   // opens (and on POST /api/briefing/refresh). No background polling unless BOARD_CONNECTOR_INTERVALS is set (or BOARD_CONNECTOR_REFRESH=timer);
   // BOARD_CONNECTOR_REFRESH=0 turns the whole thing off.
-  const { runConnectors } = await import('./lib/briefing/connectors/index.mjs');
+  const { runConnectors, pollDirect } = await import('./lib/briefing/connectors/index.mjs');
+  const { DIRECT } = await import('./lib/briefing/direct.mjs');
   const mode = process.env.BOARD_CONNECTOR_REFRESH, timer = mode === 'timer' || !!process.env.BOARD_CONNECTOR_INTERVALS;
+  // Calendar and Confluence are read from their APIs (no model run); BOARD_DIRECT_POLL=0 turns off only the background poll of them.
+  const poll = mode !== '0' && process.env.BOARD_DIRECT_POLL !== '0';
   startBoard({
     briefingRefresh: ({ db }) => db ? runAll({ db, only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) : undefined,
-    ...(mode === '0' ? {} : { connectorRun: runConnectors }),
-    ...(mode !== '0' && timer ? { connectorRefresh: ({ db, dir }) => db ? runConnectors({ db, dir, only: 'due' }) : undefined } : {}),
+    ...(mode === '0' ? {} : { connectorRun: runConnectors, connectorDirect: true }),
+    ...(poll ? { directPoll: pollDirect, directPollSources: Object.values(DIRECT).map(d => ({ source: d.source, everyMs: d.pollMs, firstMs: d.source === 'calendar' ? 8e3 : 20e3 })) } : {}),
+    ...(mode !== '0' && timer ? { connectorRefresh: ({ db, dir }) => db ? runConnectors({ db, dir, only: 'due', direct: true }) : undefined } : {}),
   });
 }
