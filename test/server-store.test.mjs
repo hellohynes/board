@@ -81,7 +81,7 @@ test('/mcp serves MCP without the board header, and still refuses a foreign Host
     assert.equal(rpcBody(init).result.serverInfo.name, 'board');
     const list = await mcpPost(board.port, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
     assert.equal(list.status, 200);
-    assert.equal(rpcBody(list).result.tools.length, 13);
+    assert.equal(rpcBody(list).result.tools.length, 15);
     const foreignOrigin = await mcpPost(board.port, { jsonrpc: '2.0', id: 3, method: 'tools/list' }, { origin: 'https://evil.example' });
     assert.equal(foreignOrigin.status, 403);
     const foreignHost = await mcpPost(board.port, { jsonrpc: '2.0', id: 4, method: 'tools/list' }, { host: 'evil.example:' + board.port });

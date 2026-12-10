@@ -44,8 +44,8 @@ By default the server reads decision pages from `~/notes/sessions` and stream fi
 | `BOARD_DIR` | the repo folder | Where `board.json`, `cards/`, `inbox/`, `replies.json` live. |
 | `BOARD_SESSIONS` | `~/notes/sessions` | Where decision folders are scanned. |
 | `BOARD_STREAMS` | `~/notes/memory/streams` | Where stream markdown files are read. |
-| `BOARD_CHIEF` | `t1` | `hc` address of the Dialpad chief of staff. |
-| `BOARD_ADA_CHIEF` | `t19b` | `hc` address of the Ada chief of staff. |
+| `BOARD_CHIEF` | `t1` | `hc` address that seeds the Dialpad chief of staff role the first time the store is opened. After that the agent registry decides (see Agents and roles). |
+| `BOARD_ADA_CHIEF` | `t19b` | The same for the Ada chief of staff. |
 | `HC_BIN` | `hc` | The herdr CLI used for delivery and terminal state. |
 | `BOARD_PUBLIC_URL` | unset | The https address the page has behind a tunnel (see `docs/PHONE-ACCESS.md`); it joins the Host and Origin allowlist. |
 | `BOARD_NO_DERIVE` | unset | Skip `gh`, `jira` and `hc` calls (tests). |
@@ -87,6 +87,18 @@ node bin/db.mjs stats
 
 The branch ledger's generator is not in this repo yet, so a branches import is a snapshot: re-importing the same file updates the rows in place and never duplicates them.
 
+### Agents and roles
+
+A card points at a role, never at a terminal. Roles are `chief:dialpad`, `chief:ada` and `lead:<stream id>`; each has at most one active holder, an agent registered at an `hc` terminal address. When the board types a send it resolves the role to its holder and checks the terminal is live: a lead with no live holder goes to its chief, and with nobody live the send is saved with status `held` (not failed) and goes out, oldest first, when a holder registers or the terminal is live again.
+
+A chief of staff that starts, restarts or is handed off registers itself (latest claim wins, the earlier holder is kept as history):
+
+```sh
+node bin/board-register.mjs --role chief:dialpad --address t1 [--name "Dialpad chief"] [--url http://127.0.0.1:4177]
+```
+
+or the MCP tool `board_register`, or `POST /api/agents/register {role, address, name?, session?}`. `POST /api/agents/release {role|address}`, `POST /api/agents/reassign {from, to}` (from a role or an address) and `GET /api/agents` do the rest. The tables are `agents` (the holders) and a `role` column on `inbox`.
+
 ### MCP server
 
 `node bin/mcp.mjs` speaks MCP over stdio so agents can use the board directly. List tools answer with one line per item and a total count (cheap for an agent to read); detail and SQL tools answer with JSON.
@@ -103,6 +115,8 @@ The branch ledger's generator is not in this repo yet, so a branches import is a
 | `memory_context` | A small map of memory areas plus recent items |
 | `board_event` | Report a fact (appends `events.jsonl` and the store) |
 | `board_reply` | Reply on a card (`board.json` comments or `replies.json`) |
+| `board_register` | Register this agent as the holder of a role (`chief:dialpad`, `chief:ada`, `lead:<stream>`); held messages for it go out |
+| `board_agents` | The registered agents: role, terminal, live or not, who it reports to, messages held |
 | `memory_write` | Save a preference, learning, decision or fact |
 | `memory_supersede` | Correct a memory: the old row is closed, never deleted |
 

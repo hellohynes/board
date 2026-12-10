@@ -102,7 +102,7 @@ export function inboxAll(kind) {
   (live.value.inbox || []).forEach(r => {
     if (r.kind !== kind) return;
     seen[r.clientId] = 1;
-    out.push({ clientId: r.clientId, kind: r.kind, cardId: r.cardId, option: r.option, answers: r.answers, text: r.text, to: r.to, files: r.files || [], at: r.at, deliveredTo: r.delivery && r.delivery.label, status: r.delivery && r.delivery.status === 'failed' ? 'failed' : r.delivery && r.delivery.status === 'sent' ? 'sent' : 'sending', error: r.delivery && r.delivery.error });
+    out.push({ clientId: r.clientId, kind: r.kind, cardId: r.cardId, option: r.option, answers: r.answers, text: r.text, to: r.to, files: r.files || [], at: r.at, deliveredTo: r.delivery && r.delivery.label, status: r.delivery && ['failed', 'held', 'sent'].includes(r.delivery.status) ? r.delivery.status : 'sending', error: r.delivery && r.delivery.error });
   });
   ui.pending.forEach(p => { if (p.kind === kind && !seen[p.clientId]) out.push(p); });
   return out.sort((a, b) => (String(a.at) < String(b.at) ? -1 : 1));

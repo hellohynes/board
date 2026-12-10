@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The board MCP server on stdio, served by the official SDK.
 //   node bin/mcp.mjs [--db board.db] [--dir ~/notes/board] [--sessions ~/notes/sessions]
-// Reads use a read-only connection; the write tools (board_event, board_reply, memory_write, memory_supersede) use their own.
+// Reads use a read-only connection; the write tools (board_event, board_reply, board_register, memory_write, memory_supersede) use their own.
 // Register it with any MCP client, e.g. Claude Code: claude mcp add board -- node ~/notes/board/bin/mcp.mjs
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';

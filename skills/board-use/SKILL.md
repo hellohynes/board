@@ -32,6 +32,10 @@ The board is a local heads-up board of agent work. It is reached with MCP tools 
 - Long replies with no paragraph break, list or heading are refused.
 - The card id is the one in the drawer or the inbox record, e.g. `decision:2026-12-02/dm-5-2d-review-3` or `pr-dialtone-1707`.
 
+## Take over a role
+
+A chief of staff or a lead that starts, restarts or is handed a stream registers so the board sends it that role's messages: `board_register({ role: "chief:ada", address: "t30" })` (roles: `chief:dialpad`, `chief:ada`, `lead:<stream id>`; address: your own `hc` terminal). The latest claim wins, and messages held while nobody was live are delivered at once. `board_agents` lists who holds what.
+
 ## Rules
 
 - Never impersonate the user: do not write their answers to a decision, or their comments to a chief.

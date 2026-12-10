@@ -197,13 +197,17 @@ The board builds itself from files the chief of staff already keeps; `board.json
 
 ## Which chief gets a send
 
-Answers and comments are typed (one line, `BOARD ANSWER ...` / `BOARD COMMENT ...`) into the chief of staff the card belongs to:
+Answers and comments are typed (one line, `BOARD ANSWER ...` / `BOARD COMMENT ...`) into the chief of staff the card belongs to. A card points at a **role**, `chief:dialpad` or `chief:ada` (`route.role` in the state payload), and the board resolves the role to the agent that currently holds it (the agent registry, `lib/agents.mjs`) when it types:
 
-- `BOARD_CHIEF` (hc address, default `t1`) is the Dialpad chief and the default.
-- `BOARD_ADA_CHIEF` (default `t19b`) is the Ada chief. A card goes there when its stream is an `ada-*` stream, or its terminal's parent chain (`hc ls` parents, kept in `live.json` as `parents`) reaches that address.
-- A card with no stream and no terminal evidence goes to the Dialpad chief as before; the drawer says "Owner unknown".
+- `chief:dialpad` is the default. `BOARD_CHIEF` (hc address, default `t1`) only seeds its first holder.
+- `chief:ada` is the Ada chief; `BOARD_ADA_CHIEF` (default `t19b`) only seeds its first holder. A card goes there when its stream is an `ada-*` stream, or its terminal's parent chain (`hc ls` parents, kept in `live.json` as `parents`) reaches any address that has held `chief:ada`.
+- A chief that is restarted or handed off registers (`board_register`, `bin/board-register.mjs` or `POST /api/agents/register`); the latest claim wins and no card is edited. `lead:<stream id>` works the same for a stream's lead.
+- Chat to a stream goes to `lead:<stream id>`; a lead with no registered, live terminal falls back to its chief (an `ada-*` stream to the Ada chief, any other to the Dialpad chief).
+- When nobody in that chain is live the record is saved with status `held` (the drawer says so), the request answers 502 with `delivery.status: "held"`, and the message goes out, oldest first, when a holder registers or a held role's terminal is live again (a sweep every 20 s). The inbox row's `role` column is the role it was for; `delivered_to` is the address that actually got it.
+- A card with no stream and no terminal evidence goes to `chief:dialpad` as before; the drawer says "Owner unknown".
 - The drawer names the target above the send button, and "Delivered to" names it ("the Ada chief of staff" or "the chief"). Chat has a "Ada chief of staff" recipient; an `ada-*` stream lead without a terminal falls back to the Ada chief.
-- Before typing, the board runs `hc get <target>` and refuses a terminal that is not live; `hc send` still refuses one blocked on a dialog. A refused or failed send is saved and shows Retry.
+- Before typing, the board runs `hc get <address>` on the role's holder and treats a terminal that is not live as no holder; `hc send` still refuses one blocked on a dialog. A refused or failed send is saved and shows Retry; a send with no live holder is saved as held.
+- `POST /api/agents/register {role, address, name?, session?}` claims a role (refused only when `hc ls` can be read and lists no such terminal), `POST /api/agents/release {role|address}` steps down, `POST /api/agents/reassign {from, to}` moves one role (from = the role) or every role an address holds (from = the address), `GET /api/agents` lists holders with `live`, `reportsTo` and `held`. Each claim is an `agent_registered` event in the store. The board_register and board_agents MCP tools do the same; there is no approval step, any caller may claim a role.
 - `POST /api/redeliver {recordId}` re-sends a saved answer or comment once to the chief its card belongs to now, only when that terminal is not working or blocked. Otherwise the record shows Failed + Retry for the new target.
 
 ## Decision pages in the drawer

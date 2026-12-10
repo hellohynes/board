@@ -35,7 +35,7 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 2. The server writes an inbox record and types one line into the chief's terminal: `BOARD ANSWER|COMMENT|CHAT ...` ending with `reply-on-board: node .../bin/reply.mjs <id> "<your reply>"`.
 3. The chief does the work and replies with `reply.mjs`, which lands on the card.
 
-Routing goes to the Dialpad chief or the Ada chief by stream (`ada-*`), terminal parent chain, or card id.
+Routing picks a **role**, `chief:dialpad` or `chief:ada`, by stream (`ada-*`), terminal parent chain, or card id; a stream's lead is `lead:<stream id>`. An **agent** registers at an `hc` terminal address to hold a role (one active holder per role, latest claim wins); the board resolves the role to the holder when it sends, and keeps a send as `held` while nobody is live.
 
 ## Linear (shadow)
 

@@ -115,6 +115,74 @@ paths:
       responses:
         '200': { description: Delivered }
         '502': { description: Saved, not delivered; the record shows Failed and Retry }
+  /api/agents:
+    get:
+      summary: The registered agents (roles and their holders)
+      description: Active holders by default; `?all=1` adds replaced and released ones. `live` comes from hc ls (null when hc cannot be read), `held` is how many saved sends wait on the role.
+      responses:
+        '200':
+          description: The agents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  agents:
+                    type: array
+                    items:
+                      type: object
+                      properties: { id: { type: integer }, role: { type: string }, address: { type: string }, name: { type: string, nullable: true }, status: { type: string, enum: [active, replaced, gone] }, lastSeenAt: { type: string }, live: { type: boolean, nullable: true }, reportsTo: { type: string, nullable: true }, held: { type: integer } }
+  /api/agents/register:
+    post:
+      summary: Claim a role for a terminal address (latest claim wins)
+      description: Roles are chief:dialpad, chief:ada and lead:<stream id>. Refused only when hc ls can be read and lists no such terminal. Held sends for the role are delivered before the answer returns.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, address]
+              properties: { role: { type: string }, address: { type: string }, name: { type: string }, session: { type: string } }
+      responses:
+        '200':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, role: { type: string }, address: { type: string }, previous: { type: string, nullable: true }, verified: { type: boolean }, pending: { type: integer }, released: { type: integer } }
+        '400': { description: Bad role or address, or no such terminal }
+  /api/agents/release:
+    post:
+      summary: Step down from a role (by role or by address)
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { role: { type: string }, address: { type: string } }
+      responses:
+        '200': { description: Released }
+  /api/agents/reassign:
+    post:
+      summary: Move one role (from = the role) or every role an address holds (from = the address) to another address
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties: { from: { type: string }, to: { type: string } }
+      responses:
+        '200': { description: Moved }
+        '400': { description: Nothing to move, or no such terminal }
   /api/stages:
     post:
       summary: Add a stage, or update one by id

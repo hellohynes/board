@@ -53,7 +53,7 @@ function answerText(it, a) {
       <p v-if="sends.length > 1" class="send-status send-status--warn">You have sent this card {{ sends.length }} times. Every send is in the inbox; the chief sees all of them. The newest is shown.</p>
     </template>
     <div v-for="r in pending" :key="r.clientId" class="send-row">
-      <span class="send-status" :class="{ 'send-status--warn': r.status === 'failed' }">{{ r.status === 'failed' ? `Failed to send. ${r.error || ''} Saved in the inbox.` : 'Sending…' }}</span>
+      <span class="send-status" :class="{ 'send-status--warn': r.status === 'failed' }">{{ r.status === 'failed' ? `Failed to send. ${r.error || ''} Saved in the inbox.` : r.status === 'held' ? 'Held: no chief of staff is live yet. Saved; it goes out when one registers.' : 'Sending…' }}</span>
       <dt-button v-if="r.status === 'failed'" importance="outlined" size="100" type="button" :data-retry="r.clientId" @click="retry(r.clientId)">Retry</dt-button>
     </div>
   </section>

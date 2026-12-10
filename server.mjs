@@ -1,5 +1,5 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
-// Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1), BOARD_ADA_CHIEF (default t19b),
+// Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1) and BOARD_ADA_CHIEF (default t19b), which only seed the agent registry (lib/agents.mjs: it decides who holds each chief role),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
 // BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
@@ -56,6 +56,9 @@ import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/top
 import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
 import { readInputs, inputsRev, searchSignals } from './lib/briefing/store.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
+import { holderOf, addressesOf, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
+import { seedAgents } from './lib/agentschema.mjs';
+import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -120,6 +123,18 @@ export async function startBoard(opts = {}) {
   const useDb = () => storeMode === 'db' && db;
   const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
 
+  // ---- the agent registry (lib/agents.mjs): cards point at roles; a role resolves to its current live holder when a send is typed.
+  // Store mode keeps it in the store. Without a store it lives in memory, seeded from the chief addresses (a restart forgets claims).
+  const regDb = db || openDb(':memory:');
+  seedAgents(regDb); // chiefs from the env defaults on an empty registry, a lead for every stream with a stored lead terminal
+  for (const [role, address] of [['chief:dialpad', opts.chief], ['chief:ada', opts.adaChief]]) { // an explicit chief address (opts) takes the role; the env only seeds
+    const h = holderOf(regDb, role); if (address && (!h || h.address !== address)) registerHolder(regDb, { role, address, name: 'set at start' });
+  }
+  const holderAddress = role => (holderOf(regDb, role) || {}).address;
+  const chiefCtx = () => ({ chief: holderAddress('chief:dialpad') || CHIEF, adaChief: holderAddress('chief:ada') || ADA_CHIEF, adaChiefs: addressesOf(regDb, 'chief:ada') });
+  const isHeld = r => !!(r.delivery && r.delivery.status === 'held');
+  const agentsApi = createAgentsApi({ getDb: () => regDb, heldRoles: () => S.inbox.filter(isHeld).map(r => r.delivery.role || r.role).filter(Boolean), releaseHeld: () => releaseHeld() });
+
   // ---- MCP over Streamable HTTP at /mcp: the board's tools and skills, with the SDK's localhost Host/Origin checks in front.
   // In store mode the board's connection is reused; otherwise the store is opened (when it exists) just for MCP.
   let skills = null;
@@ -131,7 +146,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -229,10 +244,10 @@ export async function startBoard(opts = {}) {
     // The superseded list rides along so the state read can write each one's single resolution event.
     const superseded = supersededCards(shown.map(c => ({ id: c.id, stream: c.stream, title: c.title, at: (c.decision && c.decision.updatedAt) || c.updatedAt, archived: !!c.archived, done: c.col === 'done' })));
     const supIds = new Set(superseded.map(s => s.id));
-    const rctx = { streams, parents: live.parents || {}, chief: CHIEF, adaChief: ADA_CHIEF };
+    const rctx = { streams, parents: live.parents || {}, ...chiefCtx() };
     // `review` is the card-level answer to "does this ask me to look at something" (lib/review.mjs), on every card.
     const streamName = new Map(streams.map(s => [s.id, s.name || s.id]));
-    return { ...S.board, streams, superseded, cards: shown.filter(c => !supIds.has(c.id)).map(c => { const r = routeFor(c, rctx); return { ...c, review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, label: r.label, note: r.note } }; }) };
+    return { ...S.board, streams, superseded, cards: shown.filter(c => !supIds.has(c.id)).map(c => { const r = routeFor(c, rctx); return { ...c, review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
@@ -590,12 +605,23 @@ export async function startBoard(opts = {}) {
   }
 
   // ---- answer, comment, chat
-  const byClient = new Map(); // clientId -> { rec, file, target }; rebuilt from the inbox so a retry after a restart does not write twice
-  for (const r of S.inbox) if (r.clientId) byClient.set(r.clientId, { rec: r, file: useDb() ? null : r._file, target: (r.delivery && r.delivery.target) || CHIEF });
+  const byClient = new Map(); // clientId -> { rec, file, role }; rebuilt from the inbox so a retry after a restart does not write twice. role is filled in when first needed (entryRole)
+  for (const r of S.inbox) if (r.clientId) byClient.set(r.clientId, { rec: r, file: useDb() ? null : r._file });
   const cardById = id => allCards().find(c => c.id === id);
-  const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, chief: CHIEF, adaChief: ADA_CHIEF });
+  const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, ...chiefCtx() });
   const streamOf = c => (mergedBoard() || { streams: [] }).streams.find(s => s.id === c.stream);
-  const chiefLabel = t => (t === ADA_CHIEF ? ADA_LABEL : DIALPAD_LABEL);
+  const roleLabel = role => (role === 'chief:ada' ? ADA_LABEL : DIALPAD_LABEL);
+  // The role a saved send was for: the one it recorded; for an older record, the role its target address holds; else what its card or chat recipient points at now.
+  function roleForRecord(rec) {
+    const d = rec.delivery || {};
+    if (d.role || rec.role) return d.role || rec.role;
+    const row = d.target && regDb.prepare('SELECT role FROM agents WHERE address = ? ORDER BY id DESC').get(d.target);
+    if (row) return row.role;
+    if (rec.kind === 'chat') return rec.to && rec.to.id === 'ada-chief' ? 'chief:ada' : rec.to && !['chief', 'ada-chief'].includes(rec.to.id) ? 'lead:' + rec.to.id : 'chief:dialpad';
+    const card = rec.card && cardById(rec.card.id);
+    return card ? routeFor(card, routeCtx()).role : 'chief:dialpad';
+  }
+  const entryRole = entry => entry.role || (entry.role = roleForRecord(entry.rec));
   // Looks at the terminal before typing: it must exist and be live (hc send itself still refuses a terminal blocked on a dialog or holding a draft).
   // requireIdle also wants it at its prompt, for a send nobody asked for at this moment.
   async function checkTarget(target, requireIdle) {
@@ -605,14 +631,29 @@ export async function startBoard(opts = {}) {
     if (requireIdle && !atPrompt(g.term)) return { ok: false, error: `terminal ${target} is busy, not at its prompt` };
     return { ok: true };
   }
-  async function deliver(entry, target, { requireIdle = false, redirectedFrom = null } = {}) {
+  // Resolves the role to its current live holder (a lead with no live holder goes to its chief), then types the message there.
+  // With nobody live in the chain the send is saved as held, not failed: releaseHeld delivers it when a holder registers.
+  // inflight keeps the held-message sweep and a Retry from sending the same record twice.
+  const inflight = new Set();
+  async function deliver(entry, role, opts = {}) {
+    const id = entry.rec.id;
+    if (inflight.has(id)) return entry.rec.delivery || { status: 'pending' };
+    inflight.add(id);
+    try { return await deliverTo(entry, role, opts); } finally { inflight.delete(id); }
+  }
+  async function deliverTo(entry, role, { requireIdle = false, redirectedFrom = null } = {}) {
     const msg = formatMessage({ ...entry.rec, file: entry.file });
-    const rec0 = entry.rec, isChief = target === CHIEF || target === ADA_CHIEF;
-    const label = rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${chiefLabel(target)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : chiefLabel(target);
-    const pre = await checkTarget(target, requireIdle);
-    const r = pre.ok ? await hcSend(target, msg) : pre;
-    const extra = redirectedFrom ? { redirectedFrom } : {};
-    const delivery = r.ok ? { status: 'sent', target, label, at: new Date().toISOString(), ...extra } : { status: 'failed', target, label, at: new Date().toISOString(), error: r.error, ...extra };
+    const rec0 = entry.rec;
+    const res = await resolveHolder(regDb, role, { live: a => checkTarget(a, false).then(c => c.ok) });
+    const target = res ? res.address : null, got = res ? res.role : role, isChief = got.startsWith('chief:');
+    const label = rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${roleLabel(got)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : roleLabel(got);
+    let r;
+    if (!res) r = { held: true, error: `Nobody is live as ${role}. Saved; it goes out when one registers.` };
+    else { const pre = requireIdle ? await checkTarget(target, true) : { ok: true }; r = pre.ok ? await hcSend(target, msg) : pre; }
+    const at = new Date().toISOString(), extra = redirectedFrom ? { redirectedFrom } : {};
+    const delivery = r.held ? { status: 'held', role, label, at, error: r.error, ...extra }
+      : r.ok ? { status: 'sent', target, role, label, at, ...(res.via === 'reports_to' ? { via: 'reports_to', resolvedRole: got } : {}), ...extra }
+      : { status: 'failed', target, role, label, at, error: r.error, ...extra };
     const saved = useDb() ? updateInboxDelivery(db, entry.rec.id, delivery) : updateDelivery(entry.file, delivery);
     if (saved) entry.rec = saved;
     if (delivery.status === 'sent' && entry.rec.effort && entry.rec.card) { // New effort: the card opens once the chief has the message (a failed send leaves no card; Retry creates it)
@@ -640,14 +681,14 @@ export async function startBoard(opts = {}) {
     const prior = byClient.get(clientId);
     if (prior) { // a retry: do not write twice, deliver again only if it failed
       if (prior.rec.delivery && prior.rec.delivery.status === 'sent') return reply(200, { ok: true, record: summary(prior.rec), delivery: prior.rec.delivery });
-      const d = await deliver(prior, prior.target);
+      const d = await deliver(prior, entryRole(prior));
       return reply(d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, record: summary(prior.rec), delivery: d, error: d.error });
     }
     const text = String(b.text ?? b.notes ?? '').slice(0, 20000);
     const ups = (Array.isArray(b.uploads) ? b.uploads : []).slice(0, 10).map(id => uploads.get(String(id)));
     if (ups.some(u => !u || u.used)) return reply(400, { ok: false, error: 'an attachment is missing; send it again' });
     const rec = { kind, clientId, text };
-    let target = CHIEF, decisionCard = null, answeredCard = null, second = false;
+    let role = 'chief:dialpad', decisionCard = null, answeredCard = null, second = false;
     if (kind === 'chat') {
       const to = String(b.to || 'chief'); const st = baseStreams().find(s => s.id === to);
       if (!['chief', 'ada-chief'].includes(to) && !st) return reply(400, { ok: false, error: 'unknown recipient' });
@@ -658,15 +699,15 @@ export async function startBoard(opts = {}) {
         const id = effortCardId({ title, ada: to === 'ada-chief', cardsDir: CARDS_DIR, taken: x => known.has(x) });
         rec.effort = true; rec.card = { id, title, stream: EFFORT_STREAM, streamName: EFFORT_STREAM_NAME };
       }
-      if (to === 'ada-chief') target = ADA_CHIEF;
-      else if (st) target = st.lead && st.lead.terminal ? st.lead.terminal : routeFor({ stream: st.id }, routeCtx()).target; // a lead without a terminal falls back to its own chief
+      if (to === 'ada-chief') role = 'chief:ada';
+      else if (st) role = 'lead:' + st.id; // a lead with no live holder falls back to its own chief when the send is typed
     } else {
       const card = cardById(String(b.cardId || ''));
       if (!card) return reply(400, { ok: false, error: 'unknown card' });
       answeredCard = card;
       const st = streamOf(card);
       rec.card = { id: card.id, title: card.title, stream: card.stream, streamName: st ? st.name : card.stream };
-      target = routeFor(card, routeCtx()).target;
+      role = routeFor(card, routeCtx()).role;
       if (kind === 'comment') rec.lead = st && st.lead ? st.lead.name : '';
       if (kind === 'answer' && card.auto === 'decision') {
         const v = validateAnswers(card, b.answers);
@@ -684,21 +725,45 @@ export async function startBoard(opts = {}) {
     let written;
     try {
       written = useDb()
-        ? createInboxRecord(db, { inboxDir: INBOX, rec: { ...rec, delivery: { status: 'pending', target } }, uploads: ups })
-        : writeRecord(INBOX, { ...rec, delivery: { status: 'pending', target } }, ups);
+        ? createInboxRecord(db, { inboxDir: INBOX, rec: { ...rec, delivery: { status: 'pending', role } }, uploads: ups })
+        : writeRecord(INBOX, { ...rec, delivery: { status: 'pending', role } }, ups);
     } catch (e) { return reply(413, { ok: false, error: e.message }); }
     for (const u of ups) u.used = true;
-    const entry = { rec: written.record, file: written.file, target, decisionCard };
+    const entry = { rec: written.record, file: written.file, role, decisionCard };
     byClient.set(clientId, entry); S.inbox.push(written.record);
     if (decisionCard) { // the answers file is for the chief; a failure here must not lose the send (the inbox record has everything)
       try { writeBoardAnswers(decisionCard, { recordId: written.record.id, at: written.record.at, key: rec.key, answers: rec.answers, files: written.record.files.map(f => ({ name: f.name, path: f.path, size: f.size, type: f.type })), delivery: { status: 'pending' } }); rescanDecisions(); }
       catch (e) { log('board-answers.json write failed:', e.message); }
     }
-    const d = await deliver(entry, target);
+    const d = await deliver(entry, role);
     if (kind === 'answer') noteAnswerEvents(answeredCard, entry.rec, d.status === 'sent');
     log(kind, entry.rec.id, d.status, d.error || '');
     return reply(d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', saved: true, second, record: summary(entry.rec), delivery: d, error: d.error });
   }
+
+  // Held messages go out, oldest first, once their role (or the chief above it) has a live holder. Safe to call at any time:
+  // a message with no live holder stays held and is not rewritten. -> { sent, failed, held }
+  let releasing = null;
+  function releaseHeld() {
+    if (releasing) return releasing;
+    releasing = (async () => {
+      const out = { sent: 0, failed: 0, held: 0 }, liveRole = new Map();
+      const entries = [...byClient.values()].filter(e => isHeld(e.rec)).sort((a, b) => String(a.rec.at).localeCompare(String(b.rec.at)));
+      for (const e of entries) {
+        const role = entryRole(e);
+        if (!liveRole.has(role)) liveRole.set(role, !!(await resolveHolder(regDb, role, { live: a => checkTarget(a, false).then(c => c.ok) })));
+        if (!liveRole.get(role)) { out.held += 1; continue; }
+        const d = await deliver(e, role);
+        if (d.status === 'sent') { out.sent += 1; if (e.rec.kind === 'answer' && e.rec.card) noteAnswerEvents(cardById(e.rec.card.id), e.rec, true); } else if (d.status === 'held') out.held += 1; else out.failed += 1;
+      }
+      if (out.sent) log('released', out.sent, 'held message(s)');
+      return out;
+    })().finally(() => { releasing = null; });
+    return releasing;
+  }
+  const HELD_SWEEP_MS = Number(process.env.BOARD_HELD_SWEEP_MS) || 20000; // a terminal that comes back live without re-registering also gets its held messages
+  const heldTimer = setInterval(() => { if (S.inbox.some(isHeld)) releaseHeld().catch(e => log('held release failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  const agentHandle = agentRoutes(agentsApi, { json, readBody, log });
 
   // Sends an already-saved record to the chief its card belongs to now, once, when it first went to the wrong one.
   // Same path as Retry, with the target changed; only done while that chief is at its prompt, otherwise the record shows Failed + Retry.
@@ -707,12 +772,12 @@ export async function startBoard(opts = {}) {
     const entry = [...byClient.values()].find(x => x.rec.id === String(b.recordId || ''));
     if (!entry || !entry.rec.card || !['answer', 'comment'].includes(entry.rec.kind)) return json(res, 400, { ok: false, error: 'unknown record' });
     const card = cardById(entry.rec.card.id); if (!card) return json(res, 400, { ok: false, error: 'the card is gone' });
-    const route = routeFor(card, routeCtx()), was = entry.rec.delivery && entry.rec.delivery.target;
+    const route = routeFor(card, routeCtx()), wasRole = entryRole(entry), was = (entry.rec.delivery && entry.rec.delivery.target) || wasRole;
     if (entry.rec.delivery && entry.rec.delivery.redirectedFrom) return json(res, 409, { ok: false, error: 'already re-sent once' });
-    if (route.target === was) return json(res, 409, { ok: false, error: 'it already went to the right chief' });
-    entry.target = route.target;
-    const d = await deliver(entry, route.target, { requireIdle: true, redirectedFrom: was });
-    log('redelivered', entry.rec.id, was, '->', route.target, d.status, d.error || '');
+    if (route.role === wasRole) return json(res, 409, { ok: false, error: 'it already went to the right chief' });
+    entry.role = route.role;
+    const d = await deliver(entry, route.role, { requireIdle: true, redirectedFrom: was });
+    log('redelivered', entry.rec.id, was, '->', route.role, d.status, d.error || '');
     json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', record: summary(entry.rec), delivery: d, error: d.error });
   }
 
@@ -1030,6 +1095,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/card-event') return await handleCardEvent(req, res);
       if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
+      if (url.pathname.startsWith('/api/agents') && await agentHandle(req, res, url)) return;
       if (req.method === 'PUT' && url.pathname === '/api/upload') return handleUpload(req, res, url);
       if (req.method === 'POST' && /^\/api\/(answer|comment|chat)$/.test(url.pathname)) return await handlePost(url.pathname.slice(5), req, res);
       if (req.method === 'GET' && url.pathname.startsWith('/inbox/')) {
@@ -1051,7 +1117,7 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(briefingTimer); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
