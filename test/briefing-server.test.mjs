@@ -134,7 +134,7 @@ test('GET /api/signals/search finds signals across sources, marks what is no lon
     const hit = await get('/api/signals/search?q=' + encodeURIComponent('config agent') + '&kind=events');
     assert.equal(hit.status, 200); assert.equal(hit.body.query, 'config agent');
     assert.ok(hit.body.results.some(r => r.source === 'calendar' && r.title === 'Config Agent Sync' && r.current === true));
-    for (const r of hit.body.results) assert.deepEqual(Object.keys(r).sort(), ['at', 'current', 'id', 'kind', 'org', 'person', 'seen_at', 'snippet', 'source', 'title', 'url']);
+    for (const r of hit.body.results) assert.deepEqual(Object.keys(r).sort(), ['at', 'current', 'id', 'kind', 'org', 'person', 'seen_at', 'snippet', 'source', 'title', 'topics', 'url']);
     const gh = (await get('/api/signals/search?q=' + encodeURIComponent('config agent') + '&source=github&limit=1')).body.results;
     assert.deepEqual(gh.map(r => r.source), ['github'], 'the source filter and the limit apply');
     assert.deepEqual((await get('/api/signals/search?q=*')).body.results, [], 'a hostile query is only text');
