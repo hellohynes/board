@@ -12,24 +12,30 @@ import { appendEventToStore } from '../lib/storewrites.mjs';
 import { openDb, storeIsSource } from '../lib/db.mjs';
 import { flushMirrors } from '../lib/mirrors.mjs';
 import { resolveCardRefAt } from '../lib/cardcodes.mjs';
+import { logScriptCall } from '../lib/calllog.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2), pos = [], refs = {};
 for (let i = 0; i < args.length; i += 1) { const m = /^--(pr|jira|terminal|stream)$/.exec(args[i]); if (m) { refs[m[1]] = args[++i]; } else pos.push(args[i]); }
 const [card, kind, factsArg] = pos;
 if (!card || !kind || factsArg === undefined) { console.error(`usage: event.mjs <card> <${KINDS.join('|')}> "<facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream id]`); process.exit(2); }
-const ref = resolveCardRefAt(resolve(process.env.BOARD_DB || join(resolve(process.env.BOARD_DIR || HERE), 'board.db')), card); // a short code (C-4F2A) works like the long id
-if (ref.error) { console.error('event not written: ' + ref.error); process.exit(1); }
+const dbPath = resolve(process.env.BOARD_DB || join(resolve(process.env.BOARD_DIR || HERE), 'board.db'));
+// The call log: every run is one row, the same as an MCP call (source script).
+const logged = (ok, error, id = card) => logScriptCall(dbPath, { tool: 'board_event', args: { card: id, kind, facts: factsArg === '-' ? '(stdin)' : factsArg, ...refs }, ok, error });
+const fail = msg => { logged(false, msg); console.error('event not written: ' + msg); process.exit(1); };
+const ref = resolveCardRefAt(dbPath, card); // a short code (C-4F2A) works like the long id
+if (ref.error) fail(ref.error);
 const event = makeEvent(ref.id, kind, factsArg === '-' ? readFileSync(0, 'utf8') : factsArg, refs);
 if (storeIsSource(resolve(process.env.BOARD_DIR || HERE))) {
   const dir = resolve(process.env.BOARD_DIR || HERE), dbFile = resolve(process.env.BOARD_DB || join(dir, 'board.db'));
-  if (!existsSync(dbFile)) { console.error('event not written: no database at ' + dbFile); process.exit(1); }
+  if (!existsSync(dbFile)) fail('no database at ' + dbFile);
   const errs = validateEvent(event);
-  if (errs.length) { console.error('event not written: ' + errs.join('; ')); process.exit(1); }
+  if (errs.length) fail(errs.join('; '));
   const db = openDb(dbFile);
   try { appendEventToStore(db, event, 'event.mjs'); flushMirrors(db, { dir }); } finally { db.close(); }
 } else {
   const r = appendEvent(join(resolve(process.env.BOARD_DIR || HERE), 'events.jsonl'), event);
-  if (r.error) { console.error('event not written: ' + r.error); process.exit(1); }
+  if (r.error) fail(r.error);
 }
+logged(true, null, event.card);
 console.log(`event: ${event.card} ${event.kind} at ${event.at}`);

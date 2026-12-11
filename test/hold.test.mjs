@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { deriveItems } from '../lib/items.mjs';
-import { callTool } from '../lib/mcp.mjs';
 import { applyHold, isHeld } from '../lib/hold.mjs';
 import { setTaskHold } from '../lib/storewrites.mjs';
 import { withCardTimes } from '../lib/cardtimes.mjs';
@@ -32,8 +31,6 @@ const post = (port, path, body) => new Promise((ok, no) => {
     res => { let b = ''; res.setEncoding('utf8'); res.on('data', c => { b += c; }); res.on('end', () => ok({ status: res.statusCode, body: JSON.parse(b) })); });
   req.on('error', no); req.end(data);
 });
-const DEC = 'decision:2026-12-02/open-q';
-const run = (db, name, args) => { const r = callTool({ db, store: true }, name, args); return { error: !!r.isError, text: r.content[0].text }; };
 const loaded = () => { const f = fixture(), db = openDb(':memory:'); importBoard(db, { dir: f.dir, streamsDir: f.streams, sessionsDir: f.sessions }); return { ...f, db }; };
 const heldUntil = (db, id) => db.prepare('SELECT hold_until FROM tasks WHERE id = ?').get(id).hold_until;
 
@@ -85,26 +82,6 @@ test('the hold API puts any card in On hold with its dates, and a hold that has 
     assert.equal((await post(board.port, '/api/hold', { cardId: 'hand-1', until: null })).body.held, false);
     assert.equal((await state()).col, own.col, 'until null brings it back at once');
   } finally { await board.close(); }
-});
-
-test('an agent holds and resumes a card over MCP; a decision waiting on the user is refused both ways', () => {
-  const { db } = loaded();
-  const until = new Date(Date.now() + 3600e3).toISOString();
-  const held = run(db, 'board_hold_card', { cardId: 'hand-1', until, reason: 'Waiting for the vendor' });
-  assert.equal(held.error, false); assert.match(held.text, /hand-1 is on hold until /);
-  assert.equal(heldUntil(db, 'hand-1'), until);
-  assert.equal(run(db, 'board_hold_card', { cardId: 'hand-1', until: '2020-01-01T00:00:00Z' }).error, true, 'a past time is refused');
-  assert.match(run(db, 'board_hold_card', { cardId: 'nope', until }).text, /no card with id nope/);
-  assert.match(run(db, 'board_resume_card', { cardId: 'hand-1' }).text, /back in its column/);
-  assert.equal(heldUntil(db, 'hand-1'), null);
-  assert.match(run(db, 'board_resume_card', { cardId: 'hand-1' }).text, /not on hold; nothing changed/);
-
-  const refused = run(db, 'board_hold_card', { cardId: DEC, until });
-  assert.equal(refused.error, true); assert.match(refused.text, /decision still waiting on the user/);
-  assert.equal(heldUntil(db, DEC), null);
-  setTaskHold(db, { id: DEC, until });
-  const noResume = run(db, 'board_resume_card', { cardId: DEC });
-  assert.equal(noResume.error, true); assert.equal(heldUntil(db, DEC), until, 'an agent cannot undo the hold on a card waiting on the user');
 });
 
 test('created is the earliest of the first event and the decision folder date, and never moves later', () => {

@@ -74,8 +74,6 @@ test('MCP tools take a card code wherever they take a card id', () => {
   assert.equal(JSON.parse(task.text).code, code);
   assert.match(tool(db, 'board_search', { query: code }).text, /Fix the sidebar · t1/);
   assert.match(tool(db, 'board_events', { task: code }).text, /Sidebar width changed/);
-  assert.match(tool(db, 'board_archive_card', { cardId: code, reason: 'checking codes' }).text, /^t1 archived/);
-  assert.match(tool(db, 'board_restore_card', { cardId: code }).text, /^t1 restored/);
   const nope = tool(db, 'board_task', { id: 'C-ZZZZ' });
   assert.equal(nope.error, true);
   assert.match(nope.text, /no card has the code C-ZZZZ/);

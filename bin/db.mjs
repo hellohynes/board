@@ -11,6 +11,7 @@
 //   node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1 ORDER BY n DESC" [--db board.db]
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
+//   node bin/db.mjs calls [--tool x] [--since ISO] [--source mcp|script] [--limit n] [--db board.db]   (the call log: what agents called, newest first)
 //   node bin/db.mjs memory-import [--memory ~/notes/memory] [--db board.db]   (one memory row per note; a changed note supersedes the old row)
 //   node bin/db.mjs canonicalize [--db board.db]   (one id per effort: old stream ids become their canonical id; safe to run again)
 //   node bin/db.mjs branches-import --file branches.json [--db board.db]   (upsert the branch ledger; a stage change writes one branch_stage event)
@@ -32,6 +33,7 @@ import { canonicalizeStore } from '../lib/canonical.mjs';
 import { importBranches } from '../lib/branches.mjs';
 import { shadowStats } from '../lib/linearshadow.mjs';
 import { notificationReport } from '../lib/notification-log.mjs';
+import { listCalls } from '../lib/calllog.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -131,6 +133,12 @@ if (cmd === 'import') {
     const items = deriveItems(db);
     console.log(JSON.stringify({ db: dbFile, file, ...counts, branches: db.prepare('SELECT COUNT(*) AS n FROM branches').get().n, items }, null, 2));
   } finally { db.close(); }
+} else if (cmd === 'calls') {
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
+  const db = openReadOnly(dbFile);
+  try { console.table(listCalls(db, { tool: flag('tool', null), since: flag('since', null), source: flag('source', null), limit: Number(flag('limit', 50)) })); }
+  catch (e) { console.error(/no such table/.test(e.message) ? 'no call log yet: the database has not been opened by a board that logs calls' : e.message); process.exitCode = 1; }
+  finally { db.close(); }
 } else if (cmd === 'stats') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
   const db = openReadOnly(dbFile);

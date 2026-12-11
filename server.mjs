@@ -178,7 +178,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: a => { deriveItems(db); afterWrite(reloadArchive); if (a && a.archived) rules.onArchived(a).catch(e => log('stream line failed:', e.message)); }, onHold: () => afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }), onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, deliverHeld: () => releaseHeld(), onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -741,6 +741,10 @@ export async function startBoard(opts = {}) {
   // Resolves the role to its current live holder (a lead with no live holder goes to its chief), then types the message there.
   // With nobody live in the chain the send is saved as held, not failed: releaseHeld delivers it when a holder registers.
   // inflight keeps the held-message sweep and a Retry from sending the same record twice.
+  // A message to a terminal address goes to that terminal when it is live; every other record goes to whoever holds its role (or the chief above it).
+  const holderFor = async (rec, role) => (rec.toAddress
+    ? ((await checkTarget(rec.toAddress, false)).ok ? { address: rec.toAddress, role, requested: role, via: 'self' } : null)
+    : resolveHolder(regDb, role, { live: a => checkTarget(a, false).then(c => c.ok) }));
   const inflight = new Set();
   async function deliver(entry, role, opts = {}) {
     const id = entry.rec.id;
@@ -751,9 +755,9 @@ export async function startBoard(opts = {}) {
   async function deliverTo(entry, role, { requireIdle = false, redirectedFrom = null } = {}) {
     const msg = formatMessage({ ...entry.rec, file: entry.file });
     const rec0 = entry.rec;
-    const res = await resolveHolder(regDb, role, { live: a => checkTarget(a, false).then(c => c.ok) });
+    const res = await holderFor(rec0, role);
     const target = res ? res.address : null, got = res ? res.role : role, isChief = got.startsWith('chief:');
-    const label = rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${roleLabel(got)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : roleLabel(got);
+    const label = rec0.kind === 'message' ? rec0.to.label : rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${roleLabel(got)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : roleLabel(got);
     let r;
     if (!res) r = { held: true, error: `Nobody is live as ${role}. Saved; it goes out when one registers.` };
     else { const pre = requireIdle ? await checkTarget(target, true) : { ok: true }; r = pre.ok ? await hcSend(target, msg) : pre; }
@@ -859,10 +863,11 @@ export async function startBoard(opts = {}) {
     if (releasing) return releasing;
     releasing = (async () => {
       const out = { sent: 0, failed: 0, held: 0 }, liveRole = new Map();
+      if (useDb()) { reloadInbox(); for (const r of S.inbox) if (r.clientId && !byClient.has(r.clientId)) byClient.set(r.clientId, { rec: r, file: null }); } // a message an agent stored through send_message is picked up here
       const entries = [...byClient.values()].filter(e => isHeld(e.rec)).sort((a, b) => String(a.rec.at).localeCompare(String(b.rec.at)));
       for (const e of entries) {
         const role = entryRole(e);
-        if (!liveRole.has(role)) liveRole.set(role, !!(await resolveHolder(regDb, role, { live: a => checkTarget(a, false).then(c => c.ok) })));
+        if (!liveRole.has(role)) liveRole.set(role, !!(await holderFor(e.rec, role)));
         if (!liveRole.get(role)) { out.held += 1; continue; }
         const d = await deliver(e, role);
         if (d.status === 'sent') { out.sent += 1; if (e.rec.kind === 'answer' && e.rec.card) noteAnswerEvents(cardById(e.rec.card.id), e.rec, true); } else if (d.status === 'held') out.held += 1; else out.failed += 1;

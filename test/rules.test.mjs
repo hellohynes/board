@@ -307,7 +307,7 @@ test('through the server: gh says the PR merged, the card is archived by the rul
   assert.match(w.stream(), /^Done \d{4}-\d{2}-\d{2}: Widget polish; PR merged: acme\/widgets#7$/m);
 });
 
-test('a card archived by the user (with a reason) or by an agent over MCP also gets its stream line', async () => {
+test('a card archived by the user (with a reason) also gets its stream line', async () => {
   const w = world();
   const root = join(w.base, 'board'); for (const d of ['cards', 'inbox', 'sessions']) mkdirSync(join(root, d), { recursive: true });
   const hand = id => ({ id, stream: 'widgets', col: 'idle', status: 'Idle', title: `Card ${id}`, updatedAt: '2026-12-10T10:00:00Z', drawer: {} });
@@ -328,14 +328,4 @@ test('a card archived by the user (with a reason) or by an agent over MCP also g
     await new Promise(r => setTimeout(r, 200));
     assert.equal(w.stream().split('\n').filter(l => l.startsWith('Done ')).length, 2);
   } finally { await board.close(); }
-
-  // The MCP archive tool hands the card, reason and mover to the server's callback, which writes the same line.
-  const { callTool } = await import('../lib/mcp.mjs');
-  const w2 = world(); w2.card();
-  const seen = [];
-  const r = callTool({ db: w2.db, store: true, onArchive: a => seen.push(a) }, 'board_archive_card', { cardId: 'c1', reason: 'The chief handled it.', by: 'lead:widgets' });
-  assert.equal(r.isError, undefined);
-  assert.deepEqual(seen, [{ archived: true, id: 'c1', reason: 'The chief handled it.', by: 'lead:widgets' }]);
-  await w2.rules.onArchived(seen[0]);
-  assert.match(w2.stream(), /^Done \d{4}-\d{2}-\d{2}: Widget polish; The chief handled it\.$/m);
 });
