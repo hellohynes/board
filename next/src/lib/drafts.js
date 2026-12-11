@@ -1,6 +1,7 @@
 // Unsent drafts (text and choices only), kept in localStorage as board.draft.<card>.<field>.
 // An ES-module copy of app/src/drafts.cjs: the key format, the record { card, field, v, t } and the rules must stay identical so both boards share drafts.
 // Keep the two in step (see the Drafts rows in PARITY.md).
+import { ESC } from './escape.js';
 const PREFIX = 'board.draft.', DAYS = 14;
 export const CHAT = '@chat'; // chat drafts use the card slot, keyed per recipient
 export const key = (card, field) => PREFIX + card + '.' + field;
@@ -23,13 +24,14 @@ const isValid = (field, v) => (field === 'dec' ? !!v && typeof v === 'object' &&
 
 // The saved decision answers that still fit the card as it is now: a pick or tick whose option is gone is dropped.
 export function fitDec(dec, items) {
+  const esc = id => id === ESC.none || id === ESC.other; // the board's own "None of these" and "Other" are always offered
   const out = {};
   (items || []).forEach(it => {
     const d = (dec || {})[it.id]; if (!d) return;
     const ids = (it.options || []).map(o => o.id), o = {};
-    if (it.type === 'choice' && ids.includes(d.pick)) o.pick = d.pick;
+    if (it.type === 'choice' && (ids.includes(d.pick) || esc(d.pick))) { o.pick = d.pick; if (d.pick === ESC.other && d.text) o.text = d.text; }
     else if (it.type === 'toggle' && (d.pick === 'true' || d.pick === 'false')) o.pick = d.pick;
-    else if (it.type === 'multi' && d.picks) o.picks = d.picks.filter(x => ids.includes(x));
+    else if (it.type === 'multi' && d.picks) { o.picks = d.picks.filter(x => ids.includes(x) || esc(x)); if (o.picks.includes(ESC.other) && d.text) o.text = d.text; }
     else if (it.type === 'text' && d.text) o.text = d.text;
     if (it.type !== 'text' && d.note) o.note = d.note;
     if (Object.keys(o).length) out[it.id] = o;

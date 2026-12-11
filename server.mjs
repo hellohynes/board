@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { loadStreamFiles, mergeStreams } from './lib/streams.mjs';
 import { applyColumns, agentCards } from './lib/columns.mjs';
-import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards } from './lib/decisions.mjs';
+import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards, sendContext } from './lib/decisions.mjs';
 import { parseBoard } from './lib/validate.mjs';
 import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs';
 import { applyAnswered, openQuestions as openRequired } from './lib/answered.mjs';
@@ -739,7 +739,7 @@ export async function startBoard(opts = {}) {
     const entry = { rec: written.record, file: written.file, role, decisionCard };
     byClient.set(clientId, entry); S.inbox.push(written.record);
     if (decisionCard) { // the answers file is for the chief; a failure here must not lose the send (the inbox record has everything)
-      try { writeBoardAnswers(decisionCard, { recordId: written.record.id, at: written.record.at, key: rec.key, answers: rec.answers, files: written.record.files.map(f => ({ name: f.name, path: f.path, size: f.size, type: f.type })), delivery: { status: 'pending' } }); rescanDecisions(); }
+      try { writeBoardAnswers(decisionCard, { recordId: written.record.id, at: written.record.at, key: rec.key, answers: rec.answers, ...sendContext(decisionCard, rec.answers), files: written.record.files.map(f => ({ name: f.name, path: f.path, size: f.size, type: f.type })), delivery: { status: 'pending' } }); rescanDecisions(); }
       catch (e) { log('board-answers.json write failed:', e.message); }
     }
     const d = await deliver(entry, role);

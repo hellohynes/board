@@ -1,29 +1,23 @@
 <script setup>
-// The decision form. Once every question has an answer it folds into "Answer again"; the fold opens by itself while an unsent draft waits in it.
-// Drafts live in lib/draftsSync.js (see DecisionItem), so the form keeps what you typed through every state push and reload.
-import { computed, watch } from 'vue';
-import { DtCollapsible } from '@dialpad/dialtone-vue';
-import { hasDecDraft } from '../../lib/draftsSync.js';
-import { decAnswered, decUi } from '../../lib/forms.js';
-import CollapseAnchor from './CollapseAnchor.vue';
+// The open questions of a decision card, always the main form, newest first. Answered questions are not here: they sit read-only in History below (DecisionHistory),
+// where "Change this answer" moves one back. With nothing open the section says so calmly. Drafts live in lib/draftsSync.js (see DecisionItem), so a push or reload keeps what you typed.
+import { computed } from 'vue';
+import { decItems } from '../../lib/forms.js';
 import DecisionFormFields from './DecisionFormFields.vue';
+import Hl from '../Hl.vue';
 
 const props = defineProps({ card: { type: Object, required: true } });
-const answered = computed(() => decAnswered(props.card)); // fold the form away only once every question has an answer
-const waiting = computed(() => hasDecDraft(props.card.id));
-// The fold state lives in decUi so the pinned count and the footer follow it.
-decUi.fold[props.card.id] = waiting.value;
-watch(waiting, v => { decUi.fold[props.card.id] = v; }); // a send empties the draft and folds the form again
-const foldOpen = computed(() => !!decUi.fold[props.card.id]);
+const items = computed(() => decItems(props.card));
+const sent = computed(() => !!(props.card.decision.rounds && props.card.decision.rounds.history.length));
 </script>
 
 <template>
-  <dt-collapsible v-if="answered" class="dec-again" :open="foldOpen" anchor-text="Answer again">
-    <template #anchor="{ attrs }"><collapse-anchor :attrs="attrs" :open="foldOpen" label="Answer again" size="300" @toggle="decUi.fold[card.id] = !foldOpen" /></template>
-    <template #content>
-      <p class="muted">A second send is saved next to the first and the chief receives both.</p>
-      <decision-form-fields :card="card" />
-    </template>
-  </dt-collapsible>
-  <decision-form-fields v-else :card="card" />
+  <section v-if="items.length">
+    <h3><hl :text="items.length > 1 ? 'Your answers' : 'Your answer'" /></h3>
+    <decision-form-fields :card="card" />
+  </section>
+  <section v-else class="dec-done">
+    <h3><hl :text="sent ? 'All answered' : 'Nothing is open'" /></h3>
+    <p class="muted">{{ sent ? 'Everything you sent is in History below. If the agent asks something new, it shows up here.' : 'There is no open question on this card.' }}</p>
+  </section>
 </template>

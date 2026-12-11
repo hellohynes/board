@@ -324,8 +324,9 @@ components:
               option: { type: string }
               options: { type: array, items: { type: string } }
               value: { type: boolean }
-              text: { type: string }
-              note: { type: string }
+              text: { type: string, description: "A text answer, or with escape 'other' the user's own words" }
+              note: { type: string, description: "A note; with escape 'none' it is the free text after None of these" }
+              escape: { type: string, enum: [none, other], description: "The board's own None of these / I don't get this and Other, for a choice or multi. The agent receives text as 'None of these', 'None of these: <note>' or 'Other: <text>' with no option or options." }
     Delivery:
       type: object
       properties:

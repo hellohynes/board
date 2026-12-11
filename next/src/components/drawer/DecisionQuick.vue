@@ -1,33 +1,24 @@
 <script setup>
 // The pinned answered row of a decision card, in the sticky drawer head: "n of m answered" (a polite live region, so it speaks when the number changes, not on every keystroke)
-// and a jump link per question. A jump scrolls the question below the head and moves focus to its first control. It leaves with the form while "Answer again" is closed.
+// and a jump link per open question. A jump scrolls the question below the head and moves focus to its first control. It counts only the open questions and leaves when none is open.
 import { computed } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
-import { decCount, formFolded } from '../../lib/forms.js';
+import { decCount, decItems, jumpToQuestion as jump } from '../../lib/forms.js';
 
 const props = defineProps({ card: { type: Object, required: true } });
 const dec = computed(() => props.card.decision);
+const items = computed(() => decItems(props.card));
 const cnt = computed(() => decCount(props.card));
-const show = computed(() => cnt.value.m > 0 && !formFolded(props.card));
+const show = computed(() => cnt.value.m > 0);
 const jumps = computed(() => {
   let num = 0;
-  return dec.value.items.length < 2 ? [] : dec.value.items.map(it => {
+  return items.value.length < 2 ? [] : items.value.map(it => {
     const optional = (dec.value.optionalIds || []).includes(it.id);
-    const label = optional ? 'Notes' : String(++num);
-    return { id: it.id, label, full: (optional ? 'Optional notes: ' : `Question ${num}: `) + it.title };
+    const own = /^\s*(\d+)[.)]/.exec(it.title); // keep the number the question carries, so a jump link matches its heading after others left for History
+    const label = optional ? 'Notes' : own ? own[1] : String(++num);
+    return { id: it.id, label, full: (optional ? 'Optional notes: ' : `Question ${label}: `) + it.title };
   });
 });
-
-// Scroll the question below the pinned head, then focus its first control (the picked option if there is one).
-function jump(id) {
-  const fs = document.querySelector(`#decision-form fieldset[data-dec="${CSS.escape(id)}"]`), body = document.getElementById('drawer-body');
-  if (!fs || !body) return;
-  const head = body.querySelector('.drawer__head');
-  body.scrollTop += fs.getBoundingClientRect().top - body.getBoundingClientRect().top - (head ? head.offsetHeight : 0) - 8;
-  let f = fs.querySelector('input:checked') || fs.querySelector('input, textarea');
-  if (!f) { fs.tabIndex = -1; f = fs; }
-  f.focus({ preventScroll: true });
-}
 </script>
 
 <template>
