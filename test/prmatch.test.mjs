@@ -81,3 +81,10 @@ test('applying a link writes one pr event on the effort card and no card file', 
   assert.deepEqual([e.card, e.kind, e.refs.pr], [plan.id, 'pr', 'AdaSupport/monorepo#16416']);
   assert.equal(existsSync(join(dir, 'cards')), false);
 });
+
+test('a merged PR with no matching card gets no card when mergedCards is off, but still joins a matching one', () => {
+  const merged = { ...pr(16417, 'LOOP-9999: old work', 'jh/LOOP-9999-old'), state: 'merged', mergedAt: '2026-12-09T10:00:00Z' };
+  const none = planSeed({ prs: [merged], boardCards: [], fileCards: [], streams: [], streamCards: false, effortCards: [], mergedCards: false });
+  assert.deepEqual(none.items, []);
+  assert.equal(planSeed({ prs: [merged], boardCards: [], fileCards: [], streams: [], streamCards: false, effortCards: [] }).items.length, 1, 'default keeps the old behavior');
+});
