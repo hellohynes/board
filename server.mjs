@@ -219,7 +219,7 @@ export async function startBoard(opts = {}) {
   // ---- decision cards (auto cards built from the session decision folders)
   function rescanDecisions() {
     const before = JSON.stringify(S.decisions);
-    S.decisions = useDb() ? { cards: dbCards(db, 'decision'), errors: [] } : scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams });
+    S.decisions = useDb() ? { cards: dbCards(db, 'decision'), errors: [] } : scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams, prior: id => S.decisions.cards.find(c => c.id === id) });
     return JSON.stringify(S.decisions) !== before;
   }
   rescanDecisions();
