@@ -20,7 +20,7 @@ test('frontmatter: plain, double-quoted (with escapes) and single-quoted values'
 
 test('a stream file gives name, status, next and the first lines of two sections', () => {
   const { stream } = parseStreamFile(file(), 'callout.md');
-  assert.deepEqual({ ...stream }, { name: 'callout', description: 'Shared things.', project: 'design', date: '2026-11-16', status: 'active', next: 'Do the "thing": now', stand: '- First line here.', tickets: '1. DDT-1 - Done, first.',
+  assert.deepEqual({ ...stream }, { name: 'callout', description: 'Shared things.', project: 'design', date: '2026-11-16', status: 'active', next: 'Do the "thing": now', stand: '- First line here.', done: [], tickets: '1. DDT-1 - Done, first.',
     now: [], queue: [], queueNote: '', waiting: [], migrated: false, missing: ['Now', 'Queue'], nextTooLong: false });
   assert.equal(parseStreamFile(file({ type: 'note' })).skip, 'not a stream');
   assert.match(parseStreamFile(file({ status: 'sleeping' }), 'x.md').error, /status must be/);

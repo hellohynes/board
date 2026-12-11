@@ -70,6 +70,7 @@ import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } fro
 import { holderOf, addressesOf, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
+import { createRules } from './lib/rules.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -158,7 +159,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: () => { deriveItems(db); afterWrite(reloadArchive); }, onHold: () => afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }) }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: a => { deriveItems(db); afterWrite(reloadArchive); if (a && a.archived) rules.onArchived(a).catch(e => log('stream line failed:', e.message)); }, onHold: () => afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }) }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -282,13 +283,28 @@ export async function startBoard(opts = {}) {
       if (r.updated) deriveItems(db);
     } catch (e) { log('branch update failed:', e.message); }
   };
+  // ---- the rule engine (lib/rules.mjs): a merged PR archives its card, cleanup follows through the guard, a stream line records it.
+  // opts.rules replaces its parts in tests (the memory script, the worktrees folder, the guard, hc).
+  const rules = createRules({
+    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, log, getLive: () => S.derived,
+    onChange: () => { if (!useDb()) return; deriveItems(db); afterWrite(reloadArchive); },
+    ...(opts.rules || {}),
+  });
   const deriver = createDeriver({
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
     // The reconcile fetches the PRs behind the queue's rows first (see createDeriver).
     getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: allCards() }); } catch (e) { return []; } },
     loadFinalPrs: () => (useDb() ? db.prepare('SELECT key, state, value FROM pr_final').all().map(r => ({ key: r.key, state: r.state, value: (() => { try { return JSON.parse(r.value || '{}'); } catch { return {}; } })() })) : []),
-    saveFinalPr: (key, value) => { if (useDb()) db.prepare('INSERT INTO pr_final (key, state, value, at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state, value = excluded.value, at = excluded.at').run(key, value.state, JSON.stringify(value), new Date().toISOString()); },
+    // A PR reaching merged for the first time is the rule engine's trigger. The branch name is kept from the earlier record when the new one has none.
+    saveFinalPr: (key, value) => {
+      if (!useDb()) return;
+      const was = db.prepare('SELECT state, value FROM pr_final WHERE key = ?').get(key);
+      let prevBranch = null; try { prevBranch = was && JSON.parse(was.value || '{}').branch; } catch (e) { /* an unreadable old record has no branch to keep */ }
+      const stored = !value.branch && prevBranch ? { ...value, branch: prevBranch } : value;
+      db.prepare('INSERT INTO pr_final (key, state, value, at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state, value = excluded.value, at = excluded.at').run(key, value.state, JSON.stringify(stored), new Date().toISOString());
+      rules.onFinalPr(key, value.state, was ? was.state : null);
+    },
     getBranchPrs: () => (useDb() ? db.prepare('SELECT data FROM branches').all().map(r => { try { return prRefOf((JSON.parse(r.data || '{}').pr) || {}); } catch { return null; } }).filter(Boolean) : []),
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
@@ -344,7 +360,9 @@ export async function startBoard(opts = {}) {
   }
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
-  function statePayload() {
+  // The rule engine adds each card's cleanup jobs, rule moves and flags (lib/rules.mjs); the payload builder itself is statePayloadBase.
+  function statePayload() { return rules.decorate(statePayloadBase()); }
+  function statePayloadBase() {
     const board = codes.withCodes(mergedBoard());
     // Reading the state is where a stale or superseded decision card is noticed: one card_resolved event, then never again.
     if (board) { noteStaleResolutions(board.cards); noteSupersededResolutions(board.superseded); }
@@ -839,13 +857,37 @@ export async function startBoard(opts = {}) {
     const card = cardById(String(b.cardId || ''));
     if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
     const r = useDb()
-      ? setArchivedInStore(db, { id: card.id, title: card.title, archived: b.archived !== false })
+      ? setArchivedInStore(db, { id: card.id, title: card.title, archived: b.archived !== false, reason: oneLine(b.reason).slice(0, 300) || null })
       : setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
     if (r.error) return json(res, 500, { ok: false, error: r.error });
     if (r.archived) writeCardEvent(card, 'card_resolved', `Card archived: ${card.title || card.id}`);
     afterWrite(reloadArchive);
+    if (r.archived && useDb()) rules.onArchived({ id: card.id, reason: oneLine(b.reason) || null, by: 'user' }).catch(e => log('stream line failed:', e.message));
     log(r.archived ? 'archived' : 'restored', card.id);
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
+  }
+
+  // ---- rules: GET /api/rules/settings, POST /api/rules/settings { archive_on_merge?, stream_line_on_archive?, cleanup_after_archive? },
+  // GET /api/jobs[?card=<id>], POST /api/jobs/<id>/retry (a refused or failed cleanup job, after the user pushed)
+  async function handleRules(req, res, url) {
+    if (!useDb()) return json(res, 409, { ok: false, error: 'rules and cleanup jobs need the SQLite store (BOARD_STORE=sqlite)' });
+    if (url.pathname === '/api/rules/settings') {
+      if (req.method === 'GET') return json(res, 200, { ok: true, settings: rules.settings() });
+      if (req.method !== 'POST') { res.writeHead(405); return res.end('method not allowed'); }
+      let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+      const r = rules.setSettings(b);
+      if (r.error) return json(res, 400, { ok: false, error: r.error });
+      log('rule settings changed', JSON.stringify(b));
+      return json(res, 200, { ok: true, settings: r.settings });
+    }
+    if (url.pathname === '/api/jobs') {
+      if (req.method !== 'GET') { res.writeHead(405); return res.end('method not allowed'); }
+      return json(res, 200, { ok: true, jobs: rules.jobs(url.searchParams.get('card')) });
+    }
+    if (req.method !== 'POST') { res.writeHead(405); return res.end('method not allowed'); }
+    const r = rules.retry(decodeURIComponent(url.pathname.split('/')[3]));
+    if (r.error) return json(res, 400, { ok: false, error: r.error });
+    return json(res, 200, { ok: true, job: r.job });
   }
 
   // ---- card lifecycle from the page: POST /api/card-event { cardId, kind } ----
@@ -1273,6 +1315,7 @@ export async function startBoard(opts = {}) {
       }
       if (req.method === 'POST' && url.pathname === '/api/repo-event') return await handleRepoEvent(req, res);
       if (req.method === 'POST' && url.pathname === '/api/archive') return await handleArchive(req, res);
+      if (url.pathname === '/api/rules/settings' || url.pathname === '/api/jobs' || /^\/api\/jobs\/[^/]+\/retry$/.test(url.pathname)) return await handleRules(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/card-event') return await handleCardEvent(req, res);
       if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
@@ -1299,7 +1342,8 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => rules.idle()).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

@@ -111,6 +111,10 @@ const queueTitle = i => i.title || i.key || '';
           <dd>{{ s.description || 'No description.' }}</dd>
           <dt>Where it stands</dt>
           <dd v-html="md(s.stand || 'Nothing written yet.')" />
+          <template v-if="s.done && s.done.length">
+            <dt>Done lately</dt>
+            <dd><ul class="srow__list"><li v-for="(l, i) in s.done" :key="i">{{ l.replace(/^Done /, '') }}</li></ul></dd>
+          </template>
           <dt>Ticket order</dt>
           <dd v-html="md(s.tickets || 'None listed.')" />
           <dt>Lead</dt>

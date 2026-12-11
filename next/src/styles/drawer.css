@@ -97,6 +97,14 @@
   .resp-banner__q { margin: 0 0 var(--dt-spacing-50); padding-inline-start: var(--dt-spacing-100); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-default); color: var(--dt-color-foreground-secondary); }
   .arch-banner { margin-block-end: var(--dt-spacing-200); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .arch-banner p { margin: 0; }
+  /* rule notes: flags, the cleanup tray and the lines naming the Rule that moved the card */
+  .rule-note { margin-block-end: var(--dt-spacing-200); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .rule-note p { margin: 0; }
+  .rule-note__head { margin: 0; }
+  .rule-note__jobs, .rule-note__moves { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .rule-note__jobs li, .rule-note__moves li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-100); }
+  .rule-note__why { flex-basis: 100%; overflow-wrap: anywhere; }
+  .rule-note__what code { overflow-wrap: anywhere; }
 
   /* decision cards */
   /* No border on the fieldset: a legend sits on a fieldset's top border and the line would run out from the heading. Space separates the questions instead. */

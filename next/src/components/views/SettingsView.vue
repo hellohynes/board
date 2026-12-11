@@ -2,7 +2,7 @@
 // Settings drawer: Mode (System, Light, Dark), Panel (Beside, Over), Board, Stages and the color theme list. Same keys, names and swatches as Beacon and the current page ("theme", "colorTheme").
 // Stages are the board's columns: each change saves through /api/stages and the board updates from the server's next push.
 // Fills the drawer's default slot, like the card view.
-import { reactive, ref, watch } from 'vue';
+import { onMounted, reactive, ref, watch } from 'vue';
 import { DtButton, DtButtonGroup, DtCheckbox, DtInput, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconCheckCircleFilled, DtIconMonitor, DtIconMoon, DtIconSun } from '@dialpad/dialtone-icons/vue';
 import { HDR, persist, server, setColAsk, stages, ui } from '../../store.js';
@@ -27,6 +27,27 @@ function keys(e) {
   n = Math.max(0, Math.min(all.length - 1, n));
   e.preventDefault(); all[n].focus();
 }
+
+// ---------- rules ----------
+// Switches for the rules that move cards by themselves (lib/rules.mjs). They live on the server (the meta table), so a change saves at once.
+const RULE_SWITCHES = [
+  ['archive_on_merge', 'Archive a card when its PRs have merged'],
+  ['cleanup_after_archive', 'Then remove its worktree, delete its branch and stop its review server'],
+  ['stream_line_on_archive', 'Add a "Done" line to the stream summary when a card is archived'],
+];
+const ruleSettings = ref(null), ruleError = ref('');
+async function loadRules() {
+  try { const j = await (await fetch('/api/rules/settings')).json(); if (j.ok) ruleSettings.value = j.settings; else ruleError.value = j.error || ''; } catch { ruleError.value = 'The board server is not reachable.'; }
+}
+async function setRule(key, on) {
+  ruleError.value = '';
+  try {
+    const r = await fetch('/api/rules/settings', { method: 'POST', headers: { 'content-type': 'application/json', ...HDR }, body: JSON.stringify({ [key]: !!on }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) ruleError.value = j.error || 'The setting could not be saved.'; else ruleSettings.value = j.settings;
+  } catch { ruleError.value = 'The board server is not reachable.'; }
+}
+onMounted(loadRules);
 
 // ---------- stages ----------
 const kindOptions = STAGE_KINDS.map(value => ({ value, label: KIND_LABELS[value] }));
@@ -122,6 +143,14 @@ async function addStage() {
     <p class="settings-note">The question shown after you resize a column. Turn it back on here if you chose "Don't ask me again".</p>
     <dt-button importance="outlined" size="200" class="reset-sorts" :disabled="!hasCustomSort()" @click="resetSorts">Reset sorts</dt-button>
     <p class="settings-note">Every column goes back to newest first. Each column's sort is kept in this browser.</p>
+  </section>
+  <section v-if="ruleSettings || ruleError">
+    <h3>Rules</h3>
+    <template v-if="ruleSettings">
+      <dt-checkbox v-for="[key, label] in RULE_SWITCHES" :key="key" :model-value="ruleSettings[key]" :label="label" :data-rule="key" @update:model-value="v => setRule(key, v)" />
+      <p class="settings-note">A merged PR moves its card by itself. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
+    </template>
+    <p v-if="ruleError" class="settings-note settings-note--error" role="alert">{{ ruleError }}</p>
   </section>
   <section>
     <h3>Stages</h3>
