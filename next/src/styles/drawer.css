@@ -39,6 +39,8 @@
   .drawer__sub { margin: var(--dt-spacing-25) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
   .drawer__tools { display: flex; align-items: center; gap: var(--dt-spacing-25); flex: none; }
   .drawer li { display: list-item; list-style-type: inherit; }
+  .drawer .dec-list, .drawer .md-host ul { list-style: disc outside; }
+  .drawer .md-host ul { margin: 0; padding-left: var(--dt-spacing-300); display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .drawer ol { list-style: decimal outside; margin: 0; padding-left: var(--dt-spacing-400); display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .drawer code { font-family: var(--dt-font-family-mono); font-size: var(--dt-font-size-100); overflow-wrap: anywhere; }
   .facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--dt-spacing-100) var(--dt-spacing-200); }
