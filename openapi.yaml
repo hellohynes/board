@@ -316,7 +316,7 @@ components:
         optionId: { type: string, description: Answer only, for a card with options }
         answers:
           type: array
-          description: Answer only, for a decision card
+          description: Answer only, for a decision card. A one-click plan card (its one open question has oneClick true) sends a single { id, option } at once, the same payload as Send answers.
           items:
             type: object
             properties:

@@ -108,6 +108,12 @@
   .dec-escape { margin-block: var(--dt-spacing-50) var(--dt-spacing-100); }
   .opt--escape { border-block-start: var(--dt-size-border-100) dashed var(--dt-color-border-subtle); margin-block-start: var(--dt-spacing-100); }
   .dec-earlier { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--dt-spacing-100); margin: 0; color: var(--dt-color-foreground-secondary); }
+  /* one-click plan card */
+  .dec-oneclick { display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+  .dec-oneclick p { margin: 0; }
+  .dec-oneclick__btns { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-200); }
+  .dec-oneclick__change { display: flex; flex-direction: column; align-items: flex-start; gap: var(--dt-spacing-100); }
+  .dec-oneclick__sent { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--dt-spacing-100); }
   .dec-done { display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .dec-done p { margin: 0; }
   .dec-history { padding-block-start: var(--dt-spacing-200); }

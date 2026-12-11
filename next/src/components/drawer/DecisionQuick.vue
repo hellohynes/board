@@ -4,12 +4,13 @@
 import { computed } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { decCount, decItems, jumpToQuestion as jump } from '../../lib/forms.js';
+import { oneClickOf } from '../../lib/oneclick.js';
 
 const props = defineProps({ card: { type: Object, required: true } });
 const dec = computed(() => props.card.decision);
 const items = computed(() => decItems(props.card));
 const cnt = computed(() => decCount(props.card));
-const show = computed(() => cnt.value.m > 0);
+const show = computed(() => cnt.value.m > 0 && !oneClickOf(items.value)); // a one-click plan card has no count to keep
 const jumps = computed(() => {
   let num = 0;
   return items.value.length < 2 ? [] : items.value.map(it => {

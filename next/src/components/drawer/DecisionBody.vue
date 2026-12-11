@@ -4,7 +4,10 @@
 import { computed } from 'vue';
 import { DtProgressBar } from '@dialpad/dialtone-vue';
 import { decProgress } from '../../store.js';
-import { decCount } from '../../lib/forms.js';
+import { decCount, decItems } from '../../lib/forms.js';
+import { oneClickOf } from '../../lib/oneclick.js';
+import { oneClickUi } from '../../lib/oneclickSend.js';
+import DecisionOneClick from './DecisionOneClick.vue';
 import Markdown from './Markdown.vue';
 import DecisionContext from './DecisionContext.vue';
 import DecisionFoot from './DecisionFoot.vue';
@@ -18,6 +21,8 @@ const dec = computed(() => props.card.decision);
 const p = computed(() => decProgress(props.card));
 // The pinned count in the head says the same thing while questions are open, so the sent-progress bar appears only when none is.
 const pinned = computed(() => decCount(props.card).m > 0);
+// A plan card with one flagged question shows buttons instead of the form; the "Sent" notice keeps the view for a few seconds after the click.
+const oneClick = computed(() => !!oneClickOf(decItems(props.card)) || !!oneClickUi.sent[props.card.id]);
 const pct = computed(() => (p.value.total ? Math.round(p.value.n / p.value.total * 100) : 0));
 </script>
 
@@ -29,7 +34,8 @@ const pct = computed(() => (p.value.total ? Math.round(p.value.n / p.value.total
   </div>
   <section v-if="dec.summary"><h3><hl text="In short" /></h3><markdown :text="dec.summary" headings /></section>
   <decision-answered :card="card" />
-  <section><h3><hl :text="dec.items.length > 1 ? 'Your answers' : 'Your answer'" /></h3><decision-form :card="card" /></section>
+  <decision-one-click v-if="oneClick" :card="card" />
+  <section v-else><h3><hl :text="dec.items.length > 1 ? 'Your answers' : 'Your answer'" /></h3><decision-form :card="card" /></section>
   <decision-context :card="card" part="background" />
   <decision-context :card="card" part="plan" />
   <decision-foot :card="card" />

@@ -24,6 +24,10 @@ The board is a local heads-up board of agent work. It is reached with MCP tools 
 - One or two plain sentences, one line, no secrets, no ticket keys in the sentence (pass the ticket as the `jira` ref).
 - Example: `board_event({ card: "pr-dialtone-1707", kind: "pr", facts: "Opened the PR for the sidebar width, stacked on the Byron PR.", pr: "dialpad/dialtone#1707", stream: "dialtone-kpis" })`.
 
+## Ask a follow-up on a card
+
+A follow-up on an existing decision card is a new round on the same card: `board_ask({ cardId: "decision:2026-12-10/folder", questions: [...] })` (CLI: `node ~/notes/board/bin/ask.mjs <card-id> --questions file.json`). Do not post a new card for a follow-up. New question ids only; optionally a new `summary` (bold lead line, then bullets with bold labels) and `replaceOpen: true` to supersede questions still open. Earlier answers stay in History. For a go-ahead question ("here is the plan, should I go ahead?") send one choice question with `oneClick: true`; its first option is your recommendation and the user answers with one click.
+
 ## Reply on a card
 
 `board_reply` writes your answer into the card's thread (`board.json` comments for a hand card, `replies.json` otherwise) and the store.

@@ -5,12 +5,13 @@ import { computed } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { draftLine, hasDecDraft } from '../../lib/draftsSync.js';
 import { decCount, decItems, decSummary, decUi } from '../../lib/forms.js';
+import { oneClickOf } from '../../lib/oneclick.js';
 import SendLine from './SendLine.vue';
 
 const props = defineProps({ card: { type: Object, required: true } });
 const cnt = computed(() => decCount(props.card));
 const sum = computed(() => decSummary(props.card));
-const open = computed(() => decItems(props.card).length > 0);
+const open = computed(() => decItems(props.card).length > 0 && !oneClickOf(decItems(props.card))); // a one-click plan card has no Send answers step
 const send = computed(() => decUi.send[props.card.id] || { text: '', warn: false });
 const line = draftLine(computed(() => hasDecDraft(props.card.id)), computed(() => send.value.text), computed(() => send.value.warn));
 </script>
