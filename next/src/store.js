@@ -90,7 +90,7 @@ export const jiraOf = c => { const j = c.ref && live.value.jira ? live.value.jir
 export function prsOf(c) {
   return (c.prs || []).map(p => {
     const l = p.repo ? (live.value.prs || {})[p.repo + '#' + p.n] : null;
-    return { n: p.n, repo: p.repo, state: l ? l.state : p.state, url: l ? l.url : (p.repo ? `https://github.com/${p.repo}/pull/${p.n}` : null), checks: l ? l.checks : null, stale: !!(l && l.stale) };
+    return { n: p.n, repo: p.repo, state: l ? l.state : p.state, url: l ? l.url : (p.repo ? `https://github.com/${p.repo}/pull/${p.n}` : null), checks: l ? l.checks : null, unresolvedThreads: l && l.unresolvedThreads != null ? l.unresolvedThreads : null, stale: !!(l && l.stale) };
   });
 }
 export function ageMs(c) {

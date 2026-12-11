@@ -5,6 +5,7 @@
 import { computed } from 'vue';
 import { DtLink } from '@dialpad/dialtone-vue';
 import Hl from './Hl.vue';
+import { openThreads, reviewWord, threadsNote } from '../lib/prreview.js';
 
 const props = defineProps({ pr: { type: Object, required: true }, long: { type: Boolean, default: false } });
 const ICONS = {
@@ -14,14 +15,19 @@ const ICONS = {
   draft: 'M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 14a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM14 7.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm0-4.25a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z',
 };
 const stateIcon = computed(() => (props.pr.draft ? 'draft' : ['merged', 'closed'].includes(props.pr.state) ? props.pr.state : 'open'));
-const title = computed(() => (props.pr.url ? `${props.pr.repo || ''} #${props.pr.n} · ${props.pr.draft ? 'draft' : props.pr.state}` : (props.pr.draft ? 'draft' : props.pr.state)));
+const threads = computed(() => openThreads(props.pr));
+const review = computed(() => [reviewWord(props.pr.state), threadsNote(props.pr)].filter(Boolean).join(', '));
+const title = computed(() => {
+  const base = props.pr.url ? `${props.pr.repo || ''} #${props.pr.n} · ${props.pr.draft ? 'draft' : props.pr.state}` : (props.pr.draft ? 'draft' : props.pr.state);
+  return review.value ? `${base} · ${review.value}` : base;
+});
 </script>
 
 <template>
   <dt-link v-if="pr.url" tone="unstyled" :underline="false" class="pr" :class="[`pr--${pr.state}`, { 'pr--draft': pr.draft }]" :href="pr.url" target="_blank" rel="noopener noreferrer" :title="title">
-    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span class="sr-only"><hl :text="' ' + pr.state" /></span>
+    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span v-if="threads" class="pr__threads" aria-hidden="true"><hl :text="long ? ` · ${threadsNote(pr)}` : ` · ${threads}`" /></span><span class="sr-only"><hl :text="' ' + pr.state + (review ? ', ' + review : '')" /></span>
   </dt-link>
   <span v-else class="pr" :class="[`pr--${pr.state}`, { 'pr--draft': pr.draft }]" :title="title">
-    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span class="sr-only"><hl :text="' ' + pr.state" /></span>
+    <svg class="pr__state" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path :d="ICONS[stateIcon]" fill="currentColor" /></svg><hl :text="`#${pr.n}${long ? ' ' + pr.state : ''}`" /><span v-if="threads" class="pr__threads" aria-hidden="true"><hl :text="long ? ` · ${threadsNote(pr)}` : ` · ${threads}`" /></span><span class="sr-only"><hl :text="' ' + pr.state + (review ? ', ' + review : '')" /></span>
   </span>
 </template>

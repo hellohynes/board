@@ -240,6 +240,7 @@
   .prs { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50); }
   .pr { display: inline-flex; align-items: center; gap: var(--dt-spacing-50); padding: 0 var(--dt-spacing-100); height: var(--dt-layout-20px); font-size: var(--dt-font-size-100); font-variant-numeric: tabular-nums; border-radius: var(--dt-size-radius-pill); border: var(--dt-size-border-100) solid var(--dt-color-border-default); color: var(--dt-color-foreground-secondary); }
   .pr__state { flex: none; color: var(--pr-color); }
+  .pr__threads { color: var(--dt-color-foreground-warning); }
   .pr--open, .pr--approved { --pr-color: var(--dt-color-surface-positive-strong); }
   .pr--changes { --pr-color: var(--dt-color-surface-warning-strong); }
   .pr--merged { --pr-color: var(--dt-color-surface-brand-strong); }

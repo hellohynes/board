@@ -44,6 +44,7 @@ import { trackColSince } from './lib/colsince.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
+import { loadPrLinks, withLinkedPrs } from './lib/prlinks.mjs';
 import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
 import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
@@ -243,7 +244,8 @@ export async function startBoard(opts = {}) {
     const live = S.derived || {};
     // A card on a paused effort is never Blocked: the paused window is handed to the column rules.
     const pausedStreams = new Set(streams.filter(s => s.window === 'paused').map(s => s.id));
-    const hand = applyColumns(own.filter(c => !hidden.has(c.id)), live, Date.now(), { pausedStreams });
+    const links = loadPrLinks(useDb() ? { db } : { dir: DIR });
+    const hand = applyColumns(withLinkedPrs(own.filter(c => !hidden.has(c.id)), links, live), live, Date.now(), { pausedStreams });
     const agents = agentCards(live.terminals || [], own, streams);
     if (agents.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
     // replies first (they are part of a card's thread), then Responding from the inbox: a card is Responding while the user's newest comment or answer is newer than the newest reply
@@ -266,7 +268,7 @@ export async function startBoard(opts = {}) {
     const times = useDb() ? cardTimes(db) : new Map();
     // One card per effort (lib/collapse.mjs): an older round stays in the payload, flagged collapsedInto, so its id and short code still open; the page keeps it out of the lanes.
     // A superseded card that is not a decision round is still dropped, as before.
-    const timed = collapseEfforts(shown).filter(c => c.collapsedInto || !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
+    const timed = withLinkedPrs(collapseEfforts(shown), links, live).filter(c => c.collapsedInto || !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
     // Columns are only trusted once live data has loaded: before that, PR and terminal evidence is missing and cards sit in their stored column.
     const since = useDb() && S.derived ? trackColSince(db, timed) : new Map();
     return { ...S.board, streams, superseded, cards: timed.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
@@ -308,6 +310,7 @@ export async function startBoard(opts = {}) {
       db.prepare('INSERT INTO pr_final (key, state, value, at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state, value = excluded.value, at = excluded.at').run(key, value.state, JSON.stringify(stored), new Date().toISOString());
       rules.onFinalPr(key, value.state, was ? was.state : null);
     },
+    getLinkedPrs: () => { try { return [...loadPrLinks(useDb() ? { db } : { dir: DIR }).values()].flat(); } catch { return []; } },
     getBranchPrs: () => (useDb() ? db.prepare('SELECT data FROM branches').all().map(r => { try { return prRefOf((JSON.parse(r.data || '{}').pr) || {}); } catch { return null; } }).filter(Boolean) : []),
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,

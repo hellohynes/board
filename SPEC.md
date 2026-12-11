@@ -141,11 +141,19 @@ The board builds itself from files the chief of staff already keeps; `board.json
 - **Live beats stored.** A card's stored PR `state` never outranks live: the server overlays the live state onto every chip before the page gets it. A Waiting
   card stays Waiting only while it asks something (a decision card, or a card with options) or while any PR on it is open or not yet known; when every PR on it is
   merged or closed it goes to Done. A merged PR never finishes a card while another PR on it has no live answer yet. Responding and `pin` still win (your unanswered comment).
-- **Sweep.** The scribe watcher runs `node bin/scribe.mjs sweep` at start and every 10 minutes: every PR you authored in design, dialtone, dialpad-uikits, firespotter
-  and claude-code-plugins that is open, or merged in the last 7 days, and has no card gets one. A PR joins its stream's card when that stream has exactly one open
-  card file; otherwise it gets its own card (merged ones start in Done, text from the title, no model call). `sweep --dry` plans without writing.
-- **`node bin/audit-prs.mjs [--since 2026-11-23]`** checks the running board against GitHub: PRs with no card, chips that contradict GitHub, merged PRs on cards
-  that are not Done. Exit 0 means clean.
+- **Sweep.** The scribe watcher runs `node bin/scribe.mjs sweep` at start and every 10 minutes: every PR you authored in design, dialtone, dialpad-uikits, firespotter,
+  claude-code-plugins and AdaSupport/monorepo that is open, or merged in the last 7 days, and has no card gets one. All `gh` calls run from a folder with no git origin, so the
+  work login (hynes-dialpad, which can read both orgs) answers, never the personal one. A PR joins the card of its effort first (`lib/prmatch.mjs`): the non-archived card whose
+  ref, title, or leading id key is the same ticket key as the PR's branch or title; a card folded into an effort head (`lib/collapse.mjs`) counts as the head.
+  Exactly one such card joins; two cards carrying the key is ambiguous and the PR gets its own card (never a guess); no key falls back to the stream rule: it joins its
+  stream's card when that stream has exactly one open card file, otherwise it gets its own card (merged ones start in Done, text from the title, no model call).
+  A card file takes the PR on its chip list. Any other card (a decision card, a hand card) takes it as a link: one `pr` event on that card with `refs.pr`, written to the store
+  (or events.jsonl in file mode). The payload adds a card's linked PRs to its chips at read time (`lib/prlinks.mjs`), the deriver tracks them like any card PR, and an agent's
+  pr-comments or pr-watch result reported with `event.mjs <card> pr "<facts>" --pr owner/repo#n` both links the PR and shows under the card's activity. `sweep --dry` plans without writing.
+- **PR chip review state.** A chip's state is GitHub's review decision (`approved`, `changes`, else `open`); an open PR's chip also shows its unresolved review-thread count
+  (`unresolvedThreads` on the live record, from the one GraphQL call the deriver already makes per open PR; no extra call). The count is not read for merged or closed PRs.
+- **`node bin/audit-prs.mjs [--since 2026-11-23]`** checks the running board against GitHub: PRs with no card, PRs whose ticket key names a card that does not list them
+  (`unlinked`), chips that contradict GitHub, merged PRs on cards that are not Done. Exit 0 means clean.
 - The scribe hash covers events and each PR's state (merged, closed, approved, changes, draft), not check counts, so a merge rewrites the card text and routine
   check churn does not spend the hourly limit; a card whose PR merged or closed is written first.
 - **The board writes itself from files** (slice 4). Nobody has to write card text by hand any more:

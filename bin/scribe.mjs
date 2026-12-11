@@ -16,6 +16,7 @@ import { callModel } from '../lib/model.mjs';
 import { loadConfig, loadState, scribeStatus, DEFAULTS } from '../lib/scribestate.mjs';
 import { listMyPrs, planSeed, applySeed } from '../lib/seed.mjs';
 import { openDb, storeIsSource } from '../lib/db.mjs';
+import { linksFromEvents } from '../lib/prlinks.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const dir = resolve(process.env.BOARD_DIR || HERE), streamsDir = resolve(process.env.BOARD_STREAMS || join(homedir(), 'notes', 'memory', 'streams'));
@@ -34,12 +35,12 @@ async function sweep({ dry = false } = {}) {
   errors.forEach(e => log('gh:', e));
   if (errors.length >= 5 && !prs.length) { log('sweep skipped: GitHub is not answering'); return { items: [], created: 0 }; } // never plan from a half-read list
   const ctx = gatherContext({ dir, streamsDir, db: storeDb });
-  const plan = planSeed({ prs, boardCards: ctx.board.cards, fileCards: [...ctx.files.values()].map(f => f.card), streams: ctx.streams, streamCards: false });
+  const plan = planSeed({ prs, boardCards: ctx.board.cards, fileCards: [...ctx.files.values()].map(f => f.card), streams: ctx.streams, streamCards: false, effortCards: ctx.effortCards || [], links: linksFromEvents(ctx.events), archived: ctx.archivedIds || new Set() });
   const open = prs.filter(p => p.state === 'open').length;
   if (plan.items.length || dry) log(`sweep: ${open} open and ${prs.length - open} recently merged PRs; ${plan.items.length} new cards or additions planned, ${plan.skipped.length} already covered`);
-  plan.items.forEach(i => log(`  + ${i.attach ? `${i.attach.cardId} gets #${i.attach.pr.n} (merged)` : `${i.card.id} [${i.card.stream}] ${i.card.title}`}`));
+  plan.items.forEach(i => log(`  + ${i.attach || i.link ? `${(i.attach || i.link).cardId} gets #${(i.attach || i.link).pr.n} (${(i.attach || i.link).pr.state})` : `${i.card.id} [${i.card.stream}] ${i.card.title}`}`));
   if (dry) return { items: plan.items, created: 0 };
-  const created = applySeed(dir, plan.items, new Date(), { streamsDir, log });
+  const created = applySeed(dir, plan.items, new Date(), { streamsDir, log, db: storeDb });
   if (created) log(`sweep wrote ${created}`);
   return { items: plan.items, created };
 }
