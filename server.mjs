@@ -28,6 +28,7 @@ import { importBoard } from './lib/importer.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
 import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
 import { tick } from './lib/scribe.mjs';
+import { sweepPrs } from './lib/prsweep.mjs';
 import { callModel } from './lib/model.mjs';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
@@ -621,6 +622,25 @@ export async function startBoard(opts = {}) {
     };
     pass();
     scribeLoopTimer = setInterval(pass, Math.max(1, config.sweepMinutes) * 60e3);
+  }
+
+  // ---- the PR sweep, in process: open PRs get a card or join the card of their effort. It talks to GitHub, so it runs 20 s after start and then every
+  // sweepMinutes (10), never on the scribe's faster pass. BOARD_NO_SCRIBE=1 or BOARD_NO_SWEEP=1 turns it off (tests).
+  let sweepTimer = null, sweepFirst = null, sweepRunning = false;
+  if ((!NO_SCRIBE || opts.sweep) && process.env.BOARD_NO_SWEEP !== '1') {
+    const { config } = loadConfig(DIR);
+    const sweepFn = opts.sweep ?? sweepPrs;
+    const sweepOnce = async () => {
+      if (sweepRunning) return;
+      sweepRunning = true;
+      try {
+        const r = await sweepFn({ dir: DIR, streamsDir: STREAMS_DIR, db: useDb() ? db : null, log: (...a) => log('scribe:', ...a) });
+        if (r.created) onStoreChange();
+      } catch (e) { log('scribe: sweep failed:', e.message); }
+      finally { sweepRunning = false; }
+    };
+    sweepFirst = setTimeout(sweepOnce, opts.sweepFirstMs ?? 20e3); sweepFirst.unref();
+    sweepTimer = setInterval(sweepOnce, Math.max(1, config.sweepMinutes) * 60e3); sweepTimer.unref();
   }
 
   // ---- helpers
@@ -1349,7 +1369,7 @@ export async function startBoard(opts = {}) {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; } }, close: () => { closing = true; rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => rules.idle()).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => rules.idle()).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

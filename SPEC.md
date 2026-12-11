@@ -141,7 +141,7 @@ The board builds itself from files the chief of staff already keeps; `board.json
 - **Live beats stored.** A card's stored PR `state` never outranks live: the server overlays the live state onto every chip before the page gets it. A Waiting
   card stays Waiting only while it asks something (a decision card, or a card with options) or while any PR on it is open or not yet known; when every PR on it is
   merged or closed it goes to Done. A merged PR never finishes a card while another PR on it has no live answer yet. Responding and `pin` still win (your unanswered comment).
-- **Sweep.** The scribe watcher runs `node bin/scribe.mjs sweep` at start and every 10 minutes: every PR you authored in design, dialtone, dialpad-uikits, firespotter,
+- **Sweep.** The server runs the sweep itself (`lib/prsweep.mjs`) 20 seconds after start and every 10 minutes; `BOARD_NO_SWEEP=1` turns it off. `node bin/scribe.mjs sweep [--dry]` runs the same code by hand, and the scribe watcher terminal also runs it. The sweep: every PR you authored in design, dialtone, dialpad-uikits, firespotter,
   claude-code-plugins and AdaSupport/monorepo that is open and has no card gets one; a PR merged in the last 7 days only joins a card that already matches it (no card of its own). All `gh` calls run from a folder with no git origin, so the
   work login (hynes-dialpad, which can read both orgs) answers, never the personal one. A PR joins the card of its effort first (`lib/prmatch.mjs`): the non-archived card whose
   ref, title, or leading id key is the same ticket key as the PR's branch or title; a card folded into an effort head (`lib/collapse.mjs`) counts as the head.

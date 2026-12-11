@@ -15,6 +15,7 @@ import { tick, gatherContext, cardInputs, buildPrompt, loadStyle, parseModelText
 import { callModel } from '../lib/model.mjs';
 import { loadConfig, loadState, scribeStatus, DEFAULTS } from '../lib/scribestate.mjs';
 import { listMyPrs, planSeed, applySeed } from '../lib/seed.mjs';
+import { sweepPrs } from '../lib/prsweep.mjs';
 import { openDb, storeIsSource } from '../lib/db.mjs';
 import { linksFromEvents } from '../lib/prlinks.mjs';
 
@@ -28,22 +29,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), 'scrib
 const deps = extra => ({ dir, streamsDir, db: storeDb, log, callModel: (cfg, prompt) => callModel(cfg, prompt), ...extra });
 const money = c => (c == null ? 'n/a' : '$' + c.toFixed(5));
 
-// The sweep: every open PR of yours gets a card (or joins the card of its effort). A merged PR only joins a card that already matches it; it never gets a card of its own.
-// Open-PR cards and stream cards get their text from the normal pass, within the hourly limit. Safe to run any time; existing cards are never overwritten.
-async function sweep({ dry = false } = {}) {
-  const { prs, errors } = await listMyPrs();
-  errors.forEach(e => log('gh:', e));
-  if (errors.length >= 5 && !prs.length) { log('sweep skipped: GitHub is not answering'); return { items: [], created: 0 }; } // never plan from a half-read list
-  const ctx = gatherContext({ dir, streamsDir, db: storeDb });
-  const plan = planSeed({ prs, boardCards: ctx.board.cards, fileCards: [...ctx.files.values()].map(f => f.card), streams: ctx.streams, streamCards: false, mergedCards: false, effortCards: ctx.effortCards || [], links: linksFromEvents(ctx.events), archived: ctx.archivedIds || new Set() });
-  const open = prs.filter(p => p.state === 'open').length;
-  if (plan.items.length || dry) log(`sweep: ${open} open and ${prs.length - open} recently merged PRs; ${plan.items.length} new cards or additions planned, ${plan.skipped.length} already covered`);
-  plan.items.forEach(i => log(`  + ${i.attach || i.link ? `${(i.attach || i.link).cardId} gets #${(i.attach || i.link).pr.n} (${(i.attach || i.link).pr.state})` : `${i.card.id} [${i.card.stream}] ${i.card.title}`}`));
-  if (dry) return { items: plan.items, created: 0 };
-  const created = applySeed(dir, plan.items, new Date(), { streamsDir, log, db: storeDb });
-  if (created) log(`sweep wrote ${created}`);
-  return { items: plan.items, created };
-}
+// The sweep lives in lib/prsweep.mjs, so the server runs the same code on its timer.
+const sweep = ({ dry = false } = {}) => sweepPrs({ dir, streamsDir, db: storeDb, log, dry });
 
 async function seed() {
   const { items } = await sweep({ dry: flag('dry', false) });
