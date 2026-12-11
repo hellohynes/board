@@ -108,6 +108,16 @@ test('start_effort joins an existing effort by id or alias without making anothe
   assert.equal((await tool(w, 'start_effort', { effort: 'x y', role: 'boss', address: 't6' })).error, true);
 });
 
+test('start_effort refuses an id-like name that matches no effort, so a typo makes no stray effort', async () => {
+  const w = world();
+  await tool(w, 'start_effort', { effort: 'Board rebuild', role: 'chief:dialpad', address: 't1' });
+  const typo = await tool(w, 'start_effort', { effort: 'board-rebuid', role: 'worker', address: 't2' });
+  assert.equal(typo.error, true);
+  assert.match(typo.text, /pass its title with spaces or capitals/);
+  assert.equal(w.db.prepare('SELECT COUNT(*) n FROM efforts').get().n, 1);
+  assert.equal((await tool(w, 'start_effort', { effort: 'Billing cleanup', role: 'worker', address: 't3' })).error, false);
+});
+
 // ---- finish ----
 function gitWorld() {
   const w = world();
