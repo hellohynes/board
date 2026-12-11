@@ -52,7 +52,7 @@ The board builds itself from files the chief of staff already keeps; `board.json
   "rebase and open the PR?" never is. Agents writing a decision card should set `review: true` themselves when they ask for a build/prototype try, screens or stories, or a visual check.
   The **card queue** (`cardQueue` in `/api/state`) holds every card waiting on you (a required open question or a review), ranked by the effort's `rankOf` order, then the card's own
   carried over, then oldest. The **review session** (`reviewSession` in `/api/state`, a small section above the list) is today's review cards that are not carried over,
-  plus any review card you pressed **Later** on (`POST /api/later { cardId, later }`, store mode; the button is in the drawer next to Pause). Live review cards stay in
+  plus any review card you pressed **Later** on (`POST /api/later { cardId, later }`, store mode; the button is in the drawer next to the Status menu, which holds a card until a time, pauses it or archives it; a held card sits in On hold after Paused and returns by itself: `POST /api/hold { cardId, until, reason? }`, MCP `board_hold_card` and `board_resume_card`). Live review cards stay in
   the ranked queue, not in today's sitting; paused efforts are left out. A review card whose every stored PR is merged or closed is finished even when its text still
   says "review": it leaves the review session and the card queue with no live read. **Umbrella cards** (one card for the whole effort) are never review cards: a card
   with `umbrella: true`, or at least 5 PRs on the card whose id is the effort id (or the slug of the effort's name, `UMBRELLA_MIN_PRS`, `lib/umbrella.mjs`). They are hidden from the board columns,

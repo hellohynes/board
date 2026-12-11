@@ -58,8 +58,8 @@ export async function openView(view, from) {
   returnEl = from || null;
   syncHash();
   await nextTick();
-  // the title is the first focus target; chat and new effort open on their text field
-  focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer-title'));
+  // The drawer itself takes focus (no ring, it is not a control); chat and new effort open on their text field.
+  focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
 }
 export const openCard = id => openView({ type: 'card', id }, null);
 
@@ -132,13 +132,23 @@ export async function releaseItems(ids) {
 }
 
 // Pause holds a card out of its column without archiving it; resume puts it back in its stage.
-export async function setPaused(id, on) {
+export async function setPaused(id, on, reason) {
   const c = cardById.value[id], title = c ? c.title : id;
   let j;
-  try { j = await postJson('/api/pause', { cardId: id, paused: on }); } catch { toast('Could not reach the board server.'); return; }
+  try { j = await postJson('/api/pause', reason ? { cardId: id, paused: on, reason } : { cardId: id, paused: on }); } catch { toast('Could not reach the board server.'); return; }
   if (!j.ok) { toast('Could not ' + (on ? 'pause' : 'resume') + ' the card. ' + (j.error || 'Try again.')); return; }
   try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
   toast((on ? 'Paused "' : 'Resumed "') + title + '"');
+}
+
+// Hold sets a card aside until a time (an ISO string); it comes back to its own column by itself. until = null brings it back now.
+export async function setHold(id, until, label) {
+  const c = cardById.value[id], title = c ? c.title : id;
+  let j;
+  try { j = await postJson('/api/hold', { cardId: id, until }); } catch { toast('Could not reach the board server.'); return; }
+  if (!j.ok) { toast('Could not ' + (until ? 'hold' : 'bring back') + ' the card. ' + (j.error || 'Try again.')); return; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
+  toast(until ? `On hold until ${label}: "${title}"` : `Brought back: "${title}"`);
 }
 
 // Later sets a review card aside for the next review sitting (it joins the review session); again clears it.
