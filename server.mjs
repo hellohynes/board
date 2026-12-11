@@ -870,7 +870,7 @@ export async function startBoard(opts = {}) {
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
   }
 
-  // ---- rules: GET /api/rules/settings, POST /api/rules/settings { archive_on_merge?, stream_line_on_archive?, cleanup_after_archive?, archive_ended_terminals?, archive_answered_after_days? (a number) },
+  // ---- rules: GET /api/rules/settings, POST /api/rules/settings { archive_on_merge?, stream_line_on_archive?, cleanup_after_archive? },
   // GET /api/jobs[?card=<id>], POST /api/jobs/<id>/retry (a refused or failed cleanup job, after the user pushed)
   async function handleRules(req, res, url) {
     if (!useDb()) return json(res, 409, { ok: false, error: 'rules and cleanup jobs need the SQLite store (BOARD_STORE=sqlite)' });

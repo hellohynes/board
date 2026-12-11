@@ -34,27 +34,20 @@ const RULE_SWITCHES = [
   ['archive_on_merge', 'Archive a card when its PRs have merged'],
   ['cleanup_after_archive', 'Then remove its worktree, delete its branch and stop its review server'],
   ['stream_line_on_archive', 'Add a "Done" line to the stream summary when a card is archived'],
-  ['archive_ended_terminals', 'Archive an agent card whose terminal stopped, with no PR, after 3 quiet days'],
 ];
 const ruleSettings = ref(null), ruleError = ref('');
-const answeredDays = ref('0'); // archive_answered_after_days as typed; saved on blur or Enter
 async function loadRules() {
-  try { const j = await (await fetch('/api/rules/settings')).json(); if (j.ok) { ruleSettings.value = j.settings; answeredDays.value = String(j.settings.archive_answered_after_days); } else ruleError.value = j.error || ''; } catch { ruleError.value = 'The board server is not reachable.'; }
+  try { const j = await (await fetch('/api/rules/settings')).json(); if (j.ok) { ruleSettings.value = j.settings; } else ruleError.value = j.error || ''; } catch { ruleError.value = 'The board server is not reachable.'; }
 }
 async function saveRule(patch) {
   ruleError.value = '';
   try {
     const r = await fetch('/api/rules/settings', { method: 'POST', headers: { 'content-type': 'application/json', ...HDR }, body: JSON.stringify(patch) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.ok === false) ruleError.value = j.error || 'The setting could not be saved.'; else { ruleSettings.value = j.settings; answeredDays.value = String(j.settings.archive_answered_after_days); }
+    if (!r.ok || j.ok === false) ruleError.value = j.error || 'The setting could not be saved.'; else ruleSettings.value = j.settings;
   } catch { ruleError.value = 'The board server is not reachable.'; }
 }
 const setRule = (key, on) => saveRule({ [key]: !!on });
-function saveDays() {
-  const n = Number(answeredDays.value);
-  if (answeredDays.value.trim() === '' || !Number.isInteger(n) || n < 0 || n > 365) { ruleError.value = 'Days must be a whole number from 0 (off) to 365.'; return; }
-  if (n !== ruleSettings.value.archive_answered_after_days) saveRule({ archive_answered_after_days: n });
-}
 onMounted(loadRules);
 
 // ---------- stages ----------
@@ -156,8 +149,7 @@ async function addStage() {
     <h3>Rules</h3>
     <template v-if="ruleSettings">
       <dt-checkbox v-for="[key, label] in RULE_SWITCHES" :key="key" :model-value="ruleSettings[key]" :label="label" :data-rule="key" @update:model-value="v => setRule(key, v)" />
-      <dt-input v-model="answeredDays" type="number" min="0" max="365" size="200" label="Archive an answered decision after this many quiet days (0 = off)" data-rule="archive_answered_after_days" @blur="saveDays" @keydown.enter.prevent="saveDays" />
-      <p class="settings-note">A merged PR moves its card by itself; an answered decision card or a stopped agent card is archived after quiet days, with a stream line. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
+      <p class="settings-note">A card is archived by an action, never by time: its PR merges, a newer round replaces it, or you archive it. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
     </template>
     <p v-if="ruleError" class="settings-note settings-note--error" role="alert">{{ ruleError }}</p>
   </section>
