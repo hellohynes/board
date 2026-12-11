@@ -22,7 +22,9 @@ const list = computed(() => activeCards.value.filter(c => c.col === props.col.id
 // Cards waiting on you: the card queue's rows, plus any card whose own state says it awaits you.
 const mine = computed(() => new Set((server.value.cardQueue || []).map(r => r.cardId)));
 const needsMe = c => mine.value.has(c.id) || c.status === 'Awaiting you';
-const sorted = ls => sortLane(ls, mode.value, { at: c => enteredAt(c, ageMs(c)), needsMe, streamName: id => (streamById.value[id] || {}).name });
+// The sorts use the time the card shows, so the order always matches the age labels.
+const shownAt = c => { const t = ageMs(c); return Number.isFinite(t) ? t : enteredAt(c, null); };
+const sorted = ls => sortLane(ls, mode.value, { at: shownAt, needsMe, streamName: id => (streamById.value[id] || {}).name });
 const groups = computed(() => sorted(list.value));
 const split = computed(() => {
   if (props.col.kind !== 'done') return null;

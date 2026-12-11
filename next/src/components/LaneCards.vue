@@ -8,7 +8,8 @@ import BoardCard from './BoardCard.vue';
 
 defineProps({ groups: { type: Array, required: true }, mode: { type: String, required: true } });
 const emit = defineEmits(['open']);
-const entered = c => enteredAt(c, ageMs(c));
+const entered = c => enteredAt(c, ageMs(c)); // the New marker: when the card got into the lane
+const shown = c => { const t = ageMs(c); return Number.isFinite(t) ? t : entered(c); }; // the time on the card, which the sorts also use
 </script>
 
 <template>
@@ -16,7 +17,7 @@ const entered = c => enteredAt(c, ageMs(c));
     <li v-if="g.title !== null" class="lane-group"><span role="heading" aria-level="3">{{ g.title }}</span><span class="lane-group__n">{{ g.cards.length }}</span></li>
     <board-card
       v-for="c in g.cards" :key="c.id" :card="c" :show-stream="mode !== 'stream'"
-      :waiting="mode === 'oldest' ? waitingText(entered(c), ui.now) : ''" :is-new="isNewInLane(c, entered(c), laneSeen, newBaseline())"
+      :waiting="mode === 'oldest' ? waitingText(shown(c), ui.now) : ''" :is-new="isNewInLane(c, entered(c), laneSeen, newBaseline())"
       @open="emit('open', $event)"
     />
   </template>
