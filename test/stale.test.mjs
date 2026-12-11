@@ -80,7 +80,7 @@ test('sweep apply: a swept merged card is written without spending a model call,
   assert.equal(plan().items.length, 0); assert.equal(applySeed(dir, plan().items, new Date(T0), { streamsDir: streams }), 0);
 });
 
-test('audit: a PR with no card, a chip that live contradicts, and a merged PR on a card that is not Done are all reported; Responding and open-decision cards are not', () => {
+test('audit: an open PR with no card (a merged one needs none), a chip that live contradicts, and a merged PR on a card that is not Done are all reported; Responding and open-decision cards are not', () => {
   const prs = [{ repo: 'o/r', number: 1, state: 'merged' }, { repo: 'o/r', number: 2, state: 'merged' }, { repo: 'o/r', number: 3, state: 'merged' }, { repo: 'o/r', number: 4, state: 'open' }, { repo: 'o/r', number: 5, state: 'merged' }];
   const cards = [
     { id: 'ok', col: 'done', prs: [{ n: 1, repo: 'o/r', state: 'merged' }] },
@@ -89,7 +89,7 @@ test('audit: a PR with no card, a chip that live contradicts, and a merged PR on
     { id: 'open-in-review', col: 'review', prs: [{ n: 4, repo: 'o/r', state: 'approved' }] },
     { id: 'answering', col: 'responding', prs: [{ n: 5, repo: 'o/r', state: 'merged' }] },
   ];
-  const r = auditPrs([...prs, { repo: 'o/r', number: 6, state: 'merged', title: 'nobody has this' }], cards);
-  assert.deepEqual(r.missing.map(p => p.number), [6]);
+  const r = auditPrs([...prs, { repo: 'o/r', number: 6, state: 'merged', title: 'swept without a card' }, { repo: 'o/r', number: 7, state: 'open', title: 'nobody has this' }], cards);
+  assert.deepEqual(r.missing.map(p => p.number), [7]);
   assert.deepEqual(r.disagree.map(d => d.card).sort(), ['stale-chip', 'waiting']);
 });

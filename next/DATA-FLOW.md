@@ -6,7 +6,7 @@ Line numbers are for the files as of 2026-12-02. The Vue app changes none of thi
 ## TL;DR
 
 - The page is a thin client. One JSON document (`/api/state`, about 740 KB for 179 cards) holds everything; the server pushes the **whole document again** over one SSE stream after every change. No diffs, no polling from the page.
-- Writes are four POSTs (`answer`, `comment`, `chat`, `archive`), one refresh POST, one redeliver POST and one raw `PUT` for attachments.
+- Writes are five POSTs (`answer`, `comment`, `chat`, `archive`, `effort-assign`), one refresh POST, one redeliver POST and one raw `PUT` for attachments.
 - The server refuses any request whose `Host` is not `127.0.0.1:4177` / `localhost:4177`, and any state-changing request without a matching `Origin` and an `X-Board-Request: 1` header (`lib/origin.mjs`, S:319). **Anything on another port (the 4178 Vite server) must rewrite Host and Origin when it proxies.** `next/vite.config.js` does.
 - localStorage and sessionStorage are per origin. `localhost:4178` starts with empty `board.layout`, `board.seen`, `theme` and `colorTheme`; it does not share the 4177 page's saved layout.
 
@@ -25,11 +25,12 @@ Line numbers are for the files as of 2026-12-02. The Vue app changes none of thi
 
 ```
 { board: { version, asOf, streams[], cards[], decisionStreams },   // merged: hand cards + cards/ + decision cards + agent cards, replies, responding, answered, archive, route
+  efforts[], unassigned[], effortOptions[],                          // efforts (sub-efforts nested in `subEfforts`), live cards no effort holds, and the efforts a card can be assigned to
   stages[],                                                          // the board's columns: { id, name, kind, sort, color, builtin }, ordered by sort; the ten defaults without a store
   error, warnings[], boardAt, scribe, live, chatReplies, serverTime }
 ```
 
-- `board.cards[]` carries the **derived** `col` (columns.mjs, answered.mjs, responding.mjs already applied), `status`, `need`, `line`, `prs[]` (live state overlaid), `route {owner,label,note}`, optional `respond`, `was`, `pin`, `archived {at,newActivity,reason,by}`, `cleanup {jobs[]}`, `moves[]`, `quietSince`, `cleanupBlocked` (see SPEC.md, Rules), `lastReplyAt`, `comments[]`, `decision`, `drawer`, `colFrom`, `colHand`, `scribed`.
+- `board.cards[]` carries `effortId` (the effort that holds the card, null when none; `stream` is unchanged, and a decision head's `effort { rounds, round, key }` below is a different thing). It carries the **derived** `col` (columns.mjs, answered.mjs, responding.mjs already applied), `status`, `need`, `line`, `prs[]` (live state overlaid), `route {owner,label,note}`, optional `respond`, `was`, `pin`, `archived {at,newActivity,reason,by}`, `cleanup {jobs[]}`, `moves[]`, `quietSince`, `cleanupBlocked` (see SPEC.md, Rules), `lastReplyAt`, `comments[]`, `decision`, `drawer`, `colFrom`, `colHand`, `scribed`.
 - **One card per effort** (`lib/collapse.mjs`): an older round of a decision effort stays in `board.cards[]` with `collapsedInto: <head id>`. The page keeps it out of every lane, count, the Archived list and the stream filter (`activeCards` in `store.js`), but it stays in `cardById`, so an old id or short code resolves and opens the head (`resolveCard` in `lib/effortcards.js`) with `ui.view.round` set to the id asked for. The head carries `effort { rounds, round, key }` and `decision.rounds.earlier[]` (`{ id, round, title, at, archived, history[], unanswered[] }`, newest first); History draws each as a read-only "Round N" group. `nothingOwed: true` marks an answered decision card with no evidence beyond the answer (Done, status Answered). The Decide / Do chip is page-only (`waitType`).
 - `card.decision.rounds` (decision cards, `lib/rounds.mjs`): `{ open: [ids, newest round first, optional last], fresh: [ids asked after the newest send that listed what it asked], current: { id: {text, note, at} }, history: [{ id, at, files, page?, answers: [{ id, title, type, text, note, escape, noteOnly, askable, current, replaced }] }] }`. The form shows `open`; History shows `history`, newest send first. `decision.open` is unchanged (required open ids). Each `board-answers.json` send may carry `asked` (question ids) and `shown` ({ id: {title, text} }).
 - `card.decision.items[].oneClick` (choice questions only, true or absent): the question is a go-ahead ("here is a plan, should I go ahead?"). When it is the ONLY open question the drawer shows its options as buttons (first option = the agent's recommendation, primary) plus "Change it…", and a click posts the normal single-choice answer `{ id, option }` at once ("Change it…" posts `{ id, escape: 'other', text }`). With any other open question the flag is ignored and the card is an ordinary form (`next/src/lib/oneclick.js`).
@@ -49,6 +50,7 @@ All state-changing calls send header `X-Board-Request: 1` (B:922). JSON bodies u
 | `GET /api/state` | B:1007, 1188 | none | state document |
 | `GET /api/events` | B:1184 | none | SSE |
 | `POST /api/refresh` | B:1032, 1158 | `{}` (the Live chip sends no body) | 202 `{ok,at}`; fresh state arrives over SSE; the Refresh button also calls `reloadState()` and says "Refreshed 2:31 PM" |
+| `POST /api/effort-assign` | Efforts, Unassigned | `{ cardId, effortId }` (a card id or short code; the effort must exist) | `{ ok, cardId, effortId }`; 400 for an unknown card, unknown effort or a card with no stored record; page then `reloadState()`. Page only, like every POST; there is no MCP tool |
 | `POST /api/archive` | B:1011 (postJson) | `{ cardId, archived: true\|false, reason? }` | `{ ok, archived, at }`; error 400 "unknown card" / 500; page then `reloadState()`, shows a toast ("Archived "title"" with Undo for 10 s; "Restored ..." 5 s) |
 | `PUT /api/upload?name=<file>&type=<mime>` | B:933 | raw file bytes, `content-type: application/octet-stream`; 25 MB cap, 413 above | `{ ok, id, name, size }` |
 | `POST /api/comment` | B:941 | `{ clientId, text, uploads:[uploadId], cardId }` | `{ ok, saved, record, delivery, error }`, 502 when delivery failed but `saved:true` |

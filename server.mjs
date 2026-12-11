@@ -38,7 +38,7 @@ import { codeBook, resolveCardRef, looksLikeCode } from './lib/cardcodes.mjs';
 import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort } from './lib/storewrites.mjs';
 import { applyHold } from './lib/hold.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
@@ -46,7 +46,8 @@ import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, g
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
 import { loadPrLinks, withLinkedPrs } from './lib/prlinks.mjs';
-import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
+import { buildEfforts, cardQueue, combinedQueue, effortOptions, reviewSession, unassignedCards } from './lib/efforts.mjs';
+import { effortLinks, hasEfforts } from './lib/effortlink.mjs';
 import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
@@ -374,6 +375,10 @@ export async function startBoard(opts = {}) {
     // Reading the state is where a stale or superseded decision card is noticed: one card_resolved event, then never again.
     if (board) { noteStaleResolutions(board.cards); noteSupersededResolutions(board.superseded); }
     const efforts = useDb() ? buildEfforts(db) : [];
+    // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
+    const links = useDb() ? effortLinks(db) : new Map();
+    const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
+    const efforted = useDb() && hasEfforts(db);
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
     // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
@@ -389,7 +394,7 @@ export async function startBoard(opts = {}) {
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() ? otherSuggestions(db) : [], look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db) : [], effortOptions: efforted ? effortOptions(db) : [], look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
@@ -1012,6 +1017,20 @@ export async function startBoard(opts = {}) {
     log(r.held ? 'held until ' + r.until : 'hold cleared', card.id);
     return json(res, 200, { ok: true, cardId: card.id, held: r.held, until: r.until, reason: r.reason });
   }
+  // Assign: the human places a card on an effort (POST /api/effort-assign { cardId, effortId }). There is no MCP tool for this:
+  // agents report facts, and the Unassigned list on the Efforts tab is yours.
+  async function handleEffortAssign(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
+    const r = setTaskEffort(db, { id: card.id, effortId: b.effortId });
+    if (r.error) return json(res, 400, { ok: false, error: r.error });
+    addEvent(db, { at: new Date().toISOString(), actor: 'user', card: r.cardId, stream: r.streamId, kind: 'note', facts: `Placed on the effort ${oneLine(r.effortTitle)}` }, 'board');
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('effort assigned', r.cardId, r.effortId);
+    return json(res, 200, { ok: true, cardId: r.cardId, effortId: r.effortId });
+  }
   // Later: a review card set aside for the next review sitting (it joins the review session while set).
   // Stored on the task row like pause; file mode has no row to change, so it refuses with the same message.
   async function handleLater(req, res) {
@@ -1329,6 +1348,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/effort-assign') return await handleEffortAssign(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });

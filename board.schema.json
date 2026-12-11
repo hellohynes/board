@@ -249,6 +249,13 @@
         "stream": {
           "$ref": "#/$defs/slug"
         },
+        "effortId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Set by the server in the state payload, never by hand: the effort that holds the card (null when none). Not named effort, which a decision card folded from several rounds already uses for its round info."
+        },
         "ref": {
           "type": "string",
           "description": "ticket key such as DDT-2604; linked and enriched from Jira when it matches a key"

@@ -101,6 +101,30 @@ paths:
               schema:
                 type: object
                 properties: { ok: { type: boolean }, archived: { type: boolean }, at: { type: string, format: date-time } }
+  /api/effort-assign:
+    post:
+      summary: Put a card on an effort (the Unassigned list on the Efforts tab)
+      description: The card keeps its stream and its id; only its effort link changes. A person places cards; there is no MCP tool for it. Store mode.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cardId, effortId]
+              properties:
+                cardId: { type: string, description: A card id or short code }
+                effortId: { type: string, description: An effort id (a stream id, or a sub-effort id) }
+      responses:
+        '200':
+          description: Placed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, cardId: { type: string }, effortId: { type: string } }
+        '400': { description: Unknown card, unknown effort, or a card with no stored record }
   /api/rules/settings:
     get:
       summary: The switches for the rules that move cards (store mode)
@@ -390,7 +414,10 @@ components:
     State:
       type: object
       properties:
-        board: { type: object, description: Streams and cards, as the page draws them }
+        board: { type: object, description: "Streams and cards, as the page draws them. Each card carries `effortId`: the effort that holds it, or null" }
+        efforts: { type: array, items: { type: object }, description: "The efforts (the efforts table once it has rows, else the streams), highest score first; a sub-effort is nested in its parent's `subEfforts`" }
+        unassigned: { type: array, items: { type: object }, description: Live cards no effort holds (empty until efforts exist); you assign or archive each }
+        effortOptions: { type: array, items: { type: object }, description: "The efforts a card can be assigned to: { id, name, parentId }" }
         stages: { type: array, items: { $ref: '#/components/schemas/Stage' }, description: The board's columns, ordered by sort; the ten defaults when there is no store }
         error: { type: [string, 'null'] }
         warnings: { type: array, items: { type: string } }

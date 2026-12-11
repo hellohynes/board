@@ -106,6 +106,16 @@ export async function setArchived(id, on, reason) {
   }
 }
 
+// ---------- assign a card to an effort ----------
+// The Unassigned list on the Efforts tab: you place a card on an effort (agents never do). The server answers with the new state.
+export async function assignEffort(id, effortId) {
+  let j;
+  try { j = await postJson('/api/effort-assign', { cardId: id, effortId }); } catch { toast('Could not reach the board server.'); return false; }
+  if (!j.ok) { toast('Could not assign the card. ' + (j.error || 'Try again.')); return false; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); }
+  return true;
+}
+
 // ---------- lightbox ----------
 // Closes the image preview and puts focus back on the thumbnail that opened it. Returns false when none was open (Esc then goes on to the next layer).
 export function closeZoom() {

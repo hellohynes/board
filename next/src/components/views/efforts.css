@@ -1,4 +1,4 @@
-/* Efforts: one collapsible row per stream, its counts as plain marks, its tasks underneath. */
+/* Efforts: one collapsible row per effort, its counts as plain marks, its sub-efforts and tasks underneath; Unassigned cards above. */
 @layer board {
   .efforts { position: relative; z-index: 0; isolation: isolate; flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: var(--dt-spacing-200); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
   .elist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
@@ -21,6 +21,12 @@
   .osuggest__effort { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-primary); }
   .osuggest__why { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .osuggest__note { margin: var(--dt-spacing-50) 0 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .unassigned__row { justify-content: space-between; }
+  .unassigned__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); margin-inline-start: auto; }
+  .esubs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .esub { border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-subtle); padding-inline-start: var(--dt-spacing-100); }
+  .esub__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); }
+  .esub__name { font-weight: var(--dt-font-weight-medium); }
   .erow { border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-primary); }
   .erow__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); padding: var(--dt-spacing-50) var(--dt-spacing-100); }
   .erow__toggle { font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); text-align: start; }

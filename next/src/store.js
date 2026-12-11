@@ -20,7 +20,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -230,6 +230,8 @@ export function applyState(p) {
     reviewSession: p.reviewSession === undefined ? cur.reviewSession : p.reviewSession,
     queue: p.queue === undefined ? cur.queue : p.queue,
     otherSuggestions: p.otherSuggestions === undefined ? cur.otherSuggestions : p.otherSuggestions,
+    unassigned: p.unassigned === undefined ? cur.unassigned : p.unassigned,
+    effortOptions: p.effortOptions === undefined ? cur.effortOptions : p.effortOptions,
     look: p.look === undefined ? cur.look : p.look,
     seenAt: p.seenAt === undefined ? cur.seenAt : p.seenAt,
     board: cur.board,
