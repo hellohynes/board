@@ -149,7 +149,7 @@ export function markSeen(c) {
 const blockText = b => [b.title, b.label, b.path, b.text].concat(b.items || []).filter(Boolean).join(' ');
 function cardText(c) {
   const s = streamById.value[c.stream] || {};
-  return [c.title, s.name, c.ref, c.branch, c.status, c.need].concat((c.prs || []).map(p => '#' + p.n + ' ' + p.state)).join(' \n ');
+  return [c.title, s.name, c.ref, c.branch, c.status, c.need, c.code].concat((c.prs || []).map(p => '#' + p.n + ' ' + p.state)).join(' \n ');
 }
 function drawerText(c) {
   const d = c.drawer || {};

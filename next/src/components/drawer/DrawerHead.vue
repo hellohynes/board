@@ -1,6 +1,6 @@
 <script setup>
 // The sticky title bar of every drawer view: the title (plain text: the drawer itself takes focus on open), a line under it, the view's tools, and Close.
-// Slots: tools (extra buttons before Close), quick (a full-width row under the title, pinned with it).
+// Slots: tools (extra buttons before Close), meta (a row under the line below the title, e.g. a card's short code), quick (a full-width row under the title, pinned with it).
 import { DtButton } from '@dialpad/dialtone-vue';
 import { DtIconClose } from '@dialpad/dialtone-icons/vue';
 import { closeDrawer } from '../../lib/drawer.js';
@@ -14,6 +14,7 @@ defineProps({ title: { type: String, required: true }, sub: { type: String, defa
     <div>
       <h2 id="drawer-title" class="drawer__title"><hl v-if="highlight" :text="title" /><template v-else>{{ title }}</template></h2>
       <p v-if="sub" class="drawer__sub"><hl v-if="highlight" :text="sub" /><template v-else>{{ sub }}</template></p>
+      <slot name="meta" />
     </div>
     <div class="drawer__tools">
       <slot name="tools" />

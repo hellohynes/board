@@ -16,6 +16,10 @@ The board is a local heads-up board of agent work. It is reached with MCP tools 
 - `board_events` - the raw facts, filtered by task, stream, kind or date.
 - `board_query` - one read-only SQL statement when the shaped tools are not enough (tables: streams, efforts, tasks, stages, prs, decisions, events, replies, inbox, archive, memory).
 
+## Short codes
+
+Every card has a short code like `C-4F2A` (in its drawer header). The user may quote it: "re: C-4F2A". Pass it to `board_task` or `board_search`, read the card, and answer about it in your own terminal, not as a comment on the card. A code works in any case wherever a card id does (`board_event`, `board_reply`, `board_archive_card`...); the board writes under the long id. An unknown code is refused.
+
 ## Report facts
 
 `board_event` appends one fact to the ledger; the card writer turns it into card text later.

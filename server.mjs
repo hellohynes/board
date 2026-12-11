@@ -33,6 +33,8 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { toNodeHandler, localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
 import { boardMcpServer } from './lib/mcp.mjs';
+import { codeBook, resolveCardRef, looksLikeCode } from './lib/cardcodes.mjs';
+import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold } from './lib/storewrites.mjs';
@@ -134,6 +136,7 @@ export async function startBoard(opts = {}) {
   // ---- the agent registry (lib/agents.mjs): cards point at roles; a role resolves to its current live holder when a send is typed.
   // Store mode keeps it in the store. Without a store it lives in memory, seeded from the chief addresses (a restart forgets claims).
   const regDb = db || openDb(':memory:');
+  const codes = codeBook(regDb); // short card codes (C-4F2A), kept in the store; in file mode they live as long as the process
   seedAgents(regDb); // chiefs from the env defaults on an empty registry, a lead for every stream with a stored lead terminal
   for (const [role, address] of [['chief:dialpad', opts.chief], ['chief:ada', opts.adaChief]]) { // an explicit chief address (opts) takes the role; the env only seeds
     const h = holderOf(regDb, role); if (address && (!h || h.address !== address)) registerHolder(regDb, { role, address, name: 'set at start' });
@@ -338,7 +341,7 @@ export async function startBoard(opts = {}) {
   // replies to "New chat" messages live in replies.json under "chat:<recipient id>" (chat:chief, chat:<stream id>); the page shows them in the chat thread
   const chatReplies = () => Object.fromEntries(Object.entries(S.replies).filter(([k]) => k.startsWith('chat:')));
   function statePayload() {
-    const board = mergedBoard();
+    const board = codes.withCodes(mergedBoard());
     // Reading the state is where a stale or superseded decision card is noticed: one card_resolved event, then never again.
     if (board) { noteStaleResolutions(board.cards); noteSupersededResolutions(board.superseded); }
     const efforts = useDb() ? buildEfforts(db) : [];
@@ -625,7 +628,9 @@ export async function startBoard(opts = {}) {
   // ---- answer, comment, chat
   const byClient = new Map(); // clientId -> { rec, file, role }; rebuilt from the inbox so a retry after a restart does not write twice. role is filled in when first needed (entryRole)
   for (const r of S.inbox) if (r.clientId) byClient.set(r.clientId, { rec: r, file: useDb() ? null : r._file });
-  const cardById = id => allCards().find(c => c.id === id);
+  // A card id, or its short code in any case. An id wins; a code nobody has gives no card, and unknownCard says which it was.
+  const cardById = ref => { const cs = allCards(), c = cs.find(x => x.id === ref); if (c || !looksLikeCode(ref)) return c; const r = resolveCardRef(regDb, ref); return r.id ? cs.find(x => x.id === r.id) : undefined; };
+  const unknownCard = ref => { const r = looksLikeCode(ref) && !cardById(ref) ? resolveCardRef(regDb, ref) : {}; return r.error || 'unknown card'; };
   const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, ...chiefCtx() });
   const streamOf = c => (mergedBoard() || { streams: [] }).streams.find(s => s.id === c.stream);
   const roleLabel = role => (role === 'chief:ada' ? ADA_LABEL : DIALPAD_LABEL);
@@ -721,7 +726,7 @@ export async function startBoard(opts = {}) {
       else if (st) role = 'lead:' + st.id; // a lead with no live holder falls back to its own chief when the send is typed
     } else {
       const card = cardById(String(b.cardId || ''));
-      if (!card) return reply(400, { ok: false, error: 'unknown card' });
+      if (!card) return reply(400, { ok: false, error: unknownCard(b.cardId) });
       answeredCard = card;
       const st = streamOf(card);
       rec.card = { id: card.id, title: card.title, stream: card.stream, streamName: st ? st.name : card.stream };
@@ -799,11 +804,36 @@ export async function startBoard(opts = {}) {
     json(res, d.status === 'sent' ? 200 : 502, { ok: d.status === 'sent', record: summary(entry.rec), delivery: d, error: d.error });
   }
 
+  // ---- ask the chief about a card: POST /api/ask-chief { cardId } (id or short code)
+  // One line typed into the terminal of the chief that owns the card, through the same registry path as a comment (held when nobody is live).
+  // It is not a comment: the card gets no record, the conversation happens in the chief's terminal.
+  function recentEvents(cardId, n) {
+    const skip = new Set(['progress', ...CARD_EVENT_KINDS]);
+    const rows = useDb() ? db.prepare('SELECT at, kind, facts FROM events WHERE task_id = ? AND shadow = 0 ORDER BY seq DESC LIMIT 20').all(cardId)
+      : readEvents(join(DIR, 'events.jsonl')).events.filter(e => e.card === cardId).reverse().map(e => ({ at: e.at, kind: e.kind, facts: e.facts }));
+    return rows.filter(e => !skip.has(e.kind)).slice(0, n).reverse();
+  }
+  async function handleAskChief(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
+    const route = routeFor(card, routeCtx()), code = codes.code(card.id);
+    const text = buildAskMessage({ card, code, url: `http://${req.headers.host}/#card=${encodeURIComponent(card.id)}`, events: recentEvents(card.id, 3) });
+    const rec = { kind: 'ask', clientId: 'ask-' + randomUUID(), text, about: { id: card.id, title: card.title, code }, delivery: { status: 'pending', role: route.role } };
+    let written;
+    try { written = useDb() ? createInboxRecord(db, { inboxDir: INBOX, rec }) : writeRecord(INBOX, rec, []); } catch (e) { return json(res, 500, { ok: false, error: e.message }); }
+    const entry = { rec: written.record, file: written.file, role: route.role };
+    byClient.set(rec.clientId, entry); S.inbox.push(written.record);
+    const d = await deliver(entry, route.role);
+    log('ask-chief', card.id, d.status, d.error || '');
+    json(res, d.status === 'failed' ? 502 : 200, { ok: d.status !== 'failed', status: d.status, code, role: route.role, label: d.label, target: d.target || null, error: d.error || null });
+  }
+
   // ---- archive / restore: writes archive.json only
   async function handleArchive(req, res) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
-    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
     const r = useDb()
       ? setArchivedInStore(db, { id: card.id, title: card.title, archived: b.archived !== false })
       : setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
@@ -823,7 +853,7 @@ export async function startBoard(opts = {}) {
     if (!CARD_EVENT_KINDS.includes(kind)) return json(res, 400, { ok: false, error: `unknown card event "${kind.slice(0, 40)}"` });
     if (kind !== 'card_opened') return json(res, 400, { ok: false, error: 'the page may only report card_opened' });
     const card = cardById(String(b.cardId || ''));
-    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
     if (!card.decision) return json(res, 400, { ok: false, error: 'card_opened is only for decision cards' });
     const ev = noteCardOpened(card);
     if (ev) broadcast(); // the effort rank reads card_opened
@@ -888,7 +918,7 @@ export async function startBoard(opts = {}) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
-    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
     const r = setTaskPaused(db, { id: card.id, paused: b.paused !== false, reason: b.reason });
     if (r.error) return json(res, 400, { ok: false, error: r.error });
     // The pause lives on the task row, so re-read the cards before the push; every source can be paused.
@@ -902,7 +932,7 @@ export async function startBoard(opts = {}) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
-    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
     if (b.until != null && typeof b.until !== 'string') return json(res, 400, { ok: false, error: 'until must be a date and time, or null to bring the card back' });
     const r = setTaskHold(db, { id: card.id, until: b.until ?? null, reason: b.reason });
     if (r.error) return json(res, 400, { ok: false, error: r.error });
@@ -916,7 +946,7 @@ export async function startBoard(opts = {}) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
-    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
     if (typeof b.later !== 'boolean') return json(res, 400, { ok: false, error: 'later must be true or false' });
     const r = setTaskLater(db, { id: card.id, later: b.later });
     if (r.error) return json(res, 400, { ok: false, error: r.error });
@@ -1242,6 +1272,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/card-event') return await handleCardEvent(req, res);
       if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/ask-chief') return await handleAskChief(req, res);
       if (url.pathname.startsWith('/api/agents') && await agentHandle(req, res, url)) return;
       if (req.method === 'PUT' && url.pathname === '/api/upload') return handleUpload(req, res, url);
       if (req.method === 'POST' && /^\/api\/(answer|comment|chat)$/.test(url.pathname)) return await handlePost(url.pathname.slice(5), req, res);

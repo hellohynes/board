@@ -1,0 +1,6 @@
+/* The short code row under a drawer title. Dialtone tokens only. */
+@layer board {
+  .card-code { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50); margin-block-start: var(--dt-spacing-50); }
+  .card-code__chip { padding: var(--dt-spacing-25) var(--dt-spacing-100); border-radius: var(--dt-size-radius-300); background: var(--dt-color-surface-moderate); color: var(--dt-color-foreground-secondary); font-family: var(--dt-font-family-mono); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); letter-spacing: 0.04em; }
+  .card-code__result { flex: 1 0 100%; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
+}
