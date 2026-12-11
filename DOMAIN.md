@@ -19,6 +19,7 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
   `waiting_on_me` is not a column of an event: it is a consumer's reading of the log. Set it true only for `card_opened` (an open card waits on the user); the other card kinds are outcomes, not asks.
 - **Decision**: a question on a card (`choice`, `multi`, `toggle`, `text`; `scale` and `rank` are read-only), made by the decision-surface skill in `~/notes/sessions/<date>/decisions/<folder>/`. Answers are written beside it in `board-answers.json`, never into `decisions.json`.
 - **Reply**: a message from the chief on a card, written by `bin/reply.mjs` into `board.json` comments (hand cards) or `replies.json` (everything else).
+- **Notification latency**: one `notification_log` row per PR change a GitHub notification or the paced reconcile caught: GitHub's event time, when the targeted refetch reflected it, the gap, and `caught_by` (`notification` or `reconcile`). A change the poll missed appears as a reconcile row. Read the 24-hour measurement with `node bin/db.mjs notifications-report`.
 - **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status.
 - **Memory**: a preference, learning, decision or fact (`memory` table), with a scope, tags, a source, and history: a corrected memory closes the old row (`valid_to`, `superseded_by`) and never deletes it.
 
@@ -48,6 +49,6 @@ Routing picks a **role**, `chief:dialpad` or `chief:ada`, by stream (`ada-*`), t
 ## Where it lives
 
 - Files today are the source of truth: `board.json`, `cards/*.json`, `events.jsonl`, `inbox/`, `replies.json`, `archive.json`.
-- `board.db` is the queryable copy (streams, efforts, tasks, stages, events, decisions, replies, inbox, archive, attachments, memory, branches), read and written through `bin/db.mjs` and the MCP server.
+- `board.db` is the queryable copy (streams, efforts, tasks, stages, events, decisions, replies, inbox, archive, attachments, memory, branches, notification_log), read and written through `bin/db.mjs` and the MCP server.
 - `live.json` is derived and never edited by hand.
 - Attachment bytes stay on disk; the database keeps their row (path, hash, size, type).
