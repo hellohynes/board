@@ -38,6 +38,7 @@ import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHME
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold } from './lib/storewrites.mjs';
 import { applyHold } from './lib/hold.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
+import { trackColSince } from './lib/colsince.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
@@ -258,7 +259,10 @@ export async function startBoard(opts = {}) {
     // `review` is the card-level answer to "does this ask me to look at something" (lib/review.mjs), on every card.
     const streamName = new Map(streams.map(s => [s.id, s.name || s.id]));
     const times = useDb() ? cardTimes(db) : new Map();
-    return { ...S.board, streams, superseded, cards: shown.filter(c => !supIds.has(c.id)).map(c => { const r = routeFor(c, rctx); return { ...withCardTimes(c, times.get(c.id)), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
+    const timed = shown.filter(c => !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
+    // Columns are only trusted once live data has loaded: before that, PR and terminal evidence is missing and cards sit in their stored column.
+    const since = useDb() && S.derived ? trackColSince(db, timed) : new Map();
+    return { ...S.board, streams, superseded, cards: timed.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files

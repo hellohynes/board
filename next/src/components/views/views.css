@@ -22,6 +22,7 @@
 
   /* settings drawer */
   .settings-note { margin: var(--dt-spacing-100) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .reset-sorts { margin-block-start: var(--dt-spacing-150); }
   .settings-note--error { color: var(--dt-color-foreground-critical); }
   /* stages: one row per column, controls wrap on a narrow drawer */
   .stage-list { list-style: none; margin: var(--dt-spacing-100) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }

@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch } from 'vue';
-import { cardById, connect, markSeen, server, ui } from './store.js';
+import { ageMs, cardById, connect, markSeen, server, ui } from './store.js';
+import { enteredAt } from './lib/lanesort.js';
+import { markLaneSeen } from './lib/lanes.js';
 import { clock } from './lib/clock.js';
 import { healthItems } from './lib/health.js';
 import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, setArchived } from './lib/drawer.js';
@@ -39,7 +41,8 @@ const other = computed(() => (ui.view && ui.view.type !== 'card' ? drawerViews.v
 
 // The open card follows every state push: it closes if the card is gone, and its replies count as seen.
 watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } });
-watch(card, c => { if (c) markSeen(c); });
+// Opening a card clears its New marker (lib/lanes.js).
+watch(card, c => { if (c) { markSeen(c); markLaneSeen(c.id, enteredAt(c, ageMs(c))); } });
 watch(() => ui.loaded, ok => { if (ok) openFromHash(setPage); });
 
 const onHash = () => openFromHash(setPage);

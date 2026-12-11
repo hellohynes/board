@@ -8,6 +8,7 @@ import { DtIconCheckCircleFilled, DtIconMonitor, DtIconMoon, DtIconSun } from '@
 import { HDR, persist, server, setColAsk, stages, ui } from '../../store.js';
 import { KIND_LABELS, STAGE_KINDS } from '../../lib/columns.js';
 import { setColor, setMode, themeList } from '../../lib/theme.js';
+import { hasCustomSort, resetSorts } from '../../lib/lanes.js';
 import { themeNow } from '../../lib/views/theme-state.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import ThemeChip from './ThemeChip.vue';
@@ -119,6 +120,8 @@ async function addStage() {
     <h3>Board</h3>
     <dt-checkbox :model-value="ui.colAsk" label="Ask before applying a column width to every column" @update:model-value="setColAsk" />
     <p class="settings-note">The question shown after you resize a column. Turn it back on here if you chose "Don't ask me again".</p>
+    <dt-button importance="outlined" size="200" class="reset-sorts" :disabled="!hasCustomSort()" @click="resetSorts">Reset sorts</dt-button>
+    <p class="settings-note">Every column goes back to newest first. Each column's sort is kept in this browser.</p>
   </section>
   <section>
     <h3>Stages</h3>

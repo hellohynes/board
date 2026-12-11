@@ -1,12 +1,15 @@
 <script setup>
-// One column: a header button (always reachable by Tab; Enter or Space opens or closes it), the cards, and a resize handle on its right edge.
+// One column: a header button (always reachable by Tab; Enter or Space opens or closes it), a sort control, the cards, and a resize handle on its right edge.
 // A closed column renders no cards, so Tab cannot reach into it. A stage of kind done folds cards older than 24 hours into "Done, earlier".
-// The stage's id keys the cards, the saved open/closed state and the widths; its kind drives the behavior (waiting sorts oldest first, done folds).
+// The stage's id keys the cards, the saved open/closed state, the widths and the saved sort; its kind drives the behavior (done folds).
+// Order is the lane's own sort (lib/lanesort.js), newest first by default.
 import { computed } from 'vue';
-import { DtCollapsible } from '@dialpad/dialtone-vue';
+import { DtCollapsible, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
-import { activeCards, ageMs, colOpen, colWidth, filtering, toggleCol, ui, visible } from '../store.js';
-import BoardCard from './BoardCard.vue';
+import { activeCards, ageMs, colOpen, colWidth, filtering, server, streamById, toggleCol, ui, visible } from '../store.js';
+import { SORTS, enteredAt, sortLane } from '../lib/lanesort.js';
+import { setSort, sortOf } from '../lib/lanes.js';
+import LaneCards from './LaneCards.vue';
 import Hl from './Hl.vue';
 import ColumnHandle from './ColumnHandle.vue';
 
@@ -14,24 +17,20 @@ const props = defineProps({ col: { type: Object, required: true } });
 const emit = defineEmits(['open']);
 
 const open = computed(() => colOpen(props.col));
-// Same order on every push when the cards did not change: ties break by id, and live agent cards follow the hand cards in id order
-// (the server lists them in terminal order, which shifts). A DOM move of a focused card would drop keyboard focus.
-const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const cards = computed(() => {
-  const list = activeCards.value.filter(c => c.col === props.col.id && visible(c));
-  if (props.col.kind !== 'waiting') return list.filter(c => c.auto !== 'agent').concat(list.filter(c => c.auto === 'agent').sort(byId));
-  const big = c => { const t = ageMs(c); return isNaN(t) || !t ? Infinity : t; };
-  // oldest first: the one waiting longest is on top; compared, not subtracted, because Infinity - Infinity is NaN
-  return list.slice().sort((a, b) => { const x = big(a), y = big(b); return x === y ? byId(a, b) : x < y ? -1 : 1; });
-});
+const mode = computed(() => sortOf(props.col.id));
+const list = computed(() => activeCards.value.filter(c => c.col === props.col.id && visible(c)));
+// Cards waiting on you: the card queue's rows, plus any card whose own state says it awaits you.
+const mine = computed(() => new Set((server.value.cardQueue || []).map(r => r.cardId)));
+const needsMe = c => mine.value.has(c.id) || c.status === 'Awaiting you';
+const sorted = ls => sortLane(ls, mode.value, { at: c => enteredAt(c, ageMs(c)), needsMe, streamName: id => (streamById.value[id] || {}).name });
+const groups = computed(() => sorted(list.value));
 const split = computed(() => {
   if (props.col.kind !== 'done') return null;
-  const cutoff = Date.now() - 864e5, newest = cards.value.slice().sort((a, b) => (ageMs(b) || 0) - (ageMs(a) || 0));
-  const recent = newest.filter(c => { const t = ageMs(c); return isNaN(t) || !t || t >= cutoff; });
-  return { recent, older: newest.filter(c => !recent.includes(c)) };
+  const cutoff = Date.now() - 864e5, recent = list.value.filter(c => { const t = ageMs(c); return isNaN(t) || !t || t >= cutoff; });
+  return { recent: sorted(recent), older: sorted(list.value.filter(c => !recent.includes(c))), nOlder: list.value.length - recent.length, nRecent: recent.length };
 });
 const empty = computed(() => (filtering.value ? 'No matches' : 'Nothing here.'));
-const label = computed(() => `${props.col.title}, ${cards.value.length} ${cards.value.length === 1 ? 'card' : 'cards'}`);
+const label = computed(() => `${props.col.title}, ${list.value.length} ${list.value.length === 1 ? 'card' : 'cards'}`);
 </script>
 
 <template>
@@ -40,22 +39,25 @@ const label = computed(() => `${props.col.title}, ${cards.value.length} ${cards.
       <button class="col__head" type="button" :data-col-toggle="col.id" :aria-expanded="open" :aria-controls="open ? `col-${col.id}-cards` : undefined" :aria-label="label" @click="toggleCol(col)">
         <span class="col__mark" :style="{ background: col.color }" aria-hidden="true" />
         <span class="col__title">{{ col.title }}</span>
-        <span class="count" aria-hidden="true">{{ cards.length }}</span>
+        <span class="count" aria-hidden="true">{{ list.length }}</span>
         <span class="chev" aria-hidden="true"><dt-icon-chevron-down size="200" /></span>
       </button>
     </h2>
     <template v-if="open">
+      <div class="col__tools">
+        <dt-select-menu class="col__sort" :model-value="mode" :options="SORTS" :label="`Sort ${col.title}`" :show-label="false" size="100" :data-sort="col.id" @update:model-value="v => setSort(col.id, v)" />
+      </div>
       <ul v-if="!split" :id="`col-${col.id}-cards`" class="col__cards">
-        <board-card v-for="c in cards" :key="c.id" :card="c" @open="emit('open', $event)" />
-        <li v-if="!cards.length" class="empty"><hl :text="empty" /></li>
+        <lane-cards :groups="groups" :mode="mode" @open="emit('open', $event)" />
+        <li v-if="!list.length" class="empty"><hl :text="empty" /></li>
       </ul>
       <ul v-else :id="`col-${col.id}-cards`" class="col__cards">
-        <board-card v-for="c in split.recent" :key="c.id" :card="c" @open="emit('open', $event)" />
-        <li v-if="!split.recent.length && !split.older.length" class="empty"><hl :text="empty" /></li>
-        <li v-if="split.older.length" class="earlier">
-          <dt-collapsible :open="ui.earlierOpen" :anchor-text="`Done, earlier ${split.older.length}`" @update:open="ui.earlierOpen = $event">
+        <lane-cards :groups="split.recent" :mode="mode" @open="emit('open', $event)" />
+        <li v-if="!split.nRecent && !split.nOlder" class="empty"><hl :text="empty" /></li>
+        <li v-if="split.nOlder" class="earlier">
+          <dt-collapsible :open="ui.earlierOpen" :anchor-text="`Done, earlier ${split.nOlder}`" @update:open="ui.earlierOpen = $event">
             <template #content>
-              <ul class="earlier__list"><board-card v-for="c in split.older" :key="c.id" :card="c" @open="emit('open', $event)" /></ul>
+              <ul class="earlier__list"><lane-cards :groups="split.older" :mode="mode" @open="emit('open', $event)" /></ul>
             </template>
           </dt-collapsible>
         </li>
