@@ -3,9 +3,10 @@
 // The payloads are the contract with the board server and stay byte for byte as the current page sends them (DATA-FLOW.md).
 import { reactive } from 'vue';
 import { COLS } from './columns.js';
-import { HDR, countedSends, live, streamById, thread, ui } from '../store.js';
-import { draftOf, drafts, flushDrafts, hasDecDraft, holdDrafts } from './draftsSync.js';
-import { count } from './progress.js';
+import { HDR, live, streamById, thread, ui } from '../store.js';
+import { draftOf, drafts, flushDrafts, holdDrafts } from './draftsSync.js';
+import { compactDec } from './drafts.js';
+import { countOpen, describeSend, formItems, isNoteOnly, readAnswers } from './rounds.js';
 import { attList, takeAtt } from './attachments.js';
 
 // ---------- drafts: kept in lib/draftsSync.js, so a state push or a soft re-render never loses what was typed ----------
@@ -15,22 +16,39 @@ export const peekDec = (id, itemId) => (drafts[id] && drafts[id].dec[itemId]) ||
 export function decDraft(id, itemId) { const d = draftOf(id).dec; return d[itemId] || (d[itemId] = { pick: '', picks: [], text: '', note: '' }); }
 
 // ---------- the decision drawer's own view state (kept for the session, so a state push never folds or unfolds anything) ----------
-// note: question notes opened by hand (key card/question). ctx: context sections opened (key card|index|label). fold: "Answer again" open.
-// send: the line beside Send answers (a warning from the last send, or ''), shared by the form and the sticky footer.
-export const decUi = reactive({ note: {}, ctx: {}, fold: {}, send: {} });
+// note: question notes opened by hand (key card/question). ctx: context sections opened (key card|index|label). send: the line beside Send answers (a warning from the last send, or ''), shared by the form and the sticky footer.
+// reopen: answered questions moved back into the form with "Change this answer" (key card/question). hist: History opened (by card).
+export const decUi = reactive({ note: {}, ctx: {}, send: {}, reopen: {}, hist: {} });
 // The option that asks for more information; picking it opens the question's note.
 export const infoPick = (it, pick) => { const o = pick && (it.options || []).find(x => x.id === pick); return !!o && (o.id === 'info' || /need more information/i.test(o.label)); };
-// Every question has an answer: the form folds into "Answer again", and the pinned count and the footer go with it while it is closed.
-export const decAnswered = c => !!(countedSends(c).length && !(c.decision.open || []).length);
-export const formFolded = c => decAnswered(c) && !(decUi.fold[c.id] ?? hasDecDraft(c.id));
-// Ids of the questions already answered by a send that counts for this version of the card.
-function sentIds(c) { const o = {}; countedSends(c).forEach(s => (s.answers || []).forEach(a => { o[a.id] = true; })); return o; }
-// "n of m answered" from the form as it stands now.
-export function decCount(c) {
-  const dec = c.decision, dr = {};
-  dec.items.forEach(it => { dr[it.id] = peekDec(c.id, it.id); });
-  return count(dec.items, dr, dec.optionalIds, sentIds(c));
+// The questions the form shows: the card's open ones (newest first), plus any you reopened or have a draft for. Answered ones live in History.
+export function decItems(c) {
+  const reopened = {}, drafted = {};
+  Object.keys(decUi.reopen).forEach(k => { if (decUi.reopen[k] && k.startsWith(c.id + '/')) reopened[k.slice(c.id.length + 1)] = true; });
+  const dr = (drafts[c.id] && drafts[c.id].dec) || {};
+  Object.keys(dr).forEach(id => { if (compactDec({ [id]: dr[id] })[id]) drafted[id] = true; });
+  return formItems(c.decision, { reopened, drafted });
 }
+// "n of m answered" over the questions in the form, from the form as it stands now.
+export function decCount(c) {
+  const dr = {}, items = decItems(c);
+  items.forEach(it => { dr[it.id] = peekDec(c.id, it.id); });
+  return countOpen(items, dr, c.decision.optionalIds);
+}
+// Move an answered question back into the form. Its earlier answer stays in History until a new one is sent.
+export function reopenQuestion(c, id) { decUi.reopen[c.id + '/' + id] = true; }
+// Scroll a question of the form below the pinned head, then focus its first control (the picked option if there is one).
+export function jumpToQuestion(id) {
+  const fs = document.querySelector(`#decision-form fieldset[data-dec="${CSS.escape(id)}"]`), body = document.getElementById('drawer-body');
+  if (!fs || !body) return;
+  const head = body.querySelector('.drawer__head');
+  body.scrollTop += fs.getBoundingClientRect().top - body.getBoundingClientRect().top - (head ? head.offsetHeight : 0) - 8;
+  let f = fs.querySelector('input:checked') || fs.querySelector('input, textarea');
+  if (!f) { fs.tabIndex = -1; f = fs; }
+  f.focus({ preventScroll: true });
+}
+// Put it back as it was: the form closes the question and any draft for it is dropped.
+export function keepAnswer(c, id) { delete decUi.reopen[c.id + '/' + id]; const d = drafts[c.id] && drafts[c.id].dec; if (d) delete d[id]; delete decUi.note[c.id + '/' + id]; }
 
 // ---------- who gets a send ----------
 // The server decides (Ada cards go to the Ada chief) and says so when it cannot tell.
@@ -104,29 +122,19 @@ export function sendOption(card) {
   queue({ clientId: uid(), kind: 'answer', cardId: card.id, option: { id: opt.id, label: opt.label }, text: note, files: takeAtt('answer:' + card.id), at: new Date().toISOString(), status: 'sending' });
   return null;
 }
-// Reads the decision drafts into the answers the server expects; the order is the order of the card's questions.
-export function readDecision(card) {
-  const errors = [], answers = [];
-  card.decision.items.forEach(it => {
-    const d = peekDec(card.id, it.id), a = { id: it.id };
-    if (!it.supported) return;
-    const note = it.type === 'text' ? '' : d.note || '';
-    if (it.type === 'choice' || it.type === 'toggle') { if (d.pick) { if (it.type === 'choice') a.option = d.pick; else a.value = d.pick === 'true'; } }
-    else if (it.type === 'multi') { const picks = it.options.map(o => o.id).filter(id => d.picks.includes(id)); if (picks.length) a.options = picks; }
-    else if (it.type === 'text') { if (d.text.trim()) a.text = d.text.trim(); }
-    const has = a.option != null || a.value != null || a.options || a.text;
-    if (it.type === 'multi' && a.options && (a.options.length < it.min || a.options.length > it.max)) errors.push('Pick ' + (it.min === it.max ? it.min : it.min + ' to ' + it.max) + ' for "' + it.title + '".');
-    else if (!has && note.trim()) errors.push('Pick an answer for "' + it.title + '" or clear its note.');
-    else if (has) { if (note.trim() && it.type !== 'text') a.note = note.trim(); answers.push(a); }
-  });
-  return { errors, answers };
-}
+// Reads the decision drafts into the answers the server expects; the order is the order of the form.
+export const readDecision = card => readAnswers(decItems(card), id => peekDec(card.id, id));
+// What the next send holds, in words: { empty, text }.
+export const decSummary = card => describeSend(readDecision(card), card.decision.open || [], card.decision.optionalIds);
 export function sendDecision(card) {
   const rd = readDecision(card);
-  if (rd.errors.length || !rd.answers.length) return rd.errors[0] || 'Answer at least one decision first.';
+  if (!rd.answers.length) return 'Nothing to send yet. Answer a question or write a note first.';
   flushDrafts();
-  draftOf(card.id).dec = {}; // the form empties once it is sent
-  Object.keys(decUi.note).forEach(k => { if (k.startsWith(card.id + '/')) delete decUi.note[k]; }); // and its notes fold again
+  // What was sent leaves the form; a half-finished pick stays, and so do the picks under a note sent on its own.
+  const dec = draftOf(card.id).dec;
+  rd.answers.forEach(a => { if (!isNoteOnly(a)) delete dec[a.id]; else if (dec[a.id]) dec[a.id].note = ''; });
+  Object.keys(decUi.note).forEach(k => { if (k.startsWith(card.id + '/') && !dec[k.slice(card.id.length + 1)]) delete decUi.note[k]; }); // sent notes fold again
+  rd.answers.forEach(a => { if (!isNoteOnly(a)) delete decUi.reopen[card.id + '/' + a.id]; }); // a reopened question that was answered goes back to History
   queue({ clientId: uid(), kind: 'answer', cardId: card.id, option: null, answers: rd.answers, text: '', files: takeAtt('answer:' + card.id), at: new Date().toISOString(), status: 'sending' });
   return null;
 }

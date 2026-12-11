@@ -1,21 +1,23 @@
 <script setup>
-// A decision card: the short summary, what was already sent, the questions, then the background and the plan, and the sticky footer. The pinned answered row is in the drawer head (CardDrawer).
+// A decision card: the short summary, the delivery status of what was sent, the open questions, then the background and the plan, the sticky footer, and History (every answer sent, read-only).
+// The pinned answered row is in the drawer head (CardDrawer).
 import { computed } from 'vue';
 import { DtProgressBar } from '@dialpad/dialtone-vue';
 import { decProgress } from '../../store.js';
-import { decCount, formFolded } from '../../lib/forms.js';
+import { decCount } from '../../lib/forms.js';
 import Markdown from './Markdown.vue';
 import DecisionContext from './DecisionContext.vue';
 import DecisionFoot from './DecisionFoot.vue';
 import DecisionAnswered from './DecisionAnswered.vue';
 import DecisionForm from './DecisionForm.vue';
+import DecisionHistory from './DecisionHistory.vue';
 import Hl from '../Hl.vue';
 
 const props = defineProps({ card: { type: Object, required: true } });
 const dec = computed(() => props.card.decision);
 const p = computed(() => decProgress(props.card));
-// The pinned count in the head says the same thing while the form shows, so the sent-progress bar appears only when it does not (folded).
-const pinned = computed(() => decCount(props.card).m > 0 && !formFolded(props.card));
+// The pinned count in the head says the same thing while questions are open, so the sent-progress bar appears only when none is.
+const pinned = computed(() => decCount(props.card).m > 0);
 const pct = computed(() => (p.value.total ? Math.round(p.value.n / p.value.total * 100) : 0));
 </script>
 
@@ -31,4 +33,5 @@ const pct = computed(() => (p.value.total ? Math.round(p.value.n / p.value.total
   <decision-context :card="card" part="background" />
   <decision-context :card="card" part="plan" />
   <decision-foot :card="card" />
+  <decision-history :card="card" />
 </template>
