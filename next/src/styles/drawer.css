@@ -46,6 +46,7 @@
   .drawer__title { margin: 0; font-size: var(--dt-font-size-300); font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-300); }
   /* The drawer takes focus when it opens so keyboard users start inside it; it is not a control, so it draws no ring. */
   .drawer:focus, .drawer:focus-visible { outline: none; }
+  .drawer__type { margin: var(--dt-spacing-50) 0 0; }
   .drawer__sub { margin: var(--dt-spacing-25) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
   .drawer__tools { display: flex; align-items: center; gap: var(--dt-spacing-50); flex: none; }
   /* Icon buttons in the head keep a 42 px hit area; the Status button is as tall. */
@@ -127,6 +128,7 @@
   .dec-history { padding-block-start: var(--dt-spacing-200); }
   .dec-round { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding-block: var(--dt-spacing-200) 0; }
   .dec-round__h { margin: 0; font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); color: var(--dt-color-foreground-tertiary); }
+  .dec-round__h--round { color: var(--dt-color-foreground-primary); }
   .dec-round__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
   .dec-hist { display: flex; flex-direction: column; align-items: flex-start; gap: var(--dt-spacing-25); }
   .dec-hist__q { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }

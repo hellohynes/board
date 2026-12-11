@@ -3,6 +3,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { cardById, postJson, reloadState, ui } from '../store.js';
 import { findCard, format, parse } from './hash.js';
+import { resolveCard } from './effortcards.js';
 
 // Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at
 // --board-drawer-width (board.css: a third of the window by default), kept inside the same min and max. A width the user dragged and saved (localStorage board.layout) always wins.
@@ -61,7 +62,8 @@ export async function openView(view, from) {
   // The drawer itself takes focus (no ring, it is not a control); chat and new effort open on their text field.
   focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
 }
-export const openCard = id => openView({ type: 'card', id }, null);
+// An older round that was folded into its effort opens the effort's card, with that round named so its History group opens.
+export const openCard = id => { const r = resolveCard(cardById.value, id); return openView({ type: 'card', id: r.id, round: r.round }, null); };
 
 export async function closeDrawer() {
   if (!ui.view) return;
@@ -79,10 +81,10 @@ export function openFromHash(setPage) {
   const ref = parse(location.hash); if (!ref || !ui.loaded) return;
   const c = findCard(Object.values(cardById.value), ref); // the link may carry a short code (#card=C-4F2A)
   if (!c) { toast('No card with this id or code: ' + ref); return; }
-  const id = c.id;
-  if (ui.sel === id && ui.view && ui.view.type === 'card') return;
-  if (c.archived) setPage('archived'); else if (ui.page !== 'board') setPage('board');
-  openCard(id);
+  const r = resolveCard(cardById.value, c.id), shownCard = cardById.value[r.id] || c;
+  if (ui.sel === r.id && ui.view && ui.view.type === 'card') return;
+  if (shownCard.archived) setPage('archived'); else if (ui.page !== 'board') setPage('board');
+  openCard(c.id);
 }
 
 // ---------- archive and restore ----------

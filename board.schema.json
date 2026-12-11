@@ -266,6 +266,7 @@
           "enum": [
             "Working",
             "Idle",
+            "Parked",
             "Blocked",
             "Awaiting you",
             "Awaiting review",

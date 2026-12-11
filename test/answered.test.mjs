@@ -23,14 +23,14 @@ const run = (c, records = []) => applyAnswered(applyResponding([c], records), re
 test('all open questions answered and the chief has NOT replied -> With chief, in the one named column (the answer-caused Responding case)', () => {
   const w = run(card([send('09', both)]));
   assert.equal(w.col, WITH_CHIEF_COL); assert.equal(w.status, WITH_CHIEF_STATUS); assert.equal(w.status, 'With chief'); assert.equal(w.colHand, 'waiting');
-  assert.deepEqual(w.decision.open, []); assert.equal(w.respond.kind, 'answer'); assert.equal(w.was.col, 'idle', 'it goes to Idle once the chief replies');
+  assert.deepEqual(w.decision.open, []); assert.equal(w.respond.kind, 'answer'); assert.equal(w.was.col, 'done', 'it goes to Done as Answered once the chief replies');
   assert.equal(run(card([send('11', both)], { comments: [reply('10')] })).col, WITH_CHIEF_COL, 'a reply older than the answer does not count');
 });
 
 test('answered AND the chief replied at or after the answer -> not With chief: Idle (no questions open), however the reply was written', () => {
   const w = run(card([send('09', both)], { comments: [reply('10')] }));
-  assert.equal(w.col, 'idle'); assert.equal(w.status, 'Idle'); assert.equal(w.colHand, 'waiting'); assert.equal(w.respond, undefined);
-  assert.equal(run(card([send('09', both)], { comments: [reply('09')] })).col, 'idle', 'a reply at the same moment counts');
+  assert.equal(w.col, 'done'); assert.equal(w.status, 'Answered'); assert.equal(w.nothingOwed, true); assert.equal(w.colHand, 'waiting'); assert.equal(w.respond, undefined);
+  assert.equal(run(card([send('09', both)], { comments: [reply('09')] })).col, 'done', 'a reply at the same moment counts');
   // a reply written through replies.json is merged into comments before this runs (mergeReplies), so it counts the same
   const viaFile = applyAnswered(applyResponding([{ ...card([send('09', both)]), comments: [{ who: 'Chief of staff', at: T('09'), text: 'x' }] }], []), [])[0];
   assert.notEqual(viaFile.col, WITH_CHIEF_COL);
@@ -52,7 +52,7 @@ test('With chief and Responding never disagree: With chief is exactly an answere
 
 test('a send for an earlier page key still answers the questions that exist unchanged; a changed question opens again', () => {
   const r = run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] }));
-  assert.equal(r.col, 'idle'); assert.deepEqual(r.decision.open, []); assert.equal(r.decision.answered.sends[0].counts, true);
+  assert.equal(r.col, 'done'); assert.deepEqual(r.decision.open, []); assert.equal(r.decision.answered.sends[0].counts, true);
   const changed = run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] }, { items: [{ ...item('q1'), options: [{ id: 'z', label: 'Z' }] }, item('q2')] }));
   assert.equal(changed.col, 'waiting'); assert.deepEqual(changed.decision.open, ['q1']);
   const ok = run(card([send('09', [{ id: 'q1', option: 'a' }])], { comments: [reply('10')] }));
@@ -63,7 +63,7 @@ test('a card with options is With chief once its answer went out until the chief
   const hand = (extra = {}) => ({ id: 'h', col: 'waiting', status: 'Awaiting you', stream: 's', comments: [reply('10')], drawer: { options: [{ id: 'now', label: 'A. Now' }, { id: 'more', label: 'I need more information' }] }, ...extra });
   const rec = (option, extra = {}) => ({ kind: 'answer', card: { id: 'h' }, at: T('09'), option, delivery: { status: 'sent' }, ...extra });
   const go = (c, records) => applyAnswered(applyResponding([c], records), records)[0];
-  assert.equal(go(hand(), [rec('now')]).col, 'idle', 'answered and replied: nothing is owed');
+  assert.equal(go(hand(), [rec('now')]).col, 'done', 'answered and replied: nothing is owed');
   assert.equal(go(hand({ comments: [] }), [rec('now')]).col, WITH_CHIEF_COL, 'answered, no reply yet: with the chief');
   assert.equal(go(hand(), [rec('more')]).col, 'waiting');
   assert.equal(go(hand(), [rec('now', { delivery: { status: 'failed' } })]).col, 'waiting');
@@ -101,14 +101,14 @@ test('a new comment after the reply sends it back to Responding', () => {
 });
 
 test('a page key change keeps answers that still fit; a send without a key is trusted', () => {
-  assert.equal(run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] })).col, 'idle');
-  assert.equal(run(card([send('09', both, { key: null })], { comments: [reply('10')] })).col, 'idle', 'a send without a key is trusted');
+  assert.equal(run(card([send('09', both, { key: 'old' })], { comments: [reply('10')] })).col, 'done');
+  assert.equal(run(card([send('09', both, { key: null })], { comments: [reply('10')] })).col, 'done', 'a send without a key is trusted');
 });
 
 test('pinned cards are untouched; questions the chief already decided are skipped; no sends stays waiting', () => {
   assert.equal(run(card([send('09', both)], { comments: [reply('10')], pin: true })).col, 'waiting');
   const onlyOne = card([send('09', [{ id: 'q1', option: 'a' }])], { comments: [reply('10')] }, { decidedIds: ['q0', 'q2'] });
-  assert.equal(run(onlyOne).col, 'idle');
+  assert.equal(run(onlyOne).col, 'done');
   assert.equal(run(card([send('09', [{ id: 'q1', option: 'a' }])], { comments: [reply('10')] })).col, 'waiting', 'q2 is still open');
   assert.equal(run(card([], { comments: [reply('10')] })).col, 'waiting');
   assert.equal(run({ ...card([send('09', both)], { comments: [reply('10')] }), auto: undefined }).col, 'waiting', 'only decision cards');
@@ -122,14 +122,14 @@ test('a text question counts as answered with its text', () => {
 test('the optional free-text notes question does not need an answer', () => {
   const c = card([send('09', both)], {}, { questionIds: ['q0', 'q1', 'q2', 'notes'], optionalIds: ['notes'] });
   assert.equal(run(c).col, WITH_CHIEF_COL);
-  assert.equal(run(card([send('09', both)], { comments: [reply('10')] }, { questionIds: ['q0', 'q1', 'q2', 'notes'] })).col, 'idle', 'the notes id is optional even without the marker');
+  assert.equal(run(card([send('09', both)], { comments: [reply('10')] }, { questionIds: ['q0', 'q1', 'q2', 'notes'] })).col, 'done', 'the notes id is optional even without the marker');
 });
 
 test('only optional questions open (or none) does not hold a card in Waiting, even with no send', () => {
   const optional = card([], {}, { questionIds: ['notes'], optionalIds: ['notes'], items: [item('notes')] });
-  assert.equal(run(optional).col, 'idle');
+  assert.equal(run(optional).col, 'done');
   const empty = card([], {}, { questionIds: [], items: [], decidedIds: [] });
-  assert.equal(run(empty).col, 'idle');
+  assert.equal(run(empty).col, 'done');
   // a required question still does
   assert.equal(run(card([], {}, { questionIds: ['q1'], items: [item('q1')] })).col, 'waiting');
 });

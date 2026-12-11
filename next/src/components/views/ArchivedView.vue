@@ -8,7 +8,7 @@ import { archivedNote } from '../../lib/archivedNote.js';
 
 const emit = defineEmits(['open', 'restore']);
 
-const all = computed(() => server.value.board.cards.filter(c => c.archived).sort((a, b) => (String(a.archived.at) === String(b.archived.at) ? (a.id < b.id ? -1 : 1) : String(b.archived.at) < String(a.archived.at) ? -1 : 1)));
+const all = computed(() => server.value.board.cards.filter(c => c.archived && !c.collapsedInto).sort((a, b) => (String(a.archived.at) === String(b.archived.at) ? (a.id < b.id ? -1 : 1) : String(b.archived.at) < String(a.archived.at) ? -1 : 1)));
 const shown = computed(() => all.value.filter(visible));
 const empty = computed(() => (all.value.length ? 'No matches' : 'Nothing archived.'));
 const streamName = c => (streamById.value[c.stream] || { name: c.stream }).name;

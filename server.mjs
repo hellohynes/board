@@ -43,6 +43,7 @@ import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
+import { collapseEfforts } from './lib/collapse.mjs';
 import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
 import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
@@ -263,7 +264,9 @@ export async function startBoard(opts = {}) {
     // `review` is the card-level answer to "does this ask me to look at something" (lib/review.mjs), on every card.
     const streamName = new Map(streams.map(s => [s.id, s.name || s.id]));
     const times = useDb() ? cardTimes(db) : new Map();
-    const timed = shown.filter(c => !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
+    // One card per effort (lib/collapse.mjs): an older round stays in the payload, flagged collapsedInto, so its id and short code still open; the page keeps it out of the lanes.
+    // A superseded card that is not a decision round is still dropped, as before.
+    const timed = collapseEfforts(shown).filter(c => c.collapsedInto || !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
     // Columns are only trusted once live data has loaded: before that, PR and terminal evidence is missing and cards sit in their stored column.
     const since = useDb() && S.derived ? trackColSince(db, timed) : new Map();
     return { ...S.board, streams, superseded, cards: timed.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
@@ -286,7 +289,7 @@ export async function startBoard(opts = {}) {
   // ---- the rule engine (lib/rules.mjs): a merged PR archives its card, cleanup follows through the guard, a stream line records it.
   // opts.rules replaces its parts in tests (the memory script, the worktrees folder, the guard, hc).
   const rules = createRules({
-    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, log, getLive: () => S.derived,
+    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, log, getLive: () => S.derived, getCards: () => { const b = mergedBoard(); return b ? b.cards : []; },
     onChange: () => { if (!useDb()) return; deriveItems(db); afterWrite(reloadArchive); },
     ...(opts.rules || {}),
   });
@@ -867,7 +870,7 @@ export async function startBoard(opts = {}) {
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
   }
 
-  // ---- rules: GET /api/rules/settings, POST /api/rules/settings { archive_on_merge?, stream_line_on_archive?, cleanup_after_archive? },
+  // ---- rules: GET /api/rules/settings, POST /api/rules/settings { archive_on_merge?, stream_line_on_archive?, cleanup_after_archive?, archive_ended_terminals?, archive_answered_after_days? (a number) },
   // GET /api/jobs[?card=<id>], POST /api/jobs/<id>/retry (a refused or failed cleanup job, after the user pushed)
   async function handleRules(req, res, url) {
     if (!useDb()) return json(res, 409, { ok: false, error: 'rules and cleanup jobs need the SQLite store (BOARD_STORE=sqlite)' });

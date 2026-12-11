@@ -67,7 +67,8 @@ export const streamById = computed(() => Object.fromEntries(board.value.streams.
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
 // Archived cards are hidden from every column, count and filter; they only show in the Archived view.
 // Umbrella cards (one card for a whole effort) are hidden from the board too: the Efforts tab lists them.
-export const activeCards = computed(() => board.value.cards.filter(c => !c.archived && !c.umbrella));
+// An older round folded into its effort's card (collapsedInto) is in none of them either: the head shows its questions and answers on its History.
+export const activeCards = computed(() => board.value.cards.filter(c => !c.archived && !c.umbrella && !c.collapsedInto));
 // The Now panel's rows, and the one queue number the Now tab badge, the header count and
 // "N more need you" + 1 all read.
 export const nowItems = computed(() => server.value.items || []);

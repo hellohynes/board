@@ -10,14 +10,14 @@ export const COLS = [
   { id: 'review', title: 'In review', kind: 'review', color: 'var(--dt-color-surface-brand-strong)' },
   { id: 'needs', title: 'Needs changes', kind: 'needs', color: 'var(--dt-color-surface-critical-strong, var(--dt-color-surface-warning-strong))' },
   { id: 'ready', title: 'Ready to merge', kind: 'ready', color: 'var(--dt-color-surface-positive-strong)' },
-  { id: 'idle', title: 'Idle', kind: 'idle', color: 'var(--dt-color-surface-bold)' },
+  { id: 'idle', title: 'Parked', kind: 'idle', color: 'var(--dt-color-surface-bold)' },
   { id: 'done', title: 'Done', kind: 'done', color: 'var(--dt-color-surface-bold)', closedByDefault: true },
 ];
 
 // The stage kinds automation targets, with the names Settings shows. Same set as STAGE_KINDS in lib/stages.mjs.
 export const KIND_LABELS = {
   responding: 'Responding', building: 'Building', waiting: 'Waiting on you', blocked: 'Blocked', review: 'In review',
-  needs: 'Needs changes', ready: 'Ready to merge', idle: 'Idle', done: 'Done',
+  needs: 'Needs changes', ready: 'Ready to merge', idle: 'Parked', done: 'Done',
 };
 export const STAGE_KINDS = Object.keys(KIND_LABELS);
 
@@ -43,12 +43,13 @@ export function stageCols(stages) {
 }
 
 // A card's one badge is its state (card.status), as DtBadge props. The page used d-badge--success for positive and d-badge--subtle
-// (a class with no styles of its own, so the default badge) for Idle, Done and Closed.
+// (a class with no styles of its own, so the default badge) for Parked, Done and Closed.
 const DEFAULT = {};
 export const BADGE = {
   'Responding': { type: 'ai' },
   'Working': { type: 'info' },
   'Idle': DEFAULT,
+  'Parked': DEFAULT,
   'Blocked': { type: 'critical' },
   'Awaiting you': { type: 'warning' },
   'Awaiting review': { type: 'bulletin' },
@@ -69,5 +70,5 @@ export const badgeFor = status => BADGE[status] || DEFAULT;
 // The status a column already says in its title. A card whose badge would only repeat it shows no badge (the column says it).
 export const COL_STATUS = {
   responding: 'Responding', building: 'Working', waiting: 'Awaiting you', blocked: 'Blocked', chief: 'With chief',
-  review: 'Awaiting review', ready: 'Mergeable', idle: 'Idle', done: 'Done',
+  review: 'Awaiting review', ready: 'Mergeable', idle: 'Parked', done: 'Done',
 };

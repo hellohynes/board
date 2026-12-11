@@ -9,6 +9,7 @@ import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
 import { activeCards, ageMs, colOpen, colWidth, filtering, server, streamById, toggleCol, ui, visible } from '../store.js';
 import { SORTS, enteredAt, sortLane } from '../lib/lanesort.js';
 import { setSort, sortOf } from '../lib/lanes.js';
+import { laneShowsType } from '../lib/effortcards.js';
 import LaneCards from './LaneCards.vue';
 import Hl from './Hl.vue';
 import ColumnHandle from './ColumnHandle.vue';
@@ -26,6 +27,8 @@ const needsMe = c => mine.value.has(c.id) || c.status === 'Awaiting you';
 const shownAt = c => { const t = ageMs(c); return Number.isFinite(t) ? t : enteredAt(c, null); };
 const sorted = ls => sortLane(ls, mode.value, { at: shownAt, needsMe, streamName: id => (streamById.value[id] || {}).name });
 const groups = computed(() => sorted(list.value));
+// Waiting on you holds Decide and Do cards; a lane that holds only one of them does not repeat it on every card.
+const showType = computed(() => laneShowsType(list.value));
 const split = computed(() => {
   if (props.col.kind !== 'done') return null;
   const cutoff = Date.now() - 864e5, recent = list.value.filter(c => { const t = ageMs(c); return isNaN(t) || !t || t >= cutoff; });
@@ -50,7 +53,7 @@ const label = computed(() => `${props.col.title}, ${list.value.length} ${list.va
         <dt-select-menu class="col__sort" :model-value="mode" :options="SORTS" :label="`Sort ${col.title}`" :show-label="false" size="100" :data-sort="col.id" @update:model-value="v => setSort(col.id, v)" />
       </div>
       <ul v-if="!split" :id="`col-${col.id}-cards`" class="col__cards">
-        <lane-cards :groups="groups" :mode="mode" @open="emit('open', $event)" />
+        <lane-cards :groups="groups" :mode="mode" :show-type="showType" @open="emit('open', $event)" />
         <li v-if="!list.length" class="empty"><hl :text="empty" /></li>
       </ul>
       <ul v-else :id="`col-${col.id}-cards`" class="col__cards">

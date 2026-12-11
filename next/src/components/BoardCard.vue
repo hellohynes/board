@@ -2,13 +2,14 @@
 // One card face, concise: the title area (title, stream and ticket), the content area (up to two PRs and a count,
 // the ask, then a row with the decision progress, age and the one state badge), and nothing else: the drawer holds the rest.
 import { computed } from 'vue';
-import { DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
+import { DtBadge, DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch, DtIconMessage } from '@dialpad/dialtone-icons/vue';
 import { ageMs, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
 import { clock } from '../lib/clock.js';
 import { setArchived } from '../lib/drawer.js';
 import Hl from './Hl.vue';
 import { COL_STATUS } from '../lib/columns.js';
+import { TYPE_LABEL, waitType } from '../lib/effortcards.js';
 import StatusBadge from './StatusBadge.vue';
 import PrChip from './PrChip.vue';
 
@@ -17,6 +18,7 @@ const props = defineProps({
   showStream: { type: Boolean, default: true }, // off when the lane is grouped by stream: the group heading says it
   waiting: { type: String, default: '' }, // "waiting 3d", set when the lane is sorted oldest first
   isNew: { type: Boolean, default: false }, // arrived in this lane since it was last opened
+  showType: { type: Boolean, default: false }, // the lane holds both Decide and Do cards, so each says which it is
 });
 const emit = defineEmits(['open']);
 
@@ -26,6 +28,7 @@ const sub = computed(() => props.card.ref || props.card.branch);
 const prs = computed(() => prsOf(props.card));
 const t = computed(() => ageMs(props.card));
 const answered = computed(() => isAnswered(props.card));
+const type = computed(() => (props.showType ? waitType(props.card) : null));
 const newReply = computed(() => hasNewReply(props.card));
 const detail = computed(() => matchKind(props.card) === 'detail');
 const progress = computed(() => (props.card.decision ? decProgress(props.card) : null));
@@ -93,6 +96,7 @@ function filterStream() {
             <span v-if="card.prUnknown" class="stale-mark" title="GitHub did not answer for one of its PRs"><hl text="PR state unknown" /></span>
             <span v-if="card.stale" class="stale-mark"><hl text="Stale" /></span>
             <span v-if="newReply" class="reply-dot" title="New reply from the chief"><span class="reply-dot__dot" aria-hidden="true" /><span class="reply-dot__t"><hl text="New reply" /></span></span>
+            <dt-badge v-if="type" :type="type === 'decide' ? 'bulletin' : undefined" :data-type="type" :text="TYPE_LABEL[type]" />
             <status-badge v-if="card.status !== COL_STATUS[card.col]" :status="card.status" />
           </div>
         </div>

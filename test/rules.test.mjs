@@ -239,7 +239,7 @@ test('a review server (a terminal named srv-) is stopped; any other terminal is 
   assert.equal(o.q('SELECT COUNT(*) n FROM jobs')[0].n, 0); assert.deepEqual(o.hcCalls, []);
 });
 
-test('soft rules flag a quiet answered decision and a long-ended terminal, and never move a card', () => {
+test('the soft rule flags a quiet answered decision and never moves a card', () => {
   const w = world();
   const decision = { items: [{ id: 'q1', title: 'Which?', type: 'text' }] };
   const ask = (id, at, extra = {}) => {
@@ -255,22 +255,56 @@ test('soft rules flag a quiet answered decision and a long-ended terminal, and n
   const flagged = () => Object.fromEntries(w.rules.decorate({ board: { cards } }).board.cards.filter(c => c.quietSince).map(c => [c.id, c.quietSince]));
   assert.deepEqual(flagged(), { quiet: '2026-12-10T14:00:00.000Z' });
   assert.equal(w.rules.decorate({ board: { cards } }).board.cards[0].col, 'waiting', 'flag only: the column is untouched');
+});
 
-  // A card with a terminal that ended and no PR: the 7 days start when the board first sees it gone.
-  w.card('lonely', { prs: [] });
-  w.db.prepare("UPDATE tasks SET terminal = 't5' WHERE id = 'lonely'").run();
-  let live = { agents: { t5: { state: 'gone' } } };
-  const r2 = createRules({ getDb: () => w.db, streamsDir: w.streams, rememberBin: w.bin, worktreesRoot: w.root, now: () => new Date(w.clock.t), getLive: () => live });
-  const suggest = () => r2.decorate({ board: { cards: [{ id: 'lonely', col: 'idle' }] } }).board.cards[0].archiveSuggested;
-  r2.tick();
-  assert.equal(suggest(), undefined, 'just ended');
-  w.clock.t += 6 * 864e5; r2.tick();
-  assert.equal(suggest(), undefined, 'six days');
-  w.clock.t += 2 * 864e5; r2.tick();
-  assert.equal(suggest().since, '2026-12-10T15:00:00.000Z'); assert.match(suggest().reason, /terminal ended/i);
-  live = { agents: { t5: { state: 'working' } } }; r2.tick();
-  assert.equal(suggest(), undefined, 'the terminal came back: the suggestion clears');
-  assert.equal(w.q("SELECT archived_at FROM tasks WHERE id = 'lonely'")[0].archived_at, null);
+// ---- sweep rules: answered decisions and ended terminals archive after quiet days; both ship off
+const DAYS = n => new Date(Date.parse('2026-12-10T15:00:00Z') - n * 864e5).toISOString();
+const sweepWorld = (cards, extra = {}) => { const w = world({ rulesOpts: { getCards: () => cards, ...extra } }); for (const c of cards) w.card(c.id, { title: c.title, col: c.col, prs: c.prs || [], terminal: c.terminal || null }); return w; };
+const answered = (id, extra = {}) => ({ id, auto: 'decision', stream: 'widgets', title: id, col: 'done', status: 'Answered', nothingOwed: true, touchedAt: DAYS(4), updatedAt: DAYS(4), prs: [], ...extra });
+const ended = (id, extra = {}) => ({ id, stream: 'widgets', title: id, col: 'idle', status: 'Parked', terminal: 't9', touchedAt: DAYS(4), updatedAt: DAYS(4), prs: [], ...extra });
+
+test('the sweep rules ship off and take whole days only', async () => {
+  const w = sweepWorld([answered('a'), ended('e')]);
+  assert.equal(w.rules.settings().archive_answered_after_days, 0); assert.equal(w.rules.settings().archive_ended_terminals, false);
+  assert.deepEqual(w.rules.plan(), [], 'off: nothing is planned');
+  assert.deepEqual(await w.rules.sweep(), []);
+  for (const bad of [-1, 1.5, '3', 400]) assert.match(w.rules.setSettings({ archive_answered_after_days: bad }).error, /whole number of days/, String(bad));
+  assert.equal(w.rules.setSettings({ archive_answered_after_days: 3, archive_ended_terminals: true }).settings.archive_answered_after_days, 3);
+  assert.match(w.rules.setSettings({ archive_ended_terminals: 3 }).error, /true or false/);
+});
+
+test('archive-answered archives a quiet answered card with the older rounds folded into it, and writes the stream line and the event', async () => {
+  const cards = [answered('head'), answered('old-round', { collapsedInto: 'head' }), answered('fresh', { touchedAt: DAYS(1), updatedAt: DAYS(1) }),
+    answered('has-pr', { col: 'review', nothingOwed: undefined }), answered('open-q', { col: 'waiting', status: 'Awaiting you', nothingOwed: undefined })];
+  const w = sweepWorld(cards);
+  w.rules.setSettings({ archive_answered_after_days: 3 });
+  assert.deepEqual(w.rules.plan().map(p => [p.id, p.alsoArchives]), [['head', ['old-round']]], 'a folded round is never planned on its own');
+  assert.deepEqual(await w.rules.sweep(), ['head']);
+  await w.rules.idle();
+  assert.deepEqual(w.q('SELECT task_id, by, reason FROM archive ORDER BY task_id'), [{ task_id: 'head', by: 'rule', reason: 'answered, nothing owed' }, { task_id: 'old-round', by: 'rule', reason: 'answered, nothing owed' }]);
+  assert.deepEqual(w.q('SELECT id FROM tasks WHERE archived_at IS NULL ORDER BY id').map(r => r.id), ['fresh', 'has-pr', 'open-q']);
+  const ev = w.q("SELECT actor, refs FROM events WHERE task_id = 'head' AND kind = 'card_resolved'");
+  assert.equal(ev.length, 1); assert.equal(ev[0].actor, 'rule'); assert.equal(JSON.parse(ev[0].refs).rule, 'archive-answered');
+  assert.match(w.stream(), /Done \d{4}-\d{2}-\d{2}: head; answered, nothing owed/);
+});
+
+test('archive-ended-terminal archives an agent card whose terminal stopped, but not a working one, one with a PR, or a recent one', async () => {
+  const cards = [ended('gone'), ended('idle', { terminal: 't8' }), ended('working', { terminal: 't7' }), ended('pr', { prs: [{ repo: 'acme/widgets', n: 7, state: 'open' }] }), ended('recent', { touchedAt: DAYS(2), updatedAt: DAYS(2) }), ended('blocked', { col: 'blocked' })];
+  const live = { agents: { t8: { state: 'idle' }, t7: { state: 'working' } } };
+  const w = sweepWorld(cards, { getLive: () => live });
+  w.rules.setSettings({ archive_ended_terminals: true });
+  assert.deepEqual(w.rules.plan().map(p => p.id), ['gone', 'idle']);
+  await w.rules.sweep(); await w.rules.idle();
+  assert.deepEqual(w.q('SELECT task_id, by, reason FROM archive ORDER BY task_id'), [{ task_id: 'gone', by: 'rule', reason: 'agent finished; no PR' }, { task_id: 'idle', by: 'rule', reason: 'agent finished; no PR' }]);
+  assert.equal(JSON.parse(w.q("SELECT refs FROM events WHERE task_id = 'gone' AND kind = 'card_resolved'")[0].refs).rule, 'archive-ended-terminal');
+});
+
+test('a dry run only logs what the sweep rules would archive', async () => {
+  const w = sweepWorld([answered('a'), ended('e')], { dryRun: true });
+  w.rules.setSettings({ archive_answered_after_days: 3, archive_ended_terminals: true });
+  assert.deepEqual(await w.rules.sweep(), []);
+  assert.deepEqual(w.q('SELECT task_id FROM archive'), []);
+  assert.equal(w.lines.filter(l => /\(dry run\): would archive (a|e) by archive-(answered|ended-terminal)/.test(l)).length, 2);
 });
 
 // ---- the whole path through the server: a fake gh says the PR merged, the real deriver commits it ----
@@ -295,7 +329,7 @@ test('through the server: gh says the PR merged, the card is archived by the rul
   const board = await startBoard({ port: 0, dir: root, streamsDir: w.streams, sessions: join(root, 'sessions'), store: 'sqlite', db: dbFile, noBuild: true, noScribe: true, noDerive: true, runner, rules: { rememberBin: w.bin, worktreesRoot: w.root, hc: { get: async () => ({ ok: false, error: 'not_found' }), kill: async () => ({ ok: true }) } } });
   try {
     const st = await call(board.port, '/api/rules/settings');
-    assert.deepEqual(st.settings, { archive_on_merge: true, stream_line_on_archive: true, cleanup_after_archive: true, dryRun: false });
+    assert.deepEqual(st.settings, { archive_on_merge: true, stream_line_on_archive: true, cleanup_after_archive: true, archive_ended_terminals: false, archive_answered_after_days: 0, dryRun: false });
     assert.equal((await call(board.port, '/api/repo-event', 'POST', { repo: 'acme/widgets', branch: 'feat/x' })).status, 200); // open: nothing moves
     assert.equal((await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1').archived, undefined);
 

@@ -7,6 +7,7 @@ import { postJson, streamById } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
 import { setArchived, setHold, setLater } from '../../lib/drawer.js';
 import { cardSub } from '../../lib/cardstatus.js';
+import { TYPE_LABEL, waitType } from '../../lib/effortcards.js';
 import { dateTime } from '../../lib/clock.js';
 import { colTitle } from '../../lib/forms.js';
 import DrawerHead from './DrawerHead.vue';
@@ -25,6 +26,7 @@ const props = defineProps({ card: { type: Object, required: true } });
 const c = computed(() => props.card);
 const stream = computed(() => streamById.value[c.value.stream] || { name: c.value.stream });
 const sub = computed(() => cardSub(c.value, stream.value.name));
+const type = computed(() => waitType(c.value)); // Decide or Do: the drawer always says it
 const body = computed(() => {
   if (c.value.decision) return DecisionBody;
   return (c.value.was ? c.value.was.col : c.value.col) === 'waiting' && c.value.drawer && c.value.drawer.options && c.value.drawer.options.length ? WaitingBody : OtherBody;
@@ -47,7 +49,10 @@ onMounted(() => {
         <status-menu :card="c" />
       </template>
     </template>
-    <template #meta><card-code :card="c" /></template>
+    <template #meta>
+      <p v-if="type" class="drawer__type"><dt-badge :type="type === 'decide' ? 'bulletin' : undefined" :data-type="type" :text="TYPE_LABEL[type]" /></p>
+      <card-code :card="c" />
+    </template>
     <template v-if="c.decision" #quick><decision-quick :card="c" /></template>
   </drawer-head>
   <section v-if="c.archived" class="arch-banner" role="status" aria-label="Archived">

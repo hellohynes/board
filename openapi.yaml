@@ -123,6 +123,8 @@ paths:
                 archive_on_merge: { type: boolean }
                 cleanup_after_archive: { type: boolean }
                 stream_line_on_archive: { type: boolean }
+                archive_ended_terminals: { type: boolean }
+                archive_answered_after_days: { type: integer, minimum: 0, maximum: 365 }
       responses:
         '200':
           description: The settings after the change
@@ -375,6 +377,8 @@ components:
             archive_on_merge: { type: boolean, description: Archive a card when every PR on it has merged }
             cleanup_after_archive: { type: boolean, description: Queue worktree, branch and review server cleanup after a rule archive }
             stream_line_on_archive: { type: boolean, description: Add a Done line under Where it stands when a card is archived }
+            archive_ended_terminals: { type: boolean, description: 'Archive an agent card whose terminal stopped, with no PR, after 3 quiet days (default off)' }
+            archive_answered_after_days: { type: integer, description: 'Archive an answered decision card after this many quiet days; 0 is off (default 0)' }
             dryRun: { type: boolean, description: BOARD_RULES_DRY_RUN is set; read only }
     CleanupJob:
       type: object
