@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The card scribe. Reads facts (events.jsonl, stream files, live.json), and when a card's inputs changed asks a cheap model to write its text into cards/<id>.json.
+// The card scribe. Reads facts (the store's events and live state, or in file mode events.jsonl and live.json, plus the stream files), and when a card's inputs changed asks a cheap model to write its text into the card.
 //   node bin/scribe.mjs                 watch and update (run it as an hc terminal named board-scribe)
 //   node bin/scribe.mjs once [--max N]  one pass
 //   node bin/scribe.mjs sweep [--dry]   cards for every PR of yours that is open or merged in the last 7 days and has none (the watcher does this every 10 minutes)
@@ -17,6 +17,7 @@ import { loadConfig, loadState, scribeStatus, DEFAULTS } from '../lib/scribestat
 import { listMyPrs, planSeed, applySeed } from '../lib/seed.mjs';
 import { sweepPrs } from '../lib/prsweep.mjs';
 import { openDb, storeIsSource } from '../lib/db.mjs';
+import { flushMirrors } from '../lib/mirrors.mjs';
 import { linksFromEvents } from '../lib/prlinks.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -30,13 +31,16 @@ const deps = extra => ({ dir, streamsDir, db: storeDb, log, callModel: (cfg, pro
 const money = c => (c == null ? 'n/a' : '$' + c.toFixed(5));
 
 // The sweep lives in lib/prsweep.mjs, so the server runs the same code on its timer.
-const sweep = ({ dry = false } = {}) => sweepPrs({ dir, streamsDir, db: storeDb, log, dry });
+// With the store every write is a database row; the files (cards/, events.jsonl) are copies that follow once a pass is done.
+const flush = () => { if (storeDb) flushMirrors(storeDb, { dir }); };
+const sweep = async ({ dry = false } = {}) => { try { return await sweepPrs({ dir, streamsDir, db: storeDb, log, dry }); } finally { flush(); } };
 
 async function seed() {
   const { items } = await sweep({ dry: flag('dry', false) });
   if (flag('dry', false)) return;
   if (flag('no-model', false)) { log('--no-model: cards and facts written, no model called (run `once` to write the text)'); return; }
   const r = await tick(deps({ only: items.filter(i => i.card && !i.noModel).map(i => i.card.id), maxCalls: Number(flag('max', 20)) }));
+  flush();
   log(`seed pass: ${r.called.length} model calls, ${r.failed.length} failed, ${r.skipped.length} left for later`);
 }
 
@@ -69,13 +73,15 @@ async function daemon() {
   const pass = async () => {
     if (running) { again = true; return; }
     running = true;
-    try { const r = await tick(deps()); if (r.off) log('scribe.off present: not calling any model'); else if (r.called.length || r.skipped.length) log(`pass: ${r.called.length} called, ${r.failed.length} failed, ${r.skipped.length} waiting (${r.skipped.slice(0, 3).map(s => s.join(': ')).join('; ')})`); }
+    try { const r = await tick(deps()); flush(); if (r.off) log('scribe.off present: not calling any model'); else if (r.called.length || r.skipped.length) log(`pass: ${r.called.length} called, ${r.failed.length} failed, ${r.skipped.length} waiting (${r.skipped.slice(0, 3).map(s => s.join(': ')).join('; ')})`); }
     catch (e) { log('pass failed:', e.message); }
     running = false; if (again) { again = false; setTimeout(pass, 1000); }
   };
   const soon = () => { clearTimeout(timer); timer = setTimeout(pass, 1500); };
-  const names = /^(events\.jsonl|live\.json|scribe\.off|scribe\.config\.json|scribe-style\.md)$/;
+  const names = storeDb ? /^(scribe\.off|scribe\.config\.json|scribe-style\.md)$/ : /^(events\.jsonl|live\.json|scribe\.off|scribe\.config\.json|scribe-style\.md)$/;
   watch(dir, (ev, name) => { if (names.test(String(name))) soon(); });
+  // With the store the facts are database rows: a write by any other process moves data_version, which is the cue to look again.
+  if (storeDb) { let seen = storeDb.prepare('PRAGMA data_version').get().data_version; setInterval(() => { const v = storeDb.prepare('PRAGMA data_version').get().data_version; if (v !== seen) { seen = v; soon(); } }, 5000); }
   if (existsSync(streamsDir)) try { watch(streamsDir, (ev, name) => { if (String(name).endsWith('.md')) soon(); }); } catch (e) { log('not watching stream files:', e.message); }
   const { config } = loadConfig(dir);
   log(`watching ${dir} (model ${config.provider}/${config.model}/${config.effort}, at most ${config.maxCallsPerHour} calls/hour, ${config.perCardMinutes} min per card)`);
@@ -88,7 +94,7 @@ async function daemon() {
 
 if (mode === 'seed') await seed();
 else if (mode === 'sweep') await sweep({ dry: flag('dry', false) });
-else if (mode === 'once') { const r = await tick(deps({ maxCalls: flag('max', undefined) === undefined ? undefined : Number(flag('max')) })); log(JSON.stringify({ called: r.called.length, failed: r.failed, skipped: r.skipped.length, off: r.off })); }
+else if (mode === 'once') { const r = await tick(deps({ maxCalls: flag('max', undefined) === undefined ? undefined : Number(flag('max')) })); flush(); log(JSON.stringify({ called: r.called.length, failed: r.failed, skipped: r.skipped.length, off: r.off })); }
 else if (mode === 'compare') await compare();
 else if (mode === 'status') console.log(JSON.stringify(scribeStatus(dir), null, 1));
 else if (mode === 'run') await daemon();

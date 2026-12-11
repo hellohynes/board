@@ -9,7 +9,7 @@ It is a single-user tool that runs on your machine: a plain Node server (`server
 ## What it does
 
 - **Columns for the state of work:** Responding, Building, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Parked, Done. An effort that asked in several rounds is one card; its older rounds are on its History.
-- **Cards that build themselves** from the files your agents already keep: open decision folders, stream files, card files, the event ledger, PRs, Jira tickets and live terminals.
+- **Cards that build themselves** from what your agents report: open decision folders, stream files, the event ledger, PRs, Jira tickets and live terminals. The database is the source; `board.json`, `cards/`, `inbox/`, `replies.json`, `archive.json` and `events.jsonl` are read-only copies written from it.
 - **A drawer to act on a card:** answer a decision form, leave a comment, attach files, archive it, or retry a failed send.
 - **Rules that move cards:** a merged PR archives its card by itself, then the worktree is removed through the guard (a refusal brings the card back to Needs you), and a `Done` line is added to the stream summary. No rule archives a card because time passed: a card leaves when its PR merges, when a newer round replaces it, or when you or an agent archive it. Switches are in Settings; see `SPEC.md` (Rules).
 - **Delivery to the chief of staff:** a send is typed as one line into the right terminal (Dialpad chief or Ada chief) with a `reply-on-board` command, and the chief's reply lands back on the card.
@@ -77,10 +77,13 @@ npm run dev   # Vite on 127.0.0.1:4178, hot reload, proxies /api to 4177
 
 ### The SQLite store
 
-The board's files can be imported into one SQLite database (Node's own `node:sqlite`, FTS5) for querying and search:
+The board's data lives in one SQLite database (Node's own `node:sqlite`, FTS5), `board.db`. It is the only source of truth; the files beside it are read-only copies and a hand edit to one is not picked up. `import` fills a new store from the files once; `adopt` moves an existing store to this model and is safe to run again:
 
 ```sh
-node bin/db.mjs import                 # board.json, cards, decisions, streams, events, inbox, replies, archive
+node bin/db.mjs import                 # one time, into a new store: board.json, cards, decisions, streams, events, inbox, replies, archive
+node bin/db.mjs adopt                  # an existing store: envelope, decision folders, every copy checked
+node bin/db.mjs mirrors status         # on|off|status|flush: the read-only file copies
+node bin/db.mjs put-card --file card.json  # store a hand card (board.json follows)
 node bin/db.mjs memory-import          # the shared memory notes (~/notes/memory): a changed note supersedes the old row
 node bin/db.mjs branches-import --file branches.json  # the branch ledger snapshot: upsert by repo+branch, one branch_stage event per change
 node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1"

@@ -2,7 +2,8 @@
 // Chief of staff: answer a comment on a board card without hand-editing JSON.
 //   node ~/notes/board/bin/reply.mjs <card-id or short code> "<markdown text>"      (or "-" to read the text from stdin)
 // A hand card (id in board.json) gets the reply in its board.json comments; any other card (decision:<date>/<folder>, agent:<t..>, a card seen in the inbox)
-// gets it in replies.json beside board.json. With BOARD_STORE=sqlite the reply is one row in the store's replies table instead.
+// gets it in replies.json beside board.json. With the store (board.db beside the board, or BOARD_STORE=sqlite) the reply is one row in the store's replies table, written
+// first; replies.json is a read-only copy that follows at once. It opens the database itself, so it works with the board server stopped.
 // The card leaves "Responding" on the board and shows a new-reply dot until the user opens it.
 // BOARD_DIR, BOARD_DB and BOARD_SESSIONS override the defaults (used by tests; the live board.json is the default).
 import { readFileSync, existsSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { appendReply } from '../lib/responding.mjs';
 import { appendReplyToStore } from '../lib/storewrites.mjs';
 import { openDb, storeIsSource } from '../lib/db.mjs';
+import { flushMirrors } from '../lib/mirrors.mjs';
 import { resolveCardRefAt } from '../lib/cardcodes.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -29,7 +31,7 @@ if (storeIsSource(dir)) {
   try {
     const r = appendReplyToStore(db, { id, text, sessions });
     if (r.error) { console.error('reply not written: ' + r.error); process.exitCode = 1; }
-    else console.log(`replied to ${id} (${r.kind}, ${r.where}) at ${r.reply.at}`);
+    else { flushMirrors(db, { dir }); console.log(`replied to ${id} (${r.kind}, ${r.where}) at ${r.reply.at}`); }
   } finally { db.close(); }
 } else {
   const r = appendReply({ dir, sessions, id, text });

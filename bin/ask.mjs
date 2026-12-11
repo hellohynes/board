@@ -2,7 +2,8 @@
 // Agent: ask a follow-up on an existing decision card (a new round on the same card), same behavior as the board_ask MCP tool.
 //   node ~/notes/board/bin/ask.mjs <card-id> --questions <file.json | -> [--summary "<markdown>" | --summary-file <file>] [--replace-open]
 // The questions file is a JSON list of questions in the decisions.json shape (ids must be new), or { summary, questions, replaceOpen }.
-// BOARD_DIR, BOARD_DB and BOARD_SESSIONS override the defaults (tests).
+// With the store the round is written to the database first and decisions.json, decisions.prev.json and events.jsonl follow at once; it opens the database
+// itself, so it works with the board server stopped. BOARD_DIR, BOARD_DB and BOARD_SESSIONS override the defaults (tests).
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';

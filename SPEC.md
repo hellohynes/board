@@ -4,17 +4,27 @@ This is the exact behavior reference for the board. `README.md` covers the produ
 
 A live heads-up board of the work, on http://127.0.0.1:4177/ (this machine only). The page is the Vue 3 + Dialtone app in `next/`, built to `next/dist` and served by `server.mjs`. There is one board: no second port to keep running. The earlier plain-HTML page is archived in `_archive-old-page/` (rollback: `_archive-old-page/ROLLBACK.md`).
 
-The board builds itself from files the chief of staff already keeps; `board.json` is only extra context on top.
+The database (`board.db`) is the only source of truth. Every write goes to it first; the files below are read-only copies. A decision folder or a stream file an outside tool writes is read as input (see "Files are read-only copies").
+
+## Files are read-only copies
+
+- With a store (`board.db` beside the board, or `BOARD_STORE=sqlite`), every writer writes the database first: the page's routes, the MCP tools, `bin/event.mjs`, `bin/reply.mjs`, `bin/ask.mjs`, `bin/db.mjs put-card` and the scribe. Then `lib/mirrors.mjs` regenerates the copies: `board.json`, `cards/`, `inbox/`, `replies.json`, `archive.json`, `events.jsonl`, and each decision folder's `decisions.json`, `decisions.prev.json`, `state.json` and `board-answers.json`. `board-answers.json` is still the path agents are told in answer messages; it is written before the message is typed.
+- A copy is written after a write to its table (debounced in the server, at once by the bin scripts), atomically (temp file, then rename), only when its content changed (the last written hash is kept in `meta`), and nothing it does not know is ever deleted. `node bin/db.mjs mirrors on|off|status|flush` controls it; `meta` key `mirrors` is `on` by default.
+- **A hand edit to a copy is not picked up.** The board never reads these files back. The edit stays until the next change to that table rewrites the file, or the next server start (which compares each file with the database and puts it back). To change a card or reply, use the page, the MCP tools or the bin scripts (`bin/db.mjs put-card --file card.json` for a hand card).
+- Two inputs are still read from files. A decision folder an outside tool writes (the decision-surface skill) becomes a card once; a later change to its `decisions.json` that is not the file the board last wrote is taken as new input, and the answers already in the database are kept. The stream markdown in `~/notes/memory/streams` is read as before. After an ingest the database is the master and the files are regenerated.
+- `node bin/db.mjs import` fills a new store from the files once; `node bin/db.mjs adopt` moves an existing store to this model (envelope, decision folders, every copy checked). The server does both on start when needed.
+- Without a store (`BOARD_STORE=files`, or no `board.db`) the files are the source and the server watches them, as before. Tests and fixtures use this mode.
+- `live.json`: in store mode the derived state is one row in the `live_cache` table (the scribe reads it there) and no file is written; file mode still writes `live.json`.
 
 - **Decision cards.** Every `~/notes/sessions/<date>/decisions/<folder>/` with an open decision (`decisions.json` + `state.json`) is a card in
   "Waiting on you" (`decision:<date>/<folder>`). Folders starting with `_` (`_closed`, `_held`) are ignored, so moving a folder there removes
   the card. The drawer renders the page's summary, blocks and one form per open decision (choice, multi, toggle, text; scale and rank are
   read-only with a note). Stream: a `stream` field in `decisions.json`, else `decisionStreams` in `board.json`, else the folder name's
   prefix, else "Other". "Send answers" sends ONE line, `BOARD ANSWER card=<date>/<folder> answers=<json> attachments=.. record=.. answers-file=..`,
-  writes the inbox record, and writes `<folder>/board-answers.json` (one entry per send). `decisions.json` and `state.json` are never written.
+  writes the inbox record, and records the send in the database, which writes `<folder>/board-answers.json` (one entry per send) before the line is typed. The page never edits `decisions.json` or `state.json`; a new round (`board_ask`) is written to the database first and then to `decisions.json` and `decisions.prev.json`.
   A second send to the same card is kept next to the first and the page says so. A malformed file shows in a notice; the rest still loads.
   A hand-written Waiting card whose id is the folder name (or its prefix) is hidden behind the auto card.
-- **Streams.** The stream list and the Streams view come from `~/notes/memory/streams/*.md`; watched live, never written. `board.json` streams keep the lead
+- **Streams.** The stream list and the Streams view come from `~/notes/memory/streams/*.md`; watched live, never written by the board. `board.json` streams keep the lead
   and terminal, matched by id, by `slug` (the stream file name) or by a unique "<id>-" prefix. Files with no board stream show with no lead.
   The Streams view is a real `<table>` (Dialtone's `d-table` for borders, header and caption), one row per stream whether or not it has a card. Columns: Stream | Waiting on | Status | Now | Next | Upcoming | Updated.
   The stream name is the row header (`<th scope="row">`); its button shows that stream's cards. Collapsed rows show one line per cell (ellipsis, full text in the tooltip), plus the status badge, the "Missing: Now, Queue" chip and a
@@ -107,9 +117,8 @@ The board builds itself from files the chief of staff already keeps; `board.json
   cannot be ordered, so those stay first.
 - **Replying (chief of staff).** Do not edit JSON by hand: `node ~/notes/board/bin/reply.mjs <card-id> "<markdown>"` (or `-` to read stdin). Write replies as structured markdown (a bold one-line answer, then short bullets or numbered steps, blank lines between parts); `reply.mjs` refuses a reply over 450 characters with no paragraph break, list or heading.
   The card id is the one in the drawer or the inbox record (`board-mock`, `decision:2026-11-16/disk-cleanup`, `agent:t17c`). A hand card gets
-  `{who:"Chief of staff", at, text}` appended to its `comments` in `board.json`; every other card gets it in `replies.json` (keyed by card id,
-  merged into the drawer thread). Writes are atomic and validated, keep the last good file as `board.json.bak` / `replies.json.bak`, keep the
-  layout of the chief's file, and refuse (writing nothing) on an unknown card, empty text, or a `board.json` / `replies.json` that does not
+  `{who:"Chief of staff", at, text}` appended to its `comments`; every other card gets a row in the replies table (merged into the drawer thread).
+  With a store the reply is written to the database and `board.json` / `replies.json` follow. Without a store the file writes are atomic and validated, keep the last good file as `board.json.bak` / `replies.json.bak`, and refuse (writing nothing) on an unknown card, empty text, or a `board.json` / `replies.json` that does not
   parse. After a reply the card returns to the column it derives from and shows a "New reply" dot until you open it (remembered in this
   browser only). A malformed `replies.json` shows in a notice; the last good replies stay.
 
@@ -122,7 +131,7 @@ The board builds itself from files the chief of staff already keeps; `board.json
     - **Live** (check icon): connected and the data is less than 5 minutes old. Quiet; no button.
     - **Stale** (warning icon, bold): a source (GitHub, Jira, agents) is failing, shown as "Stale · Jira unavailable since 2:10 PM", or the data is more than 5 minutes old (two missed 2-minute cycles plus slack), shown as "Stale · updated 2:21 PM". The **Refresh** button appears.
     - **Offline** (wifi-off icon, bold): the connection to the board server is down: "Offline · showing data from 2:31 PM". A **Retry** button appears (reconnect at once); the toast has the detail.
-    - The button is the only place Refresh lives now. It makes the server re-read every file (board.json, cards, streams, decisions, replies, archive) and re-derive live data (`POST /api/refresh`), then the page takes the new state like any live update: the open card, typed text, scroll and filters stay. The indicator says "Refreshing…", then "Refreshed 2:31 PM" for a few seconds; when the button goes away, focus moves to the open tab.
+    - The button is the only place Refresh lives now. It makes the server re-read the stream files and decision folders (the inputs that still come from files; in file mode every file) and re-derive live data (`POST /api/refresh`), then the page takes the new state like any live update: the open card, typed text, scroll and filters stay. The indicator says "Refreshing…", then "Refreshed 2:31 PM" for a few seconds; when the button goes away, focus moves to the open tab.
     - A visually hidden polite status line announces a change of state ("Offline. Showing data from 2:31 PM."), never a refresh of the time. The age is re-checked every 30 seconds.
   - **Panel: Beside / Over** moved to Settings (below Mode). Same setting (`board.layout` in localStorage), same behavior; hidden on phones, where the panel is full screen.
   - "board updated hh:mm" is gone from the header: it was the newest of the board.json load, the event ledger and the card writer, a measure of activity, not freshness.
@@ -156,17 +165,17 @@ The board builds itself from files the chief of staff already keeps; `board.json
   (`unlinked`), chips that contradict GitHub, merged PRs on cards that are not Done. Exit 0 means clean.
 - The scribe hash covers events and each PR's state (merged, closed, approved, changes, draft), not check counts, so a merge rewrites the card text and routine
   check churn does not spend the hourly limit; a card whose PR merged or closed is written first.
-- **The board writes itself from files** (slice 4). Nobody has to write card text by hand any more:
-  - `events.jsonl` is the append-only ledger of facts. After a real event the chief (or a lead) runs one short line:
+- **The board writes itself from the events** (slice 4). Nobody has to write card text by hand any more:
+  - The `events` table is the append-only ledger of facts (`events.jsonl` is its copy). After a real event the chief (or a lead) runs one short line:
     `node ~/notes/board/bin/event.mjs <card> <pr|ticket|agent|decision|note|blocked|done> "<one or two plain sentences of facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream <id>]`.
-    It validates and appends one line atomically; a credential-like string, a bad id or an over-long fact is refused.
+    It validates and writes one row to the database (`events.jsonl` follows); it works with the server stopped. A credential-like string, a bad id or an over-long fact is refused.
     The board also writes its own card lifecycle events (never by hand): `card_opened` when a decision card's drawer opens (the page posts `POST /api/card-event`,
     once per open), `card_answered` / `card_needs_info` when answers are sent, `card_round` when an agent opens a new round on the card (`board_ask`: "Agent opened round N: <n> questions"), and `card_resolved` when a decision card is answered, stale or archived.
     Events carry the card id and its stream. `waiting_on_me` is not stored on an event: a consumer sets it true only for `card_opened`.
-  - `cards/<id>.json` is one card per file (same shape as a `board.json` card). The server watches the folder; a file wins over a `board.json`
+  - `cards/<id>.json` is one card per file (same shape as a `board.json` card), a copy of a card the scribe, the sweep or an agent wrote to the database. In file mode the server watches the folder; a file wins over a `board.json`
     card with the same id (that card's own comments are kept); a malformed file shows in a notice and the last good card stays; deleting a file
     removes the card. Live PR, ticket and terminal chips and the derived columns, `pin`, Responding and replies all apply to these cards too.
-  - **The scribe** (`bin/scribe.mjs`, run as the hc terminal `board-scribe`) watches `events.jsonl`, the stream files and `live.json`. For each card it
+  - **The scribe** (`bin/scribe.mjs`, run as the hc terminal `board-scribe`) watches the event log (the database's change counter in store mode, `events.jsonl` in file mode), the stream files and the derived state (`live_cache` row in store mode, `live.json` in file mode). For each card it
     hashes the inputs (facts, live PR/ticket/terminal state, stream status) and calls a cheap model ONLY when the hash changed. The model returns
     only `title`, `need`, `line` and `drawer.changed/waitingOn/next`; code sets ids, columns (a hint from the newest event, only when no live evidence
     exists), refs, PRs, terminal and times. Ticket keys are masked in what the model sees. The style rules are in `scribe-style.md` (loaded on every call).
@@ -187,9 +196,7 @@ The board builds itself from files the chief of staff already keeps; `board.json
     to the board.
   - Columns: Done older than 24 hours folds into "Done, earlier"; Waiting cards sort like every lane (newest first by default; "Oldest first" is a per-lane choice).
 
-- `board.json` is kept by hand by the chief of staff and the leads: streams, cards, drawer text (Markdown), seeded comments.
-  The server watches it; a save shows up in the open page within a second, with the drawer, typed text, scroll and filters left alone.
-  A mistake never blanks the page: a notice names the problem and the last good board stays up.
+- `board.json` holds the streams that carry a lead, the hand cards (drawer text in Markdown, seeded comments) and the board's own settings. With a store it is a copy of the database (see above). In file mode it is kept by hand by the chief of staff and the leads; the server watches it, a save shows up in the open page within a second, and a mistake never blanks the page: a notice names the problem and the last good board stays up.
 - Notices (the old red banner) are Dialtone toasts in the bottom-left corner of the work area. They never push the board down, never take focus, and never time out.
   - Kinds: connection lost or board server not reachable (a `role="alert"`; they go away by themselves when the connection is back, and a fresh outage shows again even if you dismissed the last one);
     board data error (the last good board stays; `role="alert"`); unreadable board files (one toast, with a count when there are several); card text the card writer could not update ("The old text stays").
@@ -199,7 +206,7 @@ The board builds itself from files the chief of staff already keeps; `board.json
   - A dismissed notice stays dismissed for the browser tab session until its message changes (remembered by text in `sessionStorage`; without storage it is remembered until reload).
   - With a card panel open in Beside mode the toasts stay left of the panel; on narrow screens (full-screen panel) they sit above it. The freshness indicator in the header shows the same outage as a one-line summary ("Offline", "Stale").
 - `board.schema.json` says what `board.json`, `replies.json` and `live.json` may contain. `lib/validate.mjs` checks exactly that subset.
-- `live.json` is derived by the server (never edit it): PR state and checks from `gh`, Jira status and assignee from the `jira` CLI,
+- `live.json` (file mode; the `live_cache` row in store mode) is derived by the server (never edit it): PR state and checks from `gh`, Jira status and assignee from the `jira` CLI,
   agent state from `hc get <terminal>` for a card with `terminal`. Refreshed every 2 minutes, on a file change, and on Refresh.
   A failing source backs off (2 min, doubling to 30), and one dead terminal only gives its own card a "Terminal gone" chip. A failing source shows "Stale · Jira unavailable since 2:31 PM" in the freshness indicator; the page never waits on it.
 - `inbox/` holds everything sent from the page: `<id>.json` plus `<id>/` with the attachments (25 MB cap each).

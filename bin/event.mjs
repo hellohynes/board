@@ -2,13 +2,15 @@
 // Report one fact to the board (one short line after a real event; the scribe writes the card text from it):
 //   node ~/notes/board/bin/event.mjs <card id or short code> <kind> "<facts>" [--pr jira terminal stream]
 // kind: pr | ticket | agent | decision | note | blocked | done.  facts "-" reads stdin.  BOARD_DIR overrides the board folder (tests).
-// With BOARD_STORE=sqlite the fact is one row in the store's events table (the FTS index follows by trigger).
+// With the store (board.db beside the board, or BOARD_STORE=sqlite) the fact is one row in the store's events table (the FTS index follows by trigger),
+// written first; events.jsonl is a read-only copy that follows at once. It opens the database itself, so it works with the board server stopped.
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendEvent, makeEvent, validateEvent, KINDS } from '../lib/events.mjs';
 import { appendEventToStore } from '../lib/storewrites.mjs';
 import { openDb, storeIsSource } from '../lib/db.mjs';
+import { flushMirrors } from '../lib/mirrors.mjs';
 import { resolveCardRefAt } from '../lib/cardcodes.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -25,7 +27,7 @@ if (storeIsSource(resolve(process.env.BOARD_DIR || HERE))) {
   const errs = validateEvent(event);
   if (errs.length) { console.error('event not written: ' + errs.join('; ')); process.exit(1); }
   const db = openDb(dbFile);
-  try { appendEventToStore(db, event, 'event.mjs'); } finally { db.close(); }
+  try { appendEventToStore(db, event, 'event.mjs'); flushMirrors(db, { dir }); } finally { db.close(); }
 } else {
   const r = appendEvent(join(resolve(process.env.BOARD_DIR || HERE), 'events.jsonl'), event);
   if (r.error) { console.error('event not written: ' + r.error); process.exit(1); }

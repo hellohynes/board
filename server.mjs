@@ -2,7 +2,9 @@
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1) and BOARD_ADA_CHIEF (default t19b), which only seed the agent registry (lib/agents.mjs: it decides who holds each chief role),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
 // BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
-// With BOARD_STORE the files are still the write path: every watched change is imported into the store before the state is read back.
+// In store mode (board.db beside the board, or BOARD_STORE=sqlite) the database is the only source: every write goes to it first and board.json, replies.json,
+// archive.json, events.jsonl, cards/, inbox/ and each decision folder's answer files are read-only copies written from it (lib/mirrors.mjs). Without a store
+// (BOARD_STORE=files, or no board.db) the files are the source, as before. Decision folders and stream markdown written by outside tools are still read as input.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
 import { createServer } from 'node:http';
@@ -24,7 +26,12 @@ import { openDb, openReadOnly, searchEvents, addEvent } from './lib/db.mjs';
 import { readEvents, makeEvent, appendEvent, CARD_EVENT_KINDS } from './lib/events.mjs';
 import { moreInfoOnly, isInfoOption, isNoteOnly } from './lib/questions.mjs';
 import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
-import { importBoard } from './lib/importer.mjs';
+import { importBoard, importStreams } from './lib/importer.mjs';
+import { adoptMirrors } from './lib/adopt.mjs';
+import { ingestDecisionFolders, recordSend } from './lib/decisiondocs.mjs';
+import { createMirrors, flushMirrors } from './lib/mirrors.mjs';
+import { getEnvelope } from './lib/envelope.mjs';
+import { writeLiveCache } from './lib/livecache.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
 import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
 import { tick } from './lib/scribe.mjs';
@@ -112,9 +119,10 @@ export async function startBoard(opts = {}) {
   const clients = new Set();
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
-  // ---- the store (BOARD_STORE=sqlite): the read path from board.db, kept current from the files.
-  // Writes still go to the files in this slice; every watched change re-imports before the state is read back.
-  // A missing store or a failed import is logged and the server keeps reading the files: the board is never blanked.
+  // ---- the store (board.db beside the board, or BOARD_STORE=sqlite): the database is the source of truth.
+  // A brand-new store is filled from the files once; after that every write goes to the store first and the files are copies written from it.
+  // Decision folders and stream markdown are still read as input (see ingestInputs). A missing store or one that cannot be opened is logged
+  // and the server reads the files, as it does without a store: the board is never blanked.
   const STORE = opts.store ?? process.env.BOARD_STORE ?? (existsSync(join(DIR, 'board.db')) ? 'sqlite' : undefined);
   const DB_FILE = resolve(opts.db ?? process.env.BOARD_DB ?? join(DIR, 'board.db'));
   let db = null, storeMode = 'files';
@@ -123,13 +131,13 @@ export async function startBoard(opts = {}) {
     else {
       try {
         db = openDb(DB_FILE);
-        // A store that already has the board's documents is the source of truth: do not overwrite inbox/replies/archive from
-        // stale files. A brand-new store is filled from the files once. prune drops rows whose file is gone.
         const hasRows = db.prepare('SELECT (SELECT COUNT(*) FROM tasks) + (SELECT COUNT(*) FROM inbox) + (SELECT COUNT(*) FROM replies) + (SELECT COUNT(*) FROM archive) AS n').get().n > 0;
-        importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: !hasRows });
+        if (!hasRows) importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, docs: true });
+        else importStreams(db, { streamsDir: STREAMS_DIR });
+        adoptMirrors(db, { dir: DIR, sessionsDir: SESSIONS }); // envelope, decision folders, and every mirror marked for a check
         deriveItems(db);
         storeMode = 'db';
-        log(`store ${DB_FILE}: reading and writing SQLite`);
+        log(`store ${DB_FILE}: the database is the source; the files are copies`);
       } catch (e) {
         log('store cannot be read, reading the files:', e.message);
         try { if (db) db.close(); } catch (e2) { /* already closed */ }
@@ -138,6 +146,11 @@ export async function startBoard(opts = {}) {
     }
   }
   const useDb = () => storeMode === 'db' && db;
+  // The copies of the store (board.json, replies.json, ... and each decision folder's answer files): written after the store, debounced here.
+  // Where an agent is about to read one (an answer is typed into a terminal), flushNow writes it first.
+  const mirrors = useDb() ? createMirrors({ db, dir: DIR, log }) : null;
+  const flushNow = () => { if (mirrors) mirrors.flush(); };
+  if (mirrors) { const r = flushMirrors(db, { dir: DIR, verify: true }); for (const f of r.failed) log(`mirror ${f.kind} not written: ${f.error}`); } // a hand-edited copy is put back
   const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
 
   // ---- the agent registry (lib/agents.mjs): cards point at roles; a role resolves to its current live holder when a send is typed.
@@ -164,7 +177,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: a => { deriveItems(db); afterWrite(reloadArchive); if (a && a.archived) rules.onArchived(a).catch(e => log('stream line failed:', e.message)); }, onHold: () => afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }) }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: a => { deriveItems(db); afterWrite(reloadArchive); if (a && a.archived) rules.onArchived(a).catch(e => log('stream line failed:', e.message)); }, onHold: () => afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }), onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -203,11 +216,10 @@ export async function startBoard(opts = {}) {
   function reloadInbox() { S.inbox = useDb() ? inboxFromDb() : readInbox(INBOX).map(r => ({ ...r })); }
   reloadCardFiles(); reloadScribe();
 
-  // ---- board.json (in store mode: the envelope metadata from the file, the streams and cards from the store)
+  // ---- board.json (in store mode: the envelope metadata, the streams and the cards all come from the store)
   function loadBoard() {
     if (useDb()) {
-      let meta = {};
-      try { const p = parseBoard(readFileSync(BOARD_FILE, 'utf8')); if (p.board) meta = { version: p.board.version, asOf: p.board.asOf, decisionStreams: p.board.decisionStreams }; } catch (e) { /* the store already has the content */ }
+      const env = getEnvelope(db) || {}, meta = { version: env.version, asOf: env.asOf, decisionStreams: env.decisionStreams };
       try { S.board = { ...meta, streams: [], cards: dbCards(db, 'board.json') }; S.error = null; S.boardAt = new Date().toISOString(); }
       catch (e) { S.error = 'the store cannot be read: ' + e.message; }
       return;
@@ -229,9 +241,10 @@ export async function startBoard(opts = {}) {
   // In store mode the streams are already merged (the store keeps each stream as its file had it), so use them as they are.
   const baseStreams = () => useDb() ? (S.streamFiles.streams || []) : (S.board ? (S.streamFiles.streams.length ? mergeStreams(S.board.streams, S.streamFiles.streams) : S.board.streams) : []);
   // ---- decision cards (auto cards built from the session decision folders)
+  let ingestErrors = []; // decision folders an outside tool wrote that cannot be read: shown as warnings, the card keeps what the store has
   function rescanDecisions() {
     const before = JSON.stringify(S.decisions);
-    S.decisions = useDb() ? { cards: dbCards(db, 'decision'), errors: [] } : scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams, prior: id => S.decisions.cards.find(c => c.id === id) });
+    S.decisions = useDb() ? { cards: dbCards(db, 'decision'), errors: ingestErrors } : scanDecisions(SESSIONS, { streams: baseStreams(), mapping: S.board && S.board.decisionStreams, prior: id => S.decisions.cards.find(c => c.id === id) });
     return JSON.stringify(S.decisions) !== before;
   }
   rescanDecisions();
@@ -326,8 +339,8 @@ export async function startBoard(opts = {}) {
     },
     watch: opts.watch, userEventLogins: opts.userEventLogins,
   });
-  // The board.json envelope is not kept whole in store mode, so the Linear project map is read from the file.
-  const boardMeta = () => { try { return JSON.parse(readFileSync(BOARD_FILE, 'utf8')); } catch { return {}; } };
+  // The board.json envelope (linearProjects ...): a store setting in store mode, the file's own keys otherwise.
+  const boardMeta = () => { if (useDb()) return getEnvelope(db) || {}; try { return JSON.parse(readFileSync(BOARD_FILE, 'utf8')); } catch { return {}; } };
   // Shadow pass: record Linear changes as events, joined to an effort. It never reaches the page: no broadcast.
   function shadowPass() {
     if (!useDb() || !linearClient || !S.derived) return null;
@@ -363,7 +376,8 @@ export async function startBoard(opts = {}) {
   // (board.json alone is rarely edited now, so it showed the server start time and looked stale).
   function lastActivityAt() {
     let t = Date.parse(S.boardAt) || 0;
-    try { t = Math.max(t, statSync(join(DIR, 'events.jsonl')).mtimeMs); } catch (e) { /* no ledger yet */ }
+    if (useDb()) { try { t = Math.max(t, Date.parse(db.prepare('SELECT MAX(at) AS at FROM events WHERE shadow = 0').get().at) || 0); } catch (e) { /* no events yet */ } }
+    else try { t = Math.max(t, statSync(join(DIR, 'events.jsonl')).mtimeMs); } catch (e) { /* no ledger yet */ }
     const sc = S.scribe && Date.parse(S.scribe.lastCallAt); if (sc) t = Math.max(t, sc);
     return t ? new Date(t).toISOString() : S.boardAt;
   }
@@ -413,7 +427,8 @@ export async function startBoard(opts = {}) {
     const { events } = readEvents(join(DIR, 'events.jsonl'));
     return { events: events.filter(e => terms.every(t => (String(e.facts) + ' ' + e.kind + ' ' + e.card).toLowerCase().includes(t))).slice(-limit).reverse().map(e => ({ at: e.at, kind: e.kind, taskId: e.card, snippet: clip(e.facts, 160) })) };
   }
-  function persistLive() { try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
+  // Store mode keeps the derived state in one cache row (the scribe reads it there); file mode keeps live.json for the file-mode scribe.
+  function persistLive() { if (useDb()) { try { writeLiveCache(db, liveObject()); } catch (e) { log('live cache write failed:', e.message); } return; } try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
   let stateRev = 0; // moves on every state push: the briefing cache is keyed on it
   function broadcast() {
     stateRev += 1;
@@ -421,24 +436,28 @@ export async function startBoard(opts = {}) {
     for (const res of clients) res.write(`event: state\ndata: ${data}\n\n`);
   }
 
-  // ---- keeping the store current (store mode): the files are still written, so every change is imported before the state is read back.
-  // Debounced, like the watchers; a failed import is logged and the server goes back to reading the files.
+  // ---- the two inputs that still come from files (store mode): decision folders and stream markdown.
+  // A folder an outside tool writes becomes a card once, or its changed decisions.json is taken as new input (answers already stored are kept);
+  // everything else in the files is a copy of the store and is never read back. Debounced, like the watchers; a failure is logged and the store stays as it is.
   let storeTimer = null, storeAfter = null;
+  function ingestInputs() {
+    try { importStreams(db, { streamsDir: STREAMS_DIR }); } catch (e) { log('stream files not read:', e.message); }
+    try { ingestErrors = ingestDecisionFolders(db, SESSIONS).errors; } catch (e) { log('decision folders not read:', e.message); }
+    deriveItems(db);
+  }
   function syncStore(after) {
     if (!useDb()) { if (after) after(); return; }
     clearTimeout(storeTimer);
     if (after) storeAfter = after;
     storeTimer = setTimeout(() => {
       const cb = storeAfter; storeAfter = null;
-      try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
-      catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
-      if (useDb()) deriveItems(db);
+      ingestInputs();
       if (cb) cb();
     }, 200);
   }
   // An in-process write is already in the store in store mode: just reload the slice and broadcast. In file mode the
   // in-memory state was updated by the write itself, so the same reload is harmless.
-  function afterWrite(reload = () => {}) { reload(); broadcast(); }
+  function afterWrite(reload = () => {}) { reload(); broadcast(); if (mirrors) mirrors.poke(); }
 
   // ---- card lifecycle events (card_opened, card_answered, card_needs_info, card_resolved) ----
   // They are ordinary events: in store mode one row in `events`, in file mode one line in events.jsonl.
@@ -506,22 +525,35 @@ export async function startBoard(opts = {}) {
       if (stateSignature() !== before) { broadcast(); refreshLive(false); }
     });
   }
+  // In store mode a write from another process (bin/event.mjs, bin/reply.mjs, bin/ask.mjs, the scribe daemon, `bin/db.mjs`) is noticed by the
+  // database's own change counter, not by watching a file. Its mirrors are flushed by that process or by the poll in lib/mirrors.mjs.
+  let dataVersion = null, externalTimer = null;
+  const readDataVersion = () => db.prepare('PRAGMA data_version').get().data_version;
+  if (useDb()) {
+    dataVersion = readDataVersion();
+    externalTimer = setInterval(() => {
+      try { const v = readDataVersion(); if (v !== dataVersion) { dataVersion = v; deriveItems(db); const before = stateSignature(); reloadAll(); if (stateSignature() !== before) { broadcast(); refreshLive(false); } } }
+      catch (e) { log('store poll failed:', e.message); }
+    }, 1000);
+    if (externalTimer.unref) externalTimer.unref();
+  }
 
   let watchTimer = null;
+  // Store mode never reads board.json, replies.json, archive.json or cards/ back: they are copies. Only file mode watches them.
   function onBoardChange() {
-    if (useDb()) return onStoreChange();
+    if (useDb()) return;
     clearTimeout(watchTimer);
     watchTimer = setTimeout(() => { const before = S.board && JSON.stringify(S.board); loadBoard(); rescanDecisions(); broadcast(); if (!S.error && JSON.stringify(S.board) !== before) refreshLive(false); }, 250);
   }
   const watcher = watch(DIR, (ev, name) => { if (name === 'board.json') onBoardChange(); else if (name === 'replies.json') onRepliesChange(); else if (name === 'archive.json') onArchiveChange(); else if (/^scribe(-state\.json|\.off)$/.test(String(name))) onScribeChange(); });
   let cardsTimer = null, scribeTimer = null, cardsWatcher = null;
-  function onCardsChange() { if (useDb()) return onStoreChange(); clearTimeout(cardsTimer); cardsTimer = setTimeout(() => { if (reloadCardFiles()) { rescanDecisions(); broadcast(); refreshLive(false); } }, 250); }
+  function onCardsChange() { if (useDb()) return; clearTimeout(cardsTimer); cardsTimer = setTimeout(() => { if (reloadCardFiles()) { rescanDecisions(); broadcast(); refreshLive(false); } }, 250); }
   function onScribeChange() { clearTimeout(scribeTimer); scribeTimer = setTimeout(() => { if (reloadScribe()) broadcast(); }, 200); }
-  try { cardsWatcher = watch(CARDS_DIR, () => onCardsChange()); } catch (e) { log('not watching cards/, polling only:', e.message); }
+  if (!useDb()) { try { cardsWatcher = watch(CARDS_DIR, () => onCardsChange()); } catch (e) { log('not watching cards/, polling only:', e.message); } }
   let archiveTimer = null;
-  function onArchiveChange() { if (useDb()) return onStoreChange(); clearTimeout(archiveTimer); archiveTimer = setTimeout(() => { if (reloadArchive()) broadcast(); }, 200); }
+  function onArchiveChange() { if (useDb()) return; clearTimeout(archiveTimer); archiveTimer = setTimeout(() => { if (reloadArchive()) broadcast(); }, 200); }
   let repliesTimer = null;
-  function onRepliesChange() { if (useDb()) return onStoreChange(); clearTimeout(repliesTimer); repliesTimer = setTimeout(() => { if (reloadReplies()) broadcast(); }, 200); }
+  function onRepliesChange() { if (useDb()) return; clearTimeout(repliesTimer); repliesTimer = setTimeout(() => { if (reloadReplies()) broadcast(); }, 200); }
   let scanTimer = null;
   function onDecisionsChange() { if (useDb()) return onStoreChange(); clearTimeout(scanTimer); scanTimer = setTimeout(() => { if (rescanDecisions()) broadcast(); }, 400); }
   let streamTimer = null;
@@ -530,10 +562,10 @@ export async function startBoard(opts = {}) {
   try { if (existsSync(STREAMS_DIR)) streamsWatcher = watch(STREAMS_DIR, (ev, name) => { if (!name || String(name).endsWith('.md')) onStreamsChange(); }); } catch (e) { log('not watching stream files, polling only:', e.message); }
   let sessionsWatcher = null;
   try { if (existsSync(SESSIONS)) sessionsWatcher = watch(SESSIONS, { recursive: true }, (ev, name) => { if (name && /(^|[\\/])decisions([\\/]|$)/.test(String(name))) onDecisionsChange(); }); } catch (e) { log('not watching sessions, polling only:', e.message); }
-  // safety net when a file-change event is late or lost (a busy machine): board.json by mtime, the rest by content
+  // safety net when a file-change event is late or lost (a busy machine): board.json by mtime (file mode), the rest by content
   let boardMtime = 0; try { boardMtime = statSync(BOARD_FILE).mtimeMs; } catch (e) { /* missing */ }
   const scanPoll = setInterval(() => {
-    try { const m = statSync(BOARD_FILE).mtimeMs; if (m !== boardMtime) { boardMtime = m; onBoardChange(); } } catch (e) { /* missing: loadBoard reports it on the next change */ }
+    if (!useDb()) { try { const m = statSync(BOARD_FILE).mtimeMs; if (m !== boardMtime) { boardMtime = m; onBoardChange(); } } catch (e) { /* missing: loadBoard reports it on the next change */ } }
     onDecisionsChange(); onStreamsChange(); onRepliesChange(); onArchiveChange(); onCardsChange(); onScribeChange();
   }, 30000);
 
@@ -545,16 +577,12 @@ export async function startBoard(opts = {}) {
     refreshing = deriver.refresh(force).then(() => { S.derived = deriver.snapshot(); persistLive(); broadcast(); shadowPass(); }).catch(e => log('derive failed:', e.message)).finally(() => { refreshing = null; });
     return refreshing;
   }
-  // One reconcile: (optionally) re-read the files into the store, then a paced full derive.
+  // One reconcile: (optionally) re-read the inputs that still come from files, then a paced full derive.
   // It runs on startup, every RECONCILE_INTERVAL as a backstop, and when the Refresh button asks.
   async function reconcile({ force = true, reread = false } = {}) {
     if (reread) {
-      if (useDb()) {
-        try { importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, prune: true, docs: false }); }
-        catch (e) { log('store import failed, reading the files:', e.message); storeMode = 'files'; }
-        if (useDb()) deriveItems(db);
-        reloadAll();
-      } else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
+      if (useDb()) { ingestInputs(); reloadAll(); }
+      else { loadBoard(); reloadStreams(); rescanDecisions(); reloadReplies(); reloadArchive(); reloadCardFiles(); reloadScribe(); }
       broadcast();
     }
     await refreshLive(force);
@@ -739,7 +767,10 @@ export async function startBoard(opts = {}) {
       if (w.error) log('effort card not written:', w.error); else if (w.created) { reloadCardFiles(); if (useDb()) broadcast(); }
     }
     const dc = entry.decisionCard || (entry.rec.card && cardById(entry.rec.card.id));
-    if (entry.rec.answers && entry.rec.answersFile && dc) { try { writeBoardAnswers(dc, { recordId: entry.rec.id, delivery: { status: delivery.status, at: delivery.at, error: delivery.error || null } }); rescanDecisions(); } catch (e) { log('board-answers.json update failed:', e.message); } }
+    if (entry.rec.answers && entry.rec.answersFile && dc) {
+      const patch = { recordId: entry.rec.id, delivery: { status: delivery.status, at: delivery.at, error: delivery.error || null } };
+      try { if (useDb()) { recordSend(db, dc.id, patch); flushNow(); } else writeBoardAnswers(dc, patch); rescanDecisions(); } catch (e) { log('answers not updated:', e.message); }
+    }
     const i = S.inbox.findIndex(x => x.id === entry.rec.id); if (i >= 0) S.inbox[i] = entry.rec; else S.inbox.push(entry.rec);
     persistLive();
     if (useDb()) afterWrite(reloadInbox); else broadcast(); // files: the in-memory inbox is already current
@@ -810,8 +841,9 @@ export async function startBoard(opts = {}) {
     const entry = { rec: written.record, file: written.file, role, decisionCard };
     byClient.set(clientId, entry); S.inbox.push(written.record);
     if (decisionCard) { // the answers file is for the chief; a failure here must not lose the send (the inbox record has everything)
-      try { writeBoardAnswers(decisionCard, { recordId: written.record.id, at: written.record.at, key: rec.key, answers: rec.answers, ...sendContext(decisionCard, rec.answers), files: written.record.files.map(f => ({ name: f.name, path: f.path, size: f.size, type: f.type })), delivery: { status: 'pending' } }); rescanDecisions(); }
-      catch (e) { log('board-answers.json write failed:', e.message); }
+      const send = { recordId: written.record.id, at: written.record.at, key: rec.key, answers: rec.answers, ...sendContext(decisionCard, rec.answers), files: written.record.files.map(f => ({ name: f.name, path: f.path, size: f.size, type: f.type })), delivery: { status: 'pending' } };
+      try { if (useDb()) { recordSend(db, decisionCard.id, send); flushNow(); } else writeBoardAnswers(decisionCard, send); rescanDecisions(); }
+      catch (e) { log('answers not recorded:', e.message); }
     }
     const d = await deliver(entry, role);
     if (kind === 'answer') noteAnswerEvents(answeredCard, entry.rec, d.status === 'sent');
@@ -884,7 +916,7 @@ export async function startBoard(opts = {}) {
     json(res, d.status === 'failed' ? 502 : 200, { ok: d.status !== 'failed', status: d.status, code, role: route.role, label: d.label, target: d.target || null, error: d.error || null });
   }
 
-  // ---- archive / restore: writes archive.json only
+  // ---- archive / restore
   async function handleArchive(req, res) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
@@ -1440,7 +1472,7 @@ export async function startBoard(opts = {}) {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => rules.idle()).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => rules.idle()).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

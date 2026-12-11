@@ -27,8 +27,8 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 
 - Agents append events and replies (`bin/event.mjs`, `bin/reply.mjs`, or the MCP tools).
 - The card writer (`bin/scribe.mjs`) turns events and live PR/stream state into card text. It never sets the column of a card with a PR.
-- The server derives columns from evidence (PR state, terminal state), keeps `live.json`, and delivers sends to the chief's terminal.
-- The page sends answers, comments and chats; it never writes the data files directly.
+- The server derives columns from evidence (PR state, terminal state), keeps the live cache, and delivers sends to the chief's terminal.
+- The page sends answers, comments and chats; it never writes the files directly, and nothing else should: go through the page, the MCP tools or the bin scripts.
 
 ## Sending
 
@@ -63,7 +63,7 @@ Transitions: Proposed > Active; Active > Needs you > With agents > Active; Activ
 
 ## Where it lives
 
-- Files today are the source of truth: `board.json`, `cards/*.json`, `events.jsonl`, `inbox/`, `replies.json`, `archive.json`.
-- `board.db` is the queryable copy (streams, efforts, tasks, stages, events, decisions, replies, inbox, archive, attachments, memory, branches, notification_log), read and written through `bin/db.mjs` and the MCP server.
-- `live.json` is derived and never edited by hand.
+- `board.db` is the source of truth (streams, efforts, tasks, stages, events, decisions, replies, inbox, archive, attachments, memory, branches, notification_log, the live cache). Every writer writes it first: the server, the MCP tools, `bin/event.mjs`, `bin/reply.mjs`, `bin/ask.mjs` and `bin/db.mjs`.
+- `board.json`, `cards/*.json`, `events.jsonl`, `inbox/`, `replies.json`, `archive.json` and each decision folder's `decisions.json`, `decisions.prev.json`, `state.json` and `board-answers.json` are read-only copies written from the database (`lib/mirrors.mjs`). A hand edit to one is not picked up. Two inputs still come from files: decision folders an outside tool writes, and the stream markdown.
+- The derived live state is one row in the `live_cache` table; `live.json` is written only when the board runs without a store.
 - Attachment bytes stay on disk; the database keeps their row (path, hash, size, type).
