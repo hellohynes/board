@@ -38,7 +38,7 @@ import { codeBook, resolveCardRef, looksLikeCode } from './lib/cardcodes.mjs';
 import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
 import { applyHold } from './lib/hold.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
@@ -47,7 +47,8 @@ import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
 import { loadPrLinks, withLinkedPrs } from './lib/prlinks.mjs';
 import { buildEfforts, cardQueue, combinedQueue, effortOptions, reviewSession, unassignedCards } from './lib/efforts.mjs';
-import { effortLinks, hasEfforts } from './lib/effortlink.mjs';
+import { effortLinks, hasEfforts, readPlacement } from './lib/effortlink.mjs';
+import { loadAliases } from './lib/effortalias.mjs';
 import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
@@ -374,11 +375,12 @@ export async function startBoard(opts = {}) {
     const board = codes.withCodes(mergedBoard());
     // Reading the state is where a stale or superseded decision card is noticed: one card_resolved event, then never again.
     if (board) { noteStaleResolutions(board.cards); noteSupersededResolutions(board.superseded); }
-    const efforts = useDb() ? buildEfforts(db) : [];
-    // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
-    const links = useDb() ? effortLinks(db) : new Map();
-    const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
     const efforted = useDb() && hasEfforts(db);
+    const placement = efforted ? readPlacement(db) : null; // read once: the efforts list, the card links and the Unassigned list all come from it
+    const efforts = useDb() ? buildEfforts(db, { placement }) : [];
+    // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
+    const links = placement ? effortLinks(db, placement) : new Map();
+    const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
     // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
@@ -394,7 +396,7 @@ export async function startBoard(opts = {}) {
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db) : [], effortOptions: efforted ? effortOptions(db) : [], look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
@@ -446,10 +448,10 @@ export async function startBoard(opts = {}) {
     if (useDb()) return db.prepare(`SELECT kind, refs FROM events WHERE task_id = ? AND kind IN (${CARD_EVENT_KINDS.map(() => '?').join(', ')}) ORDER BY seq`).all(cardId, ...CARD_EVENT_KINDS);
     return readEvents(join(DIR, 'events.jsonl')).events.filter(e => e.card === cardId && CARD_EVENT_KINDS.includes(e.kind));
   }
-  function writeCardEvent(card, kind, facts) {
+  function writeCardEvent(card, kind, facts, actor = null) {
     const text = oneLine(facts).slice(0, 600);
     if (!text) return null;
-    if (useDb()) return addEvent(db, { at: new Date().toISOString(), card: card.id, stream: card.stream, kind, facts: text }, 'board');
+    if (useDb()) return addEvent(db, { at: new Date().toISOString(), actor, card: card.id, stream: card.stream, kind, facts: text }, 'board');
     const r = appendEvent(join(DIR, 'events.jsonl'), makeEvent(card.id, kind, text, card.stream ? { stream: card.stream } : {}));
     return r.event ? r.event : null;
   }
@@ -887,15 +889,40 @@ export async function startBoard(opts = {}) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     const card = cardById(String(b.cardId || ''));
     if (!card) return json(res, 400, { ok: false, error: unknownCard(b.cardId) });
-    const r = useDb()
-      ? setArchivedInStore(db, { id: card.id, title: card.title, archived: b.archived !== false, reason: oneLine(b.reason).slice(0, 300) || null })
-      : setArchived({ dir: DIR, id: card.id, title: card.title, archived: b.archived !== false });
+    const r = archiveCard(card, b.archived !== false, b.reason);
     if (r.error) return json(res, 500, { ok: false, error: r.error });
-    if (r.archived) writeCardEvent(card, 'card_resolved', `Card archived: ${card.title || card.id}`);
     afterWrite(reloadArchive);
-    if (r.archived && useDb()) rules.onArchived({ id: card.id, reason: oneLine(b.reason) || null, by: 'user' }).catch(e => log('stream line failed:', e.message));
     log(r.archived ? 'archived' : 'restored', card.id);
     json(res, 200, { ok: true, archived: r.archived, at: r.at });
+  }
+  // The one archive write path: the store (or archive.json) write, the card_resolved event and the rule hooks. The single and the bulk route both use it.
+  function archiveCard(card, on, why) {
+    const r = useDb()
+      ? setArchivedInStore(db, { id: card.id, title: card.title, archived: on, reason: oneLine(why).slice(0, 300) || null })
+      : setArchived({ dir: DIR, id: card.id, title: card.title, archived: on });
+    if (r.error) return r;
+    if (r.archived) writeCardEvent(card, 'card_resolved', `Card archived: ${card.title || card.id}`, 'user');
+    if (r.archived && useDb()) rules.onArchived({ id: card.id, reason: oneLine(why) || null, by: 'user' }).catch(e => log('stream line failed:', e.message));
+    return r;
+  }
+  // Archive selected: POST /api/archive-bulk { cardIds: [...], reason? }. Every id is checked first; one unknown card writes nothing.
+  // Each card gets its own archive record and event, exactly as if archived one at a time. For the page only (the same Origin and X-Board-Request gate).
+  async function handleArchiveBulk(req, res) {
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    if (!Array.isArray(b.cardIds) || !b.cardIds.length) return json(res, 400, { ok: false, error: 'cardIds must be a non-empty list' });
+    if (b.cardIds.length > BULK_MAX) return json(res, 400, { ok: false, error: `at most ${BULK_MAX} cards at a time` });
+    const cards = [], unknown = [];
+    for (const ref of b.cardIds) { const c = cardById(String(ref || '')); if (c) { if (!cards.some(x => x.id === c.id)) cards.push(c); } else unknown.push(String(ref || '')); }
+    if (unknown.length) return json(res, 400, { ok: false, error: `unknown card: ${unknown.join(', ')}`, unknown });
+    const archived = [];
+    for (const c of cards) {
+      const r = archiveCard(c, true, b.reason);
+      if (r.error) return json(res, 500, { ok: false, error: r.error, archived });
+      archived.push(c.id);
+    }
+    afterWrite(reloadArchive);
+    log('archived in bulk', archived.length);
+    json(res, 200, { ok: true, archived });
   }
 
   // ---- rules: GET /api/rules/settings, POST /api/rules/settings { archive_on_merge?, stream_line_on_archive?, cleanup_after_archive? },
@@ -962,6 +989,7 @@ export async function startBoard(opts = {}) {
 
   // ---- items (the Now panel) and pausing a card ----
   // Both live in the store: file mode has no items or paused columns to change, so it refuses with a message the page shows.
+  const BULK_MAX = 500; // cards per bulk request
   const storeOnly = res => json(res, 409, { ok: false, error: 'the store is not on: items and pause need the board to run from its SQLite store (BOARD_STORE=sqlite)' });
   async function handleItems(req, res) {
     if (!useDb()) return storeOnly(res);
@@ -1017,8 +1045,8 @@ export async function startBoard(opts = {}) {
     log(r.held ? 'held until ' + r.until : 'hold cleared', card.id);
     return json(res, 200, { ok: true, cardId: card.id, held: r.held, until: r.until, reason: r.reason });
   }
-  // Assign: the human places a card on an effort (POST /api/effort-assign { cardId, effortId }). There is no MCP tool for this:
-  // agents report facts, and the Unassigned list on the Efforts tab is yours.
+  // Assign: the human places a card on an effort (POST /api/effort-assign { cardId, effortId }; an alias id is accepted and the canonical id stored).
+  // There is no MCP tool for this: agents report facts, and the Unassigned list on the Efforts tab is yours.
   async function handleEffortAssign(req, res) {
     if (!useDb()) return storeOnly(res);
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
@@ -1030,6 +1058,27 @@ export async function startBoard(opts = {}) {
     afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
     log('effort assigned', r.cardId, r.effortId);
     return json(res, 200, { ok: true, cardId: r.cardId, effortId: r.effortId });
+  }
+  // Accept selected: POST /api/effort-assign-bulk { items: [{ cardId, effortId }] }. Every item is checked first and one bad item writes nothing; each card
+  // gets its own user event. For the page only (the same Origin and X-Board-Request gate as every write).
+  async function handleEffortAssignBulk(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { ok: false, error: 'items must be a non-empty list of { cardId, effortId }' });
+    if (b.items.length > BULK_MAX) return json(res, 400, { ok: false, error: `at most ${BULK_MAX} cards at a time` });
+    const items = [], errors = [];
+    for (const it of b.items) {
+      const card = it && cardById(String(it.cardId || ''));
+      if (!card) { errors.push({ cardId: String((it && it.cardId) || ''), error: unknownCard(it && it.cardId) }); continue; }
+      items.push({ id: card.id, effortId: it.effortId });
+    }
+    if (errors.length) return json(res, 400, { ok: false, error: errors.map(e => `${e.cardId}: ${e.error}`).join('; '), errors });
+    const r = setTasksEffort(db, items);
+    if (r.errors) return json(res, 400, { ok: false, error: r.errors.map(e => `${e.cardId}: ${e.error}`).join('; '), errors: r.errors });
+    for (const a of r.assigned) addEvent(db, { at: new Date().toISOString(), actor: 'user', card: a.cardId, stream: a.streamId, kind: 'note', facts: `Placed on the effort ${oneLine(a.effortTitle)}` }, 'board');
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('efforts assigned in bulk', r.assigned.length);
+    return json(res, 200, { ok: true, assigned: r.assigned.map(a => ({ cardId: a.cardId, effortId: a.effortId })) });
   }
   // Later: a review card set aside for the next review sitting (it joins the review session while set).
   // Stored on the task row like pause; file mode has no row to change, so it refuses with the same message.
@@ -1349,6 +1398,8 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign') return await handleEffortAssign(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/effort-assign-bulk') return await handleEffortAssignBulk(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/archive-bulk') return await handleArchiveBulk(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });

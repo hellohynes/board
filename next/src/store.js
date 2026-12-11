@@ -6,6 +6,7 @@ import { nowRows, queueCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 import { isNoteOnly } from './lib/rounds.js';
+import { sameEffort } from './lib/efforts.js';
 
 export const HDR = { 'x-board-request': '1' };
 
@@ -20,7 +21,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], effortAliases: {}, look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -166,7 +167,9 @@ export function matchKind(c) { // 'card', 'detail' or ''
   if (hasAll(ct, ts)) return 'card';
   return hasAll(ct + ' \n ' + drawerText(c), ts) ? 'detail' : '';
 }
-const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || ui.streams[c.stream]; };
+// A stream id the board has since folded into another (an effort alias) still matches: both sides go through the alias map the server sends.
+export const sameStream = (a, b) => sameEffort(server.value.effortAliases, a, b);
+const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || keys.some(k => sameStream(k, c.stream)); };
 export const visible = c => streamOk(c) && matchKind(c) !== '';
 export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0);
 

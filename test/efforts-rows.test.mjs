@@ -75,3 +75,21 @@ test('card links for the payload follow the same rule, and sub-efforts show as o
   assert.equal(effortOptions(db).find(o => o.id === 'board-rebuild-2').parentId, 'board-rebuild');
   db.close();
 });
+
+test('a conflict card is held by no effort: it is in Unassigned with both candidates, and an alias card counts for its canonical effort', () => {
+  const db = store(); addEfforts(db);
+  db.prepare("INSERT INTO streams (id, name, status) VALUES ('lint', 'Lint', 'active')").run();
+  db.prepare("INSERT INTO efforts (id, stream_id, title, created_at, source) VALUES ('lint', 'lint', 'Lint', '2026-12-11', 'test')").run();
+  db.prepare("INSERT INTO effort_aliases (alias, effort_id) VALUES ('dialtone-lint-burndown', 'lint')").run();
+  const t = db.prepare('INSERT INTO tasks (id, stream_id, effort_id, stage_id, title, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  t.run('x', 'lint', null, 'building', 'Lint card sharing a tooltip PR', '2026-12-10T10:00:00.000Z', '{}');
+  t.run('y', null, null, 'building', 'Card of the old lint id', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'dialtone-lint-burndown' }));
+  db.prepare("INSERT INTO prs (task_id, repo, n, state) VALUES ('a', 'o/r', 5, 'open'), ('x', 'o/r', 5, 'open'), ('y', 'o/r', 6, 'open')").run();
+  const by = Object.fromEntries(buildEfforts(db, { now }).map(e => [e.id, e]));
+  assert.deepEqual(by.lint.tasks.map(u => u.id), ['y'], 'x is not on lint; y names the alias');
+  assert.equal(by.tooltip.tasks.some(u => u.id === 'x'), false, 'and not on tooltip either');
+  const row = unassignedCards(db).find(u => u.cardId === 'x');
+  assert.deepEqual([row.group, row.conflict.stream.effortId, row.conflict.fact.effortId], ['other', 'lint', 'tooltip']);
+  assert.equal(effortLinks(db).has('x'), false);
+  db.close();
+});

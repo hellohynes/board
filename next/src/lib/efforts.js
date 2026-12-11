@@ -39,3 +39,35 @@ export function assignOptions(options = []) {
   return options.map(o => ({ value: o.id, label: o.parentId && name.has(o.parentId) ? `${name.get(o.parentId)}: ${o.name}` : o.name }))
     .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
 }
+
+// ---- Unassigned, in three groups (the server sets each row's `group`: suggested, done or other) ----
+
+export const groupRows = (rows = [], group) => rows.filter(r => r.group === group);
+
+// The rows of a group the person ticked, and whether every one is ticked.
+export const tickedRows = (rows, sel) => rows.filter(r => sel[r.cardId]);
+export const allTicked = (rows, sel) => rows.length > 0 && rows.every(r => sel[r.cardId]);
+
+// Tick or untick a whole group (select all); returns the map it was given.
+export function tickAll(sel, rows, on) {
+  for (const r of rows) { if (on) sel[r.cardId] = true; else delete sel[r.cardId]; }
+  return sel;
+}
+
+// What Accept selected sends: each ticked card with the effort the board suggested for it.
+export const acceptItems = rows => rows.filter(r => r.suggestion).map(r => ({ cardId: r.cardId, effortId: r.suggestion.effortId }));
+
+// What Archive selected sends: one request per reason, so each archive record says why that card was finished.
+export function archiveBatches(rows) {
+  const by = new Map();
+  for (const r of rows) { const reason = r.finished || 'finished'; if (!by.has(reason)) by.set(reason, []); by.get(reason).push(r.cardId); }
+  return [...by].map(([reason, cardIds]) => ({ reason, cardIds }));
+}
+
+// Which path made the card: the store's source value and who opened it ("source scribe, opened by chief").
+export const pathText = r => [r.source ? `source ${r.source}` : '', r.openedBy ? `opened by ${r.openedBy}` : ''].filter(Boolean).join(', ');
+
+// An old or duplicate effort id resolves to its canonical id (the server sends the map), so a saved stream filter or a card that still names the
+// old id keeps matching.
+export const canonicalId = (aliases, id) => (aliases && aliases[id]) || id;
+export const sameEffort = (aliases, a, b) => !!a && !!b && canonicalId(aliases, a) === canonicalId(aliases, b);

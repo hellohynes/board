@@ -5,7 +5,7 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 ## The shape of work
 
 - **Stream**: an ongoing area of effort (a team, a project, a product area). It has an id, a name, a status (`active`, `blocked`, `paused`, `done`), a `next` line, and usually a lead terminal. Streams come from `board.json` plus `~/notes/memory/streams/*.md`. It may also carry an `area`, a `window` (`live`, `today`, `paused`; null means not said), a deprecated `tier` (`focus`, `supporting`, `spike`, `side`, `paused`) and `serves` (the stream it supports): these rank efforts and are never seeded. The window ranks an effort now; tier no longer does.
-- **Effort**: the unit of work, one record that cards and sub-efforts hang off (`efforts` table). Each stream is promoted to an effort whose id is the stream's id, so there is one id per effort. The effort row, its `parent_id` (a sub-effort nests one level) and the card link (`tasks.effort_id`) are stored identity; its status is derived from facts and never set by an agent. Name, area, window and tier are still read through the stream. A card on no effort is **Unassigned**: the board never guesses, and you assign or archive it from the Efforts tab. Before the backfill (`bin/efforts-backfill.mjs`) the table is empty and each stream is listed as an effort.
+- **Effort**: the unit of work, one record that cards and sub-efforts hang off (`efforts` table). Each stream is promoted to an effort whose id is the stream's id, so there is one id per effort; where two ids named one effort, one is canonical and the other is an **alias** (`effort_aliases`) that resolves to it wherever an effort id is read or written. Round ids (`-r2`, `-round3`) are never efforts: a round is a folded card under its effort. The effort row, its `parent_id` (a sub-effort nests one level) and the card link (`tasks.effort_id`) are stored identity; its status is derived from facts and never set by an agent. Name, area, window and tier are still read through the stream. Who writes a link: the human (assign, accept a suggestion) and, later, an agent through `start_effort`. A card whose own stream names an effort counts as linked. The sweeper and ingestion only **propose** a link (a ticket key, PR or branch name): a proposal is an unassigned card with a suggested effort, never a stored link, and the human accepts it. A card on no effort is **Unassigned**: you assign it, accept its suggestion, or archive it from the Efforts tab, singly or in batches. Before the backfill (`bin/efforts-backfill.mjs`) the table is empty and each stream is listed as an effort.
 - **Umbrella card**: one card that stands for a whole effort and carries many of its PRs (`umbrella: true`, or at least 5 PRs on the card whose id is the effort id or the slug of its name). It is the effort's index, not a task to review: it stays off the board columns and the Now queue and is listed on the Efforts tab.
 - **Task**: the unit of work. It is what the page draws as a **card**. A task has a title, a stream (and effort), a stage, a status, an owner, a summary, and optionally PRs, a terminal, decisions, replies and attachments.
 - **Branch**: one git branch of one repo, from the branch ledger (`branches` table). It carries the org, effort, stage, the next move and who owes it, its PR (number, state, review threads), merge mode, dirty/pushed, worktree, ownership and whether it is a close-out candidate. A branch whose next move is the user's (`who = me`) becomes a Now item: the batches ("Merge N approved PRs", "Close out N merged branches", "Keep or drop N quiet branches", "Unshipped work") are one item each with the branches in the payload, while each PR review thread is its own item with its drafted reply.
@@ -45,6 +45,21 @@ Routing picks a **role**, `chief:dialpad` or `chief:ada`, by stream (`ada-*`), t
 - **Stale check (live)**: an `AGI-`/`LOOP-` ticket on a card resolves through `live.linear`. A card whose linked tickets are all Done or Canceled is stale, like a merged PR. An unknown ticket never finishes a card.
 - **Shadow events**: `issue_assigned`, `issue_status` and `issue_comment_mention`, in the `events` table with `source = 'linear'` and `shadow = 1`. They stay out of the panel, the since-line and a normal export; `node bin/db.mjs export --shadow --dir now-feed-sample-v5` includes them.
 - **Join**: a shadow event takes the effort of its ticket (from a card's stream, a branch row's effort, or the card that names a PR); otherwise the effort of its Linear project. The project map is `linearProjects` in board.json: `{ "<project id or name>": "<stream id>" }`. An unjoined event keeps effort null.
+
+## Effort states (designed, not built)
+
+The lifecycle an effort will derive from facts (build step 7). Nothing here is stored or shown yet; today an effort has only the stored `status` text. Agents trigger these through facts and contract calls; they never set a state.
+
+1. **Proposed**: a proposal was sent and is not approved.
+2. **Active**: an agent posted an update within N days.
+3. **Needs you**: an open required question, a proposal or a review request.
+4. **With agents**: you answered and the agent has not yet replied.
+5. **Shipped**: every linked PR is merged or the ticket is done.
+6. **Stale**: no activity for N days, or the work is done but the effort is still open.
+7. **Orphaned**: a branch or worktree with no effort, set by the sweeper.
+8. **Closed**: you closed it, or `finish` ran and the worktrees were removed.
+
+Transitions: Proposed > Active; Active > Needs you > With agents > Active; Active > Shipped > Closed; Active > Stale > Closed; Orphaned > Closed.
 
 ## Where it lives
 

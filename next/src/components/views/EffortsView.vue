@@ -1,17 +1,18 @@
 <script setup>
 // Efforts: the active work grouped by effort, highest score first. A row is collapsed by default;
 // its button (aria-expanded/aria-controls) opens the sub-efforts and tasks inside, and a task opens its card drawer.
-// Unassigned lists the live cards no effort holds: you assign each to an effort or archive it (nothing is guessed or moved for you).
+// Unassigned lists the live cards no effort holds, in three groups you settle in batches: Suggested effort (a ticket, PR, branch or folder points at one
+// effort: Accept selected), Likely done (every linked PR is merged: Archive selected) and Everything else (Assign or Archive each). Nothing moves until you say so.
 // "Ask for an update" only prefills the chat composer for that stream's lead: nothing is sent here.
 // The list comes from the server's store read (GET /api/state `efforts`), so this view never calls
 // GitHub, Jira or a terminal itself.
 import { computed, reactive } from 'vue';
-import { DtButton, DtSelectMenu } from '@dialpad/dialtone-vue';
+import { DtButton, DtCheckbox, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconChevronUp } from '@dialpad/dialtone-icons/vue';
 import { rel, server } from '../../store.js';
 import { chatDrafts } from '../../lib/draftsSync.js';
-import { assignEffort, setArchived } from '../../lib/drawer.js';
-import { askUpdateText, assignOptions, countMarks, effortDetailId, isExpanded, subEffortText, toggleExpanded } from '../../lib/efforts.js';
+import { archiveCardsBulk, assignEffort, assignEffortBulk, setArchived } from '../../lib/drawer.js';
+import { acceptItems, allTicked, archiveBatches, askUpdateText, assignOptions, countMarks, effortDetailId, groupRows, isExpanded, pathText, subEffortText, tickAll, tickedRows, toggleExpanded } from '../../lib/efforts.js';
 import './efforts.css';
 
 const emit = defineEmits(['open', 'chat']);
@@ -24,7 +25,20 @@ const otherSuggestions = computed(() => server.value.otherSuggestions || []);
 // Live cards with no effort, and the efforts they can go to. Both are empty until efforts exist.
 const unassigned = computed(() => server.value.unassigned || []);
 const choices = computed(() => assignOptions(server.value.effortOptions || []));
+const suggested = computed(() => groupRows(unassigned.value, 'suggested'));
+const likelyDone = computed(() => groupRows(unassigned.value, 'done'));
+const everythingElse = computed(() => groupRows(unassigned.value, 'other'));
+const effortName = id => { const o = (server.value.effortOptions || []).find(x => x.id === id); return o ? o.name : id; };
+const ticks = reactive({}); // the cards ticked in the suggested and likely done groups
 const picks = reactive({});
+async function acceptSelected() {
+  const rows = tickedRows(suggested.value, ticks);
+  if (rows.length && await assignEffortBulk(acceptItems(rows))) tickAll(ticks, rows, false);
+}
+async function archiveSelected() {
+  const rows = tickedRows(likelyDone.value, ticks);
+  if (rows.length && await archiveCardsBulk(archiveBatches(rows))) tickAll(ticks, rows, false);
+}
 async function assign(r) {
   if (!picks[r.cardId]) return;
   if (await assignEffort(r.cardId, picks[r.cardId])) delete picks[r.cardId];
@@ -52,19 +66,55 @@ function ask(e, el) {
         </li>
       </ul>
     </section>
-    <section v-if="unassigned.length" class="osuggest" aria-label="Unassigned cards">
+    <section v-if="unassigned.length" class="osuggest unassigned" aria-label="Unassigned cards">
       <h2 class="osuggest__title">Unassigned: {{ unassigned.length }} {{ unassigned.length === 1 ? 'card' : 'cards' }} no effort holds yet</h2>
-      <ul class="osuggest__list">
-        <li v-for="r in unassigned" :key="r.cardId" class="osuggest__row unassigned__row" :data-unassigned="r.cardId">
-          <button type="button" class="rsession__open" :data-uopen="r.cardId" @click="emit('open', r.cardId)">{{ r.title }}</button>
-          <span class="rsession__meta">{{ [r.stage, cardWhen({ waitingSince: r.activityAt })].filter(Boolean).join(' · ') }}</span>
-          <span class="unassigned__actions">
-            <dt-select-menu v-model="picks[r.cardId]" class="unassigned__pick" :label="`Effort for ${r.title}`" :show-label="false" size="200" :options="[{ value: '', label: 'Choose an effort' }, ...choices]" />
-            <dt-button size="100" importance="outlined" :disabled="!picks[r.cardId]" :data-uassign="r.cardId" @click="assign(r)">Assign</dt-button>
-            <dt-button size="100" importance="clear" kind="muted" :data-uarchive="r.cardId" @click="setArchived(r.cardId, true)">Archive</dt-button>
-          </span>
-        </li>
-      </ul>
+      <div v-if="suggested.length" class="ugroup" aria-label="Suggested effort" data-ugroup="suggested">
+        <div class="ugroup__head">
+          <h3 class="ugroup__title">Suggested effort: {{ suggested.length }}</h3>
+          <dt-checkbox class="ugroup__all" :model-value="allTicked(suggested, ticks)" data-uall="suggested" @update:model-value="tickAll(ticks, suggested, $event)">Select all</dt-checkbox>
+          <dt-button size="100" importance="outlined" :disabled="!tickedRows(suggested, ticks).length" data-uaccept @click="acceptSelected">Accept selected</dt-button>
+        </div>
+        <ul class="osuggest__list">
+          <li v-for="r in suggested" :key="r.cardId" class="osuggest__row unassigned__row" :data-unassigned="r.cardId">
+            <dt-checkbox :model-value="!!ticks[r.cardId]" :data-utick="r.cardId" @update:model-value="tickAll(ticks, [r], $event)"><span class="sr-only">Select {{ r.title }}</span></dt-checkbox>
+            <button type="button" class="rsession__open" :data-uopen="r.cardId" @click="emit('open', r.cardId)">{{ r.title }}</button>
+            <span class="osuggest__arrow" aria-hidden="true">→</span>
+            <span class="osuggest__effort" :data-usuggest="r.cardId">{{ effortName(r.suggestion.effortId) }}</span>
+            <span class="osuggest__why">{{ r.suggestion.reason }}</span>
+            <span class="rsession__meta">{{ pathText(r) }}</span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="likelyDone.length" class="ugroup" aria-label="Likely done" data-ugroup="done">
+        <div class="ugroup__head">
+          <h3 class="ugroup__title">Likely done: {{ likelyDone.length }}</h3>
+          <dt-checkbox class="ugroup__all" :model-value="allTicked(likelyDone, ticks)" data-uall="done" @update:model-value="tickAll(ticks, likelyDone, $event)">Select all</dt-checkbox>
+          <dt-button size="100" importance="outlined" :disabled="!tickedRows(likelyDone, ticks).length" data-uarchive-selected @click="archiveSelected">Archive selected</dt-button>
+        </div>
+        <ul class="osuggest__list">
+          <li v-for="r in likelyDone" :key="r.cardId" class="osuggest__row unassigned__row" :data-unassigned="r.cardId">
+            <dt-checkbox :model-value="!!ticks[r.cardId]" :data-utick="r.cardId" @update:model-value="tickAll(ticks, [r], $event)"><span class="sr-only">Select {{ r.title }}</span></dt-checkbox>
+            <button type="button" class="rsession__open" :data-uopen="r.cardId" @click="emit('open', r.cardId)">{{ r.title }}</button>
+            <span class="osuggest__why">{{ r.finished }}</span>
+            <span class="rsession__meta">{{ pathText(r) }}</span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="everythingElse.length" class="ugroup" aria-label="Everything else" data-ugroup="other">
+        <div class="ugroup__head"><h3 class="ugroup__title">Everything else: {{ everythingElse.length }}</h3></div>
+        <ul class="osuggest__list">
+          <li v-for="r in everythingElse" :key="r.cardId" class="osuggest__row unassigned__row" :data-unassigned="r.cardId">
+            <button type="button" class="rsession__open" :data-uopen="r.cardId" @click="emit('open', r.cardId)">{{ r.title }}</button>
+            <span class="rsession__meta">{{ [r.stage, cardWhen({ waitingSince: r.activityAt }), pathText(r)].filter(Boolean).join(' · ') }}</span>
+            <span v-if="r.conflict" class="osuggest__why" :data-uconflict="r.cardId">Conflict: its stream says {{ effortName(r.conflict.stream.effortId) }}, but {{ r.conflict.fact.reason }} ({{ effortName(r.conflict.fact.effortId) }}). Choose one.</span>
+            <span class="unassigned__actions">
+              <dt-select-menu v-model="picks[r.cardId]" class="unassigned__pick" :label="`Effort for ${r.title}`" :show-label="false" size="200" :options="[{ value: '', label: 'Choose an effort' }, ...choices]" />
+              <dt-button size="100" importance="outlined" :disabled="!picks[r.cardId]" :data-uassign="r.cardId" @click="assign(r)">Assign</dt-button>
+              <dt-button size="100" importance="clear" kind="muted" :data-uarchive="r.cardId" @click="setArchived(r.cardId, true)">Archive</dt-button>
+            </span>
+          </li>
+        </ul>
+      </div>
       <p class="osuggest__note">Nothing moves until you say so.</p>
     </section>
     <section v-if="otherSuggestions.length" class="osuggest" aria-label="Cards in Other">

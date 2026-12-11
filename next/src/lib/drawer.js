@@ -116,6 +116,30 @@ export async function assignEffort(id, effortId) {
   return true;
 }
 
+// Accept selected: items is [{ cardId, effortId }]. One request; the server checks every item first, so a bad one places nothing. Returns true when all were placed.
+export async function assignEffortBulk(items) {
+  let j;
+  try { j = await postJson('/api/effort-assign-bulk', { items }); } catch { toast('Could not reach the board server.'); return false; }
+  if (!j.ok) { toast('Could not place the cards. ' + (j.error || 'Try again.')); return false; }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); }
+  toast(`Placed ${j.assigned.length} ${j.assigned.length === 1 ? 'card' : 'cards'}`);
+  return true;
+}
+
+// Archive selected: one request per reason (see archiveBatches). Returns true when every batch went through.
+export async function archiveCardsBulk(batches) {
+  let n = 0;
+  for (const b of batches) {
+    let j;
+    try { j = await postJson('/api/archive-bulk', { cardIds: b.cardIds, reason: b.reason }); } catch { toast('Could not reach the board server.'); return false; }
+    if (!j.ok) { toast('Could not archive the cards. ' + (j.error || 'Try again.')); return false; }
+    n += j.archived.length;
+  }
+  try { await reloadState(); } catch { toast('Could not reach the board server.'); }
+  toast(`Archived ${n} ${n === 1 ? 'card' : 'cards'}`);
+  return true;
+}
+
 // ---------- lightbox ----------
 // Closes the image preview and puts focus back on the thumbnail that opened it. Returns false when none was open (Esc then goes on to the next layer).
 export function closeZoom() {

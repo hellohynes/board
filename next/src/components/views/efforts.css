@@ -22,6 +22,9 @@
   .osuggest__why { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .osuggest__note { margin: var(--dt-spacing-50) 0 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .unassigned__row { justify-content: space-between; }
+  .ugroup { margin-top: var(--dt-spacing-100); }
+  .ugroup__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); margin-bottom: var(--dt-spacing-25); }
+  .ugroup__title { margin: 0; font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); margin-inline-end: auto; }
   .unassigned__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); margin-inline-start: auto; }
   .esubs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .esub { border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-subtle); padding-inline-start: var(--dt-spacing-100); }

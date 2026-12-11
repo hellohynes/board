@@ -4,19 +4,19 @@
 import { computed, ref } from 'vue';
 import { DtButton, DtCheckbox, DtPopover, DtSplitButton } from '@dialpad/dialtone-vue';
 import { DtIconChevronUp, DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
-import { activeCards, server, streamById, ui } from '../store.js';
+import { activeCards, sameStream, server, streamById, ui } from '../store.js';
 
 const open = ref(false);
 const list = ref(null);
 const selected = computed(() => Object.keys(ui.streams));
-const label = computed(() => (selected.value.length === 0 ? 'All streams' : selected.value.length === 1 ? streamById.value[selected.value[0]].name : `${selected.value.length} streams`));
-const labelTitle = computed(() => (selected.value.length > 1 ? selected.value.map(id => streamById.value[id].name).join(', ') : undefined));
+const label = computed(() => (selected.value.length === 0 ? 'All streams' : selected.value.length === 1 ? (streamById.value[selected.value[0]] || { name: selected.value[0] }).name : `${selected.value.length} streams`));
+const labelTitle = computed(() => (selected.value.length > 1 ? selected.value.map(id => (streamById.value[id] || { name: id }).name).join(', ') : undefined));
 // paused or done streams with no cards would only add noise to the filter; a selected one always stays
 const streams = computed(() => server.value.board.streams
-  .filter(s => ui.streams[s.id] || !/^(paused|done)$/.test(s.status || '') || activeCards.value.some(c => c.stream === s.id))
+  .filter(s => ui.streams[s.id] || !/^(paused|done)$/.test(s.status || '') || activeCards.value.some(c => sameStream(c.stream, s.id)))
   .sort((x, y) => x.name.localeCompare(y.name))
   .map(s => {
-    const mine = activeCards.value.filter(c => c.stream === s.id);
+    const mine = activeCards.value.filter(c => sameStream(c.stream, s.id));
     return { id: s.id, name: s.name, open: mine.filter(c => c.col !== 'done').length, waits: mine.some(c => c.col === 'waiting') };
   }));
 

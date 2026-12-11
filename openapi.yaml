@@ -104,7 +104,7 @@ paths:
   /api/effort-assign:
     post:
       summary: Put a card on an effort (the Unassigned list on the Efforts tab)
-      description: The card keeps its stream and its id; only its effort link changes. A person places cards; there is no MCP tool for it. Store mode.
+      description: The card keeps its stream and its id; only its effort link changes (the stream column is filled when empty). An alias id is accepted and the canonical id stored. A person places cards; there is no MCP tool for it. Store mode.
       parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
       requestBody:
         required: true
@@ -115,7 +115,7 @@ paths:
               required: [cardId, effortId]
               properties:
                 cardId: { type: string, description: A card id or short code }
-                effortId: { type: string, description: An effort id (a stream id, or a sub-effort id) }
+                effortId: { type: string, description: An effort id (a stream id, or a sub-effort id) or one of its aliases }
       responses:
         '200':
           description: Placed
@@ -125,6 +125,64 @@ paths:
                 type: object
                 properties: { ok: { type: boolean }, cardId: { type: string }, effortId: { type: string } }
         '400': { description: Unknown card, unknown effort, or a card with no stored record }
+  /api/effort-assign-bulk:
+    post:
+      summary: Put several cards on efforts in one request (Accept selected on the Unassigned list)
+      description: Every item is checked first; one bad item writes nothing. One event with actor user per card. An effort may be named by an alias; the canonical id is stored. A person places cards; there is no MCP tool for it. Store mode.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [cardId, effortId]
+                    properties:
+                      cardId: { type: string, description: A card id or short code }
+                      effortId: { type: string, description: An effort id or one of its aliases }
+      responses:
+        '200':
+          description: Placed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  assigned: { type: array, items: { type: object, properties: { cardId: { type: string }, effortId: { type: string } } } }
+        '400': { description: An empty or oversize list, an unknown card or an unknown effort; the body names each bad item in errors and nothing was written }
+  /api/archive-bulk:
+    post:
+      summary: Archive several cards in one request (Archive selected on the Unassigned list)
+      description: Each card goes through the same write path as /api/archive (the archive record, a card_resolved event with actor user, the rule hooks). Every id is checked first; an unknown id writes nothing. Repeated ids count once.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cardIds]
+              properties:
+                cardIds: { type: array, minItems: 1, maxItems: 500, items: { type: string, description: A card id or short code } }
+                reason: { type: string, description: "Why, stored with each archive record (for example: finished: every linked PR is merged)" }
+      responses:
+        '200':
+          description: Archived
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, archived: { type: array, items: { type: string } } }
+        '400': { description: An empty or oversize list, or an unknown id (listed in unknown); nothing was archived }
   /api/rules/settings:
     get:
       summary: The switches for the rules that move cards (store mode)
@@ -416,7 +474,8 @@ components:
       properties:
         board: { type: object, description: "Streams and cards, as the page draws them. Each card carries `effortId`: the effort that holds it, or null" }
         efforts: { type: array, items: { type: object }, description: "The efforts (the efforts table once it has rows, else the streams), highest score first; a sub-effort is nested in its parent's `subEfforts`" }
-        unassigned: { type: array, items: { type: object }, description: Live cards no effort holds (empty until efforts exist); you assign or archive each }
+        unassigned: { type: array, items: { type: object }, description: "Live cards no effort holds (empty until efforts exist): { cardId, title, stage, activityAt, source, openedBy, group (suggested, done or other), suggestion { effortId, reason }, conflict { stream, fact }, finished }. A suggestion is read at request time, never stored." }
+        effortAliases: { type: object, additionalProperties: { type: string }, description: "Alias effort id -> canonical effort id" }
         effortOptions: { type: array, items: { type: object }, description: "The efforts a card can be assigned to: { id, name, parentId }" }
         stages: { type: array, items: { $ref: '#/components/schemas/Stage' }, description: The board's columns, ordered by sort; the ten defaults when there is no store }
         error: { type: [string, 'null'] }
