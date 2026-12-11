@@ -121,9 +121,19 @@ or the MCP tool `board_register`, or `POST /api/agents/register {role, address, 
 | `board_query` | One read-only SQL query |
 | `memory_search` | Preferences and learnings, superseded ones kept |
 | `memory_context` | A small map of memory areas plus recent items |
-| `board_event` | Report a fact (appends `events.jsonl` and the store) |
+| `board_event` | Older name of `post_update`: report a fact (appends `events.jsonl` and the store) |
 | `board_reply` | Reply on a card (`board.json` comments or `replies.json`) |
-| `board_register` | Register this agent as the holder of a role (`chief:dialpad`, `chief:ada`, `lead:<stream>`); held messages for it go out |
+| `start_effort` | First call of a session: create or join an effort, register the role (`chief:dialpad`, `chief:ada`, `lead:<effort>`, `worker`), store the worktree link |
+| `finish` | Last call: record the outcome (`shipped`, `discarded`, `handoff`), check the worktree is clean and pushed, remove it through the guard |
+| `send_message` | Send a message to a role or a terminal address; replaces `hc send` between agents |
+| `check_inbox` | Read the messages addressed to your role or address |
+| `submit_proposal` | Put an accept, change or stop decision for the user on the board |
+| `request_review` | Attach a PR that needs review to the effort's card |
+| `post_update` | New name of `board_event` |
+| `raise_decision` | New name of `board_ask` |
+| `search_history` | New name of `board_search` |
+| `board_calls` | The call log: every MCP and script call, by tool and time |
+| `board_register` | Older name: registers a role only; held messages for it go out |
 | `board_agents` | The registered agents: role, terminal, live or not, who it reports to, messages held |
 | `memory_write` | Save a preference, learning, decision or fact |
 | `memory_supersede` | Correct a memory: the old row is closed, never deleted |

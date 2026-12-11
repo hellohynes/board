@@ -18,19 +18,27 @@ The board is a local heads-up board of agent work. It is reached with MCP tools 
 
 ## Short codes
 
-Every card has a short code like `C-4F2A` (in its drawer header). The user may quote it: "re: C-4F2A". Pass it to `board_task` or `board_search`, read the card, and answer about it in your own terminal, not as a comment on the card. A code works in any case wherever a card id does (`board_event`, `board_reply`, `board_archive_card`...); the board writes under the long id. An unknown code is refused.
+Every card has a short code like `C-4F2A` (in its drawer header). The user may quote it: "re: C-4F2A". Pass it to `board_task` or `board_search`, read the card, and answer about it in your own terminal, not as a comment on the card. A code works in any case wherever a card id does (`post_update`, `board_reply`, `request_review`...); the board writes under the long id. An unknown code is refused.
+
+## Start and finish
+
+Call `start_effort({ effort, role, address, branch, worktree })` first: it creates or joins the effort, registers your role (`chief:dialpad`, `chief:ada`, `lead:<effort>`, or `worker`) and stores your worktree. Call `finish({ effort, outcome, note, worktree })` last, with outcome `shipped`, `discarded` or `handoff`. `finish` only checks: the worktree must be clean and pushed, then it removes it through the guard. If a check fails it changes nothing and says what is missing. It never pushes.
+
+Talk to another agent with `send_message({ to, text })` (`to` is a role or a terminal address) and read yours with `check_inbox`; do not `hc send` between agents. Put a decision for the user in `submit_proposal`, and a PR that needs review in `request_review({ effort, pr, note })`.
+
+Never archive, hold, resume or place a card. Those tools are retired; the board's rules and the user own them.
 
 ## Report facts
 
-`board_event` appends one fact to the ledger; the card writer turns it into card text later.
+`post_update` (older name `board_event`) appends one fact to the ledger; the card writer turns it into card text later.
 
 - Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`.
 - One or two plain sentences, one line, no secrets, no ticket keys in the sentence (pass the ticket as the `jira` ref).
-- Example: `board_event({ card: "pr-dialtone-1707", kind: "pr", facts: "Opened the PR for the sidebar width, stacked on the Byron PR.", pr: "dialpad/dialtone#1707", stream: "dialtone-kpis" })`.
+- Example: `post_update({ card: "pr-dialtone-1707", kind: "pr", facts: "Opened the PR for the sidebar width, stacked on the Byron PR.", pr: "dialpad/dialtone#1707", stream: "dialtone-kpis" })`.
 
 ## Ask a follow-up on a card
 
-A follow-up on an existing decision card is a new round on the same card: `board_ask({ cardId: "decision:2026-12-10/folder", questions: [...] })` (CLI: `node ~/notes/board/bin/ask.mjs <card-id> --questions file.json`). Do not post a new card for a follow-up. New question ids only; optionally a new `summary` (bold lead line, then bullets with bold labels) and `replaceOpen: true` to supersede questions still open. Earlier answers stay in History. For a go-ahead question ("here is the plan, should I go ahead?") send one choice question with `oneClick: true`; its first option is your recommendation and the user answers with one click.
+A follow-up on an existing decision card is a new round on the same card: `raise_decision({ cardId: "decision:2026-12-10/folder", questions: [...] })` (CLI: `node ~/notes/board/bin/ask.mjs <card-id> --questions file.json`). Do not post a new card for a follow-up. New question ids only; optionally a new `summary` (bold lead line, then bullets with bold labels) and `replaceOpen: true` to supersede questions still open. Earlier answers stay in History. For a go-ahead question ("here is the plan, should I go ahead?") send one choice question with `oneClick: true`; its first option is your recommendation and the user answers with one click.
 
 ## Reply on a card
 
@@ -42,7 +50,7 @@ A follow-up on an existing decision card is a new round on the same card: `board
 
 ## Take over a role
 
-A chief of staff or a lead that starts, restarts or is handed a stream registers so the board sends it that role's messages: `board_register({ role: "chief:ada", address: "t30" })` (roles: `chief:dialpad`, `chief:ada`, `lead:<stream id>`; address: your own `hc` terminal). The latest claim wins, and messages held while nobody was live are delivered at once. `board_agents` lists who holds what.
+A chief of staff or a lead that starts, restarts or is handed a stream registers so the board sends it that role's messages (`start_effort` does this; `board_register` registers only): `board_register({ role: "chief:ada", address: "t30" })` (roles: `chief:dialpad`, `chief:ada`, `lead:<stream id>`; address: your own `hc` terminal). The latest claim wins, and messages held while nobody was live are delivered at once. `board_agents` lists who holds what.
 
 ## Rules
 
