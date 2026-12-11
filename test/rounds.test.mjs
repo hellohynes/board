@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRounds } from '../lib/rounds.mjs';
 import { validateAnswers } from '../lib/decisions.mjs';
-import { openQuestions } from '../lib/questions.mjs';
+import { moreInfoOnly, openQuestions } from '../lib/questions.mjs';
 
 const opts = [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }];
 const q = (id, title, extra = {}) => ({ id, title, question: 'q', type: 'choice', supported: true, options: opts, ...extra });
@@ -90,4 +90,38 @@ test('"Other" answers the question, "None of these" leaves it open for the clari
   const d = answers => ({ key: 'k', questionIds: ['q1'], items: [q('q1', 'One?')], answered: { sends: [{ at: '2026-12-10T10:00:00Z', key: 'k', answers }] } });
   assert.deepEqual(openQuestions(d([{ id: 'q1', escape: 'other', text: 'Other: x' }])).required, []);
   assert.deepEqual(openQuestions(d([{ id: 'q1', escape: 'none', text: 'None of these' }])).required, ['q1']);
+});
+
+// ---------- partial sends: a note with no answer ----------
+test('a note on a question with nothing picked reaches the agent as { id, note }, with no option', () => {
+  const c = card();
+  const ok = validateAnswers(c, [{ id: 'c1', note: ' not sure yet ' }, { id: 'm1', note: 'which ones?' }, { id: 't1', note: 'depends' }]);
+  assert.deepEqual(ok.answers, [{ id: 'c1', note: 'not sure yet' }, { id: 'm1', note: 'which ones?' }, { id: 't1', note: 'depends' }]);
+});
+
+test('answers, notes, and escape answers can be mixed in one send; an empty or text-only entry still fails', () => {
+  const ok = validateAnswers(card(), [{ id: 'c1', option: 'a' }, { id: 'm1', note: 'unsure' }, { id: 'x1', text: 'hi' }]);
+  assert.deepEqual(ok.answers, [{ id: 'c1', option: 'a' }, { id: 'm1', note: 'unsure' }, { id: 'x1', text: 'hi' }]);
+  const esc = validateAnswers(card(), [{ id: 'c1', escape: 'none', note: 'unclear' }, { id: 'm1', note: 'unsure' }]);
+  assert.deepEqual(esc.answers, [{ id: 'c1', escape: 'none', text: 'None of these: unclear' }, { id: 'm1', note: 'unsure' }]);
+  for (const bad of [[{ id: 'c1' }], [{ id: 'c1', note: '  ' }], [{ id: 'x1', note: 'a note' }]]) assert.ok(validateAnswers(card(), bad).error, JSON.stringify(bad));
+});
+
+test('a note on an open question is no answer: the question stays open, and History shows the note', () => {
+  const items = [q('q1', 'One?'), q('q2', 'Two?')];
+  const sends = [send('r1', '2026-12-10T10:00:00Z', [{ id: 'q1', note: 'thinking' }, { id: 'q2', option: 'a' }])];
+  assert.deepEqual(openQuestions(dec(items, sends)).required, ['q1']);
+  const r = buildRounds(dec(items, sends));
+  assert.deepEqual(r.open, ['q1']);
+  const row = r.history[0].answers.find(a => a.id === 'q1');
+  assert.deepEqual([row.noteOnly, row.text, row.note, row.current, row.replaced], [true, '', 'thinking', false, false]);
+  assert.equal(r.current.q1, undefined);
+});
+
+test('a note after an answer does not replace the answer, and a note-only send is not a "more information" send', () => {
+  const items = [q('q1', 'One?')];
+  const sends = [send('r1', '2026-12-10T10:00:00Z', [{ id: 'q1', option: 'a' }]), send('r2', '2026-12-10T11:00:00Z', [{ id: 'q1', note: 'also' }])];
+  assert.deepEqual(openQuestions(dec(items, sends)).required, []);
+  assert.equal(moreInfoOnly([{ id: 'q1', note: 'also' }], items), false);
+  assert.equal(moreInfoOnly([{ id: 'q1', note: 'also' }, { id: 'q1', escape: 'none', text: 'None of these' }], items), true);
 });

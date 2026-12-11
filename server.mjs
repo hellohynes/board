@@ -22,7 +22,7 @@ import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
 import { openDb, openReadOnly, searchEvents, addEvent } from './lib/db.mjs';
 import { readEvents, makeEvent, appendEvent, CARD_EVENT_KINDS } from './lib/events.mjs';
-import { moreInfoOnly, isInfoOption } from './lib/questions.mjs';
+import { moreInfoOnly, isInfoOption, isNoteOnly } from './lib/questions.mjs';
 import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
 import { importBoard } from './lib/importer.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
@@ -433,7 +433,7 @@ export async function startBoard(opts = {}) {
     if (!delivered || !card) return;
     if (card.decision) {
       const answers = rec.answers || [];
-      if (!answers.length) return;
+      if (!answers.length || answers.every(isNoteOnly)) return; // notes on open questions are no answer: no answered event, nothing resolves
       if (moreInfoOnly(answers, card.decision.items || [])) {
         writeCardEvent(card, 'card_needs_info', `Asked for more information on ${card.title || card.id}`);
         return;

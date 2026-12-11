@@ -6,7 +6,7 @@ import { COLS } from './columns.js';
 import { HDR, live, streamById, thread, ui } from '../store.js';
 import { draftOf, drafts, flushDrafts, holdDrafts } from './draftsSync.js';
 import { compactDec } from './drafts.js';
-import { countOpen, formItems, readAnswers } from './rounds.js';
+import { countOpen, describeSend, formItems, isNoteOnly, readAnswers } from './rounds.js';
 import { attList, takeAtt } from './attachments.js';
 
 // ---------- drafts: kept in lib/draftsSync.js, so a state push or a soft re-render never loses what was typed ----------
@@ -124,13 +124,17 @@ export function sendOption(card) {
 }
 // Reads the decision drafts into the answers the server expects; the order is the order of the form.
 export const readDecision = card => readAnswers(decItems(card), id => peekDec(card.id, id));
+// What the next send holds, in words: { empty, text }.
+export const decSummary = card => describeSend(readDecision(card), card.decision.open || [], card.decision.optionalIds);
 export function sendDecision(card) {
   const rd = readDecision(card);
-  if (rd.errors.length || !rd.answers.length) return rd.errors[0] || 'Answer at least one decision first.';
+  if (!rd.answers.length) return 'Nothing to send yet. Answer a question or write a note first.';
   flushDrafts();
-  draftOf(card.id).dec = {}; // the form empties once it is sent
-  Object.keys(decUi.note).forEach(k => { if (k.startsWith(card.id + '/')) delete decUi.note[k]; }); // and its notes fold again
-  rd.answers.forEach(a => { delete decUi.reopen[card.id + '/' + a.id]; }); // a reopened question that was answered goes back to History
+  // What was sent leaves the form; a half-finished pick stays, and so do the picks under a note sent on its own.
+  const dec = draftOf(card.id).dec;
+  rd.answers.forEach(a => { if (!isNoteOnly(a)) delete dec[a.id]; else if (dec[a.id]) dec[a.id].note = ''; });
+  Object.keys(decUi.note).forEach(k => { if (k.startsWith(card.id + '/') && !dec[k.slice(card.id.length + 1)]) delete decUi.note[k]; }); // sent notes fold again
+  rd.answers.forEach(a => { if (!isNoteOnly(a)) delete decUi.reopen[card.id + '/' + a.id]; }); // a reopened question that was answered goes back to History
   queue({ clientId: uid(), kind: 'answer', cardId: card.id, option: null, answers: rd.answers, text: '', files: takeAtt('answer:' + card.id), at: new Date().toISOString(), status: 'sending' });
   return null;
 }

@@ -28,7 +28,8 @@ function change(a) { reopenQuestion(props.card, a.id); nextTick(() => jumpToQues
           <ul class="dec-round__list">
             <li v-for="a in g.answers" :key="a.id" class="dec-hist" :data-hist="a.id">
               <span class="dec-hist__q"><hl :text="a.title" /></span>
-              <markdown v-if="a.type === 'text' && a.text" :text="a.text" />
+              <span v-if="a.noteOnly" class="muted">Left open, with a note.</span>
+              <markdown v-else-if="a.type === 'text' && a.text" :text="a.text" />
               <strong v-else class="dec-hist__a"><hl :text="a.text" /></strong>
               <markdown v-if="a.note" :text="'Note: ' + a.note" />
               <span v-if="a.replaced" class="muted">Replaced by a newer answer.</span>

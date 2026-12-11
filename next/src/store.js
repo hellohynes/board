@@ -5,6 +5,7 @@ import { stageCols } from './lib/columns.js';
 import { nowRows, queueCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
+import { isNoteOnly } from './lib/rounds.js';
 
 export const HDR = { 'x-board-request': '1' };
 
@@ -130,7 +131,7 @@ export const isAnswered = c => !!(c && (c.decision ? countedSends(c).length && !
 export function decProgress(c) {
   const dec = c.decision, ids = {};
   let total = dec.total || dec.items.length;
-  countedSends(c).forEach(s => { (s.answers || []).forEach(a => { ids[a.id] = 1; }); });
+  countedSends(c).forEach(s => { (s.answers || []).forEach(a => { if (!isNoteOnly(a)) ids[a.id] = 1; }); }); // a note on an open question is no answer
   total -= (dec.optionalIds || []).filter(id => !ids[id]).length; // the optional free-text "notes" question does not hold the count back
   return { n: Math.min(total, (dec.decided || 0) + dec.items.filter(it => ids[it.id]).length), total };
 }
