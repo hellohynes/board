@@ -33,3 +33,6 @@ board.db-wal
 board.db-shm
 briefing-inputs/
 briefing-topic-map.json
+
+# Database backups taken before a bulk change
+backups/
