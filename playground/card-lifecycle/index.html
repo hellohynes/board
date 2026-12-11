@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card lifecycle prototype</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --surface-2: #fbfaf8;
+    --ink: #20242a;
+    --muted: #5f6873;
+    --faint: #8b939c;
+    --line: #e2ded7;
+    --line-2: #d3cec5;
+    --accent: #2b6b4c;
+    --accent-soft: #e7f1eb;
+    --accent-line: #b9d5c5;
+    --warn: #8a4b12;
+    --warn-soft: #fdf0e2;
+    --warn-line: #ecd2b4;
+    --rose: #8d3b3b;
+    --rose-soft: #fbeaea;
+    --blue: #2f5c86;
+    --blue-soft: #e8f0f7;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 var(--sans);
+    overflow-wrap: anywhere;
+  }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+  header.top { padding: 44px 0 10px; }
+  .kicker { margin: 0 0 6px; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; color: var(--accent); }
+  h1 { margin: 0 0 10px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -.02em; }
+  .lede { margin: 0 0 12px; max-width: 72ch; color: var(--muted); font-size: 16px; }
+  .sim { margin: 0 0 18px; display: inline-block; padding: 6px 10px; border: 1px solid var(--warn-line); background: var(--warn-soft); color: var(--warn); border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+  .legend li { font-size: 12.5px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  .legend b { color: var(--ink); font-weight: 650; }
+  main { padding: 10px 0 40px; }
+  section.part { margin: 34px 0; }
+  .part > h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
+  .part > h2 .num { font: 700 12px/1 var(--mono); color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 6px; padding: 4px 6px; }
+  .part > p.sub { margin: 0 0 16px; color: var(--muted); max-width: 80ch; font-size: 14px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: 0 1px 0 rgba(32,36,42,.03); }
+  h3, h4 { margin: 0 0 8px; line-height: 1.25; }
+  h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  code, pre, .mono { font-family: var(--mono); }
+  code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  pre { margin: 0; padding: 12px; background: #f5f3ef; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  mark { background: #fff0b8; color: inherit; padding: 0 2px; border-radius: 3px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .spread { justify-content: space-between; }
+  button {
+    font: 600 13px/1.2 var(--sans);
+    color: #fff;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.06); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #8bbfa3; outline-offset: 2px; }
+  button.ghost { color: var(--ink); background: var(--surface); border-color: var(--line-2); }
+  button.ghost:hover { background: var(--surface-2); filter: none; }
+  button.quiet { color: var(--muted); background: transparent; border-color: transparent; padding: 6px 8px; }
+  button.quiet:hover { color: var(--ink); background: var(--surface-2); }
+  button.danger { background: var(--rose); border-color: var(--rose); }
+  button:disabled { opacity: .5; cursor: default; filter: none; }
+  select, input[type="text"], textarea {
+    font: 14px/1.4 var(--sans);
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  select { padding-right: 26px; }
+  textarea { width: 100%; resize: vertical; }
+  label.field { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+  label.field > span { display: block; margin-bottom: 5px; }
+  label.check { display: inline-flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); cursor: pointer; }
+  label.check input { margin-top: 3px; }
+  .chip { display: inline-block; font-size: 11.5px; font-weight: 650; border-radius: 999px; padding: 2px 8px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .chip.green { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
+  .chip.amber { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+  .chip.rose { color: var(--rose); background: var(--rose-soft); border-color: #eccaca; }
+  .chip.blue { color: var(--blue); background: var(--blue-soft); border-color: #c8daea; }
+  .sid { font: 650 11.5px/1 var(--mono); color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+  .stack { display: grid; gap: 14px; }
+
+  /* ---------- board ---------- */
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 16px; align-items: start; }
+  .col { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .col__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 10px; }
+  .col__head h3 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .col[data-col="review"] .dot { background: var(--blue); }
+  .sort { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .sort select { font-size: 12px; padding: 4px 7px; }
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .bcard { border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; background: var(--surface-2); }
+  .bcard[data-fresh] { border-color: var(--accent-line); background: var(--accent-soft); }
+  .bcard__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .bcard__t { margin: 0; font-weight: 650; font-size: 13.5px; line-height: 1.3; }
+  .bcard__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; color: var(--faint); font-size: 11.5px; }
+  .bcard__meta .need { color: var(--warn); font-weight: 650; }
+  .col__foot { margin-top: 10px; }
+
+  /* ---------- card drawer ---------- */
+  .drawer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .drawer__head { padding: 16px 18px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .drawer__title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 20px; }
+  .idrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .idrow code { background: var(--surface); }
+  .drawer__body { padding: 18px; display: grid; gap: 22px; }
+  .drawer__body h3 { font-size: 16px; }
+  .roundtabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .roundtab { font: 650 12px/1 var(--mono); border: 1px solid var(--line-2); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 6px 10px; cursor: pointer; }
+  .roundtab[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .round-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  table.diff { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0 14px; }
+  table.diff th, table.diff td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  table.diff th { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); background: var(--surface-2); }
+  table.diff td:first-child { font-weight: 650; white-space: nowrap; }
+  table.diff tr:last-child td { border-bottom: 0; }
+  .q { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--surface-2); }
+  .q__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .q__head strong { font-size: 14px; }
+  .opts { display: grid; gap: 6px; }
+  .opt { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .opt input { margin-top: 3px; }
+  .history { border-left: 3px solid var(--line-2); padding: 4px 0 4px 12px; margin: 10px 0; }
+  .history h4 { margin-bottom: 4px; }
+  .history p { font-size: 13px; }
+  .answerline { font-size: 13.5px; }
+  .answerline b { color: var(--accent); }
+  .composer { margin-top: 12px; border: 1px solid var(--line-2); border-radius: 10px; padding: 12px; background: var(--surface); }
+  .composer__ctx { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 12.5px; color: var(--muted); }
+  .composer__log { margin-top: 10px; display: grid; gap: 6px; }
+  .bubble { font-size: 13px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+  .bubble.me { border-color: var(--accent-line); background: var(--accent-soft); }
+  .status { min-height: 1.4em; font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+  .plan { border: 1px solid var(--line-2); border-radius: 10px; padding: 14px; background: var(--surface-2); }
+  .plan__kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+  .plan ol { margin: 0 0 10px; padding-left: 20px; font-size: 13.5px; }
+  .plan li { margin: 2px 0; }
+  .plan__q { font-weight: 650; margin: 0 0 10px; }
+
+  /* ---------- merge / archive ---------- */
+  .merge-card { display: grid; gap: 12px; }
+  .prline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; }
+  .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font: 12px/1.5 var(--mono); }
+  .log li { padding: 6px 8px; border-left: 3px solid var(--line-2); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+  .log li.rule { border-left-color: var(--accent); }
+  .log li.guard { border-left-color: var(--blue); }
+  .log li.refuse { border-left-color: var(--rose); background: var(--rose-soft); color: var(--rose); }
+  .log li.ok { border-left-color: var(--accent); background: var(--accent-soft); }
+  .logbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface); }
+  .logbox h4 { margin-bottom: 10px; }
+  .streams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; margin-top: 14px; }
+  .streams h4 { margin-bottom: 6px; }
+  .archived-note { border: 1px dashed var(--line-2); border-radius: 10px; padding: 12px; background: var(--surface-2); }
+  .archived-note strong { display: block; margin-bottom: 4px; }
+
+  /* ---------- send line ---------- */
+  .sendbox { display: grid; gap: 12px; }
+  .sendline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+  .sendline strong { font-size: 13px; }
+  .compare { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); }
+  .compare th { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .compare tr:last-child td { border-bottom: 0; }
+
+  /* ---------- investigation ---------- */
+  .invest { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .invest article { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface-2); }
+  .invest article h4 { margin-bottom: 6px; }
+  .invest ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .invest li { margin: 4px 0; }
+  footer { color: var(--faint); font-size: 12px; padding: 20px 0 60px; }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 14px; }
+    header.top { padding-top: 28px; }
+    .drawer__body, .drawer__head { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">Prototype · simulated</p>
+    <h1>Card lifecycle</h1>
+    <p class="lede">One card moving through rounds opened by the user and by an agent, then a PR merge, a self-archive, a stream update and a worktree cleanup in the background.</p>
+    <p class="sim">Every event on this page is simulated. Nothing here touches the live board, board.db, stream files or git.</p>
+    <ul class="legend">
+      <li><b>Archive after merge</b> now</li>
+      <li><b>Agent rounds</b> yes, on the same card</li>
+      <li><b>Cleanup</b> auto, only through remove-worktree.mjs</li>
+    </ul>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ 1. ROUNDS + 3. IDENTITY + 5. ONE CLICK ============ -->
+  <section class="part" id="card">
+    <h2><span class="num">1</span> One card: rounds, identity, one-click</h2>
+    <p class="sub">The same card id across rounds. A short id you can copy, a way to ask the chief <em>about</em> it without posting on it, and a plan you can accept in one click.</p>
+
+    <div class="drawer">
+      <div class="drawer__head">
+        <h3 class="drawer__title"><span class="sid" title="Short id: a readable handle for the long card id">#a1b2</span> Retry the upload queue</h3>
+        <div class="idrow">
+          <code>decision:2026-12-10/upload-retry</code>
+          <button class="ghost" type="button" data-copy-link>Copy link</button>
+          <button class="ghost" type="button" data-ask-chief aria-expanded="false" aria-controls="chief-composer">Ask the chief about this card</button>
+        </div>
+        <p class="status" data-copy-status aria-live="polite"></p>
+
+        <div class="composer" id="chief-composer" data-composer hidden>
+          <div class="composer__ctx">
+            <span class="chip blue">Chat, not a card comment</span>
+            <span>About <b>#a1b2</b> · Retry the upload queue</span>
+          </div>
+          <label class="field" for="chief-text"><span>Your question for the chief</span></label>
+          <textarea id="chief-text" rows="3" placeholder="Why is this card still waiting on me?"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button type="button" data-chief-send>Send to chief</button>
+            <button type="button" class="quiet" data-chief-close>Close</button>
+            <span class="small muted">This opens a chat pointed at the card. It posts nothing on the card.</span>
+          </div>
+          <div class="composer__log" data-chief-log></div>
+        </div>
+      </div>
+
+      <div class="drawer__body">
+        <div>
+          <h3>Rounds: what is kept, what is replaced</h3>
+          <p class="small muted">A round is one asking of the card. The user answers; the agent can open another round on the same card by re-rendering the decision page.</p>
+          <div class="roundtabs" role="group" aria-label="Round">
+            <button class="roundtab" type="button" data-round="1" aria-pressed="true">Round 1</button>
+            <button class="roundtab" type="button" data-round="2" aria-pressed="false">Round 2</button>
+            <span class="small muted" data-round-hint>Round 1 is the first ask.</span>
+          </div>
+          <div data-round-body></div>
+          <div class="row" style="margin-top:10px">
+            <button type="button" data-open-round>Agent opens round 2</button>
+            <button type="button" class="quiet" data-reset-round>Reset</button>
+          </div>
+        </div>
+
+        <div>
+          <h3>One-click answer</h3>
+          <p class="small muted">A plan card asks a yes/no. One click sends it at once: no separate “Send answers” step.</p>
+          <div class="plan">
+            <p class="plan__kicker">Plan from the agent</p>
+            <p>Here is the plan for the upload retry:</p>
+            <ol>
+              <li>Move the retry loop into the queue worker.</li>
+              <li>Cap it at 3 tries and log each one.</li>
+              <li>Add a test for a failed upload.</li>
+            </ol>
+            <p class="plan__q">Should I go ahead?</p>
+            <div class="row">
+              <button type="button" data-sure>Sure</button>
+              <button type="button" class="ghost" data-not-now>Not now</button>
+            </div>
+            <p class="status" data-sure-status aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. ORDER ============ -->
+  <section class="part" id="order">
+    <h2><span class="num">2</span> Order: new cards at the top, one sort per column</h2>
+    <p class="sub">Each column keeps its own sort. “Newest first” is the default, so a card that just arrived is at the top. Try the other sorts and add a card.</p>
+
+    <div class="board">
+      <section class="col" data-col="waiting" aria-label="Waiting on you">
+        <div class="col__head">
+          <h3><span class="dot" aria-hidden="true"></span> Waiting on you</h3>
+          <label class="sort">Sort
+            <select data-sort="waiting" aria-label="Sort Waiting on you">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="stream">By stream</option>
+              <option value="needs">Needs me first</option>
+            </select>
+          </label>
+        </div>
+        <ul class="cards" data-cards="waiting"></ul>
+        <div class="col__foot"><button class="ghost" type="button" data-add-card>Simulate: agent opens a new card</button></div>
+      </section>
+
+      <section class="col" data-col="review" aria-label="In review">
+        <div class="col__head">
+          <h3><span class="dot" aria-hidden="true"></span> In review</h3>
+          <label class="sort">Sort
+            <select data-sort="review" aria-label="Sort In review">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="stream">By stream</option>
+            </select>
+          </label>
+        </div>
+        <ul class="cards" data-cards="review"></ul>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ 4. ARCHIVE + STREAM + WORKTREE ============ -->
+  <section class="part" id="merge">
+    <h2><span class="num">3</span> A PR merges: the card archives itself, cleanup starts</h2>
+    <p class="sub">The rule is “archive after merge = now”. Archiving hides the card, it does not delete it. The one-line result goes into the stream file through the memory compare-and-swap, and the background worktree cleanup only ever runs <code>remove-worktree.mjs</code>.</p>
+
+    <div class="grid-2">
+      <div class="panel merge-card">
+        <div class="prline">
+          <span class="chip green">PR #4812</span>
+          <strong>Upload retry</strong>
+          <span class="muted">open · checks passing</span>
+        </div>
+        <p class="small muted">The card is in <b>Ready to merge</b>. Press the button to simulate the merge event. No git command runs.</p>
+        <div class="row">
+          <button type="button" data-merge>Simulate: PR merges</button>
+          <button type="button" class="quiet" data-merge-reset>Reset</button>
+        </div>
+        <label class="check"><input type="checkbox" data-dirty> Pretend the worktree has uncommitted changes</label>
+        <div class="archived-note" data-archived hidden>
+          <strong>Archived: hidden from the board, kept in the Archived view.</strong>
+          <div class="row" style="margin-top:6px">
+            <span class="sid">#a1b2</span>
+            <span class="small muted">Retry the upload queue · PR #4812 merged</span>
+            <button class="ghost" type="button" data-restore>Restore</button>
+          </div>
+        </div>
+        <p class="status" data-merge-status aria-live="polite"></p>
+      </div>
+
+      <div class="logbox">
+        <h4>What happens, step by step (simulated)</h4>
+        <ol class="log" data-merge-log aria-live="polite"></ol>
+      </div>
+    </div>
+
+    <div class="streams">
+      <div class="panel">
+        <h4>Stream file before</h4>
+        <pre data-stream-before>---
+name: board
+status: active
+next: Joshua: review PR #4812
+---
+
+## Where it stands
+Upload retry is in review. PR #4812 is open and waiting on Joshua.
+
+## Waiting on
+Joshua: review PR #4812
+
+## Queue
+- no ticket | Upload retry | follow-on | needs review</pre>
+      </div>
+      <div class="panel">
+        <h4>Stream file after (memory CAS write)</h4>
+        <pre data-stream-after>---
+name: board
+status: active
+next: (none)
+---
+
+## Where it stands
+Archived upload-retry: PR #4812 merged; worktree cleanup started.
+
+## Waiting on
+(nothing)
+
+## Queue
+(nothing)</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5b. SEND LINE ============ -->
+  <section class="part" id="sendline">
+    <h2><span class="num">4</span> The send line: notes and partial answers</h2>
+    <p class="sub">Joshua’s report: he used to send notes and partial answers without answering every question; now the send is refused unless every noted question is answered. This demo shows the fixed behavior.</p>
+
+    <div class="panel sendbox">
+      <div class="q">
+        <div class="q__head"><strong>Retry limit?</strong> <span class="chip green">answered</span></div>
+        <div class="opts" data-retry-opts>
+          <label class="opt"><input type="radio" name="retry-limit" value="3" checked> 3 tries</label>
+          <label class="opt"><input type="radio" name="retry-limit" value="5"> 5 tries</label>
+        </div>
+      </div>
+      <div class="q">
+        <div class="q__head"><strong>Where should the log live?</strong> <span class="chip amber">note only</span></div>
+        <div class="opts" data-log-opts>
+          <label class="opt"><input type="radio" name="log-dir" value="logs"> ~/logs</label>
+          <label class="opt"><input type="radio" name="log-dir" value="stream"> The stream folder</label>
+        </div>
+        <label class="field" for="log-note" style="margin-top:8px"><span>Note (no answer picked)</span></label>
+        <textarea id="log-note" rows="2">maybe ~/logs, ask me later</textarea>
+      </div>
+      <div class="sendline">
+        <button type="button" data-send-partial>Send answers</button>
+        <strong data-send-count>1 answer and 1 note · 1 question stays open</strong>
+      </div>
+      <p class="status" data-send-status aria-live="polite"></p>
+
+      <table class="compare">
+        <thead><tr><th>Today on main</th><th>With the fix (branch card-partial)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Refused: <em>“Pick an answer for ‘Where should the log live?’ or clear its note.”</em></td>
+            <td>Sends <code>{ id, note }</code> for the noted question. It reaches the chief and the question stays open.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 3b. INVESTIGATION ============ -->
+  <section class="part" id="investigate">
+    <h2><span class="num">5</span> How agents know which card to update</h2>
+    <p class="sub">From the board code: cards are files and rows, ids are strings passed by hand, and the closest thing to a registry is the store’s <code>tasks</code> table.</p>
+
+    <div class="invest">
+      <article>
+        <h4>Where a card lives</h4>
+        <ul>
+          <li><code>cards/&lt;slug&gt;.json</code> for slug ids, or a card in <code>board.json</code>.</li>
+          <li>Decision cards are derived from <code>~/notes/sessions/&lt;date&gt;/decisions/&lt;folder&gt;/</code>.</li>
+          <li>The SQLite store’s <code>tasks</code> table is the queryable copy (store mode reads it).</li>
+        </ul>
+      </article>
+      <article>
+        <h4>The id is passed by hand</h4>
+        <ul>
+          <li><code>bin/event.mjs &lt;card&gt; &lt;kind&gt; "facts"</code> takes any string; <code>makeEvent</code> only calls <code>String(card)</code>.</li>
+          <li>MCP tools take ids too: <code>board_event {card}</code>, <code>board_reply {id}</code>, <code>board_archive_card {cardId}</code>, <code>board_task {id}</code>.</li>
+          <li>The inbox record carries <code>card.id</code>, so a reply can reuse it.</li>
+        </ul>
+      </article>
+      <article>
+        <h4>Is there a registry?</h4>
+        <ul>
+          <li>No card registry. The <code>tasks</code> table is the closest: one row per card, joined by <code>events.task_id</code>, <code>decisions.task_id</code>, <code>inbox.task_id</code>, <code>replies.task_id</code> and <code>archive.task_id</code>.</li>
+          <li>The only real registry is for agents (roles like <code>chief:dialpad</code> and <code>lead:&lt;stream&gt;</code>), not cards.</li>
+        </ul>
+      </article>
+      <article>
+        <h4>What is missing</h4>
+        <ul>
+          <li>A short id and copyable link shown in the drawer (today the id is only a <code>data-id</code> attribute).</li>
+          <li>Lookup by title, PR or stream instead of the exact id.</li>
+          <li>Round lineage: which card superseded which.</li>
+          <li>An ownership claim so an agent can find “my card”.</li>
+          <li>Validation in <code>event.mjs</code>: a typo now creates an orphan event.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">Prototype only: all state is in this page. Built from the board’s own rules (<code>lib/archive.mjs</code>, <code>lib/worktree-guard.mjs</code>, <code>lib/questions.mjs</code>, <code>lib/rounds.mjs</code> on card-rounds).</footer>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const NOW = Date.now();
+
+  // ---------- small helpers ----------
+  function hash4(text) {
+    let h = 2166136261;
+    for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36).slice(-4).padStart(4, '0');
+  }
+  function ago(at) {
+    const m = Math.max(1, Math.round((NOW - at) / 60000));
+    if (m < 60) return m + 'm';
+    const h = Math.round(m / 60);
+    if (h < 48) return h + 'h';
+    return Math.round(h / 24) + 'd';
+  }
+  const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  // =====================================================================
+  // 2. BOARD ORDER
+  // =====================================================================
+  const minutesAgo = m => NOW - m * 60000;
+  const columns = {
+    waiting: {
+      sort: 'newest',
+      cards: [
+        { id: 'decision:2026-12-10/upload-retry', title: 'Upload retry', stream: 'board', at: minutesAgo(5), needs: true },
+        { id: 'pr-4812', title: 'PR 4812 review', stream: 'board', at: minutesAgo(40), needs: true },
+        { id: 'decision:2026-12-10/sidebar-spacing', title: 'Sidebar spacing', stream: 'design', at: minutesAgo(120), needs: false },
+        { id: 'decision:2026-12-09/billing-oncall', title: 'Billing oncall handoff', stream: 'billing', at: minutesAgo(1560), needs: true },
+      ],
+    },
+    review: {
+      sort: 'newest',
+      cards: [
+        { id: 'decision:2026-12-10/card-lifecycle', title: 'Review: card lifecycle', stream: 'board', at: minutesAgo(10), needs: true },
+        { id: 'decision:2026-12-10/drawer-rounds', title: 'Review: drawer rounds', stream: 'board', at: minutesAgo(65), needs: true },
+        { id: 'decision:2026-12-10/memory-cas', title: 'Review: memory CAS', stream: 'memory', at: minutesAgo(190), needs: true },
+      ],
+    },
+  };
+  const SORTS = {
+    newest: (a, b) => b.at - a.at,
+    oldest: (a, b) => a.at - b.at,
+    stream: (a, b) => a.stream.localeCompare(b.stream) || b.at - a.at,
+    needs: (a, b) => (Number(b.needs) - Number(a.needs)) || b.at - a.at,
+  };
+  function renderColumn(name) {
+    const col = columns[name];
+    const list = $('[data-cards="' + name + '"]');
+    const cards = [...col.cards].sort(SORTS[col.sort] || SORTS.newest);
+    list.textContent = '';
+    for (const card of cards) {
+      const li = document.createElement('li');
+      li.className = 'bcard';
+      li.dataset.cardId = card.id;
+      if (card.fresh) li.dataset.fresh = '1';
+      const top = document.createElement('div');
+      top.className = 'bcard__top';
+      const sid = document.createElement('span');
+      sid.className = 'sid';
+      sid.textContent = '#' + hash4(card.id);
+      sid.title = card.id;
+      const stream = document.createElement('span');
+      stream.className = 'chip';
+      stream.textContent = card.stream;
+      top.append(sid, stream);
+      const title = document.createElement('p');
+      title.className = 'bcard__t';
+      title.textContent = card.title;
+      const meta = document.createElement('div');
+      meta.className = 'bcard__meta';
+      const age = document.createElement('span');
+      age.textContent = ago(card.at) + ' ago';
+      meta.append(age);
+      if (card.needs) { const need = document.createElement('span'); need.className = 'need'; need.textContent = 'needs me'; meta.append(need); }
+      li.append(top, title, meta);
+      list.append(li);
+    }
+  }
+  $$('[data-sort]').forEach(select => {
+    select.addEventListener('change', () => {
+      columns[select.dataset.sort].sort = select.value;
+      renderColumn(select.dataset.sort);
+    });
+  });
+  let added = 0;
+  $('[data-add-card]').addEventListener('click', () => {
+    added += 1;
+    columns.waiting.cards.forEach(c => { delete c.fresh; });
+    columns.waiting.cards.push({ id: 'agent:t' + (17 + added), title: 'New from the agent ' + added, stream: 'board', at: Date.now(), needs: true, fresh: true });
+    renderColumn('waiting');
+  });
+  renderColumn('waiting');
+  renderColumn('review');
+
+  // =====================================================================
+  // 1. ROUNDS
+  // =====================================================================
+  const rounds = {
+    1: {
+      key: 'k1-8f3a', asked: '09:12',
+      questions: [
+        { id: 'where', title: 'Where should retries live?', options: ['In the upload job', 'In the queue worker'], pick: 'In the queue worker', note: 'keep retries out of the upload path' },
+      ],
+      history: [],
+    },
+    2: {
+      key: 'k2-b71c', asked: '10:05',
+      questions: [
+        { id: 'where', title: 'Where should retries live?', options: ['In the upload job', 'A separate retry service'], pick: '', changed: true },
+        { id: 'cap', title: 'Cap retries at 3?', options: ['Yes', 'No'], pick: '', fresh: true },
+      ],
+      history: [
+        { at: '09:40', title: 'Where should retries live?', answer: 'In the queue worker', note: 'keep retries out of the upload path' },
+      ],
+    },
+  };
+  let round = 1;
+  function diffRows() {
+    return [
+      ['Card id', 'decision:…/upload-retry', 'decision:…/upload-retry', 'kept'],
+      ['Stream', 'board', 'board', 'kept'],
+      ['Title', 'Retry the upload queue', 'Retry the upload queue', 'kept'],
+      ['Your round-1 send', 'The answer and its note', 'Read-only in History', 'kept'],
+      ['Question “Where should retries live?”', 'Upload job / Queue worker', 'Upload job / Retry service', 're-opened'],
+      ['Question “Cap retries at 3?”', '—', 'Yes / No', 'new'],
+      ['Page key', 'k1-8f3a', 'k2-b71c', 'replaced'],
+    ];
+  }
+  function renderRound() {
+    const data = rounds[round];
+    $$('.roundtab').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.round) === round)));
+    $('[data-round-hint]').textContent = round === 1 ? 'Round 1 is the first ask.' : 'Round 2: the agent re-rendered the page on the same card.';
+    const body = $('[data-round-body]');
+    body.textContent = '';
+
+    const meta = document.createElement('div');
+    meta.className = 'round-meta';
+    const chipRound = document.createElement('span');
+    chipRound.className = 'chip green';
+    chipRound.textContent = 'Round ' + round;
+    const chipKey = document.createElement('span');
+    chipKey.className = 'chip';
+    chipKey.textContent = 'page key ' + data.key;
+    const chipBy = document.createElement('span');
+    chipBy.className = 'chip';
+    chipBy.textContent = round === 1 ? 'asked by the agent at ' + data.asked : 're-asked by the agent at ' + data.asked;
+    meta.append(chipRound, chipKey, chipBy);
+    body.append(meta);
+
+    if (round === 2) {
+      const table = document.createElement('table');
+      table.className = 'diff';
+      const head = document.createElement('thead');
+      head.innerHTML = '<tr><th>Thing</th><th>Round 1</th><th>Round 2</th><th>Outcome</th></tr>';
+      table.append(head);
+      const tbody = document.createElement('tbody');
+      for (const [thing, one, two, outcome] of diffRows()) {
+        const tr = document.createElement('tr');
+        const cls = outcome === 'kept' ? 'green' : outcome === 'new' ? 'blue' : 'amber';
+        tr.innerHTML = '<td></td><td></td><td></td><td><span class="chip ' + cls + '"></span></td>';
+        tr.children[0].textContent = thing;
+        tr.children[1].textContent = one;
+        tr.children[2].textContent = two;
+        tr.children[3].firstChild.textContent = outcome;
+        tbody.append(tr);
+      }
+      table.append(tbody);
+      body.append(table);
+    }
+
+    for (const q of data.questions) {
+      const box = document.createElement('div');
+      box.className = 'q';
+      const head = document.createElement('div');
+      head.className = 'q__head';
+      const title = document.createElement('strong');
+      title.textContent = q.title;
+      head.append(title);
+      if (q.changed) { const c = document.createElement('span'); c.className = 'chip amber'; c.textContent = 'changed: old answer no longer counts'; head.append(c); }
+      if (q.fresh) { const c = document.createElement('span'); c.className = 'chip blue'; c.textContent = 'new question'; head.append(c); }
+      box.append(head);
+      const opts = document.createElement('div');
+      opts.className = 'opts';
+      for (const option of q.options) {
+        const label = document.createElement('label');
+        label.className = 'opt';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'round-' + round + '-' + q.id;
+        input.value = option;
+        if (q.pick === option) input.checked = true;
+        input.addEventListener('change', () => { q.pick = option; });
+        const span = document.createElement('span');
+        span.textContent = option;
+        label.append(input, span);
+        opts.append(label);
+      }
+      box.append(opts);
+      if (q.note) {
+        const note = document.createElement('p');
+        note.className = 'small muted';
+        note.style.marginTop = '8px';
+        note.textContent = 'Your note: ' + q.note;
+        box.append(note);
+      }
+      body.append(box);
+    }
+
+    if (data.history.length) {
+      const hist = document.createElement('div');
+      hist.className = 'history';
+      const h = document.createElement('h4');
+      h.textContent = 'History (read-only, kept across rounds)';
+      hist.append(h);
+      for (const item of data.history) {
+        const p = document.createElement('p');
+        p.className = 'answerline';
+        p.innerHTML = '<b></b> <span class="muted"></span>';
+        p.firstChild.textContent = item.answer;
+        p.lastChild.textContent = '· ' + item.title + ' · sent ' + item.at + (item.note ? ' · note: ' + item.note : '');
+        hist.append(p);
+      }
+      body.append(hist);
+    }
+  }
+  $$('.roundtab').forEach(b => b.addEventListener('click', () => { round = Number(b.dataset.round); renderRound(); }));
+  $('[data-open-round]').addEventListener('click', () => { round = 2; renderRound(); });
+  $('[data-reset-round]').addEventListener('click', () => { round = 1; renderRound(); });
+  renderRound();
+
+  // =====================================================================
+  // 3. IDENTITY: short id, copy link, ask the chief
+  // =====================================================================
+  const FULL_ID = 'decision:2026-12-10/upload-retry';
+  const CARD_LINK = 'http://127.0.0.1:4177/?card=' + encodeURIComponent(FULL_ID);
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(() => true, () => false);
+    }
+    return Promise.resolve(false);
+  }
+  function fallbackCopy(text) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    area.remove();
+    return ok;
+  }
+  $('[data-copy-link]').addEventListener('click', () => {
+    const status = $('[data-copy-status]');
+    status.textContent = 'Link for this card: ' + CARD_LINK; // say it at once; upgrading to "Copied" waits on the clipboard
+    copyText(CARD_LINK).then(ok => {
+      if (ok || fallbackCopy(CARD_LINK)) status.textContent = 'Copied link: ' + CARD_LINK;
+    });
+  });
+
+  const composer = $('[data-composer]');
+  const askButton = $('[data-ask-chief]');
+  function setComposer(open) {
+    composer.hidden = !open;
+    askButton.setAttribute('aria-expanded', String(open));
+    if (open) $('#chief-text').focus();
+  }
+  askButton.addEventListener('click', () => setComposer(composer.hidden));
+  $('[data-chief-close]').addEventListener('click', () => setComposer(false));
+  $('[data-chief-send]').addEventListener('click', () => {
+    const text = $('#chief-text').value.trim();
+    if (!text) { $('#chief-text').focus(); return; }
+    const log = $('[data-chief-log]');
+    const mine = document.createElement('div');
+    mine.className = 'bubble me';
+    mine.textContent = 'You → chief (about #a1b2): ' + text;
+    const reply = document.createElement('div');
+    reply.className = 'bubble';
+    reply.textContent = 'Chief: the card is waiting on your answer to round 2; I have not posted anything on it.';
+    log.append(mine, reply);
+    $('#chief-text').value = '';
+    $('#chief-text').focus();
+  });
+
+  // =====================================================================
+  // 5. ONE-CLICK ANSWER
+  // =====================================================================
+  $('[data-sure]').addEventListener('click', () => {
+    $('[data-sure]').disabled = true;
+    $('[data-not-now]').disabled = true;
+    $('[data-sure-status]').textContent = 'Sent “Sure” at once. The card moved to With chief; there is no separate Send step.';
+  });
+  $('[data-not-now]').addEventListener('click', () => {
+    $('[data-sure-status]').textContent = 'Not sent. The plan stays open.';
+  });
+
+  // =====================================================================
+  // 4. MERGE -> ARCHIVE -> STREAM CAS -> WORKTREE CLEANUP
+  // =====================================================================
+  const log = $('[data-merge-log]');
+  const mergeButton = $('[data-merge]');
+  let merging = false;
+  function addLog(text, kind) {
+    const li = document.createElement('li');
+    if (kind) li.className = kind;
+    li.textContent = text;
+    log.append(li);
+  }
+  function streamAfter() {
+    $('[data-stream-after]').innerHTML = [
+      '---',
+      'name: board',
+      'status: active',
+      'next: (none)',
+      '---',
+      '',
+      '## Where it stands',
+      '<mark>Archived upload-retry: PR #4812 merged; worktree cleanup started.</mark>',
+      '',
+      '## Waiting on',
+      '(nothing)',
+      '',
+      '## Queue',
+      '(nothing)',
+    ].join('\n');
+  }
+  mergeButton.addEventListener('click', async () => {
+    if (merging) return;
+    merging = true;
+    mergeButton.disabled = true;
+    log.textContent = '';
+    log.removeAttribute('data-done');
+    $('[data-merge-status]').textContent = '';
+    $('[data-archived]').hidden = true;
+    const dirty = $('[data-dirty]').checked;
+
+    addLog('event  pr-4812  pr  “PR #4812 merged”', '');
+    await sleep(320);
+    addLog('rule  archive-after-merge = now → archive the card', 'rule');
+    await sleep(320);
+    addLog('archive  decision:2026-12-10/upload-retry  → hidden from the board, kept in Archived', 'rule');
+    $('[data-archived]').hidden = false;
+    await sleep(320);
+    addLog('memory  sha=$(remember sha streams/board.md) → 9f2c…', '');
+    await sleep(260);
+    addLog('memory  remember update streams/board.md 9f2c…  < new file  → ok (atomic rename)', '');
+    streamAfter();
+    await sleep(320);
+    addLog('memory  remember reindex → STREAMS.md: board · next: (none)', '');
+    await sleep(320);
+    addLog('background  worktree cleanup started for /tmp/opencode/board-lifecycle', 'guard');
+    await sleep(260);
+    addLog('guard  path exists? yes', 'guard');
+    addLog('guard  inside a git repository? yes', 'guard');
+    addLog('guard  registered worktree of board? yes', 'guard');
+    addLog('guard  not the primary checkout? yes', 'guard');
+    await sleep(320);
+    if (dirty) {
+      addLog('guard  status clean? NO', 'refuse');
+      addLog('refused  has uncommitted or untracked changes (2 paths): playground/card-lifecycle/index.html, notes.md', 'refuse');
+      addLog('Nothing was removed. Commit and push the work, or ask the user; do not work around this.', 'refuse');
+    } else {
+      addLog('guard  status clean? yes', 'guard');
+      addLog('guard  no rebase, merge, cherry-pick or revert in progress? yes', 'guard');
+      addLog('guard  upstream set, no unpushed commits? yes', 'guard');
+      await sleep(320);
+      addLog('run  node ~/notes/board/bin/remove-worktree.mjs /tmp/opencode/board-lifecycle', '');
+      await sleep(420);
+      addLog('removed: /tmp/opencode/board-lifecycle', 'ok');
+    }
+    log.dataset.done = '1';
+    $('[data-merge-status]').textContent = dirty
+      ? 'Card archived and stream updated. Cleanup refused because the worktree looked dirty.'
+      : 'Card archived, stream updated, worktree cleanup finished in the background.';
+    merging = false;
+    mergeButton.disabled = false;
+  });
+  $('[data-merge-reset]').addEventListener('click', () => {
+    log.textContent = '';
+    log.removeAttribute('data-done');
+    $('[data-archived]').hidden = true;
+    $('[data-merge-status]').textContent = '';
+    $('[data-stream-after]').textContent = '---\nname: board\nstatus: active\nnext: Joshua: review PR #4812\n---\n\n## Where it stands\nUpload retry is in review. PR #4812 is open and waiting on Joshua.\n\n## Waiting on\nJoshua: review PR #4812\n\n## Queue\n- no ticket | Upload retry | follow-on | needs review';
+  });
+  $('[data-restore]').addEventListener('click', () => {
+    $('[data-archived]').hidden = true;
+    $('[data-merge-status]').textContent = 'Restored: the card is back on the board. Archiving hid it, it never deleted it.';
+  });
+
+  // =====================================================================
+  // 6. SEND LINE
+  // =====================================================================
+  function updateSendLine() {
+    const picked = $('input[name="retry-limit"]:checked');
+    const note = $('#log-note').value.trim();
+    const logPick = $('input[name="log-dir"]:checked');
+    const answers = picked ? 1 : 0;
+    const notes = note && !logPick ? 1 : 0;
+    const open = logPick ? 0 : 1;
+    const bits = [];
+    if (answers) bits.push(answers + ' answer' + (answers === 1 ? '' : 's'));
+    if (notes) bits.push(notes + ' note' + (notes === 1 ? '' : 's'));
+    const head = bits.length ? bits.join(' and ') : 'Nothing to send yet';
+    $('[data-send-count]').textContent = head + (bits.length ? ' · ' + open + ' question' + (open === 1 ? ' stays' : 's stay') + ' open' : '');
+  }
+  $$('input[name="retry-limit"], input[name="log-dir"]').forEach(el => el.addEventListener('change', updateSendLine));
+  $('#log-note').addEventListener('input', updateSendLine);
+  $('[data-send-partial]').addEventListener('click', () => {
+    const picked = $('input[name="retry-limit"]:checked');
+    const note = $('#log-note').value.trim();
+    if (!picked && !note) { $('[data-send-status]').textContent = 'Nothing to send yet.'; return; }
+    $('[data-send-status]').textContent = 'Sent (simulated): ' + (picked ? '1 answer' : '') + (picked && note ? ' and ' : '') + (note ? '1 note' : '') + '. The noted question stays open in Waiting on you.';
+  });
+  updateSendLine();
+})();
+</script>
+</body>
+</html>
