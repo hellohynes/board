@@ -47,7 +47,7 @@ test('readEvents skips bad lines, reports them, keeps the rest', () => {
 });
 
 test('the card lifecycle kinds validate against the schema and are feed kinds', () => {
-  assert.deepEqual(CARD_EVENT_KINDS, ['card_opened', 'card_answered', 'card_needs_info', 'card_resolved']);
+  assert.deepEqual(CARD_EVENT_KINDS, ['card_opened', 'card_answered', 'card_needs_info', 'card_resolved', 'card_round']);
   for (const k of CARD_EVENT_KINDS) {
     assert.ok(KINDS.includes(k), k);
     assert.deepEqual(validateEvent({ ...ok(), kind: k }), [], k);
