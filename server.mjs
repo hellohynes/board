@@ -48,6 +48,7 @@ import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
 import { updateBranchFromPr, liveGate, prRefOf, queuePrKeys } from './lib/branches.mjs';
 import { LATENCY_FILE, appendEntry, readEntries, summarize } from './lib/gh-latency.mjs';
+import { recordLatency } from './lib/notification-log.mjs';
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
@@ -280,7 +281,12 @@ export async function startBoard(opts = {}) {
     getBranchTicketIds: () => (useDb() ? db.prepare('SELECT branch, data FROM branches').all().flatMap(r => ticketIdsIn([r.branch, r.data])) : []),
     runner: opts.runner, fetchImpl: opts.fetchImpl, notificationsToken: opts.notificationsToken, onPullRequest,
     // One line per PR change the board learns about, for GET /api/gh-latency. A write failure never stops a refetch.
-    onLatency: entry => { try { appendEntry(join(DIR, LATENCY_FILE), entry); } catch (e) { log('latency log failed:', e.message); } },
+    // In store mode the notification/reconcile changes also go into notification_log for the 24-hour measurement;
+    // file mode keeps the JSONL only.
+    onLatency: (entry, meta) => {
+      try { appendEntry(join(DIR, LATENCY_FILE), entry); } catch (e) { log('latency log failed:', e.message); }
+      if (useDb()) { try { recordLatency(db, entry, meta || {}); } catch (e) { log('notification log failed:', e.message); } }
+    },
     watch: opts.watch, userEventLogins: opts.userEventLogins,
   });
   // The board.json envelope is not kept whole in store mode, so the Linear project map is read from the file.

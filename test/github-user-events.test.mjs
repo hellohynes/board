@@ -77,6 +77,24 @@ test('X-Poll-Interval paces the next poll', async () => {
   assert.equal(p.nextPollMs(), 90000);
 });
 
+test('one event of each synced type is one refetch per target, carrying every hint', async () => {
+  const { p } = poller([
+    response(200, []),
+    response(200, [
+      ev(13, 'PushEvent', 'o/r', { ref: 'refs/heads/feat' }),
+      ev(12, 'PullRequestReviewCommentEvent', 'o/r', { action: 'created', pull_request: { number: 5 } }),
+      ev(11, 'PullRequestReviewEvent', 'o/r', { action: 'created', pull_request: { number: 5 } }),
+      ev(10, 'PullRequestEvent', 'o/r', { action: 'closed', number: 5, pull_request: { number: 5, merged: true } }),
+    ]),
+  ]);
+  await p.poll('tok'); // baseline
+  const r = await p.poll('tok');
+  assert.equal(r.prs.length, 1, 'the merge, the review and the review comment are one PR refetch');
+  assert.deepEqual(r.prs[0].hints.map(h => h.kind).sort(), ['merged', 'review', 'review_comment']);
+  assert.equal(r.branches.length, 1, 'the push is one branch refetch');
+  assert.deepEqual(r.branches[0].hints.map(h => h.kind), ['push']);
+});
+
 test('no token, 401 and 403 are unavailable, not a crash; other failures back off', async () => {
   const none = await createUserEvents({ login: 'me', fetchImpl: async () => { throw new Error('no network'); } }).poll(null);
   assert.equal(none.unavailable, true); assert.equal(none.ok, false); assert.match(none.error, /no GitHub token for me/);

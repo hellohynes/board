@@ -3,6 +3,7 @@
 //   node bin/db.mjs import [--prune] [--db board.db] [--dir ~/notes/board] [--streams ~/notes/memory/streams] [--sessions ~/notes/sessions]
 //   node bin/db.mjs export [--db board.db] [--dir ~/notes/board] [--shadow]   (writes board.json, cards/, inbox/, replies.json, archive.json, events.jsonl; --shadow includes the Linear shadow events)
 //   node bin/db.mjs shadow-report [--db board.db]   (shadow events by kind, and the joined / unjoined split)
+//   node bin/db.mjs notifications-report [--db board.db]   (notification latency: count, median and max by caught_by, and firespotter#88156)
 //   node bin/db.mjs query "SELECT stage_id, COUNT(*) n FROM tasks GROUP BY 1 ORDER BY n DESC" [--db board.db]
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
@@ -21,6 +22,7 @@ import { exportBoard } from '../lib/exporter.mjs';
 import { canonicalizeStore } from '../lib/canonical.mjs';
 import { importBranches } from '../lib/branches.mjs';
 import { shadowStats } from '../lib/linearshadow.mjs';
+import { notificationReport } from '../lib/notification-log.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -48,6 +50,10 @@ if (cmd === 'import') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
   const db = openReadOnly(dbFile);
   try { console.log(JSON.stringify({ db: dbFile, ...shadowStats(db) }, null, 2)); } finally { db.close(); }
+} else if (cmd === 'notifications-report') {
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
+  const db = openReadOnly(dbFile);
+  try { console.log(JSON.stringify({ db: dbFile, ...notificationReport(db) }, null, 2)); } finally { db.close(); }
 } else if (cmd === 'query') {
   const sql = pos.join(' ');
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }

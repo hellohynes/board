@@ -92,6 +92,31 @@ test('a latency log that throws never stops a refetch', async () => {
   assert.ok(r.value);
 });
 
+test('the log is told which path noticed: a notification carries its thread reason, the reconcile says reconcile', async () => {
+  const g = gh();
+  const metas = [];
+  const thread = { id: '1', updated_at: 'T1', reason: 'review_requested', subject: { type: 'PullRequest', url: 'https://api.github.com/repos/o/r/pulls/5' } };
+  const sent = [[], [thread]];
+  const d = createDeriver({
+    getBoard: () => ({ cards: [{ id: 'a', prs: [{ n: 5, repo: 'o/r' }] }] }), runner: g.fn, now: NOW, sleep: async () => {},
+    jiraTokenFile: '/nonexistent', notificationsToken: 'tok', onLatency: (e, m) => metas.push([e.source, e.kind, m && m.reason]),
+    fetchImpl: async () => response(200, sent.shift() || []),
+  });
+  await d.refetchPr('o/r', 5); // baseline for the PR
+  await d.pollNotifications(); // baseline poll: nothing refetched
+  g.view.reviewDecision = 'APPROVED';
+  g.x.reviews = { totalCount: 1, nodes: [{ submittedAt: '2026-12-09T11:59:00Z' }] };
+  await d.pollNotifications();
+  assert.deepEqual(metas, [['notifications', 'review', 'review_requested']]);
+  // the next reconcile finds a comment the notification poll did not: recorded with its own path.
+  g.x.comments = { totalCount: 2, nodes: [{ createdAt: '2026-12-09T11:59:30Z' }] };
+  g.list = [{ number: 5, state: 'OPEN', title: 't', url: 'u', reviewDecision: '', isDraft: false, mergeStateStatus: 'CLEAN', mergeable: 'MERGEABLE', updatedAt: 'U' }];
+  await d.refresh(true);
+  const rec = metas.filter(m => m[0] === 'reconcile');
+  assert.ok(rec.some(m => m[1] === 'comment'), 'the reconcile-caught comment is logged');
+  assert.ok(rec.every(m => m[2] === 'reconcile'));
+});
+
 test('user events: each login gets its own token from gh, a missing one is unavailable, and no token reaches the snapshot', async () => {
   const g = gh(); g.tokens['hynes-dialpad'] = 'work-secret';
   const seen = [];
