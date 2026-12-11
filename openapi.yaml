@@ -100,6 +100,29 @@ paths:
               schema:
                 type: object
                 properties: { ok: { type: boolean }, archived: { type: boolean }, at: { type: string, format: date-time } }
+  /api/ask-chief:
+    post:
+      summary: Ask the chief about a card (one line typed into the owning chief's terminal; not a comment on the card)
+      description: cardId is a card id or its short code (C-4F2A, any case). The line goes to the live holder of the card's chief role; with nobody live it is saved as held and goes out when a holder registers.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cardId]
+              properties: { cardId: { type: string } }
+      responses:
+        '200':
+          description: Sent or held
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, status: { type: string, enum: [sent, held] }, code: { type: string }, role: { type: string }, label: { type: string }, target: { type: string, nullable: true } }
+        '400': { description: Unknown card or code }
+        '502': { description: The terminal refused it; saved as failed }
   /api/redeliver:
     post:
       summary: Send a saved record again to the chief its card belongs to now

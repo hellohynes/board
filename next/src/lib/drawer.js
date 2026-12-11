@@ -2,7 +2,7 @@
 // Ported from app/src/board.js (openView, closeDrawer, syncHash, openFromHash, toast, setArchived).
 import { computed, nextTick, ref } from 'vue';
 import { cardById, postJson, reloadState, ui } from '../store.js';
-import { format, parse } from './hash.js';
+import { findCard, format, parse } from './hash.js';
 
 // Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at
 // --board-drawer-width (board.css: a third of the window by default), kept inside the same min and max. A width the user dragged and saved (localStorage board.layout) always wins.
@@ -76,9 +76,10 @@ export async function closeDrawer() {
 // Opens the card a link names. An unknown id only shows a notice; the board stays as it is.
 // setPage is passed in by App (it owns the page switch).
 export function openFromHash(setPage) {
-  const id = parse(location.hash); if (!id || !ui.loaded) return;
-  const c = cardById.value[id];
-  if (!c) { toast('No card with this id: ' + id); return; }
+  const ref = parse(location.hash); if (!ref || !ui.loaded) return;
+  const c = findCard(Object.values(cardById.value), ref); // the link may carry a short code (#card=C-4F2A)
+  if (!c) { toast('No card with this id or code: ' + ref); return; }
+  const id = c.id;
   if (ui.sel === id && ui.view && ui.view.type === 'card') return;
   if (c.archived) setPage('archived'); else if (ui.page !== 'board') setPage('board');
   openCard(id);

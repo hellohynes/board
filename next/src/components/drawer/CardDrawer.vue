@@ -16,6 +16,7 @@ import DecisionQuick from './DecisionQuick.vue';
 import WaitingBody from './WaitingBody.vue';
 import OtherBody from './OtherBody.vue';
 import CommentsSection from './CommentsSection.vue';
+import CardCode from './CardCode.vue';
 import Markdown from './Markdown.vue';
 import Hl from '../Hl.vue';
 
@@ -45,6 +46,7 @@ onMounted(() => {
         <status-menu :card="c" />
       </template>
     </template>
+    <template #meta><card-code :card="c" /></template>
     <template v-if="c.decision" #quick><decision-quick :card="c" /></template>
   </drawer-head>
   <section v-if="c.archived" class="arch-banner" role="status" aria-label="Archived">

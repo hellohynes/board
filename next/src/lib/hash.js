@@ -5,3 +5,9 @@ export function parse(hash) {
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
 export const format = id => '#card=' + encodeURIComponent(id);
+
+// The card a link or typed ref names: an id first, then a short code (C-4F2A, any case). cards: the state's cards, each with a `code`.
+export function findCard(cards, ref) {
+  const r = String(ref || '').trim(); if (!r) return null;
+  return cards.find(c => c.id === r) || cards.find(c => c.code && c.code.toLowerCase() === r.toLowerCase()) || null;
+}
