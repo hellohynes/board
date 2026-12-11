@@ -31,12 +31,17 @@ const cell = (r, x) => ((b.value.cells || {})[r.id] || {})[x.id];
     </template>
   </dt-collapsible>
   <section v-else class="dec-block">
-    <h4 v-if="b.title && !bare" class="dec-block__title"><hl :text="b.title" /></h4>
-    <div v-if="b.type === 'link'" class="dec-box">
+    <h4 v-if="(b.title || (b.snapshot && b.label)) && !bare" class="dec-block__title"><hl :text="b.title || b.label" /></h4>
+    <template v-if="b.type === 'link' && b.snapshot">
+      <markdown :text="b.snapshot.text" headings />
+      <p v-if="b.snapshot.truncated" class="muted dec-note-line">This file is over 200 KB; only the first 200 KB is shown here.</p>
+    </template>
+    <div v-else-if="b.type === 'link'" class="dec-box">
       <div class="dec-box__bar"><span class="dec-box__name"><hl :text="b.label || ''" /></span><copy-button :text="b.path || ''" label="Copy path" /></div>
       <div class="dec-box__body">
         <p v-if="isUrl"><dt-button :href="b.path" target="_blank" rel="noopener noreferrer" importance="outlined" size="200"><hl :text="b.label || b.path" /> <dt-icon-external-link size="200" /></dt-button></p>
         <p class="dec-path"><hl :text="b.path || ''" /></p>
+        <p v-if="b.snapshotNote" class="muted dec-note-line">The text could not be copied onto the card ({{ b.snapshotNote }}), so only the path is shown.</p>
       </div>
     </div>
     <div v-else-if="b.type === 'markdown'" class="dec-box">
