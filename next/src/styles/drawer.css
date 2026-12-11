@@ -35,9 +35,16 @@
   .dec-note__field { align-self: stretch; }
   .dec:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-50); }
   .drawer__title { margin: 0; font-size: var(--dt-font-size-300); font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-300); }
-  .drawer__title:focus-visible { outline-offset: var(--dt-spacing-50); }
+  /* The drawer takes focus when it opens so keyboard users start inside it; it is not a control, so it draws no ring. */
+  .drawer:focus, .drawer:focus-visible { outline: none; }
   .drawer__sub { margin: var(--dt-spacing-25) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
-  .drawer__tools { display: flex; align-items: center; gap: var(--dt-spacing-25); flex: none; }
+  .drawer__tools { display: flex; align-items: center; gap: var(--dt-spacing-50); flex: none; }
+  /* Icon buttons in the head keep a 42 px hit area; the Status button is as tall. */
+  .drawer__tools .d-btn { min-block-size: var(--dt-size-625); }
+  .drawer__tools .d-btn--icon-only { min-inline-size: var(--dt-size-625); }
+  .status-menu__now { display: flex; flex-direction: column; gap: var(--dt-spacing-25); padding: var(--dt-spacing-100) var(--dt-spacing-300); }
+  .status-menu__step { display: flex; flex-direction: column; gap: var(--dt-spacing-200); padding: var(--dt-spacing-200) var(--dt-spacing-300); min-inline-size: 24rem; }
+  .status-menu__row { display: flex; gap: var(--dt-spacing-100); }
   .drawer li { display: list-item; list-style-type: inherit; }
   .drawer .dec-list, .drawer .md-host ul { list-style: disc outside; }
   .drawer .md-host ul { margin: 0; padding-left: var(--dt-spacing-300); display: flex; flex-direction: column; gap: var(--dt-spacing-50); }

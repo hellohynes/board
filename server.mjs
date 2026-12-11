@@ -35,7 +35,9 @@ import { toNodeHandler, localhostHostValidation, localhostOriginValidation } fro
 import { boardMcpServer } from './lib/mcp.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold } from './lib/storewrites.mjs';
+import { applyHold } from './lib/hold.mjs';
+import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { buildEfforts, cardQueue, combinedQueue, reviewSession } from './lib/efforts.mjs';
@@ -151,7 +153,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: () => { deriveItems(db); afterWrite(reloadArchive); } }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onArchive: () => { deriveItems(db); afterWrite(reloadArchive); }, onHold: () => afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }) }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -244,7 +246,9 @@ export async function startBoard(opts = {}) {
       .map(c => umbrellaOutOfReview(c, isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamNames.get(c.stream) : null)));
     // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
-    const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : c));
+    // A held card works the same way in its own On hold column, right after Paused, until its time passes (lib/hold.mjs, read time).
+    const nowMs = Date.now();
+    const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : applyHold(c, nowMs)));
     // A newer round of the same work supersedes an older open card (lib/supersede.mjs): only the newest round is shown.
     // The superseded list rides along so the state read can write each one's single resolution event.
     const superseded = supersededCards(shown.map(c => ({ id: c.id, stream: c.stream, title: c.title, at: (c.decision && c.decision.updatedAt) || c.updatedAt, archived: !!c.archived, done: c.col === 'done' })));
@@ -252,7 +256,8 @@ export async function startBoard(opts = {}) {
     const rctx = { streams, parents: live.parents || {}, ...chiefCtx() };
     // `review` is the card-level answer to "does this ask me to look at something" (lib/review.mjs), on every card.
     const streamName = new Map(streams.map(s => [s.id, s.name || s.id]));
-    return { ...S.board, streams, superseded, cards: shown.filter(c => !supIds.has(c.id)).map(c => { const r = routeFor(c, rctx); return { ...c, review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
+    const times = useDb() ? cardTimes(db) : new Map();
+    return { ...S.board, streams, superseded, cards: shown.filter(c => !supIds.has(c.id)).map(c => { const r = routeFor(c, rctx); return { ...withCardTimes(c, times.get(c.id)), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
@@ -885,6 +890,20 @@ export async function startBoard(opts = {}) {
     log(r.paused ? 'paused' : 'resumed', card.id);
     return json(res, 200, { ok: true, cardId: card.id, paused: r.paused, at: r.at, reason: r.reason });
   }
+  // Hold: any card set aside until a time (POST /api/hold { cardId, until, reason? }); until = null brings it back now.
+  // Stored on the task row like pause; the column is derived at read time, so an expired hold needs no write.
+  async function handleHold(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const card = cardById(String(b.cardId || ''));
+    if (!card) return json(res, 400, { ok: false, error: 'unknown card' });
+    if (b.until != null && typeof b.until !== 'string') return json(res, 400, { ok: false, error: 'until must be a date and time, or null to bring the card back' });
+    const r = setTaskHold(db, { id: card.id, until: b.until ?? null, reason: b.reason });
+    if (r.error) return json(res, 400, { ok: false, error: r.error });
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log(r.held ? 'held until ' + r.until : 'hold cleared', card.id);
+    return json(res, 200, { ok: true, cardId: card.id, held: r.held, until: r.until, reason: r.reason });
+  }
   // Later: a review card set aside for the next review sitting (it joins the review session while set).
   // Stored on the task row like pause; file mode has no row to change, so it refuses with the same message.
   async function handleLater(req, res) {
@@ -1201,6 +1220,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/look') return await handleLook(req, res);
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });

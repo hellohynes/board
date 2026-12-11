@@ -77,6 +77,9 @@ export const nowQueueCount = computed(() => queueCount(nowQueue.value));
 // A paused card is drawn in its own group, closed by default; it is not a stage (Settings never lists it) and it is
 // already out of every column total and the waiting count, because its col is not one of the stages.
 export const PAUSED_COL = { id: 'paused', title: 'Paused', kind: 'paused', color: 'var(--dt-color-surface-bold)', closedByDefault: true };
+// A held card (set aside until a time) sits in On hold right after Paused, closed by default, with the same exclusions.
+export const HOLD_COL = { id: 'hold', title: 'On hold', kind: 'hold', color: 'var(--dt-color-surface-bold)', closedByDefault: true };
+export const holdCount = computed(() => activeCards.value.filter(c => c.col === 'hold').length);
 export const pausedCount = computed(() => activeCards.value.filter(c => c.col === 'paused').length);
 
 // ---------- live data ----------

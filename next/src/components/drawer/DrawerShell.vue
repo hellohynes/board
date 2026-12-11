@@ -44,7 +44,7 @@ onBeforeUnmount(() => { if (ro) ro.disconnect(); if (sticky) sticky.disconnect()
 </script>
 
 <template>
-  <aside id="drawer" ref="root" class="drawer" role="complementary" aria-label="Card details" :style="{ '--drawer-w': width + 'px' }">
+  <aside id="drawer" ref="root" class="drawer" tabindex="-1" role="complementary" aria-label="Card details" :style="{ '--drawer-w': width + 'px' }">
     <drawer-handle :max="max" />
     <div id="drawer-body" ref="bodyEl" class="drawer__body" :class="{ 'drawer__body--chat': chat, 'drawer__body--scrolled': scrolled }" @scroll.passive="scrolled = $event.target.scrollTop > 0">
       <slot />
