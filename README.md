@@ -11,6 +11,7 @@ It is a single-user tool that runs on your machine: a plain Node server (`server
 - **Columns for the state of work:** Responding, Building, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Idle, Done.
 - **Cards that build themselves** from the files your agents already keep: open decision folders, stream files, card files, the event ledger, PRs, Jira tickets and live terminals.
 - **A drawer to act on a card:** answer a decision form, leave a comment, attach files, archive it, or retry a failed send.
+- **Rules that move cards:** a merged PR archives its card by itself, then the worktree is removed through the guard (a refusal brings the card back to Needs you), and a `Done` line is added to the stream summary. Switches are in Settings; see `SPEC.md` (Rules).
 - **Delivery to the chief of staff:** a send is typed as one line into the right terminal (Dialpad chief or Ada chief) with a `reply-on-board` command, and the chief's reply lands back on the card.
 - **New effort:** a composer that starts a new card for the chief, in stream Other, without leaving the page.
 - **Live updates** over SSE, drafts that survive a reload, an archive, a Streams table and a freshness indicator for GitHub, Jira and agent state.
@@ -49,6 +50,9 @@ By default the server reads decision pages from `~/notes/sessions` and stream fi
 | `HC_BIN` | `hc` | The herdr CLI used for delivery and terminal state. |
 | `BOARD_PUBLIC_URL` | unset | The https address the page has behind a tunnel (see `docs/PHONE-ACCESS.md`); it joins the Host and Origin allowlist. |
 | `BOARD_NO_DERIVE` | unset | Skip `gh`, `jira` and `hc` calls (tests). |
+| `BOARD_RULES_DRY_RUN` | unset | `1`: the rules (archive on merge, cleanup, stream line) only log what they would do. |
+| `BOARD_REMEMBER_BIN` | `~/notes/memory/bin/remember` | The memory script the stream line is written through. |
+| `BOARD_WORKTREES` | `~/.herdr/worktrees` | Where merge cleanup looks for a card's worktree. |
 
 The page is built into `next/dist`; the server serves it. It rebuilds on start when `next/src` is newer than `next/dist` (`BOARD_NO_BUILD=1` skips that).
 

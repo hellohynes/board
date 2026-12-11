@@ -85,12 +85,12 @@ export function openFromHash(setPage) {
 }
 
 // ---------- archive and restore ----------
-export async function setArchived(id, on) {
+export async function setArchived(id, on, reason) {
   const c = cardById.value[id], title = c ? c.title : id, col = c && c.col;
   const cardsIn = () => (col ? [...document.querySelectorAll(`#board [data-col="${col}"] .card`)] : []);
   const idx = cardsIn().findIndex(el => el.getAttribute('data-id') === id);
   let j;
-  try { j = await postJson('/api/archive', { cardId: id, archived: on }); } catch { toast('Could not reach the board server.'); return; }
+  try { j = await postJson('/api/archive', { cardId: id, archived: on, ...(on && reason ? { reason } : {}) }); } catch { toast('Could not reach the board server.'); return; }
   if (!j.ok) { toast('Could not ' + (on ? 'archive' : 'restore') + ' the card. ' + (j.error || 'Try again.')); return; }
   try { await reloadState(); } catch { toast('Could not reach the board server.'); return; }
   if (!on) { toast('Restored "' + title + '"'); return; }

@@ -92,6 +92,7 @@ paths:
               properties:
                 cardId: { type: string }
                 archived: { type: boolean, default: true }
+                reason: { type: string, description: Why, stored with the archive and written to the stream line (optional) }
       responses:
         '200':
           description: The new archive state
@@ -100,6 +101,65 @@ paths:
               schema:
                 type: object
                 properties: { ok: { type: boolean }, archived: { type: boolean }, at: { type: string, format: date-time } }
+  /api/rules/settings:
+    get:
+      summary: The switches for the rules that move cards (store mode)
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleSettings' }
+    post:
+      summary: Change one or more rule switches
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                archive_on_merge: { type: boolean }
+                cleanup_after_archive: { type: boolean }
+                stream_line_on_archive: { type: boolean }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RuleSettings' }
+        '400': { description: An unknown setting or a value that is not true or false }
+  /api/jobs:
+    get:
+      summary: Cleanup jobs queued after an archive, optionally for one card
+      parameters: [{ name: card, in: query, required: false, schema: { type: string } }]
+      responses:
+        '200':
+          description: The jobs, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  jobs: { type: array, items: { $ref: '#/components/schemas/CleanupJob' } }
+  /api/jobs/{id}/retry:
+    post:
+      summary: Run a refused or failed cleanup job again (after the user pushed or fixed the cause)
+      parameters:
+        - { $ref: '#/components/parameters/BoardOrigin' }
+        - { $ref: '#/components/parameters/BoardRequest' }
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: The job, queued again
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean }, job: { $ref: '#/components/schemas/CleanupJob' } }
+        '400': { description: No such job, or it is not refused or failed }
   /api/redeliver:
     post:
       summary: Send a saved record again to the chief its card belongs to now
@@ -282,6 +342,28 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Delivery' }
   schemas:
+    RuleSettings:
+      type: object
+      properties:
+        ok: { type: boolean }
+        settings:
+          type: object
+          properties:
+            archive_on_merge: { type: boolean, description: Archive a card when every PR on it has merged }
+            cleanup_after_archive: { type: boolean, description: Queue worktree, branch and review server cleanup after a rule archive }
+            stream_line_on_archive: { type: boolean, description: Add a Done line under Where it stands when a card is archived }
+            dryRun: { type: boolean, description: BOARD_RULES_DRY_RUN is set; read only }
+    CleanupJob:
+      type: object
+      properties:
+        id: { type: integer }
+        cardId: { type: string }
+        kind: { type: string, enum: [worktree, branch, server] }
+        target: { type: string }
+        status: { type: string, enum: [queued, running, done, refused, error] }
+        detail: { type: [string, 'null'], description: The guard's refusal reason, or what was done }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
     State:
       type: object
       properties:
