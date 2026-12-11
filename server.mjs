@@ -4,7 +4,7 @@
 // BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // In store mode (board.db beside the board, or BOARD_STORE=sqlite) the database is the only source: every write goes to it first and board.json, replies.json,
 // archive.json, events.jsonl, cards/, inbox/ and each decision folder's answer files are read-only copies written from it (lib/mirrors.mjs). Without a store
-// (BOARD_STORE=files, or no board.db) the files are the source, as before. Decision folders and stream markdown written by outside tools are still read as input.
+// (BOARD_STORE=files, or no board.db) the files are the source, as before. Decision folders and stream markdown written by outside tools are read as input, once, by content hash.
 // The page is the Vue app in next/, built to next/dist and served from /; `npm run build` rebuilds it.
 import http from 'node:http';
 import { createServer } from 'node:http';
@@ -26,7 +26,8 @@ import { openDb, openReadOnly, searchEvents, addEvent } from './lib/db.mjs';
 import { readEvents, makeEvent, appendEvent, CARD_EVENT_KINDS } from './lib/events.mjs';
 import { moreInfoOnly, isInfoOption, isNoteOnly } from './lib/questions.mjs';
 import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
-import { importBoard, importStreams } from './lib/importer.mjs';
+import { importBoard } from './lib/importer.mjs';
+import { ingestStreamFiles } from './lib/streamingest.mjs';
 import { adoptMirrors } from './lib/adopt.mjs';
 import { ingestDecisionFolders, recordSend } from './lib/decisiondocs.mjs';
 import { createMirrors, flushMirrors } from './lib/mirrors.mjs';
@@ -133,7 +134,7 @@ export async function startBoard(opts = {}) {
         db = openDb(DB_FILE);
         const hasRows = db.prepare('SELECT (SELECT COUNT(*) FROM tasks) + (SELECT COUNT(*) FROM inbox) + (SELECT COUNT(*) FROM replies) + (SELECT COUNT(*) FROM archive) AS n').get().n > 0;
         if (!hasRows) importBoard(db, { dir: DIR, streamsDir: STREAMS_DIR, sessionsDir: SESSIONS, docs: true });
-        else importStreams(db, { streamsDir: STREAMS_DIR });
+        else ingestStreamFiles(db, { streamsDir: STREAMS_DIR, log });
         adoptMirrors(db, { dir: DIR, sessionsDir: SESSIONS }); // envelope, decision folders, and every mirror marked for a check
         deriveItems(db);
         storeMode = 'db';
@@ -231,7 +232,7 @@ export async function startBoard(opts = {}) {
     S.board = r.board; S.error = null; S.boardAt = new Date().toISOString();
   }
   loadBoard();
-  // ---- streams (from the memory stream files; board.json keeps the lead and terminal)
+  // ---- streams: in store mode the stored copy of each stream file (ingested by lib/streamingest.mjs, the lead and terminal kept from the store); in file mode the files themselves
   function reloadStreams() {
     const before = JSON.stringify(S.streamFiles);
     S.streamFiles = useDb() ? { streams: dbStreams(db), errors: [] } : loadStreamFiles(STREAMS_DIR);
@@ -307,7 +308,7 @@ export async function startBoard(opts = {}) {
   // ---- the rule engine (lib/rules.mjs): a merged PR archives its card, cleanup follows through the guard, a stream line records it.
   // opts.rules replaces its parts in tests (the memory script, the worktrees folder, the guard, hc).
   const rules = createRules({
-    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, log, getLive: () => S.derived, getCards: () => { const b = mergedBoard(); return b ? b.cards : []; },
+    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, reingestStreams: () => { try { ingestStreamFiles(db, { streamsDir: STREAMS_DIR, log }); reloadStreams(); } catch (e) { log('stream files not read:', e.message); } }, log, getLive: () => S.derived, getCards: () => { const b = mergedBoard(); return b ? b.cards : []; },
     onChange: () => { if (!useDb()) return; deriveItems(db); afterWrite(reloadArchive); },
     ...(opts.rules || {}),
   });
@@ -441,7 +442,7 @@ export async function startBoard(opts = {}) {
   // everything else in the files is a copy of the store and is never read back. Debounced, like the watchers; a failure is logged and the store stays as it is.
   let storeTimer = null, storeAfter = null;
   function ingestInputs() {
-    try { importStreams(db, { streamsDir: STREAMS_DIR }); } catch (e) { log('stream files not read:', e.message); }
+    try { ingestStreamFiles(db, { streamsDir: STREAMS_DIR, log }); } catch (e) { log('stream files not read:', e.message); }
     try { ingestErrors = ingestDecisionFolders(db, SESSIONS).errors; } catch (e) { log('decision folders not read:', e.message); }
     deriveItems(db);
   }

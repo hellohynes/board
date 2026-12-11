@@ -9,7 +9,7 @@ It is a single-user tool that runs on your machine: a plain Node server (`server
 ## What it does
 
 - **Columns for the state of work:** Responding, Building, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Parked, Done. An effort that asked in several rounds is one card; its older rounds are on its History.
-- **Cards that build themselves** from what your agents report: open decision folders, stream files, the event ledger, PRs, Jira tickets and live terminals. The database is the source; `board.json`, `cards/`, `inbox/`, `replies.json`, `archive.json` and `events.jsonl` are read-only copies written from it.
+- **Cards that build themselves** from what your agents report: open decision folders, stream files (ingested into the database), the event ledger, PRs, Jira tickets and live terminals. The database is the source; `board.json`, `cards/`, `inbox/`, `replies.json`, `archive.json` and `events.jsonl` are read-only copies written from it.
 - **A drawer to act on a card:** answer a decision form, leave a comment, attach files, archive it, or retry a failed send.
 - **Rules that move cards:** a merged PR archives its card by itself, then the worktree is removed through the guard (a refusal brings the card back to Needs you), and a `Done` line is added to the stream summary. No rule archives a card because time passed: a card leaves when its PR merges, when a newer round replaces it, or when you or an agent archive it. Switches are in Settings; see `SPEC.md` (Rules).
 - **Delivery to the chief of staff:** a send is typed as one line into the right terminal (Dialpad chief or Ada chief) with a `reply-on-board` command, and the chief's reply lands back on the card.
@@ -38,14 +38,14 @@ On first run the board folder needs a `board.json`. The smallest one that works:
 { "version": 1, "streams": [], "cards": [] }
 ```
 
-By default the server reads decision pages from `~/notes/sessions` and stream files from `~/notes/memory/streams`. Point it elsewhere with the environment variables below; with none of those folders the board still runs, it just has nothing to show.
+By default the server reads decision pages from `~/notes/sessions` and stream files from `~/notes/memory/streams`, and takes each into the database when its content changes (the files stay as the `remember` script writes them). Point it elsewhere with the environment variables below; with none of those folders the board still runs, it just has nothing to show.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `BOARD_PORT` | `4177` | Port to listen on (127.0.0.1 only). |
 | `BOARD_DIR` | the repo folder | Where `board.json`, `cards/`, `inbox/`, `replies.json` live. |
 | `BOARD_SESSIONS` | `~/notes/sessions` | Where decision folders are scanned. |
-| `BOARD_STREAMS` | `~/notes/memory/streams` | Where stream markdown files are read. |
+| `BOARD_STREAMS` | `~/notes/memory/streams` | Where stream markdown files are ingested from. |
 | `BOARD_CHIEF` | `t1` | `hc` address that seeds the Dialpad chief of staff role the first time the store is opened. After that the agent registry decides (see Agents and roles). |
 | `BOARD_ADA_CHIEF` | `t19b` | The same for the Ada chief of staff. |
 | `HC_BIN` | `hc` | The herdr CLI used for delivery and terminal state. |

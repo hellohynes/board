@@ -318,6 +318,9 @@ test('a card archived by the user (with a reason) or by an agent over MCP also g
   try {
     assert.equal((await call(board.port, '/api/archive', 'POST', { cardId: 'u1', archived: true, reason: 'Superseded by the new plan' })).status, 200);
     await until(() => /^Done \d{4}-\d{2}-\d{2}: Card u1; Superseded by the new plan$/m.test(w.stream()));
+    // The file is an input the board does not own: the line goes in through the memory script and the database copy follows by ingest.
+    const widgets = async () => (await call(board.port, '/api/state')).board.streams.find(s => s.id === 'widgets');
+    await until(async () => ((await widgets()).done || []).some(l => /: Card u1; Superseded by the new plan$/.test(l)));
     assert.equal((await call(board.port, '/api/archive', 'POST', { cardId: 'u2', archived: true })).status, 200);
     await until(() => /^Done \d{4}-\d{2}-\d{2}: Card u2; archived$/m.test(w.stream()));
     // Restoring writes nothing: the work did finish.

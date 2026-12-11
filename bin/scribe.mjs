@@ -82,7 +82,7 @@ async function daemon() {
   watch(dir, (ev, name) => { if (names.test(String(name))) soon(); });
   // With the store the facts are database rows: a write by any other process moves data_version, which is the cue to look again.
   if (storeDb) { let seen = storeDb.prepare('PRAGMA data_version').get().data_version; setInterval(() => { const v = storeDb.prepare('PRAGMA data_version').get().data_version; if (v !== seen) { seen = v; soon(); } }, 5000); }
-  if (existsSync(streamsDir)) try { watch(streamsDir, (ev, name) => { if (String(name).endsWith('.md')) soon(); }); } catch (e) { log('not watching stream files:', e.message); }
+  if (!storeDb && existsSync(streamsDir)) try { watch(streamsDir, (ev, name) => { if (String(name).endsWith('.md')) soon(); }); } catch (e) { log('not watching stream files:', e.message); }
   const { config } = loadConfig(dir);
   log(`watching ${dir} (model ${config.provider}/${config.model}/${config.effort}, at most ${config.maxCallsPerHour} calls/hour, ${config.perCardMinutes} min per card)`);
   setInterval(pass, Math.min(config.sweepMinutes, 10) * 60e3 / 10); // a pass every minute: reading files is free; only a changed input calls the model

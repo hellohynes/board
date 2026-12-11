@@ -2,6 +2,7 @@
 // The board's SQLite store from the command line: init, import, export, query, search, stats.
 //   node bin/db.mjs import [--prune] [--db board.db] [--dir ~/notes/board] [--streams ~/notes/memory/streams] [--sessions ~/notes/sessions]   (the one-time tool: fills the store FROM the files; the running board never does this)
 //   node bin/db.mjs adopt [--db board.db] [--dir ~/notes/board] [--sessions ~/notes/sessions]   (the move to "the database is the source": envelope, decision folders, mirrors marked out of date; safe to run again)
+//   node bin/db.mjs streams-ingest [--force] [--streams ~/notes/memory/streams] [--db board.db]   (take the stream files whose hash changed into the database; prints what changed and any warning. The server does this on start and when a file changes; this is the same pass by hand)
 //   node bin/db.mjs mirrors on|off|status|flush [--db board.db] [--dir ~/notes/board]   (the read-only file copies: switch them, see what is out of date, write them now)
 //   node bin/db.mjs put-card --file card.json [--db board.db] [--dir ~/notes/board]   (store a hand card in the database; board.json follows)
 //   node bin/db.mjs export [--db board.db] [--dir ~/notes/board] [--shadow]   (writes every mirror once: board.json, cards/, inbox/, replies.json, archive.json, events.jsonl, decision folders; --shadow includes the Linear shadow events)
@@ -23,6 +24,7 @@ import { importBoard } from '../lib/importer.mjs';
 import { deriveItems } from '../lib/items.mjs';
 import { exportBoard } from '../lib/exporter.mjs';
 import { adoptMirrors } from '../lib/adopt.mjs';
+import { ingestStreamFiles } from '../lib/streamingest.mjs';
 import { flushMirrors, mirrorsOn, setMirrors } from '../lib/mirrors.mjs';
 import { upsertTask } from '../lib/storewrites.mjs';
 import { validateAgainst } from '../lib/validate.mjs';
@@ -61,6 +63,13 @@ if (cmd === 'import') {
     const r = adoptMirrors(db, { dir, sessionsDir: resolve(flag('sessions', process.env.BOARD_SESSIONS || join(HOME, 'notes', 'sessions'))) });
     const f = flushMirrors(db, { dir });
     console.log(JSON.stringify({ db: dbFile, dir, ...r, mirrors: { on: mirrorsOn(db), written: f.written.length, failed: f.failed } }, null, 2));
+  } finally { db.close(); }
+} else if (cmd === 'streams-ingest') {
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run import first)'); process.exit(1); }
+  const db = openDb(dbFile);
+  try {
+    const r = ingestStreamFiles(db, { streamsDir: resolve(flag('streams', process.env.BOARD_STREAMS || join(HOME, 'notes', 'memory', 'streams'))), force: args.includes('--force') });
+    console.log(JSON.stringify({ db: dbFile, changed: r.changed, unchanged: r.unchanged, efforts: r.efforts, warnings: r.warnings }, null, 2));
   } finally { db.close(); }
 } else if (cmd === 'mirrors') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }

@@ -5,6 +5,7 @@ Read `SPEC.md` first for the exact behavior: it is the spec for the board (colum
 - **Run:** `npm start` (server on 4177); `npm run dev` is the Vite dev server on 4178 for editing the page only, never a second board. `npm run build` writes `next/dist`, which the server serves.
 - **Check:** `npm test` (root then `next/`), `npm run lint`.
 - **Data is the contract:** the database (`board.db`) is the source of truth. `board.json`, `cards/*.json`, `replies.json`, `archive.json`, `events.jsonl` and the `inbox/` payloads are read-only copies from it, still read by other agents and the decision-surface skill: extend them backward-compatibly, and never hand-edit one (it is not picked up). Writers go through the board's tools and scripts (page, MCP tools, `bin/event.mjs`, `bin/reply.mjs`, `bin/ask.mjs`, `bin/db.mjs`).
+- **Stream files are input, read by hash.** `~/notes/memory/streams/*.md` are still written by agents through `remember update streams/<name>.md <sha>` (that script and `STREAMS.md` are unchanged); the board ingests a file into the database when its content hash changes and reads the database copy from then on. A deleted or malformed file keeps the last copy. The board has no writer of stream fields yet.
 - **Scribe:** `bin/scribe.mjs` writes card text; `scribe.off` stops every model call. Only slug card ids can have a `cards/` file.
 - **Safety:** the server listens on 127.0.0.1 only; state-changing calls need the board's Origin and `X-Board-Request` header.
 - **No agent attribution** in commits, PRs or comments. Do not merge PRs.
