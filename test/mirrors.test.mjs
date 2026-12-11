@@ -12,6 +12,8 @@ import { ingestDecisionFolders, recordSend } from '../lib/decisiondocs.mjs';
 import { writeLiveCache, readLiveCache } from '../lib/livecache.mjs';
 import { gatherContext } from '../lib/scribe.mjs';
 import { startBoard } from '../server.mjs';
+import { ingestStreamFiles } from '../lib/streamingest.mjs';
+import { validateBoard } from '../lib/validate.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATE = '2026-12-02', CARD = `decision:${DATE}/dec-a`;
@@ -168,4 +170,15 @@ test('a reply written by bin/reply.mjs while the server runs shows up in the boa
     }
     assert.ok(seen, 'the server noticed the write made by the other process');
   } finally { await b.close(); }
+});
+
+test('board.json keeps its schema when a listed stream gains stream-file fields and another stream has no group', () => {
+  const s = store();
+  writeFileSync(join(s.streams, 'other.md'), '---\nname: other\ndescription: A stream\ntype: stream\nproject: board\ndate: 2026-12-11\nstatus: active\nnext: Do it\n---\n\n## Where it stands\nBuilding.\n');
+  ingestStreamFiles(s.db, { streamsDir: s.streams });
+  s.db.prepare("INSERT INTO streams (id, name, source, data) VALUES ('nogroup', 'nogroup', 'board.json', ?)").run(JSON.stringify({ id: 'nogroup', name: 'nogroup' }));
+  touchAll(s.db); flushMirrors(s.db, { dir: s.dir });
+  const board = readJson(join(s.dir, 'board.json'));
+  assert.ok(board.streams.some(x => x.id === 'nogroup' && x.group === 'Dialpad'));
+  assert.deepEqual(validateBoard(board).filter(e => e.startsWith('$.streams')), []); // the fixture's own hand card is not what this checks
 });
