@@ -1,0 +1,23 @@
+<script setup>
+// The cards of one lane in the lane's sort order, as list items. By stream, each group gets a heading row and the cards stop repeating their stream.
+// Oldest first says how long each card has waited; the New marker shows until the card is opened.
+import { ageMs, ui } from '../store.js';
+import { enteredAt, isNewInLane, waitingText } from '../lib/lanesort.js';
+import { laneSeen, newBaseline } from '../lib/lanes.js';
+import BoardCard from './BoardCard.vue';
+
+defineProps({ groups: { type: Array, required: true }, mode: { type: String, required: true } });
+const emit = defineEmits(['open']);
+const entered = c => enteredAt(c, ageMs(c));
+</script>
+
+<template>
+  <template v-for="g in groups" :key="g.key">
+    <li v-if="g.title !== null" class="lane-group"><span role="heading" aria-level="3">{{ g.title }}</span><span class="lane-group__n">{{ g.cards.length }}</span></li>
+    <board-card
+      v-for="c in g.cards" :key="c.id" :card="c" :show-stream="mode !== 'stream'"
+      :waiting="mode === 'oldest' ? waitingText(entered(c), ui.now) : ''" :is-new="isNewInLane(c, entered(c), laneSeen, newBaseline())"
+      @open="emit('open', $event)"
+    />
+  </template>
+</template>

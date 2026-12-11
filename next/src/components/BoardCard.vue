@@ -12,7 +12,12 @@ import { COL_STATUS } from '../lib/columns.js';
 import StatusBadge from './StatusBadge.vue';
 import PrChip from './PrChip.vue';
 
-const props = defineProps({ card: { type: Object, required: true } });
+const props = defineProps({
+  card: { type: Object, required: true },
+  showStream: { type: Boolean, default: true }, // off when the lane is grouped by stream: the group heading says it
+  waiting: { type: String, default: '' }, // "waiting 3d", set when the lane is sorted oldest first
+  isNew: { type: Boolean, default: false }, // arrived in this lane since it was last opened
+});
 const emit = defineEmits(['open']);
 
 const stream = computed(() => streamById.value[props.card.stream] || { name: props.card.stream });
@@ -38,7 +43,7 @@ const shownPrs = computed(() => [...prs.value].sort((a, b) => rank(a) - rank(b))
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
 const rank = p => (['merged', 'closed'].includes(p.state) ? 1 : 0);
 // The stream name filters the board to that stream, like the stream filter in the header.
-function showStream() {
+function filterStream() {
   Object.keys(ui.streams).forEach(k => delete ui.streams[k]);
   ui.streams[props.card.stream] = true;
 }
@@ -55,10 +60,10 @@ function showStream() {
         <h3 class="card__title">
           <button class="card__open" type="button" :data-open="card.id" @click="emit('open', card.id)"><span class="clamp"><hl :text="card.title" /></span></button>
         </h3>
-        <div class="card__meta">
-          <button type="button" class="card__stream" :title="`Show only the ${stream.name} stream`" @click.stop="showStream"><hl :text="stream.name" /></button>
+        <div v-if="showStream || sub" class="card__meta">
+          <button v-if="showStream" type="button" class="card__stream" :title="`Show only the ${stream.name} stream`" @click.stop="filterStream"><hl :text="stream.name" /></button>
           <template v-if="sub">
-            <span aria-hidden="true">·</span>
+            <span v-if="showStream" aria-hidden="true">·</span>
             <template v-if="card.ref">
               <dt-link v-if="ji && ji.url" class="ref ref-link" tone="muted" :href="ji.url" target="_blank" rel="noopener noreferrer" :title="refTitle"><hl :text="card.ref" /></dt-link>
               <span v-else class="ref" :title="refTitle"><hl :text="card.ref" /></span>
@@ -78,7 +83,8 @@ function showStream() {
         </p>
         <dt-text v-if="summary" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="card__line" :title="summary"><hl :text="summary" /></dt-text>
         <div class="card__row">
-          <span class="age" :data-ts="t || ''"><hl :text="t ? rel(t) : ''" /></span>
+          <span v-if="isNew" class="new-mark">New</span>
+          <span class="age" :data-ts="t || ''"><hl :text="waiting || (t ? rel(t) : '')" /></span>
           <span v-if="progress" class="card__progress">
             <dt-progress-bar size="400" kind="brand" :value="progressPct" :aria-label="`${progress.n} of ${progress.total} questions answered`" />
           </span>

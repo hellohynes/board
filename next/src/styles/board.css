@@ -201,6 +201,12 @@
   .col__head .count { margin-left: auto; color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
   .col__mark { width: var(--dt-layout-8px); height: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); flex: none; }
   .col__cards { list-style: none; margin: 0; padding: 0 var(--dt-spacing-100) var(--dt-spacing-100); display: flex; flex-direction: column; gap: var(--dt-spacing-100); overflow-y: auto; overflow-x: hidden; min-height: 0; min-width: 0; flex: 1; }
+  .col__tools { padding: 0 var(--dt-spacing-100) var(--dt-spacing-100); min-width: 0; }
+  .col__sort { inline-size: 100%; min-width: 0; }
+  .lane-group { display: flex; align-items: baseline; gap: var(--dt-spacing-50); padding: var(--dt-spacing-100) var(--dt-spacing-50) 0; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); }
+  .lane-group:first-child { padding-block-start: 0; }
+  .lane-group__n { color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
+  .new-mark { flex: none; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); }
   /* a closed column is a narrow strip: one button with the dot, the name (turned sideways) and the count */
   .col.is-collapsed { flex-basis: var(--dt-layout-75); width: var(--dt-layout-75); }
   .col.is-collapsed .col__head { flex-direction: column; padding: var(--dt-spacing-200) 0; gap: var(--dt-spacing-200); }
