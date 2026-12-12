@@ -3,6 +3,7 @@
 // its button (aria-expanded/aria-controls) opens the sub-efforts and tasks inside, and a task opens its card drawer.
 // Unassigned lists the live cards no effort holds, in three groups you settle in batches: Suggested effort (a ticket, PR, branch or folder points at one
 // effort: Accept selected), Likely done (every linked PR is merged: Archive selected) and Everything else (Assign or Archive each). Nothing moves until you say so.
+// Below the efforts, the Worktrees list (WorktreesList.vue) shows every git worktree and branch the sweeper found, orphaned ones first, with one Remove button per row.
 // "Ask for an update" only prefills the chat composer for that stream's lead: nothing is sent here.
 // The list comes from the server's store read (GET /api/state `efforts`), so this view never calls
 // GitHub, Jira or a terminal itself.
@@ -13,6 +14,7 @@ import { rel, server } from '../../store.js';
 import { chatDrafts } from '../../lib/draftsSync.js';
 import { archiveCardsBulk, assignEffort, assignEffortBulk, setArchived } from '../../lib/drawer.js';
 import { acceptItems, allTicked, archiveBatches, askUpdateText, assignOptions, countMarks, effortDetailId, groupRows, isExpanded, pathText, subEffortText, tickAll, tickedRows, toggleExpanded } from '../../lib/efforts.js';
+import WorktreesList from './WorktreesList.vue';
 import './efforts.css';
 
 const emit = defineEmits(['open', 'chat']);
@@ -178,5 +180,6 @@ function ask(e, el) {
         </div>
       </li>
     </ul>
+    <worktrees-list />
   </main>
 </template>

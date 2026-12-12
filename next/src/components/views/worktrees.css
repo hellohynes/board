@@ -1,0 +1,29 @@
+/* The Worktrees list on the Efforts tab: one row per worktree or branch, one Remove button per row. */
+@layer board {
+  .wtl { border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-secondary); padding: var(--dt-spacing-100); }
+  .wtl__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); }
+  .wtl__toggle { font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); text-align: start; }
+  .wtl__counts { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
+  .wtl__checked { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); margin-inline-start: auto; }
+  .wtl__body { margin-top: var(--dt-spacing-100); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .wtl__warn { margin: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-warning); }
+  .wtl__filter { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50); }
+  .wtl__group-title { margin: 0 0 var(--dt-spacing-25); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); }
+  .wtl__group-note { font-weight: var(--dt-font-weight-normal); color: var(--dt-color-foreground-tertiary); }
+  .wtl__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .wtl__row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dt-spacing-100); padding: var(--dt-spacing-50) 0; border-top: var(--dt-size-border-100) solid var(--dt-color-border-subtle); }
+  .wtl__row:first-child { border-top: 0; }
+  .wtl__main { min-width: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-25); }
+  .wtl__line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); }
+  .wtl__name { font-weight: var(--dt-font-weight-medium); overflow-wrap: anywhere; }
+  .wtl__repo, .wtl__where, .wtl__facts, .wtl__link { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); overflow-wrap: anywhere; }
+  .wtl__class { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); }
+  .wtl__class--safe { color: var(--dt-color-foreground-success); }
+  .wtl__class--needs-a-look { color: var(--dt-color-foreground-warning); }
+  .wtl__class--unknown { color: var(--dt-color-foreground-tertiary); }
+  .wtl__why { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-warning); overflow-wrap: anywhere; }
+  .wtl__effort { font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-primary); margin-inline-end: var(--dt-spacing-100); }
+  .wtl__linkwhy { color: var(--dt-color-foreground-tertiary); }
+  .wtl__refused { list-style: none; margin: var(--dt-spacing-25) 0 0; padding: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-critical); overflow-wrap: anywhere; }
+  .wtl__row > button { flex: none; }
+}
