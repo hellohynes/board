@@ -64,6 +64,7 @@ import { hcSend, hcGet, hcLs, formatMessage, run as execRun } from './lib/hc.mjs
 import { stopHookReply } from './lib/inboxhook.mjs';
 import { offeredOf, OFFER_GRACE_MS } from './lib/contract.mjs';
 import { raiseStuckCards, STUCK_AFTER_MS } from './lib/stuckmail.mjs';
+import { sweepStuckStarts, STUCK_START_MS } from './lib/stuckstart.mjs';
 import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -925,7 +926,7 @@ export async function startBoard(opts = {}) {
     return nudging;
   }
   // Messages nobody can read: unread past STUCK_AFTER_MS behind a holder that is gone become one card for the user (lib/stuckmail.mjs). At most one pass a minute.
-  const STUCK_AFTER = Number(process.env.BOARD_STUCK_AFTER_MS) || STUCK_AFTER_MS, STUCK_SWEEP_MS = Number(process.env.BOARD_STUCK_SWEEP_MS) || 60000;
+  const STUCK_AFTER = Number(process.env.BOARD_STUCK_AFTER_MS) || STUCK_AFTER_MS, STUCK_SWEEP_MS = Number(process.env.BOARD_STUCK_SWEEP_MS) || 60000, STUCK_START = Number(process.env.BOARD_STUCK_START_MS) || STUCK_START_MS; // agents launched and not started within STUCK_START (lib/stuckstart.mjs)
   let stuckAt = 0, stuckSweep = null;
   function sweepStuck() {
     if (!useDb() || stuckSweep || Date.now() - stuckAt < STUCK_SWEEP_MS) return Promise.resolve();
@@ -933,6 +934,9 @@ export async function startBoard(opts = {}) {
     stuckSweep = raiseStuckCards(db, { afterMs: STUCK_AFTER, live: async a => (await checkTarget(a, false)).ok, sessions: SESSIONS, dir: DIR }).then(r => {
       if (r.error) log('stuck-message card not raised:', r.error);
       if (r.raised.length) { log('raised', r.raised.length, 'card(s) for messages nobody is reading'); deriveItems(db); afterWrite(reloadAll); }
+    }).then(() => sweepStuckStarts(db, { afterMs: STUCK_START, sessions: SESSIONS, dir: DIR })).then(r => {
+      if (r.error) log('stuck-start card not raised:', r.error);
+      if (r.raised.length || r.cleared.length) { log('stuck-start cards: raised', r.raised.length, 'cleared', r.cleared.length); deriveItems(db); afterWrite(reloadAll); }
     }).finally(() => { stuckSweep = null; });
     return stuckSweep;
   }
