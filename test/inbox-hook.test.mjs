@@ -71,6 +71,8 @@ async function withBoard(fn, { sweepMs = 150 } = {}) {
 const lead = (call, address = 'tlead', session) => call('start_effort', { effort: 'Sidebar', role: 'lead', address, ...(session ? { session } : {}) });
 const say = (call, to, text, from = 'chief:dialpad', effort = 'sidebar') => call('send_message', { to, text, from, ...(effort ? { effort } : {}) });
 const NUDGE = /^inbox: \d+ unread, run check_inbox$/;
+// Claude Code calls the hook again with stop_hook_active when a turn that continued on our block ends: that call is the proof the reason arrived.
+const confirm = (hook, terminal = 'tlead', session) => hook({ terminal, active: true, ...(session ? { session } : {}) });
 
 test('the hook answers empty for an empty inbox; a waiting message comes back framed as from another agent, is marked read, and is delivered once', async () => {
   await withBoard(async ({ call, hook, unread }) => {
@@ -86,6 +88,56 @@ test('the hook answers empty for an empty inbox; a waiting message comes back fr
     assert.equal(j.decision, 'block');
     assert.match(j.reason, /not from the user/); assert.match(j.reason, /check_inbox returns any further messages/);
     assert.ok(j.reason.includes('BOARD MESSAGE from=chief:dialpad effort=sidebar: plan v2 is ready'));
+    assert.equal(unread(), 1, 'offered, not yet confirmed: still unread');
+    assert.deepEqual(await confirm(hook), { status: 200, body: '' });
+    assert.equal(unread(), 0, 'the continued turn ended: the reason arrived');
+    assert.deepEqual(await hook({ terminal: 'tlead' }), { status: 200, body: '' });
+  });
+});
+
+test('a reply that never arrives is not a delivery: the next turn end offers the message again, marked as a repeat, and one confirmation ends it', async () => {
+  await withBoard(async ({ call, hook, unread, db }) => {
+    await lead(call);
+    await say(call, 'lead:sidebar', 'did you get this');
+    const first = JSON.parse((await hook({ terminal: 'tlead' })).body).reason;
+    assert.ok(first.includes('did you get this')); assert.ok(!/again/i.test(first));
+    // The reply was lost: no confirming call arrives, the turn just ends, and a new turn ends later.
+    const second = JSON.parse((await hook({ terminal: 'tlead' })).body).reason;
+    assert.ok(second.includes('did you get this'), 'nothing was lost');
+    assert.match(second, /again/i);
+    assert.equal(unread(), 1);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM inbox WHERE kind = 'message' AND status = 'sent'").get().n, 0, 'not shown as delivered before it is confirmed');
+    await confirm(hook);
+    assert.equal(unread(), 0);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM inbox WHERE kind = 'message' AND status = 'sent'").get().n, 1);
+    assert.deepEqual(await hook({ terminal: 'tlead' }), { status: 200, body: '' }, 'confirmed: never offered again');
+    assert.deepEqual(await confirm(hook), { status: 200, body: '' });
+  });
+});
+
+test('only the caller the message was offered to can confirm it; a stranger confirming does nothing', async () => {
+  await withBoard(async ({ call, hook, unread }) => {
+    await lead(call);
+    await say(call, 'lead:sidebar', 'for the lead');
+    await hook({ terminal: 'tlead' });
+    await confirm(hook, 'tother');
+    await confirm(hook, '', 'some-other-session');
+    assert.equal(unread(), 1, 'another terminal or session cannot confirm it');
+    await confirm(hook, 'tlead');
+    assert.equal(unread(), 0);
+  });
+});
+
+test('check_inbox does not repeat a message the hook offered a moment ago, but returns it once the offer is old and nobody confirmed, and marks it read', async () => {
+  await withBoard(async ({ call, hook, unread, db }) => {
+    await lead(call);
+    await say(call, 'lead:sidebar', 'offered then pulled');
+    await hook({ terminal: 'tlead' });
+    assert.match((await call('check_inbox', { address: 'tlead' })).content[0].text, /^0 messages/, 'the continued turn must not see it twice');
+    assert.equal(unread(), 1);
+    for (const r of db.prepare("SELECT id, data FROM inbox WHERE kind = 'message'").all()) { const d = JSON.parse(r.data); d.delivery.offered.at = '2020-01-01T00:00:00.000Z'; db.prepare('UPDATE inbox SET data = ? WHERE id = ?').run(JSON.stringify(d), r.id); }
+    const got = await call('check_inbox', { address: 'tlead' });
+    assert.match(got.content[0].text, /offered then pulled/);
     assert.equal(unread(), 0);
     assert.deepEqual(await hook({ terminal: 'tlead' }), { status: 200, body: '' });
   });
@@ -119,6 +171,7 @@ test('the loop guard, an unknown caller and the kill switch each answer empty an
     assert.equal(unread(), 1, 'kill switch off: the endpoint answers empty');
     await setHook(true);
     assert.equal(JSON.parse((await hook({ terminal: 'tlead' })).body).decision, 'block');
+    await confirm(hook);
     assert.equal(unread(), 0);
   });
 });
@@ -146,14 +199,18 @@ test('a role holder and a terminal address both receive; when the role changes h
     assert.deepEqual(await hook({ terminal: 'tchief' }), { status: 200, body: '' }, 'a terminal that holds no such role and has no message');
     const mine = JSON.parse((await hook({ terminal: 'tlead' })).body).reason;
     assert.ok(mine.includes('for whoever leads')); assert.ok(!mine.includes('only'));
+    await confirm(hook, 'tlead');
     assert.equal(unread(), 1);
     assert.ok(JSON.parse((await hook({ terminal: 'tother' })).body).reason.includes('for the other terminal only'));
+    await confirm(hook, 'tother');
 
     await say(call, 'lead:sidebar', 'second, after the handover');
     await lead(call, 'tlead2');
     assert.deepEqual(await hook({ terminal: 'tlead' }), { status: 200, body: '' }, 'the old holder no longer reads the role\'s messages');
     assert.equal(unread(), 1);
     assert.ok(JSON.parse((await hook({ terminal: 'tlead2' })).body).reason.includes('second, after the handover'));
+    await confirm(hook, 'tlead2');
+    assert.equal(unread(), 0);
   });
 });
 
@@ -164,6 +221,7 @@ test('with no terminal, the Claude session id finds the agent that registered wi
     assert.deepEqual(await hook({ terminal: '', session: 'sess-other' }), { status: 200, body: '' });
     assert.equal(unread(), 1);
     assert.ok(JSON.parse((await hook({ terminal: '', session: 'sess-lead' })).body).reason.includes('found by session'));
+    await confirm(hook, '', 'sess-lead');
     assert.equal(unread(), 0);
   });
 });
@@ -187,6 +245,7 @@ test('a message read through the hook is never nudged; a message to a terminal a
     await lead(call);
     await say(call, 'lead:sidebar', 'read at turn end');
     assert.equal(JSON.parse((await hook({ terminal: 'tlead' })).body).decision, 'block');
+    await confirm(hook);
     await say(call, 'tother', 'left for the nudge');
     await until(() => hc.sent().length >= 1);
     await wait(500);

@@ -209,6 +209,7 @@ test('a message to a running run is stored for run:<id> and the Stop hook hands 
   assert.equal(w.rows().length, 1, 'no new process: the run is working');
   const hook = stopHookReply(w.db, { address: '', session: r.session });
   assert.equal(hook.decision, 'block'); assert.match(hook.reason, /BOARD MESSAGE from=lead:eff1 effort=eff1: check the other file too/);
+  assert.equal(stopHookReply(w.db, { address: '', session: r.session, stopHookActive: true }), null, 'the continued turn ended: confirmed');
   assert.equal(stopHookReply(w.db, { address: '', session: r.session }), null, 'delivered once');
   // a second message the hook never gets to deliver: the run ends, so the board wakes the session with it
   await w.sp.sendToRun({ to: `run:${r.id}`, text: 'one more thing', from: 'lead:eff1' });

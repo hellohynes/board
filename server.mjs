@@ -62,6 +62,7 @@ import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage, run as execRun } from './lib/hc.mjs';
 import { stopHookReply } from './lib/inboxhook.mjs';
+import { offeredOf, OFFER_GRACE_MS } from './lib/contract.mjs';
 import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -895,7 +896,9 @@ export async function startBoard(opts = {}) {
     if (nudging) return nudging;
     nudging = (async () => {
       const cutoff = new Date(Date.now() - minAgeMs).toISOString();
-      const rows = db.prepare("SELECT id, role FROM inbox WHERE kind = 'message' AND read_at IS NULL AND nudged_at IS NULL AND role IS NOT NULL AND at <= ? ORDER BY at, id").all(cutoff);
+      const offeredCut = new Date(Date.now() - OFFER_GRACE_MS).toISOString(); // a message the Stop hook offered a moment ago is on its way: no nudge yet
+      const rows = db.prepare("SELECT id, role, data FROM inbox WHERE kind = 'message' AND read_at IS NULL AND nudged_at IS NULL AND role IS NOT NULL AND at <= ? ORDER BY at, id").all(cutoff)
+        .filter(r => { const o = offeredOf(r); return !o || o.at <= offeredCut; });
       const byAddress = new Map();
       for (const key of new Set(rows.map(r => r.role))) {
         const address = key.startsWith('address:') ? key.slice(8) : (holderOf(regDb, key) || {}).address;
