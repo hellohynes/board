@@ -117,3 +117,11 @@ test('the screen is plain: color codes and login links cut, a credential-like st
   assert.match(cleanScreen('key sk-abcdefghijklmnopqrstuvwx'), /withheld/);
   assert.equal(cleanScreen('a\nb\nc\nd', 2), 'c\nd');
 });
+
+test('board_runs shows whether a run has reached its task, so a batch can launch one and check before the rest', () => {
+  const w = setup(), sp = w.spawner();
+  w.run('r-00003333'); const done = w.run('r-00004444');
+  assert.equal(sp.list({ id: 'r-00003333' }).detail.reachedTask, false);
+  appendFileSync(join(done, 'out.jsonl'), '{"type":"assistant","message":{"role":"assistant","content":[]}}\n');
+  assert.equal(sp.list({ id: 'r-00004444' }).detail.reachedTask, true);
+});
