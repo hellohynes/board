@@ -13,7 +13,7 @@ export const until = async (fn, ms = 10000) => { const t = Date.now(); for (;;) 
 
 // A fake claude. It records its argv, working folder, environment and stdin per call (call-<pid>.rec and .stdin in `rec`), then prints realistic
 // stream-json lines ending with a result message. Directives come from the task text: FAKE:sleep=<s>, FAKE:exit=<n>, FAKE:deny=<command> (a Bash
-// permission denial), FAKE:denyfile=<path> (an Edit denial), FAKE:denysecret (a Bash denial whose command holds a bearer token). It honors --session-id and --resume.
+// permission denial), FAKE:denyfile=<path> (an Edit denial), FAKE:denysecret (a Bash denial whose command holds a bearer token), FAKE:mcpnotloaded (a result that starts with the line `MCP not loaded`). It honors --session-id and --resume.
 export function writeFakeClaude(root) {
   const rec = join(root, 'rec'); mkdirSync(rec, { recursive: true });
   const bin = join(root, 'fake-claude');
@@ -39,7 +39,9 @@ DEN='[]'
 [ -n "$DENY" ] && DEN="[{\\"tool_name\\":\\"Bash\\",\\"tool_use_id\\":\\"toolu_fake\\",\\"tool_input\\":{\\"command\\":\\"$DENY\\"}}]"
 [ -n "$DENYF" ] && DEN="[{\\"tool_name\\":\\"Edit\\",\\"tool_use_id\\":\\"toolu_fake\\",\\"tool_input\\":{\\"file_path\\":\\"$DENYF\\"}}]"
 printf '%s' "$IN" | grep -q 'FAKE:denysecret' && DEN='[{"tool_name":"Bash","tool_use_id":"toolu_fake","tool_input":{"command":"curl -H \\"Authorization: Bearer abcdefghijklmnop1234567890\\" https://x"}}]'
-printf '{"type":"result","subtype":"success","is_error":false,"result":"FAKE DONE %s","session_id":"%s","permission_denials":%s,"num_turns":1,"terminal_reason":"completed"}\\n' "$SID" "$SID" "$DEN"
+RES="FAKE DONE $SID"
+printf '%s' "$IN" | grep -q 'FAKE:mcpnotloaded' && RES='MCP not loaded\\nThe agent-board tools never appeared.'
+printf '{"type":"result","subtype":"success","is_error":false,"result":"%s","session_id":"%s","permission_denials":%s,"num_turns":1,"terminal_reason":"completed"}\\n' "$RES" "$SID" "$DEN"
 exit \${CODE:-0}
 `);
   chmodSync(bin, 0o755);

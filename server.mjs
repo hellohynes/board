@@ -65,6 +65,7 @@ import { stopHookReply } from './lib/inboxhook.mjs';
 import { offeredOf, OFFER_GRACE_MS } from './lib/contract.mjs';
 import { raiseStuckCards, STUCK_AFTER_MS } from './lib/stuckmail.mjs';
 import { sweepStuckStarts, STUCK_START_MS } from './lib/stuckstart.mjs';
+import { sweepReportInbox } from './lib/reportinbox.mjs';
 import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -937,6 +938,8 @@ export async function startBoard(opts = {}) {
     }).then(() => sweepStuckStarts(db, { afterMs: STUCK_START, sessions: SESSIONS, dir: DIR })).then(r => {
       if (r.error) log('stuck-start card not raised:', r.error);
       if (r.raised.length || r.cleared.length) { log('stuck-start cards: raised', r.raised.length, 'cleared', r.cleared.length); deriveItems(db); afterWrite(reloadAll); }
+    }).then(() => sweepReportInbox(db, { dir: DIR, sessions: SESSIONS, log })).then(r => {
+      if (r.posted.length || r.carded.length || r.cleared.length) { log('report inbox: posted', r.posted.length, 'carded', r.carded.length, 'cleared', r.cleared.length); deriveItems(db); afterWrite(reloadAll); }
     }).finally(() => { stuckSweep = null; });
     return stuckSweep;
   }

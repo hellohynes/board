@@ -177,6 +177,8 @@ Or with a JSON config:
 
 `npm run dev` is for editing the page only; it is not a second board. `main` is the trunk: keep branches short-lived, squash into `main`, and keep the tests and lint green before pushing. Runtime data is git-ignored (see `.gitignore`), so a checkout is the app, not your board.
 
+If the agent-board MCP did not load, a worker cannot call `post_update`. It writes its report as a markdown file to `report-inbox/<effort id>/<name>.md` in the board folder instead, and the board's 1-minute sweep posts it as a report on that effort and moves it to `done/`. The verdict is `partial` (Needs you) unless the first line is exactly `MCP not loaded`, which makes it a `fail` titled `Setup failure: <name>`; the worker's final output starts with the same line. A board-spawned run whose final result starts with `MCP not loaded` also ends as a `fail` report titled `Setup failure`.
+
 ## The exact behavior
 
 `SPEC.md` is the detailed spec: columns and status rules, cards, drafts, header, drawer, routing, safety. `DOMAIN.md` explains the words (stream, effort, task, stage, event, memory) for agents and people. `board.schema.json` describes the data files, `openapi.yaml` the board's HTTP API, and `next/DATA-FLOW.md` the payload contract.
