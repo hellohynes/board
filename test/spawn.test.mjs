@@ -55,7 +55,7 @@ test('each profile makes exactly its argv; the task is on stdin and in no argume
     await settle(w.sp, w.db, r.id);
     const c = w.fake.calls().find(x => x.argv.includes(r.session));
     assert.deepEqual(c.argv, [...want[profile], '-p', '--output-format', 'stream-json', '--verbose', '--session-id', r.session]);
-    assert.equal(c.stdin.trim(), task);
+    assert.ok(c.stdin.trimEnd().endsWith('\n' + task), 'the task text comes through unchanged, after the board preamble');
     assert.ok(!c.argv.some(a => a.includes('pwned') || a.includes('quoted')), 'the task is never an argument');
     assert.equal(c.pwd, w.cwd);
   }
@@ -138,6 +138,56 @@ test('a pid that now belongs to another process is never signalled: the time cap
   } finally { try { process.kill(-other, 'SIGKILL'); } catch { /* gone */ } }
 });
 
+// ---- a run is an agent on the board ----
+test('a spawned run is an agent on the board with its role, effort and session; it is live while it runs and gone when it ends', async () => {
+  const w = setup();
+  const tool = async (name, args) => { const r = await callTool({ db: w.db, store: true, dir: w.dir, sessions: w.sessions, spawner: w.sp }, name, args); return r.content[0].text; };
+  const r = await w.call({ task: 'FAKE:sleep=2' }); assert.equal(r.ok, true, r.error);
+  const a = w.db.prepare('SELECT * FROM agents WHERE role = ?').get(`run:${r.id}`);
+  assert.ok(a, 'an agents row for the run');
+  assert.deepEqual([a.address, a.session, a.effort, a.status], [`run:${r.id}`, r.session, 'eff1', 'active']);
+  assert.match(await tool('board_agents', {}), new RegExp(`run:${r.id} · run:${r.id} · active · live · worker eff1`));
+  await settle(w.sp, w.db, r.id);
+  assert.equal(w.db.prepare('SELECT status FROM agents WHERE role = ?').get(`run:${r.id}`).status, 'gone');
+  assert.doesNotMatch(await tool('board_agents', {}), new RegExp(`run:${r.id}`));
+  assert.match(await tool('board_agents', { all: true }), new RegExp(`run:${r.id} · run:${r.id} · gone`));
+});
+
+test('the worker is told its run id, its session, who started it and how to reply; the task follows unchanged', async () => {
+  const w = setup();
+  const r = await w.call({ task: 'summarize the repo' }); await settle(w.sp, w.db, r.id);
+  const sent = readFileSync(join(r.runDir, 'task.txt'), 'utf8');
+  const [preamble, ...rest] = sent.split('\n---\n');
+  assert.equal(rest.join('\n---\n').trim(), 'summarize the repo');
+  for (const want of [r.id, r.session, 'lead:eff1', 'eff1', 'send_message', 'check_inbox']) assert.ok(preamble.includes(want), `the preamble names ${want}`);
+  assert.ok(preamble.includes(`from="run:${r.id}"`) || preamble.includes(`from run:${r.id}`), 'and how to sign a reply');
+  assert.equal(w.db.prepare('SELECT summary FROM agent_runs WHERE id = ?').get(r.id).summary, 'summarize the repo', 'the summary is the task, not the preamble');
+});
+
+test('check_inbox reads run:<id> by the run id, the way a worker that does not know its address would', async () => {
+  const w = setup();
+  const r = await w.call({ task: 'FAKE:sleep=5' });
+  await w.sp.sendToRun({ to: `run:${r.id}`, text: 'use the second file', from: 'lead:eff1' });
+  const got = await callTool({ db: w.db, store: true, dir: w.dir, sessions: w.sessions, spawner: w.sp }, 'check_inbox', { run: r.id });
+  assert.match(got.content[0].text, /^1 message/); assert.match(got.content[0].text, /use the second file/);
+  assert.equal(messageRows(w.db, [`run:${r.id}`]).length, 0);
+  const bad = await callTool({ db: w.db, store: true, dir: w.dir, sessions: w.sessions, spawner: w.sp }, 'check_inbox', { run: 'not-a-run' });
+  assert.equal(bad.isError, true);
+  await w.sp.stop({ id: r.id, role: 'lead:eff1', address: 't100' });
+});
+
+test('a worker that just had a message from its Stop hook does not get the same one again from check_inbox run=<id>', async () => {
+  const w = setup();
+  const r = await w.call({ task: 'FAKE:sleep=5' });
+  await w.sp.sendToRun({ to: `run:${r.id}`, text: 'only once please', from: 'lead:eff1' });
+  assert.match(stopHookReply(w.db, { address: '', session: r.session }).reason, /only once please/);
+  const call = args => callTool({ db: w.db, store: true, dir: w.dir, sessions: w.sessions, spawner: w.sp }, 'check_inbox', args);
+  assert.match((await call({ run: r.id })).content[0].text, /^0 messages/);
+  assert.equal(stopHookReply(w.db, { address: '', session: r.session, stopHookActive: true }), null);
+  assert.equal(messageRows(w.db, [`run:${r.id}`]).length, 0);
+  await w.sp.stop({ id: r.id, role: 'lead:eff1', address: 't100' });
+});
+
 // ---- limits ----
 test('the concurrency limit refuses the next run with a plain error, and a free slot lets it through', async () => {
   const w = setup();
@@ -178,7 +228,7 @@ test('a finished run records an effort event with its final result and sends it 
   const msgs = messageRows(w.db, ['lead:eff1']).map(x => JSON.parse(x.data)).filter(d => d.from === `run:${r.id}`);
   assert.equal(msgs.length, 1); assert.match(msgs[0].text, new RegExp(`finished: FAKE DONE ${r.session}`));
   // the task text lives in the run folder, not in the table
-  assert.equal(readFileSync(join(r.runDir, 'task.txt'), 'utf8').trim(), 'do the thing');
+  assert.ok(readFileSync(join(r.runDir, 'task.txt'), 'utf8').trimEnd().endsWith('\ndo the thing'));
   assert.equal(JSON.stringify(row).includes('do the thing'), true, 'only the short summary is a column');
   assert.ok(['task.txt', 'out.jsonl', 'err.log', 'exit', 'meta.json'].every(f => existsSync(join(r.runDir, f))));
 });
