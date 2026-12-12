@@ -221,6 +221,19 @@ test('an address reads for the roles it holds and for messages sent to it direct
   assert.equal((await tool(w, 'check_inbox', {})).error, true);
 });
 
+test('start_effort stores the Claude session id, and check_inbox reads by that id alone: the way an agent outside Herdr is reached', async () => {
+  const w = world();
+  assert.equal((await tool(w, 'start_effort', { effort: 'Sidebar', role: 'lead', address: 't30', session: 'sess-abc' })).error, false);
+  assert.equal(w.db.prepare("SELECT session FROM agents WHERE role = 'lead:sidebar'").get().session, 'sess-abc');
+  await tool(w, 'send_message', { to: 'lead:sidebar', text: 'found by session id', from: 'chief:dialpad' });
+  assert.match((await tool(w, 'check_inbox', { session: 'nobody-has-this' })).text, /^error:/);
+  const got = await tool(w, 'check_inbox', { session: 'sess-abc' });
+  assert.equal(got.error, false); assert.match(got.text, /^1 message[\s\S]*found by session id/);
+  assert.match((await tool(w, 'check_inbox', { session: 'sess-abc' })).text, /^0 messages/);
+  const schema = TOOLS.find(t => t.name === 'check_inbox').inputSchema.shape;
+  assert.ok('session' in schema && 'run' in schema, 'check_inbox accepts session and run');
+});
+
 // ---- submit_proposal ----
 const SUMMARY = '**Build the sidebar on tokens.**\n- **Scope:** the sidebar only.\n- **Cost:** about a day.';
 test('submit_proposal makes a decision card with one accept, change or stop question and a notes field, attached to the effort', async () => {
