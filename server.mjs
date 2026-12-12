@@ -92,6 +92,7 @@ import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
 import { createRules } from './lib/rules.mjs';
 import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
+import { createSweeper } from './lib/sweeper.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -322,6 +323,10 @@ export async function startBoard(opts = {}) {
     onChange: () => { if (!useDb()) return; deriveItems(db); afterWrite(reloadArchive); },
     ...(opts.rules || {}),
   });
+  // ---- the worktree and branch sweeper (lib/sweeper.mjs): a cached, read-only scan (on demand and every 10 minutes) and the per-item Remove, which goes through the guard.
+  // opts.sweeper replaces its parts in tests (scanOpts: repos, gh, hc, git; guard). No timer with noDerive.
+  const sweeper = useDb() ? createSweeper({ db, log, scanOpts: { env: opts.spawn && opts.spawn.env || process.env, home: opts.spawn && opts.spawn.home || homedir(), ...(opts.sweeper && opts.sweeper.scanOpts || {}) }, ...(opts.sweeper && opts.sweeper.guard ? { guard: opts.sweeper.guard } : {}) }) : null;
+  if (sweeper && !NO_DERIVE) sweeper.start();
   const deriver = createDeriver({
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
@@ -1214,6 +1219,21 @@ export async function startBoard(opts = {}) {
     log('efforts assigned in bulk', r.assigned.length);
     return json(res, 200, { ok: true, assigned: r.assigned.map(a => ({ cardId: a.cardId, effortId: a.effortId })) });
   }
+  // The sweeper's page routes. GET /api/worktrees: the last scan (null before the first) and whether one is running. POST /api/worktrees/scan: scan now and answer with it.
+  // POST /api/worktrees/remove { id }: remove one listed item (an id from the last scan, never a path) through the guard; a refusal is a 409 with the guard's reasons and writes nothing.
+  // Page only (the board's Origin and X-Board-Request); agents have no tool for any of it.
+  async function handleWorktrees(req, res, url) {
+    if (!sweeper) return storeOnly(res);
+    if (url.pathname === '/api/worktrees') { if (req.method !== 'GET') { res.writeHead(405); return res.end('method not allowed'); } return json(res, 200, { ok: true, scan: sweeper.get(), running: sweeper.running() }); }
+    if (req.method !== 'POST') { res.writeHead(405); return res.end('method not allowed'); }
+    if (url.pathname === '/api/worktrees/scan') return json(res, 200, { ok: true, scan: await sweeper.scan(), running: false });
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const r = await sweeper.remove(String((b && b.id) || ''));
+    if (r.ok) log('worktree sweeper removed', r.removed || r.deletedBranch);
+    else log('worktree sweeper refused', String((b && b.id) || '').slice(0, 120), (r.reasons || [r.error]).join('; ').slice(0, 200));
+    const { status, ...body } = r;
+    return json(res, r.ok ? 200 : status || 409, { ...body, scan: sweeper.get() });
+  }
   // Later: a review card set aside for the next review sitting (it joins the review session while set).
   // Stored on the task row like pause; file mode has no row to change, so it refuses with the same message.
   async function handleLater(req, res) {
@@ -1535,6 +1555,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign') return await handleEffortAssign(req, res);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign-bulk') return await handleEffortAssignBulk(req, res);
+      if (url.pathname === '/api/worktrees' || url.pathname === '/api/worktrees/scan' || url.pathname === '/api/worktrees/remove') return await handleWorktrees(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/archive-bulk') return await handleArchiveBulk(req, res);
       if (req.method === 'GET' && url.pathname === '/api/search') return json(res, 200, searchPayload(url.searchParams.get('q'), Number(url.searchParams.get('limit')) || 8));
       if (req.method === 'GET' && url.pathname === '/api/events') {
@@ -1577,7 +1598,7 @@ export async function startBoard(opts = {}) {
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     spawner.start(); // reconciles runs that ended while the board was down, then watches the running ones
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close()])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
