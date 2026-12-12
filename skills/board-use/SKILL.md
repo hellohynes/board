@@ -40,6 +40,10 @@ Never archive, hold, resume or place a card. Those tools are retired; the board'
 - One or two plain sentences, one line, no secrets, no ticket keys in the sentence (pass the ticket as the `jira` ref).
 - Example: `post_update({ card: "pr-dialtone-1707", kind: "pr", facts: "Opened the PR for the sidebar width, stacked on the Byron PR.", pr: "dialpad/dialtone#1707", stream: "dialtone-kpis" })`.
 
+## Report finished work
+
+A report is the one way to hand the user findings: `post_update({ effort: "<effort id>", title: "Step 5 verification", verdict: "partial", body: "<markdown>" })`. It becomes one card on the effort with the body on it, and `search_history` finds it by title or body. `verdict` is `pass`, `partial` or `fail`: a pass is a record that asks for nothing, anything else shows as Needs you. Do not write a report into a session-notes folder or a file for the user to open. Posting the same report twice makes one card. No secrets in the body.
+
 ## Ask a follow-up on a card
 
 A follow-up on an existing decision card is a new round on the same card: `raise_decision({ cardId: "decision:2026-12-10/folder", questions: [...] })` (CLI: `node ~/notes/board/bin/ask.mjs <card-id> --questions file.json`). Do not post a new card for a follow-up. New question ids only; optionally a new `summary` (bold lead line, then bullets with bold labels) and `replaceOpen: true` to supersede questions still open. Earlier answers stay in History. For a go-ahead question ("here is the plan, should I go ahead?") send one choice question with `oneClick: true`; its first option is your recommendation and the user answers with one click.
