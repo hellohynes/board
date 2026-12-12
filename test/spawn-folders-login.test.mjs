@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startEffort } from '../lib/contract.mjs';
 import { recordSend } from '../lib/decisiondocs.mjs';
@@ -104,6 +104,34 @@ test('with repo and branch the board creates <root>/<repo>/<branch> from the def
   assert.match((await w.call({ repo, branch: 'feat/new-thing' })).error, /already exists/);
   assert.match((await w.call({ repo, branch: '-bad' })).error, /not a usable branch name/);
   assert.match((await w.call({ repo, branch: 'ok', base: '--upload-pack=x' })).error, /not a usable base ref/);
+});
+
+test('a worktree add that runs out of time leaves no branch, no folder and no worktree entry, and the same call works once git is fast again', async () => {
+  const w = setup();
+  const repo = w.repo('proj', 'https://github.com/dialpad/proj.git');
+  const hook = join(repo, '.git', 'hooks', 'post-checkout'); // runs inside `worktree add`, after the branch and the folder exist
+  writeFileSync(hook, '#!/bin/sh\nsleep 2\n'); chmodSync(hook, 0o755);
+  const other = join(w.dir, 'elsewhere'); git(repo, 'worktree', 'add', '-q', other, '-b', 'other'); rmSync(other, { recursive: true }); // a registered worktree whose folder is missing: not ours to touch
+  const sp = w.spawner({ worktreeTimeoutMs: 500 });
+  const r = await sp.spawn({ effort: 'eff1', profile: 'worker', task: 'x', role: 'lead:eff1', address: 't100', repo, branch: 'feat/slow' });
+  assert.equal(r.ok, false); assert.match(r.error, /took longer than/);
+  const path = join(realpathSync(w.wt), 'proj', 'feat-slow');
+  assert.equal(existsSync(path), false, 'the half-made folder is gone');
+  assert.equal(git(repo, 'branch', '--list', 'feat/slow').trim(), '', 'no stray branch');
+  assert.equal(git(repo, 'worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).length, 2, 'only the unrelated entry is left besides the repo');
+  assert.match(git(repo, 'worktree', 'list'), /elsewhere/);
+  assert.equal(w.db.prepare('SELECT COUNT(*) AS n FROM agent_runs').get().n, 0);
+  rmSync(hook);
+  const again = await w.call({ repo, branch: 'feat/slow' }); assert.equal(again.ok, true, again.error);
+  assert.equal(git(again.cwd, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat/slow');
+});
+
+test('a branch that already existed before a failed worktree add is not deleted', async () => {
+  const w = setup();
+  const repo = w.repo('proj', 'https://github.com/dialpad/proj.git');
+  git(repo, 'branch', 'keep-me');
+  const r = await w.call({ repo, branch: 'keep-me' }); assert.equal(r.ok, false); assert.match(r.error, /could not create the worktree/);
+  assert.match(git(repo, 'branch', '--list', 'keep-me'), /keep-me/);
 });
 
 // ---- F: login by repo ----
