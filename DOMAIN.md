@@ -13,6 +13,12 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 - **Status**: the detail inside a stage ("Checks failing", "Changes requested", "Mergeable"). It is the text of the card's one badge. A badge that would only repeat the stage's name is left off.
 - **Owner**: who owes the next move: `you`, `chief`, `ada-chief`, `lead`, `worker`, `reviewer`, `agent`, `external`, or nobody.
 
+## Runs
+
+- **Run**: one `claude -p` process the board started for a worker (`agent_runs` table), with a status (`running`, `finished`, `failed`, `stopped`, `blocked`), the login it ran as, who started it (`spawned_by`, a role) and a folder under `<board dir>/runs/<id>/` with its task, output, error log and exit code. A **wake** of a finished run is a new run with `parent_run` set and the same session. A run is not an agent registration: leads and chiefs register at a terminal; workers the board starts are known by their session.
+- **Login**: `dialpad` (`~/.claude`) or `ada` (`~/.claude-ada`), chosen from the git remote org of the repo the run is in. An effort's **area** is a label from the same source and never decides a login.
+- **Blocked**: a run whose final result lists permissions it was denied. It is a card for the user, and the same denied permission counted across runs is how the board proposes a settings rule.
+
 ## The log
 
 - **Event**: one immutable fact, appended to `events.jsonl` and the `events` table. Kinds: `pr`, `ticket`, `agent`, `decision`, `note`, `blocked`, `done`, `progress` (`progress` stays in the log: it never reaches the items or the feed), plus the card lifecycle kinds the board writes itself: `card_opened` (a decision card's drawer was opened), `card_answered` (a send with at least one real answer), `card_needs_info` (a send whose every answer was "I need more information") and `card_resolved` (a decision card answered, stale or archived), and `branch_stage` (a branch's stage changed on a ledger import; its stream ref is the branch's effort). An event names a card and may carry refs (a PR, a ticket, a terminal, a stream).

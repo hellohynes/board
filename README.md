@@ -54,7 +54,8 @@ By default the server reads decision pages from `~/notes/sessions` and stream fi
 | `BOARD_NO_DERIVE` | unset | Skip `gh`, `jira` and `hc` calls (tests). |
 | `BOARD_RULES_DRY_RUN` | unset | `1`: the rules (archive on merge, cleanup, stream line) only log what they would do. |
 | `BOARD_REMEMBER_BIN` | `~/notes/memory/bin/remember` | The memory script the stream line is written through. |
-| `BOARD_WORKTREES` | `~/.herdr/worktrees` | Where merge cleanup looks for a card's worktree. |
+| `BOARD_WORKTREES` | `~/.board/worktrees` | The worktree folder for agents the board starts (`<root>/<repo>/<branch>`); it overrides the Settings field. Merge cleanup looks there and in `~/.herdr/worktrees`. |
+| `CLAUDE_BIN` | `claude` | The claude command for agents the board starts; it overrides the Settings field. |
 
 The page is built into `next/dist`; the server serves it. It rebuilds on start when `next/src` is newer than `next/dist` (`BOARD_NO_BUILD=1` skips that).
 
@@ -122,6 +123,10 @@ node bin/hook-install.mjs --remove --settings ~/.claude/settings.json  # rollbac
 
 The entry is a `curl` with a 2 second limit that always exits 0, so a stopped board never blocks a turn. The port is `BOARD_PORT` (default 4177). See the Agent contract section of `SPEC.md`.
 
+### Agents the board starts
+
+`spawn_agent` starts a headless `claude -p` worker as a detached process in a worktree, watches it, and tells the spawner when it ends. Send it a message with `send_message to=run:<id>`: a running worker gets it at its next turn end, and a finished one is woken by resuming its session. The login comes from the repo's git remote (AdaSupport is the Ada login, any other org the Dialpad login); with no remote, or a repo and ticket that disagree, the board raises a decision instead of guessing. Workers run only in the worktree folder, folders you list under Settings, or your Herdr worktrees while any are left, never your home folder or a folder above it. A worker that needs a permission your settings rules do not give it stops, and a card on its effort shows the exact command; the board never changes your Claude settings. Interactive leads and chiefs stay in Herdr. Settings has the folders, limits (4 at once, 90 minutes each), `PATH` and the claude command; the full rules are in `SPEC.md` (Spawn and wake).
+
 ### MCP server
 
 `node bin/mcp.mjs` speaks MCP over stdio so agents can use the board directly. List tools answer with one line per item and a total count (cheap for an agent to read); detail and SQL tools answer with JSON.
@@ -147,6 +152,9 @@ The entry is a `curl` with a 2 second limit that always exits 0, so a stopped bo
 | `post_update` | New name of `board_event` |
 | `raise_decision` | New name of `board_ask` |
 | `search_history` | New name of `board_search` |
+| `spawn_agent` | Start a headless worker (profile `worker`, `worker-light` or `worker-review`) on an effort, from a repo and branch or a worktree; a chief or the effort's lead only |
+| `board_runs` | The runs the board started, or one in full |
+| `stop_agent` | Stop a run the board started |
 | `board_calls` | The call log: every MCP and script call, by tool and time |
 | `board_register` | Older name: registers a role only; held messages for it go out |
 | `board_agents` | The registered agents: role, terminal, live or not, who it reports to, messages held |

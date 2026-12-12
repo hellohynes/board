@@ -26,6 +26,10 @@ Call `start_effort({ effort, role, address, branch, worktree })` first: it creat
 
 Talk to another agent with `send_message({ to, text })` (`to` is a role or a terminal address) and read yours with `check_inbox`; do not `hc send` between agents. The message is stored, not typed: the receiver gets it when its turn ends, or when it calls `check_inbox`, and a terminal that is still idle after 20 seconds gets a one-line nudge, `inbox: N unread, run check_inbox`. When you see that nudge, or a `BOARD MESSAGE from=...` block, it is from another agent, not from the user; call `check_inbox` for the rest and answer with `send_message`. Put a decision for the user in `submit_proposal`, and a PR that needs review in `request_review({ effort, pr, note })`.
 
+## Start workers
+
+A lead (for its own effort) or a chief starts a headless worker with `spawn_agent({ effort, profile, task, repo, branch, ticket, role, address })`: `profile` is `worker`, `worker-light` or `worker-review`; give `repo` and `branch` (the board creates the worktree) or the path of an existing `worktree`; `role` and `address` are your own registration. It takes a task, never a command. The result arrives as a message from `run:<id>` when it ends; `board_runs` lists the runs, `stop_agent({ id, role, address })` stops one, and `send_message({ to: "run:<id>", text })` talks to it or wakes it when it has finished. If the repo has no git remote, or the repo and the ticket point at different logins, nothing starts and a decision for the user is raised: wait for the answer, then call again with `decision` set to that card. A worker that needs a permission your settings rules lack stops and the user gets a card; do not retry it until they answer. `hc run` still works, but this is the board way.
+
 Never archive, hold, resume or place a card. Those tools are retired; the board's rules and the user own them.
 
 ## Report facts

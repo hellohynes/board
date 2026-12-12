@@ -213,6 +213,39 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RuleSettings' }
         '400': { description: An unknown setting or a value that is not true or false }
+  /api/spawn/settings:
+    get:
+      summary: The settings for agents the board starts (store mode)
+      responses:
+        '200':
+          description: The settings, with where the worktree folder and claude command came from (env, setting or default)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpawnSettings' }
+    post:
+      summary: Change one or more of the settings for agents the board starts
+      description: An empty text resets a setting to its default. A folder that is the home folder or above it is refused, as is a relative path. Nothing is saved on an error.
+      parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                worktree_root: { type: string, description: Where the board creates worktrees; BOARD_WORKTREES overrides it }
+                allowed_folders: { type: array, items: { type: string }, description: Extra folders an agent may run in (full paths) }
+                max_runs: { type: integer, minimum: 1, maximum: 20, description: Most runs at once }
+                run_minutes: { type: integer, minimum: 1, maximum: 1440, description: Time limit per run }
+                path: { type: string, description: PATH for agents; $HOME works }
+                claude_bin: { type: string, description: The claude command or full path; CLAUDE_BIN overrides it }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpawnSettings' }
+        '400': { description: An unknown setting or a refused value, in plain words }
   /api/jobs:
     get:
       summary: Cleanup jobs queued after an archive, optionally for one card
@@ -474,6 +507,21 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Delivery' }
   schemas:
+    SpawnSettings:
+      type: object
+      properties:
+        ok: { type: boolean }
+        settings:
+          type: object
+          properties:
+            worktreeRoot: { type: string }
+            worktreeRootSource: { type: string, enum: [env, setting, default] }
+            allowedFolders: { type: array, items: { type: string } }
+            maxRuns: { type: integer }
+            runMinutes: { type: integer }
+            path: { type: string }
+            claudeBin: { type: string }
+            claudeBinSource: { type: string, enum: [env, setting, default] }
     RuleSettings:
       type: object
       properties:
