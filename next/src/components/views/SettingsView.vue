@@ -12,6 +12,7 @@ import { hasCustomSort, resetSorts } from '../../lib/lanes.js';
 import { themeNow } from '../../lib/views/theme-state.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import ThemeChip from './ThemeChip.vue';
+import { formFromSettings, patchFromForm } from '../../lib/spawnsettings.js';
 
 const PANELS = [['push', 'Beside'], ['overlay', 'Over']];
 const setPanel = m => { ui.mode = m; persist(); }; // same saved key as before (board.layout, mode)
@@ -49,7 +50,26 @@ async function saveRule(patch) {
   } catch { ruleError.value = 'The board server is not reachable.'; }
 }
 const setRule = (key, on) => saveRule({ [key]: !!on });
-onMounted(loadRules);
+// ---------- agents the board starts ----------
+// Where they run and how many (lib/spawnsettings.mjs on the server). The server refuses your home folder, or a folder above it, and says so in plain words.
+const spawnSaved = ref(null), spawnForm = reactive({ worktreeRoot: '', allowedFolders: '', maxRuns: '', runMinutes: '', path: '', claudeBin: '' });
+const spawnError = ref(''), spawnNote = ref('');
+function fillSpawn(settings) { spawnSaved.value = settings; Object.assign(spawnForm, formFromSettings(settings)); }
+async function loadSpawn() {
+  try { const j = await (await fetch('/api/spawn/settings')).json(); if (j.ok) fillSpawn(j.settings); else spawnError.value = j.error || ''; } catch { spawnError.value = 'The board server is not reachable.'; }
+}
+async function saveSpawn() {
+  spawnError.value = ''; spawnNote.value = '';
+  const { patch, error } = patchFromForm(spawnForm, spawnSaved.value);
+  if (error) { spawnError.value = error; return; }
+  if (!Object.keys(patch).length) { spawnNote.value = 'Nothing changed.'; return; }
+  try {
+    const r = await fetch('/api/spawn/settings', { method: 'POST', headers: { 'content-type': 'application/json', ...HDR }, body: JSON.stringify(patch) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) spawnError.value = j.error || 'The settings could not be saved.'; else { fillSpawn(j.settings); spawnNote.value = 'Saved.'; }
+  } catch { spawnError.value = 'The board server is not reachable.'; }
+}
+onMounted(() => { loadRules(); loadSpawn(); });
 
 // ---------- stages ----------
 const kindOptions = STAGE_KINDS.map(value => ({ value, label: KIND_LABELS[value] }));
@@ -153,6 +173,27 @@ async function addStage() {
       <p class="settings-note">A card is archived by an action, never by time: its PR merges, a newer round replaces it, or you archive it. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you. Messages between agents wait in the inbox; with "Hand agents their messages" off, the board no longer hands them over at the end of a turn, and agents read them with check_inbox.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
     </template>
     <p v-if="ruleError" class="settings-note settings-note--error" role="alert">{{ ruleError }}</p>
+  </section>
+  <section v-if="spawnSaved || spawnError" class="spawn-settings">
+    <h3>Agents the board starts</h3>
+    <form v-if="spawnSaved" @submit.prevent="saveSpawn">
+      <dt-input v-model="spawnForm.worktreeRoot" label="Worktree folder" :disabled="spawnSaved.worktreeRootSource === 'env'" size="200" />
+      <p class="settings-note">Where the board makes a worktree for an agent it starts: one folder per repo, then one per branch. Agents may only run inside this folder, the folders below, or your Herdr worktrees while any are left.<template v-if="spawnSaved.worktreeRootSource === 'env'"> Set by BOARD_WORKTREES: remove that to change it here.</template></p>
+      <dt-input v-model="spawnForm.allowedFolders" type="textarea" rows="3" label="More allowed folders (one per line)" placeholder="/Users/you/Projects/some-repo" />
+      <p class="settings-note">An agent may also run in a repo or worktree inside one of these. Never your home folder or a folder above it: the board refuses it.</p>
+      <div class="spawn-settings__row">
+        <dt-input v-model="spawnForm.maxRuns" label="Most agents at once" size="200" inputmode="numeric" />
+        <dt-input v-model="spawnForm.runMinutes" label="Time limit per agent (minutes)" size="200" inputmode="numeric" />
+      </div>
+      <p class="settings-note">An agent over the time limit is stopped. At the most agents at once, the board refuses to start another.</p>
+      <dt-input v-model="spawnForm.path" label="PATH for agents" size="200" />
+      <p class="settings-note">The folders agents find commands in, separated by colons. $HOME works. Agents get nothing else from the board's environment.</p>
+      <dt-input v-model="spawnForm.claudeBin" label="Claude command" :disabled="spawnSaved.claudeBinSource === 'env'" size="200" />
+      <p class="settings-note">The command or full path of claude.<template v-if="spawnSaved.claudeBinSource === 'env'"> Set by CLAUDE_BIN: remove that to change it here.</template></p>
+      <dt-button type="submit" importance="outlined" size="200">Save agent settings</dt-button>
+      <span v-if="spawnNote" class="settings-note" role="status">{{ spawnNote }}</span>
+    </form>
+    <p v-if="spawnError" class="settings-note settings-note--error" role="alert">{{ spawnError }}</p>
   </section>
   <section>
     <h3>Stages</h3>

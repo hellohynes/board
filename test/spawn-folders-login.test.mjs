@@ -84,6 +84,8 @@ test('spawn_agent refuses a worktree outside the allowed folders and a repo that
   const a = await w.call({ worktree: outside }); assert.equal(a.ok, false); assert.match(a.error, /not in an allowed folder/);
   git(w.home, 'init', '-q', '-b', 'main');
   const b = await w.call({ repo: w.home, branch: 'feat-x' }); assert.equal(b.ok, false); assert.match(b.error, /home folder/);
+  assert.match((await w.call({ worktree: 'proj/feat-a' })).error, /must be a full path/);
+  assert.match((await w.call({ repo: '.', branch: 'feat-x' })).error, /must be a full path/);
   assert.equal(w.fake.calls().length, 0);
   assert.equal(w.db.prepare('SELECT COUNT(*) AS n FROM agent_runs').get().n, 0);
 });
