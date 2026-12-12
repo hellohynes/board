@@ -33,7 +33,7 @@ async function withBoard(fn) {
     spawn: { home: w.home, herdrRoot: w.herdr, pollMs: 60, killAfterMs: 300 } });
   const call = (name, args) => rpc(board.port, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).then(r => r.result);
   const text = r => r.content[0].text;
-  const hook = session => request(board.port, '/api/hooks/stop', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session_id: session, hook_event_name: 'Stop', stop_hook_active: false }) });
+  const hook = (session, active = false) => request(board.port, '/api/hooks/stop', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session_id: session, hook_event_name: 'Stop', stop_hook_active: active }) });
   const base = `http://127.0.0.1:${board.port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   const post = (path, body) => fetch(base + path, { method: 'POST', headers: H, body: JSON.stringify(body) }).then(async r => ({ status: r.status, ...(await r.json()) }));
   const reader = openDb(join(w.dir, 'board.db'));
@@ -55,6 +55,7 @@ test('over MCP: a lead spawns a worker, the board watches it by itself, and the 
     assert.match(text(sent), /still working/);
     const h = await hook(session);
     assert.equal(h.status, 200); assert.match(JSON.parse(h.body).reason, /BOARD MESSAGE from=lead:sidebar effort=sidebar: keep it small/);
+    assert.equal((await hook(session, true)).body, '', 'the continued turn ended: confirmed');
     assert.equal((await hook(session)).body, '', 'handed over once');
     // finished by the board's own watcher: no tick is called here
     await until(() => reader.prepare('SELECT status FROM agent_runs WHERE id = ?').get(id).status === 'finished');

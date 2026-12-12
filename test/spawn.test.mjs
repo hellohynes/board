@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn as nodeSpawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { callTool } from '../lib/mcp.mjs';
@@ -106,6 +106,36 @@ test('a process that vanishes without an exit file is a failed run, not a runnin
   process.kill(-r.pid, 'SIGKILL');                         // the wrapper dies too, so no exit file is written
   const done = await settle(w.sp, w.db, r.id);
   assert.equal(done.status, 'failed'); assert.match(done.note, /without writing an exit code/);
+});
+
+// A process that is not the run's, living in its own group, standing where a reused pid would be.
+const stranger = () => { const c = nodeSpawn('sleep', ['60'], { detached: true, stdio: 'ignore' }); c.unref(); return c.pid; };
+
+test('a pid that now belongs to another process is never signalled: the time cap and stop_agent leave it alone and the run is recorded as ended', async () => {
+  const w = setup();
+  saveSpawnSettings(w.db, { run_minutes: 5 }, { env: process.env, home: w.home });
+  const r = await w.call({ task: 'FAKE:sleep=20' });
+  const row = w.db.prepare('SELECT pid_start, pid_command FROM agent_runs WHERE id = ?').get(r.id);
+  assert.ok(row.pid_start && /\S/.test(row.pid_start), 'the start time is recorded with the pid');
+  assert.ok(row.pid_command.includes(r.runDir), 'so is the command line (the wrapper of this run folder)');
+  process.kill(-r.pid, 'SIGKILL');                                     // the run dies without an exit file, as after a reboot
+  const other = stranger();
+  try {
+    w.db.prepare('UPDATE agent_runs SET pid = ?, started_at = ? WHERE id = ?').run(other, new Date(Date.now() - 6 * 60000).toISOString(), r.id);
+    await w.sp.tick();
+    assert.equal(alive(other), true, 'the unrelated process was not killed at the cap');
+    const done = w.db.prepare('SELECT * FROM agent_runs WHERE id = ?').get(r.id);
+    assert.equal(done.status, 'failed'); assert.match(done.note, /without writing an exit code/);
+    assert.equal(alive(other), true);
+    // the same for stop_agent on a run whose pid was reused
+    const r2 = await w.call({ task: 'FAKE:sleep=20' });
+    process.kill(-r2.pid, 'SIGKILL');
+    w.db.prepare('UPDATE agent_runs SET pid = ? WHERE id = ?').run(other, r2.id);
+    const s = await w.sp.stop({ id: r2.id, role: 'lead:eff1', address: 't100' });
+    assert.equal(s.ok, false); assert.match(s.error, /already failed/);
+    await wait(500);
+    assert.equal(alive(other), true, 'stop_agent did not kill it either');
+  } finally { try { process.kill(-other, 'SIGKILL'); } catch { /* gone */ } }
 });
 
 // ---- limits ----
