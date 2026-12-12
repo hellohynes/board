@@ -26,7 +26,7 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 - **Decision**: a question on a card (`choice`, `multi`, `toggle`, `text`; `scale` and `rank` are read-only), made by the decision-surface skill in `~/notes/sessions/<date>/decisions/<folder>/`. Answers are written beside it in `board-answers.json`, never into `decisions.json`.
 - **Reply**: a message from the chief on a card, written by `bin/reply.mjs` into `board.json` comments (hand cards) or `replies.json` (everything else).
 - **Notification latency**: one `notification_log` row per PR change a GitHub notification or the paced reconcile caught: GitHub's event time, when the targeted refetch reflected it, the gap, and `caught_by` (`notification` or `reconcile`). A change the poll missed appears as a reconcile row. Read the 24-hour measurement with `node bin/db.mjs notifications-report`.
-- **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status. An agent-to-agent **message** is also an inbox record (kind `message`); it has a role or address, `read_at` and `nudged_at`, and is never typed into a terminal in full.
+- **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status. An agent-to-agent **message** is also an inbox record (kind `message`); it has a role or address, `read_at` and `nudged_at`, and is never typed into a terminal in full. A hook delivery only offers it; the next hook call from the same agent confirms it.
 - **Memory**: a preference, learning, decision or fact (`memory` table), with a scope, tags, a source, and history: a corrected memory closes the old row (`valid_to`, `superseded_by`) and never deletes it.
 
 ## Who writes what

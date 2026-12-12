@@ -68,12 +68,12 @@ test('each profile makes exactly its argv; the task is on stdin and in no argume
 
 test('the process gets only PATH, HOME, USER, TMPDIR, LANG and the login folder; nothing from the board or Herdr is inherited', async () => {
   const w = setup();
-  Object.assign(process.env, { HC_TERMINAL: 'tleak', HC_BIN: '/x/hc', CLAUDE_CODE_SESSION: 'leak', GH_TOKEN: 'leaktoken', ANTHROPIC_API_KEY: 'leakkey', CLAUDE_CONFIG_DIR: '/wrong' });
+  Object.assign(process.env, { HC_TERMINAL_ID: 'tleak', HC_TERMINAL: 'tleak', HC_BIN: '/x/hc', CLAUDE_CODE_SESSION: 'leak', GH_TOKEN: 'leaktoken', ANTHROPIC_API_KEY: 'leakkey', CLAUDE_CONFIG_DIR: '/wrong' });
   try {
     const r = await w.call(); assert.equal(r.ok, true, r.error);
     await settle(w.sp, w.db, r.id);
     const env = w.fake.calls()[0].env;
-    for (const k of ['HC_TERMINAL', 'HC_BIN', 'CLAUDE_CODE_SESSION', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'BOARD_DIR', 'CLAUDE_BIN', 'GIT_AUTHOR_NAME']) assert.equal(k in env, false, `${k} must not be inherited`);
+    for (const k of ['HC_TERMINAL_ID', 'HC_TERMINAL', 'HC_BIN', 'CLAUDE_CODE_SESSION', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'BOARD_DIR', 'CLAUDE_BIN', 'GIT_AUTHOR_NAME']) assert.equal(k in env, false, `${k} must not be inherited`);
     assert.deepEqual(Object.keys(env).filter(k => !['PWD', 'SHLVL', '_', 'OLDPWD'].includes(k)).sort(), ['CLAUDE_CONFIG_DIR', 'HOME', 'LANG', 'PATH', 'TMPDIR', 'USER']);
     assert.equal(env.CLAUDE_CONFIG_DIR, join(w.home, '.claude'));
     assert.equal(env.HOME, w.home);
@@ -82,7 +82,7 @@ test('the process gets only PATH, HOME, USER, TMPDIR, LANG and the login folder;
     assert.equal(saveSpawnSettings(w.db, { path: '/opt/x/bin:/usr/bin:/bin' }, { env: process.env, home: w.home }).settings.path, '/opt/x/bin:/usr/bin:/bin');
     const r2 = await w.call(); await settle(w.sp, w.db, r2.id);
     assert.equal(w.fake.calls().find(c => c.argv.includes(r2.session)).env.PATH, '/opt/x/bin:/usr/bin:/bin');
-  } finally { for (const k of ['HC_TERMINAL', 'HC_BIN', 'CLAUDE_CODE_SESSION', 'GH_TOKEN', 'ANTHROPIC_API_KEY']) delete process.env[k]; delete process.env.CLAUDE_CONFIG_DIR; }
+  } finally { for (const k of ['HC_TERMINAL_ID', 'HC_TERMINAL', 'HC_BIN', 'CLAUDE_CODE_SESSION', 'GH_TOKEN', 'ANTHROPIC_API_KEY']) delete process.env[k]; delete process.env.CLAUDE_CONFIG_DIR; }
 });
 
 // ---- detached, and a board restart loses nothing ----

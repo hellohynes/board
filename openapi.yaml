@@ -336,9 +336,9 @@ paths:
     post:
       summary: The Claude Code Stop hook asks for waiting agent messages (for curl, not the page)
       description: |
-        Body: the Stop hook's JSON (session_id, cwd, stop_hook_active, ...). Header X-Hc-Terminal: the caller's hc terminal address, may be empty; with no valid address the session_id is matched to an agent registered with it.
+        Body: the Stop hook's JSON (session_id, cwd, stop_hook_active, ...). Header X-Hc-Terminal: the caller's terminal address, may be empty; with no valid address the session_id is matched to an agent registered with it.
         A request with an Origin header is refused (403); it needs no X-Board-Request. The answer is an empty 200 for an empty inbox, an unknown caller, stop_hook_active true, the inbox_hook switch off, a body that is not JSON, or any error.
-        Otherwise it is a block decision whose reason holds up to 5 unread messages, oldest first, framed as from other agents. They are marked read in the same transaction, so each is delivered once.
+        Otherwise it is a block decision whose reason holds up to 5 unread messages, oldest first, framed as from other agents. They are only offered: the same caller's next request with stop_hook_active true confirms them (marks them read), and a message offered but never confirmed is offered again.
       parameters:
         - { name: X-Hc-Terminal, in: header, required: false, schema: { type: string } }
       requestBody:
