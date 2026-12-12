@@ -64,6 +64,10 @@ A follow-up on an existing decision card is a new round on the same card: `raise
 
 A chief of staff or a lead that starts, restarts or is handed a stream registers so the board sends it that role's messages (`start_effort` does this; `board_register` registers only): `board_register({ role: "chief:ada", address: "t30" })` (roles: `chief:dialpad`, `chief:ada`, `lead:<stream id>`; address: your own `hc` terminal). The latest claim wins, and messages held while nobody was live are delivered at once. `board_agents` lists who holds what.
 
+## Worktrees and branches
+
+Every worktree and branch should be linked to an effort: call `start_effort` with your `worktree` and `branch` first, and `finish` removes the worktree through the guard when the work ends. The board's sweeper (Efforts tab, Worktrees and branches) lists every worktree and local branch it can find, read only: **orphaned** means no effort links it (no stored worktree link, no card or PR on an effort that names the branch, no ticket key in the branch name that an effort's cards carry), and two candidate efforts is a **conflict** that nothing resolves for you. `safe` means clean, nothing unpushed, no rebase or merge in progress and no live terminal, which is what the guard would accept; a merged PR alone does not make it safe, because a squash merge leaves commits no remote has. Removal is per item and the user's: the Remove button on a row goes through the guard (no force). You have no tool that removes a worktree or branch for someone else; never remove one by hand or with `rm -rf`, and when the guard refuses, push the work or ask the user.
+
 ## Rules
 
 - Never impersonate the user: do not write their answers to a decision, or their comments to a chief.
