@@ -11,13 +11,15 @@ import { until, wait, world, settle, cleanup, restoreEnv } from './spawn-helpers
 
 after(() => { cleanup(); restoreEnv(); });
 
+const MCP_URL = 'http://127.0.0.1:4999/mcp';
+const MCP_FLAGS = dir => ['--mcp-config', join(dir, 'mcp.json'), '--allowedTools', 'mcp__agent-board__check_inbox,mcp__agent-board__send_message'];
 // A lead for eff1 holding terminal t100, a repo with a dialpad remote and a worktree of it under the worktree root.
 function setup(o = {}) {
   const w = world(o);
   w.effort('eff1'); w.hold('lead:eff1', 't100');
   w.repoDir = w.repo('proj', 'https://github.com/dialpad/proj.git');
   w.cwd = w.worktree(w.repoDir, 'feat-a');
-  w.sp = w.spawner();
+  w.sp = w.spawner({ mcpUrl: () => MCP_URL });
   w.call = (a = {}) => w.sp.spawn({ effort: 'eff1', profile: 'worker', task: 'do the thing', worktree: w.cwd, role: 'lead:eff1', address: 't100', ...a });
   w.rows = () => w.db.prepare('SELECT * FROM agent_runs ORDER BY started_at, rowid').all();
   return w;
@@ -54,7 +56,7 @@ test('each profile makes exactly its argv; the task is on stdin and in no argume
     assert.equal(r.ok, true, r.error);
     await settle(w.sp, w.db, r.id);
     const c = w.fake.calls().find(x => x.argv.includes(r.session));
-    assert.deepEqual(c.argv, [...want[profile], '-p', '--output-format', 'stream-json', '--verbose', '--session-id', r.session]);
+    assert.deepEqual(c.argv, [...want[profile], '-p', '--output-format', 'stream-json', '--verbose', '--session-id', r.session, ...MCP_FLAGS(r.runDir)]);
     assert.ok(c.stdin.trimEnd().endsWith('\n' + task), 'the task text comes through unchanged, after the board preamble');
     assert.ok(!c.argv.some(a => a.includes('pwned') || a.includes('quoted')), 'the task is never an argument');
     assert.equal(c.pwd, w.cwd);
@@ -136,6 +138,40 @@ test('a pid that now belongs to another process is never signalled: the time cap
     await wait(500);
     assert.equal(alive(other), true, 'stop_agent did not kill it either');
   } finally { try { process.kill(-other, 'SIGKILL'); } catch { /* gone */ } }
+});
+
+// ---- the board's MCP for a worker ----
+test('a worker is given the board MCP through its own config file in the run folder, and only the two messaging tools are pre-approved', async () => {
+  const w = setup();
+  const r = await w.call(); await settle(w.sp, w.db, r.id);
+  assert.deepEqual(JSON.parse(readFileSync(join(r.runDir, 'mcp.json'), 'utf8')), { mcpServers: { 'agent-board': { type: 'http', url: MCP_URL } } });
+  const argv = w.fake.calls().find(c => c.argv.includes(r.session)).argv;
+  assert.deepEqual(argv.slice(argv.indexOf('--mcp-config')), MCP_FLAGS(r.runDir));
+  assert.ok(!argv.includes('--strict-mcp-config'), 'the login\'s own MCP servers still load');
+  assert.ok(!argv.some(a => /dangerously|permission-mode|settings/.test(a)), 'no settings or permission override');
+  assert.match(readFileSync(join(r.runDir, 'task.txt'), 'utf8'), /MCP server \(agent-board\) is connected/);
+});
+
+test('with no board address known, the run gets no MCP flags and its preamble says plainly that the board tools are not there', async () => {
+  const w = setup();
+  const sp = w.spawner({ mcpUrl: () => null });
+  const r = await sp.spawn({ effort: 'eff1', profile: 'worker', task: 'do the thing', worktree: w.cwd, role: 'lead:eff1', address: 't100' });
+  assert.equal(r.ok, true, r.error); await settle(sp, w.db, r.id);
+  const argv = w.fake.calls().find(c => c.argv.includes(r.session)).argv;
+  assert.ok(!argv.includes('--mcp-config') && !argv.includes('--allowedTools'));
+  assert.equal(existsSync(join(r.runDir, 'mcp.json')), false);
+  const text = readFileSync(join(r.runDir, 'task.txt'), 'utf8');
+  assert.doesNotMatch(text, /is connected/); assert.match(text, /not connected/);
+  assert.doesNotMatch(text.split('\n---\n')[0], /call send_message|check_inbox/);
+  assert.ok(text.includes('final reply is sent to lead:eff1'), 'it is still told how its result gets back');
+});
+
+test('a run whose init says agent-board did not connect is noted, so the preamble\'s promise is checked after the fact', async () => {
+  const w = setup();
+  const bad = await w.call({ task: 'FAKE:mcpfail' }); const row = await settle(w.sp, w.db, bad.id);
+  assert.match(row.note || '', /agent-board MCP was not connected \(failed\)/);
+  const good = await w.call(); const ok = await settle(w.sp, w.db, good.id);
+  assert.equal(ok.note, null);
 });
 
 // ---- a run is an agent on the board ----
@@ -251,7 +287,7 @@ test('a message to a finished run resumes the SAME session with the message on s
   await settle(w.sp, w.db, wake.id);
   const c = w.fake.calls().filter(x => x.argv.includes('--resume'));
   assert.equal(c.length, 1);
-  assert.deepEqual(c[0].argv, ['--model', 'claude-haiku-5-5', '--effort', 'low', '-p', '--resume', r.session, '--output-format', 'stream-json', '--verbose']);
+  assert.deepEqual(c[0].argv, ['--model', 'claude-haiku-5-5', '--effort', 'low', '-p', '--resume', r.session, '--output-format', 'stream-json', '--verbose', ...MCP_FLAGS(wake.run_dir)]);
   assert.match(c[0].stdin, /BOARD MESSAGE from=lead:eff1 effort=eff1: now also update the docs/);
   assert.equal(c[0].pwd, w.cwd); assert.equal(c[0].env.CLAUDE_CONFIG_DIR, join(w.home, '.claude'));
   assert.equal(messageRows(w.db, [`run:${r.id}`]).length, 0, 'the message was handed over');

@@ -185,7 +185,7 @@ export async function startBoard(opts = {}) {
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
   // Board-started agents (lib/spawn.mjs): headless claude workers the board launches, watches and wakes. opts.spawn replaces its parts in tests (home, herdrRoot, env, pollMs, killAfterMs).
-  const spawner = createSpawner({ getDb: () => (useDb() ? db : null), dir: DIR, sessions: SESSIONS, log, onChange: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } }, ...(opts.spawn || {}) });
+  const spawner = createSpawner({ getDb: () => (useDb() ? db : null), dir: DIR, sessions: SESSIONS, log, mcpUrl: () => (boundPort ? `http://127.0.0.1:${boundPort}/mcp` : null), onChange: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } }, ...(opts.spawn || {}) });
   const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, spawner, log, onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();

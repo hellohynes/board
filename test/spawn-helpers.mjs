@@ -29,7 +29,10 @@ SLEEP=$(printf '%s' "$IN" | sed -n 's/.*FAKE:sleep=\\([0-9][0-9]*\\).*/\\1/p' | 
 CODE=$(printf '%s' "$IN" | sed -n 's/.*FAKE:exit=\\([0-9][0-9]*\\).*/\\1/p' | head -1)
 DENY=$(printf '%s' "$IN" | sed -n 's/.*FAKE:deny=\\(.*\\)$/\\1/p' | head -1)
 DENYF=$(printf '%s' "$IN" | sed -n 's/.*FAKE:denyfile=\\(.*\\)$/\\1/p' | head -1)
-printf '{"type":"system","subtype":"init","cwd":"%s","session_id":"%s"}\\n' "$(pwd)" "$SID"
+MCP='[]'
+for a in "$@"; do [ "$a" = '--mcp-config' ] && MCP='[{"name":"agent-board","status":"connected"}]'; done
+printf '%s' "$IN" | grep -q 'FAKE:mcpfail' && [ "$MCP" != '[]' ] && MCP='[{"name":"agent-board","status":"failed"}]'
+printf '{"type":"system","subtype":"init","cwd":"%s","session_id":"%s","mcp_servers":%s}\\n' "$(pwd)" "$SID" "$MCP"
 printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"working"}]},"session_id":"%s"}\\n' "$SID"
 [ -n "$SLEEP" ] && sleep "$SLEEP"
 DEN='[]'
