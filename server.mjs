@@ -61,6 +61,8 @@ import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
 import { hcSend, hcGet, formatMessage, run as execRun } from './lib/hc.mjs';
+import { stopHookReply } from './lib/inboxhook.mjs';
+import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
@@ -178,7 +180,7 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, deliverHeld: () => releaseHeld(), onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -748,6 +750,7 @@ export async function startBoard(opts = {}) {
   const inflight = new Set();
   async function deliver(entry, role, opts = {}) {
     const id = entry.rec.id;
+    if (entry.rec.kind === 'message') return entry.rec.delivery || { status: 'held' }; // an agent message is never typed: the hook, check_inbox or the nudge reaches the reader
     if (inflight.has(id)) return entry.rec.delivery || { status: 'pending' };
     inflight.add(id);
     try { return await deliverTo(entry, role, opts); } finally { inflight.delete(id); }
@@ -757,7 +760,7 @@ export async function startBoard(opts = {}) {
     const rec0 = entry.rec;
     const res = await holderFor(rec0, role);
     const target = res ? res.address : null, got = res ? res.role : role, isChief = got.startsWith('chief:');
-    const label = rec0.kind === 'message' ? rec0.to.label : rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${roleLabel(got)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : roleLabel(got);
+    const label = rec0.kind === 'chat' ? (isChief && !['chief', 'ada-chief'].includes(rec0.to.id) ? `${roleLabel(got)} (for ${rec0.to.label})` : rec0.to.id === 'ada-chief' ? ADA_LABEL : rec0.to.label) : roleLabel(got);
     let r;
     if (!res) r = { held: true, error: `Nobody is live as ${role}. Saved; it goes out when one registers.` };
     else { const pre = requireIdle ? await checkTarget(target, true) : { ok: true }; r = pre.ok ? await hcSend(target, msg) : pre; }
@@ -864,7 +867,7 @@ export async function startBoard(opts = {}) {
     releasing = (async () => {
       const out = { sent: 0, failed: 0, held: 0 }, liveRole = new Map();
       if (useDb()) { reloadInbox(); for (const r of S.inbox) if (r.clientId && !byClient.has(r.clientId)) byClient.set(r.clientId, { rec: r, file: null }); } // a message an agent stored through send_message is picked up here
-      const entries = [...byClient.values()].filter(e => isHeld(e.rec)).sort((a, b) => String(a.rec.at).localeCompare(String(b.rec.at)));
+      const entries = [...byClient.values()].filter(e => isHeld(e.rec) && e.rec.kind !== 'message').sort((a, b) => String(a.rec.at).localeCompare(String(b.rec.at)));
       for (const e of entries) {
         const role = entryRole(e);
         if (!liveRole.has(role)) liveRole.set(role, !!(await holderFor(e.rec, role)));
@@ -873,12 +876,65 @@ export async function startBoard(opts = {}) {
         if (d.status === 'sent') { out.sent += 1; if (e.rec.kind === 'answer' && e.rec.card) noteAnswerEvents(cardById(e.rec.card.id), e.rec, true); } else if (d.status === 'held') out.held += 1; else out.failed += 1;
       }
       if (out.sent) log('released', out.sent, 'held message(s)');
+      out.nudged = (await nudgeUnread()).nudged; // an agent message that waited for a holder: a nudge now that one is live
       return out;
     })().finally(() => { releasing = null; });
     return releasing;
   }
   const HELD_SWEEP_MS = Number(process.env.BOARD_HELD_SWEEP_MS) || 20000; // a terminal that comes back live without re-registering also gets its held messages
-  const heldTimer = setInterval(() => { if (S.inbox.some(isHeld)) releaseHeld().catch(e => log('held release failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  // An agent message is only stored (send_message); the hook and check_inbox deliver it. When it is still unread after HELD_SWEEP_MS and its holder's terminal
+  // is live, the board types ONE tiny line with hc: a count, never message text. inbox.nudged_at makes it once per message; a failed hc send is tried again.
+  // A role with no live holder keeps its messages (no nudge), and gets it on the first pass after someone registers (releaseHeld calls this).
+  let nudging = null;
+  function nudgeUnread({ minAgeMs = HELD_SWEEP_MS } = {}) {
+    if (!useDb()) return Promise.resolve({ nudged: 0 });
+    if (nudging) return nudging;
+    nudging = (async () => {
+      const cutoff = new Date(Date.now() - minAgeMs).toISOString();
+      const rows = db.prepare("SELECT id, role FROM inbox WHERE kind = 'message' AND read_at IS NULL AND nudged_at IS NULL AND role IS NOT NULL AND at <= ? ORDER BY at, id").all(cutoff);
+      const byAddress = new Map();
+      for (const key of new Set(rows.map(r => r.role))) {
+        const address = key.startsWith('address:') ? key.slice(8) : (holderOf(regDb, key) || {}).address;
+        if (!address || !(await checkTarget(address, false)).ok) continue;
+        byAddress.set(address, [...(byAddress.get(address) || []), ...rows.filter(r => r.role === key).map(r => r.id)]);
+      }
+      let nudged = 0;
+      for (const [address, ids] of byAddress) {
+        const still = ids.filter(id => db.prepare('SELECT 1 FROM inbox WHERE id = ? AND read_at IS NULL AND nudged_at IS NULL').get(id)); // read while we looked: no nudge
+        if (!still.length) continue;
+        const sent = await hcSend(address, `inbox: ${still.length} unread, run check_inbox`);
+        if (!sent.ok) { log('nudge to', address, 'failed:', sent.error); continue; }
+        const at = new Date().toISOString();
+        for (const id of still) db.prepare('UPDATE inbox SET nudged_at = ? WHERE id = ? AND nudged_at IS NULL').run(at, id);
+        nudged += still.length;
+      }
+      if (nudged) log('nudged', nudged, 'unread message(s)');
+      return { nudged };
+    })().finally(() => { nudging = null; });
+    return nudging;
+  }
+  const heldTimer = setInterval(() => { (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+
+  // ---- POST /api/hooks/stop: the Claude Code Stop hook. The body is the hook's JSON (session_id, stop_hook_active, ...), X-Hc-Terminal the caller's terminal (may be empty).
+  // The answer is an empty 200 (nothing to deliver, caller unknown, loop guard, kill switch off, any error: it fails open) or { decision: 'block', reason }
+  // with up to five unread agent messages, marked read in the same transaction. No hc call, no network. A request with an Origin header is refused (a web page
+  // must not drain messages); curl sends none. The rules setting inbox_hook is the kill switch.
+  async function handleStopHook(req, res) {
+    const empty = () => { res.writeHead(200, { 'content-length': '0', 'cache-control': 'no-store' }); res.end(); };
+    if (req.method !== 'POST') { res.writeHead(405); return res.end('method not allowed'); }
+    if (req.headers.origin !== undefined) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: the hook takes no browser requests'); }
+    if (!mcpHost(req, res)) return;
+    try {
+      let b = {}; try { b = JSON.parse(await readBody(req)) || {}; } catch { b = null; }
+      if (!b || !useDb() || !rules.settings().inbox_hook) return empty();
+      const terminal = String(req.headers['x-hc-terminal'] || '').trim();
+      const r = stopHookReply(db, { address: terminal, session: typeof b.session_id === 'string' ? b.session_id : '', stopHookActive: b.stop_hook_active === true });
+      if (!r) return empty();
+      json(res, 200, { decision: r.decision, reason: r.reason });
+      logCall(db, { tool: 'inbox_hook', source: 'hook', args: { terminal, session: b.session_id, delivered: r.delivered } });
+      afterWrite(reloadInbox);
+    } catch (e) { log('stop hook failed:', e.message); if (!res.headersSent) empty(); }
+  }
   const agentHandle = agentRoutes(agentsApi, { json, readBody, log });
 
   // Sends an already-saved record to the chief its card belongs to now, once, when it first went to the wrong one.
@@ -1414,6 +1470,8 @@ export async function startBoard(opts = {}) {
       if (!mcpHost(req, res) || !mcpOrigin(req, res)) return;
       return void mcpNode(req, res);
     }
+    // The Claude Code Stop hook (curl from a settings file): no Origin and no X-Board-Request, so it has its own gate: Host must be local and any Origin is refused.
+    if (url.pathname === '/api/hooks/stop') return void handleStopHook(req, res);
     const gate = checkRequest(req, boundPort);
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {

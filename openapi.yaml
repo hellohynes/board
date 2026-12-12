@@ -205,6 +205,7 @@ paths:
                 archive_on_merge: { type: boolean }
                 cleanup_after_archive: { type: boolean }
                 stream_line_on_archive: { type: boolean }
+                inbox_hook: { type: boolean }
       responses:
         '200':
           description: The settings after the change
@@ -298,6 +299,32 @@ paths:
                     items:
                       type: object
                       properties: { id: { type: integer }, role: { type: string }, address: { type: string }, name: { type: string, nullable: true }, status: { type: string, enum: [active, replaced, gone] }, lastSeenAt: { type: string }, live: { type: boolean, nullable: true }, reportsTo: { type: string, nullable: true }, held: { type: integer } }
+  /api/hooks/stop:
+    post:
+      summary: The Claude Code Stop hook asks for waiting agent messages (for curl, not the page)
+      description: |
+        Body: the Stop hook's JSON (session_id, cwd, stop_hook_active, ...). Header X-Hc-Terminal: the caller's hc terminal address, may be empty; with no valid address the session_id is matched to an agent registered with it.
+        A request with an Origin header is refused (403); it needs no X-Board-Request. The answer is an empty 200 for an empty inbox, an unknown caller, stop_hook_active true, the inbox_hook switch off, a body that is not JSON, or any error.
+        Otherwise it is a block decision whose reason holds up to 5 unread messages, oldest first, framed as from other agents. They are marked read in the same transaction, so each is delivered once.
+      parameters:
+        - { name: X-Hc-Terminal, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { session_id: { type: string }, cwd: { type: string }, stop_hook_active: { type: boolean } }
+      responses:
+        '200':
+          description: Empty body (nothing to deliver), or a block decision carrying the messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decision, reason]
+                properties: { decision: { type: string, enum: [block] }, reason: { type: string } }
+        '403': { description: The request carried an Origin header, or Host is not the board }
   /api/agents/register:
     post:
       summary: Claim a role for a terminal address (latest claim wins)
@@ -457,6 +484,7 @@ components:
             archive_on_merge: { type: boolean, description: Archive a card when every PR on it has merged }
             cleanup_after_archive: { type: boolean, description: Queue worktree, branch and review server cleanup after a rule archive }
             stream_line_on_archive: { type: boolean, description: Add a Done line under Where it stands when a card is archived }
+            inbox_hook: { type: boolean, description: Kill switch for POST /api/hooks/stop; off, it answers empty }
             dryRun: { type: boolean, description: BOARD_RULES_DRY_RUN is set; read only }
     CleanupJob:
       type: object

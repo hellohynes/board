@@ -1,19 +1,16 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync, rmSync, chmodSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from '../lib/db.mjs';
-import { importBoard } from '../lib/importer.mjs';
 import { callTool, TOOLS, RETIRED } from '../lib/mcp.mjs';
 import { flushMirrors } from '../lib/mirrors.mjs';
 import { readEvents } from '../lib/events.mjs';
 import { ingestDecisionFolders } from '../lib/decisiondocs.mjs';
 import { loadPrLinks, withLinkedPrs } from '../lib/prlinks.mjs';
-import { startBoard } from '../server.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // Real git, independent of the machine's config.
@@ -195,7 +192,7 @@ test('a message to a role waits in the inbox while nobody holds it, shows in the
   await tool(w, 'start_effort', { effort: 'Sidebar', role: 'worker', address: 't20' });
   const sent = await tool(w, 'send_message', { to: 'lead:sidebar', text: 'the spec moved to plan v2', from: 't20', effort: 'sidebar' });
   assert.equal(sent.error, false, sent.text);
-  assert.match(sent.text, /held/);
+  assert.match(sent.text, /stored, not typed anywhere/);
   const row = w.db.prepare("SELECT kind, status, role, read_at FROM inbox WHERE kind = 'message'").get();
   assert.deepEqual({ ...row }, { kind: 'message', status: 'held', role: 'lead:sidebar', read_at: null });
   const fact = w.db.prepare("SELECT kind, actor, facts FROM events WHERE stream_id = 'sidebar' AND kind = 'agent'").get();
@@ -294,58 +291,4 @@ test('each retired tool is gone from the list and answers with why, and changes 
   const t = w.db.prepare('SELECT archived_at, hold_until FROM tasks WHERE id = ?').get('t1');
   assert.deepEqual({ ...t }, { archived_at: null, hold_until: null });
   assert.equal(w.db.prepare('SELECT COUNT(*) n FROM archive').get().n, 0);
-});
-
-// ---- through the real server ----
-function fakeHc(root) {
-  mkdirSync(join(root, 'live'), { recursive: true });
-  const bin = join(root, 'hc');
-  writeFileSync(bin, `#!/bin/sh
-D='${root}'
-case "$1" in
-  get) if [ -e "$D/live/$2" ]; then echo '{"state":"live"}'; else echo "no terminal $2" >&2; exit 1; fi ;;
-  ls) printf '{"terminals":['; sep=''; for f in "$D"/live/*; do [ -e "$f" ] || continue; printf '%s{"address":"%s","state":"live"}' "$sep" "$(basename "$f")"; sep=','; done; printf ']}\\n' ;;
-  send) printf '%s\\t%s\\n' "$3" "$5" >> "$D/sent.log" ;;
-esac
-`);
-  chmodSync(bin, 0o755);
-  return {
-    bin,
-    up: (...a) => a.forEach(x => writeFileSync(join(root, 'live', x), '')),
-    down: (...a) => a.forEach(x => { try { unlinkSync(join(root, 'live', x)); } catch { /* already down */ } }),
-    sent: () => (existsSync(join(root, 'sent.log')) ? readFileSync(join(root, 'sent.log'), 'utf8').trim().split('\n').filter(Boolean).map(l => l.split('\t')) : []),
-  };
-}
-const rpc = (port, message) => new Promise((ok, no) => {
-  const req = http.request({ host: '127.0.0.1', port, path: '/mcp', method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' } },
-    res => { let body = ''; res.setEncoding('utf8'); res.on('data', c => { body += c; }); res.on('end', () => { const line = body.split('\n').filter(l => l.startsWith('data: ')).pop(); ok(JSON.parse(line ? line.slice(6) : body)); }); });
-  req.on('error', no); req.end(JSON.stringify(message));
-});
-const until = async (fn, ms = 8000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out'); await new Promise(r => setTimeout(r, 50)); } };
-
-test('through the server: a message is typed into the live holder, a held one goes out when its role is taken, and the call log shows the calls', async () => {
-  const w = world(); w.db.close();
-  const seed = openDb(w.file); importBoard(seed, { dir: w.dir, streamsDir: w.streams, sessionsDir: w.sessions }); seed.close();
-  const hc = fakeHc(join(w.root, 'hc')); hc.up('tchief', 'tlead');
-  const oldBin = process.env.HC_BIN, oldSweep = process.env.BOARD_HELD_SWEEP_MS;
-  process.env.HC_BIN = hc.bin; process.env.BOARD_HELD_SWEEP_MS = '150';
-  const board = await startBoard({ port: 0, dir: w.dir, sessions: w.sessions, streamsDir: w.streams, store: 'sqlite', db: w.file, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true });
-  const call = (name, args) => rpc(board.port, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).then(r => r.result);
-  try {
-    const started = await call('start_effort', { effort: 'Sidebar', role: 'lead', address: 'tlead' });
-    assert.ok(!started.isError, started.content[0].text);
-    const live = await call('send_message', { to: 'lead:sidebar', text: 'plan v2 is ready', from: 'chief:dialpad', effort: 'sidebar' });
-    assert.match(live.content[0].text, /typed into tlead/);
-    assert.match(hc.sent().find(x => x[0] === 'tlead')[1], /^BOARD MESSAGE from=chief:dialpad effort=sidebar text=plan v2 is ready/);
-
-    const held = await call('send_message', { to: 'chief:ada', text: 'ada review is waiting', from: 'lead:sidebar' });
-    assert.match(held.content[0].text, /held/);
-    assert.equal(hc.sent().filter(x => x[0] === 'tada').length, 0);
-    hc.up('tada');
-    await until(() => hc.sent().some(x => x[0] === 'tada' && /ada review is waiting/.test(x[1])));
-
-    const log = await call('board_calls', { limit: 10 });
-    assert.match(log.content[0].text, /send_message · mcp · chief:dialpad/);
-    assert.match(log.content[0].text, /start_effort · mcp · lead/);
-  } finally { await board.close(); if (oldBin === undefined) delete process.env.HC_BIN; else process.env.HC_BIN = oldBin; if (oldSweep === undefined) delete process.env.BOARD_HELD_SWEEP_MS; else process.env.BOARD_HELD_SWEEP_MS = oldSweep; }
 });

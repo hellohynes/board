@@ -279,7 +279,7 @@ test('through the server: gh says the PR merged, the card is archived by the rul
   const board = await startBoard({ port: 0, dir: root, streamsDir: w.streams, sessions: join(root, 'sessions'), store: 'sqlite', db: dbFile, noBuild: true, noScribe: true, noDerive: true, runner, rules: { rememberBin: w.bin, worktreesRoot: w.root, hc: { get: async () => ({ ok: false, error: 'not_found' }), kill: async () => ({ ok: true }) } } });
   try {
     const st = await call(board.port, '/api/rules/settings');
-    assert.deepEqual(st.settings, { archive_on_merge: true, stream_line_on_archive: true, cleanup_after_archive: true, dryRun: false });
+    assert.deepEqual(st.settings, { archive_on_merge: true, stream_line_on_archive: true, cleanup_after_archive: true, inbox_hook: true, dryRun: false });
     assert.equal((await call(board.port, '/api/repo-event', 'POST', { repo: 'acme/widgets', branch: 'feat/x' })).status, 200); // open: nothing moves
     assert.equal((await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1').archived, undefined);
 

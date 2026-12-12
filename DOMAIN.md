@@ -20,12 +20,12 @@ One page for what the words mean. `SPEC.md` has the exact UI behavior; `lib/db.m
 - **Decision**: a question on a card (`choice`, `multi`, `toggle`, `text`; `scale` and `rank` are read-only), made by the decision-surface skill in `~/notes/sessions/<date>/decisions/<folder>/`. Answers are written beside it in `board-answers.json`, never into `decisions.json`.
 - **Reply**: a message from the chief on a card, written by `bin/reply.mjs` into `board.json` comments (hand cards) or `replies.json` (everything else).
 - **Notification latency**: one `notification_log` row per PR change a GitHub notification or the paced reconcile caught: GitHub's event time, when the targeted refetch reflected it, the gap, and `caught_by` (`notification` or `reconcile`). A change the poll missed appears as a reconcile row. Read the 24-hour measurement with `node bin/db.mjs notifications-report`.
-- **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status.
+- **Inbox record**: one send from the page (`inbox/<id>.json`) with its attachments, its delivery target and status. An agent-to-agent **message** is also an inbox record (kind `message`); it has a role or address, `read_at` and `nudged_at`, and is never typed into a terminal in full.
 - **Memory**: a preference, learning, decision or fact (`memory` table), with a scope, tags, a source, and history: a corrected memory closes the old row (`valid_to`, `superseded_by`) and never deletes it.
 
 ## Who writes what
 
-- Agents start with `start_effort`, append events and replies (`bin/event.mjs`, `bin/reply.mjs`, or the MCP tools), message each other with `send_message`, and end with `finish`. They never archive, hold or place a card: that belongs to the board's rules and the user. Every call is logged in `mcp_calls`.
+- Agents start with `start_effort`, append events and replies (`bin/event.mjs`, `bin/reply.mjs`, or the MCP tools), message each other with `send_message`, and end with `finish`. A message is stored in the inbox and handed over when the receiver's turn ends (a Stop hook), by `check_inbox`, or after 20 seconds unread by a one-line `hc` nudge that carries no text. They never archive, hold or place a card: that belongs to the board's rules and the user. Every call is logged in `mcp_calls`.
 - The card writer (`bin/scribe.mjs`) turns events and live PR/stream state into card text. It never sets the column of a card with a PR.
 - The server derives columns from evidence (PR state, terminal state), keeps the live cache, and delivers sends to the chief's terminal.
 - The page sends answers, comments and chats; it never writes the files directly, and nothing else should: go through the page, the MCP tools or the bin scripts.

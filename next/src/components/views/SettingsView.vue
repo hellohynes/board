@@ -34,6 +34,7 @@ const RULE_SWITCHES = [
   ['archive_on_merge', 'Archive a card when its PRs have merged'],
   ['cleanup_after_archive', 'Then remove its worktree, delete its branch and stop its review server'],
   ['stream_line_on_archive', 'Add a "Done" line to the stream summary when a card is archived'],
+  ['inbox_hook', 'Hand agents their messages when they finish a turn'],
 ];
 const ruleSettings = ref(null), ruleError = ref('');
 async function loadRules() {
@@ -149,7 +150,7 @@ async function addStage() {
     <h3>Rules</h3>
     <template v-if="ruleSettings">
       <dt-checkbox v-for="[key, label] in RULE_SWITCHES" :key="key" :model-value="ruleSettings[key]" :label="label" :data-rule="key" @update:model-value="v => setRule(key, v)" />
-      <p class="settings-note">A card is archived by an action, never by time: its PR merges, a newer round replaces it, or you archive it. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
+      <p class="settings-note">A card is archived by an action, never by time: its PR merges, a newer round replaces it, or you archive it. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you. Messages between agents wait in the inbox; with "Hand agents their messages" off, the board no longer hands them over at the end of a turn, and agents read them with check_inbox.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
     </template>
     <p v-if="ruleError" class="settings-note settings-note--error" role="alert">{{ ruleError }}</p>
   </section>

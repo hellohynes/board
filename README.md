@@ -12,6 +12,7 @@ It is a single-user tool that runs on your machine: a plain Node server (`server
 - **Cards that build themselves** from what your agents report: open decision folders, stream files (ingested into the database), the event ledger, PRs, Jira tickets and live terminals. The database is the source; `board.json`, `cards/`, `inbox/`, `replies.json`, `archive.json` and `events.jsonl` are read-only copies written from it.
 - **A drawer to act on a card:** answer a decision form, leave a comment, attach files, archive it, or retry a failed send.
 - **Rules that move cards:** a merged PR archives its card by itself, then the worktree is removed through the guard (a refusal brings the card back to Needs you), and a `Done` line is added to the stream summary. No rule archives a card because time passed: a card leaves when its PR merges, when a newer round replaces it, or when you or an agent archive it. Switches are in Settings; see `SPEC.md` (Rules).
+- **Messages between agents:** `send_message` stores the message; the receiver gets it when its turn ends (a Claude Code Stop hook, `bin/hook-install.mjs`) or with `check_inbox`, and an idle terminal gets a one-line `hc` nudge after 20 seconds. Nothing but that count is typed.
 - **Delivery to the chief of staff:** a send is typed as one line into the right terminal (Dialpad chief or Ada chief) with a `reply-on-board` command, and the chief's reply lands back on the card.
 - **Efforts:** each stream is an effort with one id (the stream's id); cards belong to an effort, and a sub-effort nests one level. A card no effort holds is on the Unassigned list: accept a suggested effort, archive a likely-done card, or assign or archive the rest, in batches. Only a card's own stream (or you) stores a link; a ticket, PR or folder only suggests one. `node bin/efforts-backfill.mjs [--alias <alias>=<canonical>]...` shows what the first placement would do (a dry run); `--apply` first backs up `board.db` to `backups/board-<UTC timestamp>.db`, then writes, and a second run changes nothing.
 - **New effort:** a composer that starts a new card for the chief, in stream Other, without leaving the page.
@@ -107,6 +108,20 @@ node bin/board-register.mjs --role chief:dialpad --address t1 [--name "Dialpad c
 
 or the MCP tool `board_register`, or `POST /api/agents/register {role, address, name?, session?}`. `POST /api/agents/release {role|address}`, `POST /api/agents/reassign {from, to}` (from a role or an address) and `GET /api/agents` do the rest. The tables are `agents` (the holders) and a `role` column on `inbox`.
 
+### Agent messages and the Stop hook
+
+`send_message` only stores a message. The receiver gets it at the end of its next turn through a Claude Code Stop hook that asks the board `POST /api/hooks/stop`, or by calling `check_inbox`. A Stop hook only runs when a turn ends, so it cannot wake an idle agent: if a message is still unread after 20 seconds and the terminal is live, the board types one line with `hc`, `inbox: N unread, run check_inbox`, never the message. The setting `inbox_hook` (Settings, Rules) turns the endpoint off without touching any settings file.
+
+Install the hook into a Claude settings file, after looking at the diff:
+
+```sh
+node bin/hook-install.mjs --dry --settings ~/.claude/settings.json     # prints the diff, writes nothing
+node bin/hook-install.mjs --settings ~/.claude/settings.json           # backs up to settings.json.bak-board-<time>, adds one Stop entry
+node bin/hook-install.mjs --remove --settings ~/.claude/settings.json  # rollback: removes only that entry
+```
+
+The entry is a `curl` with a 2 second limit that always exits 0, so a stopped board never blocks a turn. The port is `BOARD_PORT` (default 4177). See the Agent contract section of `SPEC.md`.
+
 ### MCP server
 
 `node bin/mcp.mjs` speaks MCP over stdio so agents can use the board directly. List tools answer with one line per item and a total count (cheap for an agent to read); detail and SQL tools answer with JSON.
@@ -125,8 +140,8 @@ or the MCP tool `board_register`, or `POST /api/agents/register {role, address, 
 | `board_reply` | Reply on a card (`board.json` comments or `replies.json`) |
 | `start_effort` | First call of a session: create or join an effort, register the role (`chief:dialpad`, `chief:ada`, `lead:<effort>`, `worker`), store the worktree link |
 | `finish` | Last call: record the outcome (`shipped`, `discarded`, `handoff`), check the worktree is clean and pushed, remove it through the guard |
-| `send_message` | Send a message to a role or a terminal address; replaces `hc send` between agents |
-| `check_inbox` | Read the messages addressed to your role or address |
+| `send_message` | Store a message for a role or a terminal address; replaces `hc send` between agents (delivered at the receiver's turn end, or by `check_inbox`, or after 20 s unread by a one-line nudge) |
+| `check_inbox` | Read and mark read the messages addressed to your role or address |
 | `submit_proposal` | Put an accept, change or stop decision for the user on the board |
 | `request_review` | Attach a PR that needs review to the effort's card |
 | `post_update` | New name of `board_event` |
