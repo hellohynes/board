@@ -60,9 +60,10 @@ import { loadAliases } from './lib/effortalias.mjs';
 import { isUmbrellaCard, umbrellaOutOfReview } from './lib/umbrella.mjs';
 import { otherSuggestions } from './lib/other.mjs';
 import { isReviewCard } from './lib/review.mjs';
-import { hcSend, hcGet, formatMessage, run as execRun } from './lib/hc.mjs';
+import { hcSend, hcGet, hcLs, formatMessage, run as execRun } from './lib/hc.mjs';
 import { stopHookReply } from './lib/inboxhook.mjs';
 import { offeredOf, OFFER_GRACE_MS } from './lib/contract.mjs';
+import { raiseStuckCards, STUCK_AFTER_MS } from './lib/stuckmail.mjs';
 import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
 import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
@@ -895,6 +896,9 @@ export async function startBoard(opts = {}) {
     if (!useDb()) return Promise.resolve({ nudged: 0 });
     if (nudging) return nudging;
     nudging = (async () => {
+      // The nudge is an adapter for Herdr terminals, nothing more: when Herdr is not running (hc ls fails) the board makes no per-terminal calls at all.
+      // The Stop hook, check_inbox and waking a run do not depend on it.
+      if (!(await hcLs()).ok) return { nudged: 0, skipped: 'herdr is not running' };
       const cutoff = new Date(Date.now() - minAgeMs).toISOString();
       const offeredCut = new Date(Date.now() - OFFER_GRACE_MS).toISOString(); // a message the Stop hook offered a moment ago is on its way: no nudge yet
       const rows = db.prepare("SELECT id, role, data FROM inbox WHERE kind = 'message' AND read_at IS NULL AND nudged_at IS NULL AND role IS NOT NULL AND at <= ? ORDER BY at, id").all(cutoff)
@@ -920,7 +924,19 @@ export async function startBoard(opts = {}) {
     })().finally(() => { nudging = null; });
     return nudging;
   }
-  const heldTimer = setInterval(() => { (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  // Messages nobody can read: unread past STUCK_AFTER_MS behind a holder that is gone become one card for the user (lib/stuckmail.mjs). At most one pass a minute.
+  const STUCK_AFTER = Number(process.env.BOARD_STUCK_AFTER_MS) || STUCK_AFTER_MS, STUCK_SWEEP_MS = Number(process.env.BOARD_STUCK_SWEEP_MS) || 60000;
+  let stuckAt = 0, stuckSweep = null;
+  function sweepStuck() {
+    if (!useDb() || stuckSweep || Date.now() - stuckAt < STUCK_SWEEP_MS) return Promise.resolve();
+    stuckAt = Date.now();
+    stuckSweep = raiseStuckCards(db, { afterMs: STUCK_AFTER, live: async a => (await checkTarget(a, false)).ok, sessions: SESSIONS, dir: DIR }).then(r => {
+      if (r.error) log('stuck-message card not raised:', r.error);
+      if (r.raised.length) { log('raised', r.raised.length, 'card(s) for messages nobody is reading'); deriveItems(db); afterWrite(reloadAll); }
+    }).finally(() => { stuckSweep = null; });
+    return stuckSweep;
+  }
+  const heldTimer = setInterval(() => { (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); sweepStuck().catch(e => log('stuck sweep failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
 
   // ---- POST /api/hooks/stop: the Claude Code Stop hook. The body is the hook's JSON (session_id, stop_hook_active, ...), X-Hc-Terminal the caller's terminal (may be empty).
   // The answer is an empty 200 (nothing to deliver, caller unknown, loop guard, kill switch off, any error: it fails open) or { decision: 'block', reason }

@@ -22,6 +22,8 @@ function fakeHc(root) {
   const bin = join(root, 'hc');
   writeFileSync(bin, `#!/bin/sh
 D='${root}'
+echo "$*" >> "$D/calls.log"
+if [ -e "$D/off" ]; then echo "herdr is not running" >&2; exit 1; fi
 case "$1" in
   get) if [ -e "$D/live/$2" ]; then echo '{"state":"live"}'; else echo "no terminal $2" >&2; exit 1; fi ;;
   ls) printf '{"terminals":['; sep=''; for f in "$D"/live/*; do [ -e "$f" ] || continue; printf '%s{"address":"%s","state":"live"}' "$sep" "$(basename "$f")"; sep=','; done; printf ']}\\n' ;;
@@ -33,6 +35,8 @@ esac
     bin,
     up: (...a) => a.forEach(x => writeFileSync(join(root, 'live', x), '')),
     down: (...a) => a.forEach(x => { try { unlinkSync(join(root, 'live', x)); } catch { /* already down */ } }),
+    off: () => writeFileSync(join(root, 'off'), ''), on: () => { try { unlinkSync(join(root, 'off')); } catch { /* already on */ } },
+    calls: () => (existsSync(join(root, 'calls.log')) ? readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n').filter(Boolean) : []),
     sent: () => (existsSync(join(root, 'sent.log')) ? readFileSync(join(root, 'sent.log'), 'utf8').trim().split('\n').filter(Boolean).map(l => l.split('\t')) : []),
   };
 }
@@ -49,7 +53,7 @@ const request = (port, path, { method = 'POST', headers = {}, body = '' } = {}) 
 });
 
 // A real board on port 0 in its own temp folders, with the fake hc and a fast sweep. Every path the board reads is temp.
-async function withBoard(fn, { sweepMs = 150 } = {}) {
+async function withBoard(fn, { sweepMs = 150, env = {} } = {}) {
   const root = tmp('board-hook-'), dir = join(root, 'board'), sessions = join(root, 'sessions'), streams = join(root, 'streams'), file = join(dir, 'board.db');
   for (const d of [dir, sessions, streams, join(dir, 'inbox'), join(dir, 'cards')]) mkdirSync(d, { recursive: true });
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [{ id: 'other', slug: 'other', group: 'Personal', name: 'Other' }], cards: [] }));
@@ -57,6 +61,7 @@ async function withBoard(fn, { sweepMs = 150 } = {}) {
   const seed = openDb(file); importBoard(seed, { dir, streamsDir: streams, sessionsDir: sessions }); seed.close();
   const hc = fakeHc(join(root, 'hc')); hc.up('tchief', 'tlead', 'tlead2', 'tother');
   const keep = {}; const set = (k, v) => { keep[k] = process.env[k]; process.env[k] = v; };
+  for (const [k, v] of Object.entries(env)) set(k, v);
   set('HC_BIN', hc.bin); set('BOARD_HELD_SWEEP_MS', String(sweepMs)); set('BOARD_DIR', dir); set('BOARD_DB', file); set('BOARD_SESSIONS', sessions); set('BOARD_STREAMS', streams);
   const board = await startBoard({ port: 0, dir, sessions, streamsDir: streams, store: 'sqlite', db: file, chief: 'tchief', adaChief: 'tada', noDerive: true, noBuild: true, noScribe: true });
   const reader = openDb(file);
@@ -253,6 +258,22 @@ test('a message read through the hook is never nudged; a message to a terminal a
   });
 });
 
+test('the hc nudge is an adapter: with Herdr not running it makes no hc get or send at all, and it comes back when Herdr does', async () => {
+  await withBoard(async ({ call, hc, unread }) => {
+    await lead(call);
+    hc.off();
+    const before = hc.calls().length;
+    await say(call, 'lead:sidebar', 'nobody can type this');
+    await wait(900); // several sweeps
+    assert.deepEqual(hc.sent(), []);
+    assert.equal(hc.calls().slice(before).filter(c => /^(get|send) /.test(c)).length, 0, 'no per-terminal probes while hc ls fails');
+    assert.equal(unread(), 1, 'the message waits for the hook or check_inbox');
+    hc.on();
+    await until(() => hc.sent().length >= 1);
+    assert.deepEqual(hc.sent(), [['tlead', 'inbox: 1 unread, run check_inbox']]);
+  });
+});
+
 test('a role with no live holder keeps its message; when someone registers it is nudged, once', async () => {
   await withBoard(async ({ call, hc, unread }) => {
     await say(call, 'lead:sidebar', 'nobody leads yet', 'chief:dialpad', null);
@@ -368,4 +389,21 @@ test('hook-install refuses a real run without an explicit path, bad JSON and a S
     const r = install('--settings', file);
     assert.equal(r.status, 1); assert.equal(readFileSync(file, 'utf8'), bad); assert.deepEqual(readdirSync(dir), ['settings.json']);
   }
+});
+
+test('a message unread past the threshold behind a holder whose terminal is not live gets one card for the user; a live holder gets none', async () => {
+  await withBoard(async ({ call, hc, db }) => {
+    await lead(call, 'tlead');
+    await say(call, 'lead:sidebar', 'the plan changed');
+    const cards = () => db.prepare("SELECT task_id FROM decision_docs WHERE task_id LIKE '%/stuck-%'").all().map(r => r.task_id);
+    await wait(900);
+    assert.deepEqual(cards(), [], 'the holder is live: nothing is wrong');
+    hc.down('tlead');
+    const [id] = await until(() => { const c = cards(); return c.length ? c : null; });
+    assert.match(id, /stuck-lead-sidebar-/);
+    await wait(600);
+    assert.equal(cards().length, 1, 'one card for the batch, not one per sweep');
+    assert.equal(db.prepare('SELECT effort_id FROM tasks WHERE id = ?').get(id).effort_id, 'sidebar');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM inbox WHERE kind = 'message' AND read_at IS NULL").get().n, 1, 'the message is still there');
+  }, { env: { BOARD_STUCK_AFTER_MS: '300', BOARD_STUCK_SWEEP_MS: '150' } });
 });
