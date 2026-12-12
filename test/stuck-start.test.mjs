@@ -49,6 +49,7 @@ test('a run that sits at a prompt raises exactly one card at ten minutes, with i
   assert.match(text, /system\/init/, 'the stream tail is on the card');
   assert.match(text, /Please log in: https:\/\/claude\.ai\//); assert.doesNotMatch(text, /code_challenge/, 'a login link is cut to its host');
   assert.match(text, /11 minutes/);
+  assert.match(text, /last lines of the run's output/i, 'the card says it shows the run output, not a terminal');
   assert.deepEqual((await w.sweep(at(STUCK_START_MS + 5 * MIN))).raised, [], 'not raised again on the next pass');
   assert.equal(w.cards().length, 1);
 });
@@ -94,7 +95,7 @@ test('a terminal registered for a worker that has no turn raises one card with i
   const r = await w.sweep(at(STUCK_START_MS + MIN));
   assert.equal(r.raised.length, 1);
   const text = JSON.stringify(JSON.parse(w.db.prepare('SELECT data FROM tasks WHERE id = ?').get(r.raised[0]).data));
-  assert.match(text, /Choose the text style/); assert.match(text, /terminal t9x/);
+  assert.match(text, /Choose the text style/); assert.match(text, /terminal t9x/); assert.match(text, /hc read, last 40 lines/);
   assert.deepEqual((await w.sweep(at(STUCK_START_MS + 2 * MIN))).raised, []);
   // it starts working: the card closes
   w.hcTerms[0] = { address: 't9x', state: 'live', turn: 1, status: 'working' };
