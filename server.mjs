@@ -86,6 +86,8 @@ import { holderOf, addressesOf, resolve as resolveHolder, register as registerHo
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
 import { createRules } from './lib/rules.mjs';
+import { createSpawner } from './lib/spawn.mjs';
+import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -180,7 +182,9 @@ export async function startBoard(opts = {}) {
     try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
     catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
   }
-  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, log, onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
+  // Board-started agents (lib/spawn.mjs): headless claude workers the board launches, watches and wakes. opts.spawn replaces its parts in tests (home, herdrRoot, env, pollMs, killAfterMs).
+  const spawner = createSpawner({ getDb: () => (useDb() ? db : null), dir: DIR, sessions: SESSIONS, log, onChange: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } }, ...(opts.spawn || {}) });
+  const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, spawner, log, onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
   const mcpNode = toNodeHandler(mcpHandler);
   const mcpHost = localhostHostValidation(), mcpOrigin = localhostOriginValidation();
 
@@ -310,7 +314,7 @@ export async function startBoard(opts = {}) {
   // ---- the rule engine (lib/rules.mjs): a merged PR archives its card, cleanup follows through the guard, a stream line records it.
   // opts.rules replaces its parts in tests (the memory script, the worktrees folder, the guard, hc).
   const rules = createRules({
-    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, reingestStreams: () => { try { ingestStreamFiles(db, { streamsDir: STREAMS_DIR, log }); reloadStreams(); } catch (e) { log('stream files not read:', e.message); } }, log, getLive: () => S.derived, getCards: () => { const b = mergedBoard(); return b ? b.cards : []; },
+    getDb: () => (useDb() ? db : null), streamsDir: STREAMS_DIR, extraWorktreeRoots: () => (useDb() ? [readSpawnSettings(db, { env: opts.spawn && opts.spawn.env || process.env, home: opts.spawn && opts.spawn.home || homedir() }).worktreeRoot] : []), reingestStreams: () => { try { ingestStreamFiles(db, { streamsDir: STREAMS_DIR, log }); reloadStreams(); } catch (e) { log('stream files not read:', e.message); } }, log, getLive: () => S.derived, getCards: () => { const b = mergedBoard(); return b ? b.cards : []; },
     onChange: () => { if (!useDb()) return; deriveItems(db); afterWrite(reloadArchive); },
     ...(opts.rules || {}),
   });
@@ -1032,6 +1036,16 @@ export async function startBoard(opts = {}) {
       log('rule settings changed', JSON.stringify(b));
       return json(res, 200, { ok: true, settings: r.settings });
     }
+    if (url.pathname === '/api/spawn/settings') { // the run settings (lib/spawnsettings.mjs): worktree folder, allowed folders, limits, PATH, claude binary
+      const cfgOpts = { env: opts.spawn && opts.spawn.env || process.env, home: opts.spawn && opts.spawn.home || homedir() };
+      if (req.method === 'GET') return json(res, 200, { ok: true, settings: readSpawnSettings(db, cfgOpts) });
+      if (req.method !== 'POST') { res.writeHead(405); return res.end('method not allowed'); }
+      let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+      const r = saveSpawnSettings(db, b, cfgOpts);
+      if (r.error) return json(res, 400, { ok: false, error: r.error });
+      log('run settings changed', JSON.stringify(Object.keys(b || {})));
+      return json(res, 200, { ok: true, settings: r.settings });
+    }
     if (url.pathname === '/api/jobs') {
       if (req.method !== 'GET') { res.writeHead(405); return res.end('method not allowed'); }
       return json(res, 200, { ok: true, jobs: rules.jobs(url.searchParams.get('card')) });
@@ -1508,7 +1522,7 @@ export async function startBoard(opts = {}) {
       }
       if (req.method === 'POST' && url.pathname === '/api/repo-event') return await handleRepoEvent(req, res);
       if (req.method === 'POST' && url.pathname === '/api/archive') return await handleArchive(req, res);
-      if (url.pathname === '/api/rules/settings' || url.pathname === '/api/jobs' || /^\/api\/jobs\/[^/]+\/retry$/.test(url.pathname)) return await handleRules(req, res, url);
+      if (url.pathname === '/api/rules/settings' || url.pathname === '/api/spawn/settings' || url.pathname === '/api/jobs' || /^\/api\/jobs\/[^/]+\/retry$/.test(url.pathname)) return await handleRules(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/card-event') return await handleCardEvent(req, res);
       if ((req.method === 'POST' && url.pathname === '/api/stages') || (req.method === 'DELETE' && url.pathname.startsWith('/api/stages/'))) return await handleStages(req, res, url);
       if (req.method === 'POST' && url.pathname === '/api/redeliver') return await handleRedeliver(req, res);
@@ -1535,8 +1549,9 @@ export async function startBoard(opts = {}) {
   return new Promise(ok => server.listen(PORT, '127.0.0.1', () => {
     boundPort = server.address().port;
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
+    spawner.start(); // reconciles runs that ended while the board was down, then watches the running ones
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => rules.idle()).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close()])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
