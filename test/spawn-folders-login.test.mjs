@@ -142,7 +142,7 @@ test('the login comes from the git remote org: AdaSupport (any case, https or ss
     const wt = w.worktree(w.repo(name, remote), 'b-' + name);
     const r = await w.call({ worktree: wt }); assert.equal(r.ok, true, r.error); assert.equal(r.login, login);
     await settle(w.sp, w.db, r.id);
-    assert.equal(w.fake.calls().find(c => c.argv.includes(r.session)).env.CLAUDE_CONFIG_DIR, join(w.home, login === 'ada' ? '.claude-ada' : '.claude'));
+    assert.equal(w.fake.calls().find(c => c.argv.includes(r.session)).env.CLAUDE_CONFIG_DIR, login === 'ada' ? join(w.home, '.claude-ada') : undefined);
   }
   // origin wins; with no origin any remote is used
   const rp = w.repo('mixed', 'https://github.com/dialpad/x.git'); git(rp, 'remote', 'add', 'upstream', 'https://github.com/AdaSupport/x.git');

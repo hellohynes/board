@@ -76,8 +76,8 @@ test('the process gets only PATH, HOME, USER, TMPDIR, LANG and the login folder;
     await settle(w.sp, w.db, r.id);
     const env = w.fake.calls()[0].env;
     for (const k of ['HC_TERMINAL_ID', 'HC_TERMINAL', 'HC_BIN', 'CLAUDE_CODE_SESSION', 'GH_TOKEN', 'ANTHROPIC_API_KEY', 'BOARD_DIR', 'CLAUDE_BIN', 'GIT_AUTHOR_NAME']) assert.equal(k in env, false, `${k} must not be inherited`);
-    assert.deepEqual(Object.keys(env).filter(k => !['PWD', 'SHLVL', '_', 'OLDPWD'].includes(k)).sort(), ['CLAUDE_CONFIG_DIR', 'HOME', 'LANG', 'PATH', 'TMPDIR', 'USER']);
-    assert.equal(env.CLAUDE_CONFIG_DIR, join(w.home, '.claude'));
+    assert.deepEqual(Object.keys(env).filter(k => !['PWD', 'SHLVL', '_', 'OLDPWD'].includes(k)).sort(), ['HOME', 'LANG', 'PATH', 'TMPDIR', 'USER']);
+    assert.equal(env.CLAUDE_CONFIG_DIR, undefined, 'the default login sets no config dir: an explicit ~/.claude reads a different Keychain entry');
     assert.equal(env.HOME, w.home);
     assert.equal(env.PATH, [`${w.home}/.local/bin`, `${w.home}/.local/share/fnm/aliases/default/bin`, '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':'));
     // PATH is a setting
@@ -289,7 +289,7 @@ test('a message to a finished run resumes the SAME session with the message on s
   assert.equal(c.length, 1);
   assert.deepEqual(c[0].argv, ['--model', 'claude-haiku-5-5', '--effort', 'low', '-p', '--resume', r.session, '--output-format', 'stream-json', '--verbose', ...MCP_FLAGS(wake.run_dir)]);
   assert.match(c[0].stdin, /BOARD MESSAGE from=lead:eff1 effort=eff1: now also update the docs/);
-  assert.equal(c[0].pwd, w.cwd); assert.equal(c[0].env.CLAUDE_CONFIG_DIR, join(w.home, '.claude'));
+  assert.equal(c[0].pwd, w.cwd); assert.equal(c[0].env.CLAUDE_CONFIG_DIR, undefined);
   assert.equal(messageRows(w.db, [`run:${r.id}`]).length, 0, 'the message was handed over');
   assert.ok(messageRows(w.db, ['lead:eff1']).some(x => JSON.parse(x.data).from === `run:${wake.id}`), 'the woken run reports to the same spawner');
 });
