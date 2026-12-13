@@ -1,0 +1,684 @@
+{
+ "version": 1,
+ "generatedFrom": "tools/make-sample.mjs",
+ "towns": [
+  {
+   "id": "dialpad",
+   "name": "Dialpad",
+   "area": "dialpad"
+  },
+  {
+   "id": "tools",
+   "name": "My tools",
+   "area": "tools"
+  },
+  {
+   "id": "ada",
+   "name": "Ada",
+   "area": "ada"
+  }
+ ],
+ "efforts": [
+  {
+   "id": "dp-callbar",
+   "town": "dialpad",
+   "name": "Call bar kit 3.0",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 12,
+   "createdAt": "2026-10-01T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-badge",
+   "town": "dialpad",
+   "name": "Badge and chip redesign",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 6,
+   "createdAt": "2026-10-02T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-resizable",
+   "town": "dialpad",
+   "name": "Resizable hardening",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 8,
+   "createdAt": "2026-10-05T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-casing",
+   "town": "dialpad",
+   "name": "Sentence case in guides",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 7,
+   "createdAt": "2026-10-07T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-kpis",
+   "town": "dialpad",
+   "name": "KPI dashboard",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-10-09T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-hours",
+   "town": "dialpad",
+   "name": "Edit hours popover",
+   "state": "closed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-10-11T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-combobox",
+   "town": "dialpad",
+   "name": "Combobox refresh",
+   "state": "needs-you",
+   "everShipped": false,
+   "mergedPrs": 4,
+   "createdAt": "2026-10-14T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-lint",
+   "town": "dialpad",
+   "name": "Lint burndown",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 5,
+   "createdAt": "2026-10-16T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-lint-icons",
+   "town": "dialpad",
+   "name": "Icon props cleanup",
+   "state": "with-agents",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-10-18T09:00:00.000Z",
+   "parentId": "dp-lint"
+  },
+  {
+   "id": "dp-lint-spacing",
+   "town": "dialpad",
+   "name": "Spacing classes",
+   "state": "shipped",
+   "everShipped": true,
+   "mergedPrs": 3,
+   "createdAt": "2026-10-19T09:00:00.000Z",
+   "parentId": "dp-lint"
+  },
+  {
+   "id": "dp-notify",
+   "town": "dialpad",
+   "name": "Notification kit",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-10-21T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "dp-messaging",
+   "town": "dialpad",
+   "name": "Channel drafts",
+   "state": "stale",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-10-23T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "tl-board",
+   "town": "tools",
+   "name": "Board store",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 14,
+   "createdAt": "2026-10-03T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "tl-memory",
+   "town": "tools",
+   "name": "Shared memory",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 5,
+   "createdAt": "2026-10-06T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "tl-skills",
+   "town": "tools",
+   "name": "Shared skills",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 9,
+   "createdAt": "2026-10-08T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "tl-streams",
+   "town": "tools",
+   "name": "Streams",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 4,
+   "createdAt": "2026-10-12T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "tl-town",
+   "town": "tools",
+   "name": "Town view",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-10-30T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "tl-town-art",
+   "town": "tools",
+   "name": "Town art batch 1",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-11-01T09:00:00.000Z",
+   "parentId": "tl-town"
+  },
+  {
+   "id": "tl-sweeper",
+   "town": "tools",
+   "name": "Board sweeper",
+   "state": "shipped",
+   "everShipped": true,
+   "mergedPrs": 6,
+   "createdAt": "2026-10-24T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-config",
+   "town": "ada",
+   "name": "Config agent",
+   "state": "with-agents",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-10-13T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-react",
+   "town": "ada",
+   "name": "React 19 prep",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 4,
+   "createdAt": "2026-10-15T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-guides",
+   "town": "ada",
+   "name": "Writing guides",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-10-04T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-search",
+   "town": "ada",
+   "name": "Help search",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 3,
+   "createdAt": "2026-10-10T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-intake",
+   "town": "ada",
+   "name": "Brand intake",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 1,
+   "createdAt": "2026-10-16T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-byron",
+   "town": "ada",
+   "name": "Byron review",
+   "state": "needs-you",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-10-17T09:00:00.000Z",
+   "parentId": null
+  },
+  {
+   "id": "ad-tokens",
+   "town": "ada",
+   "name": "Token sizes",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-10-20T09:00:00.000Z",
+   "parentId": "ad-byron"
+  },
+  {
+   "id": "ad-ask",
+   "town": "ada",
+   "name": "Ask Ada launch",
+   "state": "shipped",
+   "everShipped": true,
+   "mergedPrs": 5,
+   "createdAt": "2026-10-22T09:00:00.000Z",
+   "parentId": null
+  }
+ ],
+ "agents": [
+  {
+   "id": "chief-dialpad",
+   "role": "chief",
+   "town": "dialpad",
+   "name": "Dialpad chief"
+  },
+  {
+   "id": "chief-tools",
+   "role": "chief",
+   "town": "tools",
+   "name": "Tools chief"
+  },
+  {
+   "id": "chief-ada",
+   "role": "chief",
+   "town": "ada",
+   "name": "Ada chief"
+  },
+  {
+   "id": "lead-combobox",
+   "role": "lead",
+   "town": "dialpad",
+   "effortId": "dp-combobox",
+   "name": "Combobox lead"
+  },
+  {
+   "id": "lead-lint",
+   "role": "lead",
+   "town": "dialpad",
+   "effortId": "dp-lint",
+   "name": "Lint lead"
+  },
+  {
+   "id": "lead-icons",
+   "role": "lead",
+   "town": "dialpad",
+   "effortId": "dp-lint-icons",
+   "name": "Icons lead"
+  },
+  {
+   "id": "lead-spare",
+   "role": "lead",
+   "town": "dialpad",
+   "effortId": null,
+   "name": "Spare lead"
+  },
+  {
+   "id": "lead-town",
+   "role": "lead",
+   "town": "tools",
+   "effortId": "tl-town",
+   "name": "Town lead"
+  },
+  {
+   "id": "lead-config",
+   "role": "lead",
+   "town": "ada",
+   "effortId": "ad-config",
+   "name": "Config lead"
+  },
+  {
+   "id": "lead-byron",
+   "role": "lead",
+   "town": "ada",
+   "effortId": "ad-byron",
+   "name": "Byron lead"
+  },
+  {
+   "id": "lead-tokens",
+   "role": "lead",
+   "town": "ada",
+   "effortId": "ad-tokens",
+   "name": "Tokens lead"
+  },
+  {
+   "id": "wk-lint-1",
+   "role": "worker",
+   "town": "dialpad",
+   "name": "Lint worker 1"
+  },
+  {
+   "id": "wk-lint-2",
+   "role": "worker",
+   "town": "dialpad",
+   "name": "Lint worker 2"
+  },
+  {
+   "id": "wk-icons",
+   "role": "worker",
+   "town": "dialpad",
+   "name": "Icons worker"
+  },
+  {
+   "id": "wk-town",
+   "role": "worker",
+   "town": "tools",
+   "name": "Town worker"
+  },
+  {
+   "id": "wk-config",
+   "role": "worker",
+   "town": "ada",
+   "name": "Config worker"
+  },
+  {
+   "id": "wk-tokens",
+   "role": "worker",
+   "town": "ada",
+   "name": "Tokens worker"
+  },
+  {
+   "id": "wk-art",
+   "role": "worker",
+   "town": "tools",
+   "name": "Art worker"
+  }
+ ],
+ "runs": [
+  {
+   "id": "run-1",
+   "agentId": "wk-lint-1",
+   "effortId": "dp-lint",
+   "status": "running"
+  },
+  {
+   "id": "run-2",
+   "agentId": "wk-lint-2",
+   "effortId": "dp-lint",
+   "status": "running"
+  },
+  {
+   "id": "run-3",
+   "agentId": "wk-icons",
+   "effortId": "dp-lint-icons",
+   "status": "running"
+  },
+  {
+   "id": "run-4",
+   "agentId": "wk-town",
+   "effortId": "tl-town",
+   "status": "running"
+  },
+  {
+   "id": "run-5",
+   "agentId": "wk-config",
+   "effortId": "ad-config",
+   "status": "blocked"
+  },
+  {
+   "id": "run-6",
+   "agentId": "wk-tokens",
+   "effortId": "ad-tokens",
+   "status": "running"
+  }
+ ],
+ "inbox": [
+  {
+   "id": "msg-1",
+   "toAgentId": "lead-lint",
+   "deliveredAt": "2026-10-30T08:00:00.000Z"
+  }
+ ],
+ "refreshes": 0,
+ "script": [
+  {
+   "at": 4,
+   "note": "Lint lead asks Joshua a question",
+   "set": [
+    [
+     "effort",
+     "dp-lint",
+     {
+      "state": "needs-you"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 9,
+   "note": "A worker starts on the town view",
+   "add": [
+    [
+     "run",
+     {
+      "id": "run-7",
+      "agentId": "wk-art",
+      "effortId": "tl-town",
+      "status": "running"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 14,
+   "note": "Board refresh: a PR merged on the combobox",
+   "set": [
+    [
+     "effort",
+     "dp-combobox",
+     {
+      "mergedPrs": 5
+     }
+    ],
+    [
+     "refresh"
+    ]
+   ]
+  },
+  {
+   "at": 19,
+   "note": "A message is delivered to the config lead",
+   "add": [
+    [
+     "inbox",
+     {
+      "id": "msg-2",
+      "toAgentId": "lead-config",
+      "deliveredAt": "now"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 26,
+   "note": "Joshua answers the lint lead",
+   "set": [
+    [
+     "effort",
+     "dp-lint",
+     {
+      "state": "with-agents"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 32,
+   "note": "The tokens worker is stuck",
+   "set": [
+    [
+     "run",
+     "run-6",
+     {
+      "status": "blocked"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 40,
+   "note": "The agents reply; lint is active again",
+   "set": [
+    [
+     "effort",
+     "dp-lint",
+     {
+      "state": "active"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 46,
+   "note": "Byron review ships",
+   "set": [
+    [
+     "effort",
+     "ad-byron",
+     {
+      "state": "shipped",
+      "everShipped": true
+     }
+    ]
+   ]
+  },
+  {
+   "at": 54,
+   "note": "A lint worker finishes and leaves",
+   "set": [
+    [
+     "run",
+     "run-1",
+     {
+      "status": "finished"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 60,
+   "note": "A new effort is proposed",
+   "add": [
+    [
+     "effort",
+     {
+      "id": "tl-town-sound",
+      "town": "tools",
+      "name": "Town sound",
+      "state": "proposed",
+      "everShipped": false,
+      "mergedPrs": 0,
+      "createdAt": "2026-11-02T09:00:00.000Z",
+      "parentId": "tl-town"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 66,
+   "note": "Channel drafts was stale; now paused",
+   "set": [
+    [
+     "effort",
+     "dp-messaging",
+     {
+      "state": "paused"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 72,
+   "note": "Ask Ada closes after shipping: Ada reaches 5 and becomes a railroad town",
+   "set": [
+    [
+     "effort",
+     "ad-ask",
+     {
+      "state": "closed"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 80,
+   "note": "Config agent ships",
+   "set": [
+    [
+     "effort",
+     "ad-config",
+     {
+      "state": "shipped",
+      "everShipped": true
+     }
+    ]
+   ]
+  },
+  {
+   "at": 88,
+   "note": "Town view starts building",
+   "set": [
+    [
+     "effort",
+     "tl-town-art",
+     {
+      "state": "active"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 100,
+   "note": "Board refresh: two PRs merged on lint",
+   "set": [
+    [
+     "effort",
+     "dp-lint",
+     {
+      "mergedPrs": 7
+     }
+    ],
+    [
+     "refresh"
+    ]
+   ]
+  },
+  {
+   "at": 108,
+   "note": "Board sweeper closes: my tools reach 5 and become a railroad town",
+   "set": [
+    [
+     "effort",
+     "tl-sweeper",
+     {
+      "state": "closed"
+     }
+    ]
+   ]
+  }
+ ]
+}

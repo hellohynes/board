@@ -121,7 +121,7 @@ export async function startBoard(opts = {}) {
   const NO_DERIVE = opts.noDerive ?? process.env.BOARD_NO_DERIVE === '1';
   const SESSIONS = resolve(opts.sessions ?? process.env.BOARD_SESSIONS ?? join(homedir(), 'notes', 'sessions'));
   const STREAMS_DIR = resolve(opts.streamsDir ?? process.env.BOARD_STREAMS ?? join(homedir(), 'notes', 'memory', 'streams'));
-  const NEXT = join(HERE, 'next'), APP = join(NEXT, 'dist'), INBOX = join(DIR, 'inbox'), UPLOADS = join(INBOX, '.uploads');
+  const NEXT = join(HERE, 'next'), APP = join(NEXT, 'dist'), TOWN = join(HERE, 'town'), INBOX = join(DIR, 'inbox'), UPLOADS = join(INBOX, '.uploads');
   const BOARD_FILE = join(DIR, 'board.json'), LIVE_FILE = join(DIR, 'live.json');
   mkdirSync(UPLOADS, { recursive: true });
   ensurePage(NEXT, APP, !opts.noBuild && process.env.BOARD_NO_BUILD !== '1');
@@ -1582,6 +1582,13 @@ export async function startBoard(opts = {}) {
         const p = inside(INBOX, rel); if (!p || (rel.startsWith('.') && !rel.startsWith('.uploads/')) || rel.endsWith('.json')) { res.writeHead(404); return res.end('not found'); }
         const img = /\.(png|jpe?g|gif|webp)$/i.test(p);
         return serveFile(res, p, { 'content-security-policy': 'sandbox', 'content-disposition': img ? 'inline' : 'attachment', 'cache-control': 'private, max-age=3600' });
+      }
+      // The town view: its own page and assets under /town/, apart from the main page's bundle, loaded only when opened.
+      if (req.method === 'GET' && url.pathname === '/town') { res.writeHead(302, { location: '/town/' }); return res.end(); }
+      if (req.method === 'GET' && url.pathname.startsWith('/town/')) {
+        const rel = decodeURIComponent(url.pathname.slice('/town/'.length)) || 'index.html';
+        const p = inside(TOWN, rel); if (!p || rel.startsWith('checks/') || rel.split('/').some(s => s.startsWith('.'))) { res.writeHead(404); return res.end('not found'); }
+        return serveFile(res, p, rel === 'index.html' ? { 'content-security-policy': CSP, 'cache-control': 'no-store', 'x-frame-options': 'DENY' } : { 'cache-control': 'no-cache' });
       }
       if (req.method === 'GET') {
         const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));

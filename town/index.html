@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board town</title>
+<link rel="stylesheet" href="./town.css">
+</head>
+<body>
+<canvas id="screen" aria-label="Town view"></canvas>
+<header class="bar">
+  <button id="back" hidden>← World map</button>
+  <span id="where">World map</span>
+  <label>Data <select id="source"></select></label>
+  <button id="replay" title="Reset to the sample's starting state and play its 16 scripted changes">Play sample script</button>
+  <span class="hint">Drag, arrow keys or scroll to pan · Esc for the map · D for debug</span>
+</header>
+<div id="pins"></div>
+<div id="tip" hidden></div>
+<aside id="debug">
+  <pre id="stats"></pre>
+  <pre id="log"></pre>
+</aside>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

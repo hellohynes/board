@@ -1,0 +1,165 @@
+{
+  "colors": [
+    "#221e34",
+    "#302940",
+    "#443858",
+    "#5b5072",
+    "#776b88",
+    "#9890a5",
+    "#bfbac0",
+    "#e4e0cb",
+    "#392e37",
+    "#544044",
+    "#73514a",
+    "#96664e",
+    "#bb845d",
+    "#d5a57c",
+    "#e9c99a",
+    "#f8e5bc",
+    "#3b384b",
+    "#545168",
+    "#706e83",
+    "#9293a0",
+    "#c2c3bc",
+    "#1e4043",
+    "#2e5754",
+    "#42735d",
+    "#5a8b63",
+    "#81a36a",
+    "#acc589",
+    "#30485e",
+    "#416582",
+    "#5b88a0",
+    "#85acb2",
+    "#b4d3c7",
+    "#593b4e",
+    "#834552",
+    "#a65a55",
+    "#cf7662",
+    "#e89a6c",
+    "#634e40",
+    "#907443",
+    "#bd964f",
+    "#fa4b15",
+    "#ffcf05",
+    "#12dcce",
+    "#e2b77f",
+    "#84876a",
+    "#ae936e",
+    "#c7bc90",
+    "#a6b18a"
+  ],
+  "roles": {
+    "terrain": [
+      "#bfbac0",
+      "#e4e0cb",
+      "#bb845d",
+      "#d5a57c",
+      "#e9c99a",
+      "#9293a0",
+      "#c2c3bc",
+      "#5a8b63",
+      "#81a36a",
+      "#acc589",
+      "#5b88a0",
+      "#85acb2",
+      "#b4d3c7",
+      "#634e40",
+      "#907443",
+      "#bd964f",
+      "#84876a",
+      "#ae936e",
+      "#c7bc90",
+      "#a6b18a",
+      "#706e83"
+    ],
+    "architecture": [
+      "#bfbac0",
+      "#392e37",
+      "#544044",
+      "#73514a",
+      "#96664e",
+      "#bb845d",
+      "#d5a57c",
+      "#e9c99a",
+      "#3b384b",
+      "#545168",
+      "#706e83",
+      "#9293a0",
+      "#c2c3bc",
+      "#cf7662",
+      "#634e40",
+      "#907443",
+      "#e2b77f"
+    ],
+    "paint accent": [
+      "#f8e5bc",
+      "#1e4043",
+      "#2e5754",
+      "#42735d",
+      "#5a8b63",
+      "#30485e",
+      "#416582",
+      "#5b88a0",
+      "#593b4e",
+      "#834552",
+      "#a65a55",
+      "#e89a6c",
+      "#bd964f"
+    ],
+    "shadow": [
+      "#221e34",
+      "#302940",
+      "#443858",
+      "#5b5072",
+      "#776b88",
+      "#9890a5"
+    ],
+    "state cue": [
+      "#fa4b15",
+      "#ffcf05",
+      "#12dcce"
+    ]
+  },
+  "exclusiveRoles": [
+    "state cue"
+  ],
+  "usage": "Look up permitted swatches by role. State cue swatches are exclusive to board-state signals. Ground shadow opacity varies on its own layer.",
+  "architectureUses": {
+    "ordinaryWindowLamplight": "#e2b77f"
+  },
+  "cues": {
+    "#fa4b15": {
+      "name": "vermilion",
+      "meaning": "needs you",
+      "examples": [
+        "telegram seal",
+        "attention flag tip"
+      ]
+    },
+    "#ffcf05": {
+      "name": "amber",
+      "meaning": "work happening",
+      "examples": [
+        "furnace core",
+        "active site lamp"
+      ]
+    },
+    "#12dcce": {
+      "name": "turquoise",
+      "meaning": "agent presence",
+      "examples": [
+        "automaton eye"
+      ]
+    }
+  },
+  "cueUsage": {
+    "scale": "native pixels",
+    "coverage": "a few accent pixels per signal",
+    "forbiddenSurfaces": [
+      "walls",
+      "roofs"
+    ],
+    "exclusive": true
+  }
+}
