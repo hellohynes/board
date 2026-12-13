@@ -1,3 +1,5 @@
+import { beforeEach } from 'node:test';
+import { clearContentCache } from '../lib/contentinmain.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,6 +31,7 @@ const branch = (name, commits) => {
 const squash = (name, files = null) => { git(r.primary, 'merge', '--squash', name); if (files) for (const [f, t] of Object.entries(files)) writeFileSync(join(r.primary, f), t); git(r.primary, 'add', '-A'); git(r.primary, 'commit', '-m', `squash ${name} (#1)`); git(r.primary, 'push', 'origin', 'main'); };
 const mainCommit = (files, msg) => { commitIn(r.primary, files, msg); git(r.primary, 'push', 'origin', 'main'); };
 
+beforeEach(() => clearContentCache());
 test('a real squash merge of a two-commit branch is labeled yes, with the evidence and the main commit', async () => {
   branch('sq1', [{ 'one.txt': '1\n' }, { 'two.txt': '2\n' }]);
   squash('sq1');
@@ -124,4 +127,43 @@ test('budgets: a used-up branch budget does not stop the worktree check', async 
   assert.equal(b.state, 'unknown'); assert.match(b.evidence, /budget/); assert.equal(ran, 0);
   await check({ cwd: '/x', rev: 'abc', kind: 'worktree' });
   assert.ok(ran > 0, 'the worktree check ran');
+});
+
+test('cache: a definite answer is kept across scans and a timeout is not', async () => {
+  let calls = 0;
+  const tipSha = 'a'.repeat(40), mb = 'b'.repeat(40);
+  const run = async (cwd, args) => {
+    calls += 1;
+    if (args[0] === 'rev-parse' && args[1] === '--verify') return { ok: true, out: args[3] === 'origin/main^{commit}' ? tipSha : args[3].replace(/\^\{commit\}$/, '') };
+    if (args[0] === 'merge-base') return { ok: true, out: mb };
+    if (args[0] === 'diff') return { ok: true, out: '' }; // no file changed net: yes
+    return { ok: true, out: '' };
+  };
+  const mk = () => createContentChecker({ run, base: 'origin/main' });
+  const first = await mk()({ cwd: '/x', rev: 'c'.repeat(40) });
+  assert.equal(first.state, 'yes');
+  const before = calls;
+  const second = await mk()({ cwd: '/x', rev: 'c'.repeat(40) });
+  assert.equal(second.state, 'yes');
+  assert.equal(calls - before, 2, 'only the two hash lookups ran, the answer came from the cache');
+  let slow = 0;
+  const timing = async (cwd, args) => { slow += 1; if (args[0] === 'rev-parse') return { ok: true, out: args[3] === 'origin/main^{commit}' ? tipSha : 'd'.repeat(40) }; return { ok: false, out: '', err: '', timedOut: true }; };
+  const t1 = await createContentChecker({ run: timing, base: 'origin/main' })({ cwd: '/x', rev: 'd'.repeat(40) });
+  assert.equal(t1.state, 'unknown');
+  const n = slow;
+  await createContentChecker({ run: timing, base: 'origin/main' })({ cwd: '/x', rev: 'd'.repeat(40) });
+  assert.ok(slow > n + 1, 'a timeout is asked again, not cached');
+});
+
+test('cache: two worktrees that both say HEAD are told apart by the commit they point at', async () => {
+  const tipSha = 'a'.repeat(40);
+  const mk = head => async (cwd, args) => {
+    if (args[0] === 'rev-parse') return { ok: true, out: args[3] === 'origin/main^{commit}' ? tipSha : head };
+    if (args[0] === 'merge-base') return { ok: true, out: 'b'.repeat(40) };
+    if (args[0] === 'diff') return { ok: true, out: head === 'e'.repeat(40) ? '' : 'f.txt\0' };
+    return { ok: false, out: '', err: 'stop' };
+  };
+  const one = await createContentChecker({ run: mk('e'.repeat(40)), base: 'origin/main' })({ cwd: '/w1', rev: 'HEAD' });
+  const two = await createContentChecker({ run: mk('9'.repeat(40)), base: 'origin/main' })({ cwd: '/w2', rev: 'HEAD' });
+  assert.equal(one.state, 'yes'); assert.notEqual(two.state, 'yes');
 });
