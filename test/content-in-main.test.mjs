@@ -113,3 +113,15 @@ test('limits: a git call that times out, or a used-up scan budget, is unknown wi
   assert.equal(res.state, 'unknown'); assert.match(res.evidence, /60 s budget/);
   assert.ok(newBudget(60000).until > Date.now());
 });
+
+test('budgets: a used-up branch budget does not stop the worktree check', async () => {
+  const { contentRouter } = await import('../lib/sweeper.mjs');
+  let ran = 0;
+  const run = async () => { ran += 1; return { ok: true, out: '', err: '', timedOut: false }; };
+  const budgets = { worktree: { until: Date.now() + 60000, totalMs: 60000 }, branch: { until: Date.now() - 1, totalMs: 60000 } };
+  const check = contentRouter({ run, base: 'origin/main', budgets });
+  const b = await check({ cwd: '/x', rev: 'abc', kind: 'branch' });
+  assert.equal(b.state, 'unknown'); assert.match(b.evidence, /budget/); assert.equal(ran, 0);
+  await check({ cwd: '/x', rev: 'abc', kind: 'worktree' });
+  assert.ok(ran > 0, 'the worktree check ran');
+});
