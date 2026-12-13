@@ -13,7 +13,7 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio
 let root, primary, dbFile, board, base, n = 0;
 const ok = () => ({ origin: base, 'x-board-request': '1' });
 const post = (path, body, headers = ok()) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body || {}) });
-const events = () => { const d = openDb(dbFile); try { return d.prepare("SELECT actor, facts FROM events WHERE facts LIKE '%from the sweeper%' ORDER BY seq").all(); } finally { d.close(); } };
+const events = () => { const d = openDb(dbFile); try { return d.prepare("SELECT actor, facts, refs FROM events WHERE source = 'removal' ORDER BY seq").all(); } finally { d.close(); } };
 const worktree = ({ merge = false } = {}) => {
   const branch = `w${++n}`, dir = join(root, branch);
   git(primary, 'worktree', 'add', '-b', branch, dir, 'main');
@@ -35,7 +35,7 @@ before(async () => {
   dbFile = join(dir, 'board.db');
   openDb(dbFile).close();
   board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions, streamsDir: streams, store: 'sqlite', db: dbFile,
-    sweeper: { scanOpts: { repos: [primary], only: true, gh: false, hc: async () => ({ ok: true, terminals: [] }) } } });
+    sweeper: { scanOpts: { repos: [primary], only: true, gh: false, hc: async () => ({ ok: true, terminals: [] }), procs: async () => ({ ok: true, list: [] }) } } });
   base = `http://127.0.0.1:${board.port}`;
 });
 after(async () => { await board.close(); rmSync(root, { recursive: true, force: true }); });
@@ -50,7 +50,7 @@ test('the sweeper endpoints refuse a request without the page headers', async ()
   assert.ok(existsSync(w.dir));
 });
 
-test('scan lists the worktree; Remove on a dirty one is a 409 with the guard\'s reasons, the folder stays and no event is written', async () => {
+test('scan lists the worktree; Remove on a dirty one is a 409 with the guard\'s reasons, the folder stays and one refusal event is written', async () => {
   const w = worktree(); writeFileSync(join(w.dir, 'a.txt'), 'dirty');
   const scan = (await (await post('/api/worktrees/scan')).json()).scan;
   const it = scan.items.find(i => i.branch === w.branch);
@@ -60,10 +60,11 @@ test('scan lists the worktree; Remove on a dirty one is a 409 with the guard\'s 
   const j = await r.json();
   assert.equal(j.refused, true); assert.match(j.reasons.join(' '), /uncommitted or untracked/);
   assert.ok(existsSync(w.dir));
-  assert.equal(events().filter(e => e.facts.includes(w.branch)).length, 0);
+  const ev = events().filter(e => e.facts.includes(w.branch));
+  assert.equal(ev.length, 1); assert.equal(JSON.parse(ev[0].refs).outcome, 'refused');
 });
 
-test('Remove on a clean merged worktree is a 200, the folder is gone and exactly one user event is written', async () => {
+test('Remove on a clean merged worktree is a 200, the folder is gone and one page event is written per removal (worktree, merged branch)', async () => {
   const w = worktree({ merge: true });
   const scan = (await (await post('/api/worktrees/scan')).json()).scan;
   const it = scan.items.find(i => i.branch === w.branch);
@@ -74,7 +75,7 @@ test('Remove on a clean merged worktree is a 200, the folder is gone and exactly
   assert.equal(j.ok, true);
   assert.ok(!existsSync(w.dir));
   const ev = events().filter(e => e.facts.includes(w.branch));
-  assert.equal(ev.length, 1); assert.equal(ev[0].actor, 'user');
+  assert.equal(ev.length, 2); assert.ok(ev.every(e => e.actor === 'user' && JSON.parse(e.refs).approvedBy === 'Joshua (page click)'));
   const after = (await (await fetch(base + '/api/worktrees')).json()).scan;
   assert.ok(!after.items.some(i => i.branch === w.branch));
 });

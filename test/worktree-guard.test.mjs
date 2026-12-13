@@ -6,13 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { removeWorktree } from '../lib/worktree-guard.mjs';
+import { openDb } from '../lib/db.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/remove-worktree.mjs', import.meta.url));
 // Real git, independent of the machine's config (the helper and the CLI inherit this env).
 Object.assign(process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' });
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-let base, primary, n = 0;
+let base, primary, boardDir, boardDb, n = 0;
 before(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), 'board-wtg-')));
   git(base, 'init', '--bare', '-b', 'main', 'origin.git');
@@ -21,6 +22,7 @@ before(() => {
   writeFileSync(join(primary, '.gitignore'), 'ignored.txt\n'); writeFileSync(join(primary, 'a.txt'), 'a\n');
   git(primary, 'add', '.'); git(primary, 'commit', '-m', 'first');
   git(primary, 'remote', 'add', 'origin', join(base, 'origin.git')); git(primary, 'push', '-u', 'origin', 'main');
+  boardDir = join(base, 'board'); mkdirSync(boardDir); boardDb = join(boardDir, 'board.db'); openDb(boardDb).close(); // the CLI writes its removal event here, never into the real board
 });
 after(() => rmSync(base, { recursive: true, force: true }));
 
@@ -31,12 +33,15 @@ const worktree = ({ push = true } = {}) => {
   if (push) git(dir, 'push', '-u', 'origin', b);
   return dir;
 };
+const b = dir => dir.split('/').pop(); // the helper names the folder after its branch
 const commit = dir => { writeFileSync(join(dir, `c${++n}.txt`), 'x\n'); git(dir, 'add', '.'); git(dir, 'commit', '-m', 'more'); };
-const cli = (...a) => spawnSync('node', [CLI, ...a], { encoding: 'utf8' });
+const cli = (...a) => spawnSync('node', [CLI, ...a], { encoding: 'utf8', env: { ...process.env, BOARD_DIR: boardDir, BOARD_DB: boardDb } });
 
 test('a clean, pushed worktree is removed and its directory is gone', async () => {
   const dir = worktree();
-  assert.deepEqual(await removeWorktree(dir), { ok: true, removed: dir });
+  const r = await removeWorktree(dir);
+  assert.equal(r.ok, true); assert.equal(r.removed, dir);
+  assert.deepEqual([r.what.path, r.what.branch], [dir, b(dir)]); assert.match(r.what.head, /^[0-9a-f]{9}$/);
   assert.ok(!existsSync(dir));
   assert.doesNotMatch(git(primary, 'worktree', 'list'), new RegExp(dir));
 });

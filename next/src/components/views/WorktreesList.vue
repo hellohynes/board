@@ -4,7 +4,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { toast } from '../../lib/drawer.js';
-import { checkedText, countsText, groupWorktrees, linkText, linkWhy, rowFacts, rowName, rowWhere } from '../../lib/worktrees.js';
+import { checkedText, contentNote, countsText, groupWorktrees, linkText, linkWhy, rowFacts, rowName, rowWhere } from '../../lib/worktrees.js';
 import { loadWorktrees, removeWorktreeItem, scanWorktrees } from '../../lib/worktreesApi.js';
 import './worktrees.css';
 
@@ -15,6 +15,7 @@ const scanning = ref(false);
 const failed = ref('');
 const busy = reactive({}); // item id -> true while its Remove runs
 const refused = reactive({}); // item id -> the guard's reasons
+const eventWarn = ref(''); // the last removal whose event could not be written
 let poll = null;
 
 const items = computed(() => (scan.value ? scan.value.items : []));
@@ -40,6 +41,7 @@ async function remove(it) {
   try {
     const j = await removeWorktreeItem(it.id);
     if (j.scan) scan.value = j.scan;
+    eventWarn.value = j.eventError ? `The removal event for ${rowName(it)} was not written: ${j.eventError}` : '';
     if (j.ok) toast(`Removed ${rowName(it)}${j.deletedBranch ? ` and its merged branch` : ''}`);
     else refused[it.id] = j.reasons && j.reasons.length ? j.reasons : [j.error || 'The board could not remove it.'];
   } catch { refused[it.id] = ['Could not reach the board server.']; }
@@ -64,7 +66,9 @@ onUnmounted(() => clearInterval(poll));
     <div v-show="open" id="wtl-body" class="wtl__body">
       <p v-if="failed" class="wtl__warn" role="alert">{{ failed }}</p>
       <p v-for="r in badRepos" :key="r.path" class="wtl__warn" data-wt-badrepo>Could not read {{ r.path.replace(/^\/Users\/[^/]+/, '~') }}: {{ r.error }}</p>
-      <p v-if="scan && scan.terminals && !scan.terminals.ok" class="wtl__warn">Herdr is not answering, so live terminals are unknown and no worktree is marked safe.</p>
+      <p v-if="eventWarn" class="wtl__warn" role="alert" data-wt-eventwarn>{{ eventWarn }}</p>
+      <p v-if="scan && scan.processes && !scan.processes.ok" class="wtl__warn" data-wt-procwarn>The process check could not run ({{ scan.processes.error }}), so no worktree is marked safe.</p>
+      <p v-if="scan && scan.terminals && !scan.terminals.ok" class="wtl__warn" data-wt-herdrwarn>Herdr is not answering, so its terminal list is skipped. Processes and board runs are still checked.</p>
       <p v-if="scan && scan.capped" class="wtl__warn">This scan stopped at its git call limit; some facts are unknown.</p>
       <div class="wtl__filter" role="group" aria-label="Show">
         <dt-button size="100" :importance="kind === 'worktree' ? 'outlined' : 'clear'" :aria-pressed="String(kind === 'worktree')" data-wt-kind="worktree" @click="kind = 'worktree'">Worktrees ({{ worktreeCount }})</dt-button>
@@ -85,6 +89,7 @@ onUnmounted(() => clearInterval(poll));
               <div class="wtl__where">{{ rowWhere(it) }}<template v-if="it.kind === 'worktree' && it.branch"> · {{ it.branch }}</template></div>
               <div class="wtl__facts">{{ rowFacts(it).join(' · ') }}</div>
               <div v-if="it.reasons && it.reasons.length" class="wtl__why">{{ it.reasons.join('; ') }}</div>
+              <div v-if="contentNote(it)" class="wtl__facts" data-wt-content>{{ contentNote(it) }}</div>
               <div class="wtl__link" :data-wt-link="it.link.state">
                 <span class="wtl__effort">{{ linkText(it.link) }}</span>
                 <span v-if="it.link.efforts.length" class="wtl__linkwhy">{{ linkWhy(it.link) }}</span>

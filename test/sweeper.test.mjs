@@ -13,7 +13,8 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio
 
 let base, primary, dbFile, db, n = 0;
 const NO_TERMINALS = async () => ({ ok: true, terminals: [] });
-const scan = (o = {}) => scanWorktrees({ db, repos: [primary], only: true, gh: false, hc: NO_TERMINALS, ...o });
+const NO_PROCS = async () => ({ ok: true, list: [] }); // the real lsof is covered in inuse.test.mjs; the rest skip its 1 to 2 s
+const scan = (o = {}) => scanWorktrees({ db, repos: [primary], only: true, gh: false, hc: NO_TERMINALS, procs: NO_PROCS, ...o });
 const find = (r, branch) => r.items.find(i => i.branch === branch);
 
 before(() => {
@@ -95,13 +96,15 @@ test('a worktree with unpushed commits is never safe', async () => {
   assert.equal(find(r, noUpstream.branch).class, 'needs a look'); assert.ok(find(r, noUpstream.branch).unpushed >= 1);
 });
 
-test('a worktree with a live terminal is needs a look; with Herdr off it is unknown, never safe', async () => {
+test('a worktree with a live terminal is needs a look; with Herdr off the other checks still decide and the scan says Herdr was unavailable', async () => {
   const w = worktree();
   const live = await scan({ hc: async () => ({ ok: true, terminals: [{ address: 't9', state: 'live', cwd: join(w.dir, 'sub') }, { address: 't8', state: 'finished', cwd: w.dir }] }) });
   const it = find(live, w.branch);
   assert.equal(it.class, 'needs a look'); assert.equal(it.terminal, 'live'); assert.deepEqual(it.terminals, ['t9']);
-  const off = find(await scan({ hc: async () => ({ ok: false, error: 'herdr is not running' }) }), w.branch);
-  assert.equal(off.terminal, 'unknown'); assert.equal(off.class, 'unknown');
+  const offScan = await scan({ hc: async () => ({ ok: false, error: 'herdr is not running' }) });
+  const off = find(offScan, w.branch);
+  assert.equal(off.terminal, 'unknown'); assert.equal(off.class, 'safe', 'Herdr is an extra signal: processes and board runs were checked without it');
+  assert.deepEqual(offScan.terminals, { ok: false, error: 'herdr is not running' });
 });
 
 test('an open PR holds a worktree back; the PR state comes from gh run per repo', async () => {
@@ -142,10 +145,10 @@ test('classify: dirty or unpushed is never safe whatever else is true', () => {
 });
 
 // ---- Remove goes through the guard, per item ----
-const sweeperFor = () => createSweeper({ db, scanOpts: { repos: [primary], only: true, gh: false, hc: NO_TERMINALS } });
-const events = () => db.prepare("SELECT actor, kind, facts FROM events WHERE facts LIKE '%from the sweeper%' ORDER BY seq").all();
+const sweeperFor = () => createSweeper({ db, scanOpts: { repos: [primary], only: true, gh: false, hc: NO_TERMINALS, procs: NO_PROCS } });
+const events = () => db.prepare("SELECT actor, kind, facts, refs, task_id, stream_id FROM events WHERE source = 'removal' ORDER BY seq").all();
 
-test('Remove on a dirty worktree is refused with the guard\'s reason, the folder stays and nothing is written', async () => {
+test('Remove on a dirty worktree is refused with the guard\'s reason, the folder stays and one refusal event is written', async () => {
   const w = worktree(); writeFileSync(join(w.dir, 'a.txt'), 'dirty');
   const sw = sweeperFor(); await sw.scan();
   const id = find(sw.get(), w.branch).id, before = events().length;
@@ -153,10 +156,11 @@ test('Remove on a dirty worktree is refused with the guard\'s reason, the folder
   assert.equal(r.ok, false); assert.equal(r.refused, true);
   assert.match(r.reasons.join(' '), /uncommitted or untracked/);
   assert.ok(existsSync(w.dir));
-  assert.equal(events().length, before);
+  const ev = events().slice(before);
+  assert.equal(ev.length, 1); assert.equal(JSON.parse(ev[0].refs).outcome, 'refused'); assert.match(ev[0].facts, /uncommitted or untracked/);
 });
 
-test('Remove on a clean merged worktree removes it through the guard, deletes the merged branch and writes one user event', async () => {
+test('Remove on a clean merged worktree removes it through the guard, deletes the merged branch and writes one event for each', async () => {
   const w = worktree();
   git(primary, 'merge', '--ff-only', w.branch); git(primary, 'push', 'origin', 'main'); // merged into origin/main
   const sw = sweeperFor(); await sw.scan();
@@ -167,9 +171,10 @@ test('Remove on a clean merged worktree removes it through the guard, deletes th
   assert.equal(r.ok, true); assert.equal(r.removed, w.dir); assert.equal(r.deletedBranch, w.branch);
   assert.ok(!existsSync(w.dir));
   assert.ok(!git(primary, 'branch', '--list', w.branch).trim(), 'the merged branch is gone');
-  const ev = events();
-  assert.equal(ev.length, before + 1);
-  assert.equal(ev.at(-1).actor, 'user');
+  const ev = events().slice(before);
+  assert.equal(ev.length, 2, 'the worktree and its branch are one event each');
+  assert.deepEqual(ev.map(e => JSON.parse(e.refs).removal), ['worktree', 'branch']);
+  assert.ok(ev.every(e => e.actor === 'user' && JSON.parse(e.refs).via === 'page'));
   assert.ok(!find(sw.get(), w.branch), 'the row is gone after the refresh');
 });
 

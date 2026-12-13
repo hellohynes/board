@@ -88,6 +88,11 @@ test('a merged PR archives its card by rule, queues cleanup, removes the clean w
   assert.deepEqual(w.q('SELECT kind, status FROM jobs ORDER BY id'), [{ kind: 'worktree', status: 'done' }, { kind: 'branch', status: 'done' }]);
   assert.ok(!existsSync(dir), 'the worktree is gone');
   assert.equal(git(w.primary, 'branch', '--list', 'feat-a').trim(), '', 'the merged branch is deleted');
+  // One event per removal, on the card, saying what, by which path and who approved it.
+  const removals = w.q("SELECT actor, task_id, refs FROM events WHERE source = 'removal' ORDER BY seq").map(e => ({ actor: e.actor, card: e.task_id, ...JSON.parse(e.refs) }));
+  assert.deepEqual(removals.map(e => [e.removal, e.via, e.approvedBy, e.outcome, e.actor, e.card]), [
+    ['worktree', 'cleanup-job', 'rule: cleanup_after_archive', 'removed', 'rule', 'c1'], ['branch', 'cleanup-job', 'rule: cleanup_after_archive', 'removed', 'rule', 'c1']]);
+  assert.ok(dir.endsWith(removals[0].path), 'the path, or its folder name when the full temp path looks like a token'); assert.equal(removals[0].branch, 'feat-a'); assert.match(removals[0].head, /^[0-9a-f]{9}$/); assert.equal(removals[1].branch, 'feat-a');
   // The line goes after the section's last line, once, and the board's own summary field reads it.
   const lines = w.stream().split('\n');
   const at = lines.indexOf('A second line.');
@@ -112,6 +117,9 @@ test('a refused cleanup leaves the dirty worktree, restores the card to Needs yo
   assert.equal(w.q('SELECT COUNT(*) n FROM archive')[0].n, 0);
   const needs = w.q("SELECT actor, facts FROM events WHERE task_id = 'c1' AND facts LIKE 'Needs you:%'");
   assert.equal(needs.length, 1); assert.equal(needs[0].actor, 'rule'); assert.match(needs[0].facts, /^Needs you: cleanup blocked: .*scratch\.txt/);
+  const refusal = w.q("SELECT task_id, refs, facts FROM events WHERE source = 'removal'");
+  assert.equal(refusal.length, 1, 'the refused removal wrote one event'); assert.equal(refusal[0].task_id, 'c1');
+  assert.deepEqual([JSON.parse(refusal[0].refs).outcome, JSON.parse(refusal[0].refs).via], ['refused', 'cleanup-job']); assert.match(refusal[0].facts, /uncommitted or untracked/);
 
   deriveItems(w.db);
   const item = w.q("SELECT title, snippet FROM items WHERE source = 'card' AND task_id = 'c1'");
