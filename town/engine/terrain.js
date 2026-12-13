@@ -22,17 +22,18 @@ export function makeSnapper(paletteHexes) {
   };
 }
 
-// ---- ramps. A ramp is a list of stops: up to toPx pixels from the shore, use color. 'inside' counts into the
-// shape, 'outside' counts away from it. Gray placeholders until the asset agent's ramps arrive.
+// ---- ramps (file format: docs town-terrain-ramps 1.1.0, proposed). A ramp is a list of stops: up to toPx pixels
+// from the shore, use color; an inside ramp's last stop may be null (everything deeper). 'inside' counts into the
+// shape, 'outside' counts away from it. These gray placeholders match assets/terrain/ramps.json and are the fallback.
 export const GRAY_RAMPS = {
-  water: { side: 'inside', stops: [{ toPx: 2, color: '#9293a0' }, { toPx: 7, color: '#706e83' }, { toPx: 16, color: '#545168' }, { toPx: 9999, color: '#3b384b' }] },
+  water: { side: 'inside', stops: [{ toPx: 2, color: '#9293a0' }, { toPx: 7, color: '#706e83' }, { toPx: 16, color: '#545168' }, { toPx: null, color: '#3b384b' }] },
   shore: { side: 'outside', stops: [{ toPx: 2, color: '#c2c3bc' }, { toPx: 5, color: '#bfbac0' }] },
-  tailings: { side: 'inside', stops: [{ toPx: 2, color: '#776b88' }, { toPx: 6, color: '#9890a5' }, { toPx: 9999, color: '#bfbac0' }] },
+  tailings: { side: 'inside', stops: [{ toPx: 2, color: '#776b88' }, { toPx: 6, color: '#9890a5' }, { toPx: null, color: '#bfbac0' }] },
   'tailings-rim': { side: 'outside', stops: [{ toPx: 2, color: '#5b5072' }] },
 };
 export function snapRamps(ramps, snap) {
   const out = {};
-  for (const [k, r] of Object.entries(ramps)) out[k] = { side: r.side, stops: r.stops.map(s => ({ toPx: s.toPx, color: snap(s.color), rgb: hexRgb(snap(s.color)) })) };
+  for (const [k, r] of Object.entries(ramps)) out[k] = { side: r.side, stops: r.stops.map(s => ({ toPx: s.toPx ?? Infinity, color: snap(s.color), rgb: hexRgb(snap(s.color)) })) };
   return out;
 }
 
@@ -71,17 +72,25 @@ export function townShapes(layout, townId) {
   return shapes;
 }
 
-// Signed distance in tiles from (u, v) to a polygon: negative inside.
+// Signed distance in tiles from (u, v) to a polygon: negative inside. Edges are bucketed by tile column,
+// so a query reads only the edges near it: the inside test casts a ray along +v, which meets only edges whose
+// u span holds u, and the distance needs only edges within reach.
 function prepare(poly) {
   const edges = poly.map((p, i) => [p, poly[(i + 1) % poly.length]]);
   const us = poly.map(p => p[0]), vs = poly.map(p => p[1]);
-  return { poly, edges, box: { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) } };
+  const cols = new Map();
+  for (const e of edges) {
+    const a = Math.floor(Math.min(e[0][0], e[1][0])), b = Math.floor(Math.max(e[0][0], e[1][0]));
+    for (let c = a; c <= b; c++) { if (!cols.has(c)) cols.set(c, []); cols.get(c).push(e); }
+  }
+  return { cols, box: { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) } };
 }
 function signedDist(P, u, v, reach) {
   let inside = false, best = Infinity;
-  for (const [[ax, ay], [bx, by]] of P.edges) {
-    if ((ay > v) !== (by > v) && u < ax + ((v - ay) * (bx - ax)) / (by - ay)) inside = !inside;
-    if (Math.min(ax, bx) - reach > u || Math.max(ax, bx) + reach < u) continue;
+  for (const [[ax, ay], [bx, by]] of P.cols.get(Math.floor(u)) || []) {
+    if ((ax > u) !== (bx > u) && v < ay + ((u - ax) * (by - ay)) / (bx - ax)) inside = !inside;
+  }
+  for (let c = Math.floor(u - reach); c <= Math.floor(u + reach); c++) for (const [[ax, ay], [bx, by]] of P.cols.get(c) || []) {
     const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
     const t = L ? Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / L)) : 0;
     const ex = ax + t * dx - u, ey = ay + t * dy - v, d = ex * ex + ey * ey;

@@ -150,7 +150,8 @@ function renderStats() {
   sizeUp();
   const palette = await fetch('./assets/foundry/palette.json').then(r => r.json());
   state.snap = makeSnapper(palette.colors || palette);
-  setTerrain({ ramps: snapRamps(GRAY_RAMPS, state.snap) });
+  const rampFile = await fetch('./assets/terrain/ramps.json').then(r => r.json()).catch(() => null);
+  setTerrain({ ramps: snapRamps(rampFile ? rampFile.ramps : GRAY_RAMPS, state.snap) });
   state.foundry = await loadFoundry().catch(err => { addLog(`foundry art: ${err.message}`); return null; });
   await start(SETTINGS.dataSource);
   openMap();

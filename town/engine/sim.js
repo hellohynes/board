@@ -60,32 +60,37 @@ export function lotSpot(lot, i) {
 // Shortest walk on the street grid: along A's walkway to the best cross street, across, along B's walkway.
 // With parallel streets and cross streets every block, a shortest path turns at most twice, so this equals A* on the lane graph.
 export function routeWalk(a, b, crossCount) {
+  // Entrances are two one-way columns 0.4 tiles apart: leave at +0.2, arrive at -0.2, so figures going
+  // in and out of the same lot never meet head-on.
+  const OUT = 0.2, IN = -0.2;
   const pts = [];
   const push = (u, v, lane) => pts.push({ u, v, lane });
-  for (const [u, v] of [...a.inner].reverse()) push(u, v, null);
-  push(a.u, a.v, null);
+  const leave = [...a.inner].reverse();
+  leave.forEach(([u, v], i) => push(i === 0 ? u : u + OUT, v, null)); // the first is where the figure stands
+  const au = a.u + OUT, bu = b.u + IN;
+  push(au, a.v, null);
   const laneV = (street, dir) => WALKWAYS[street][dir >= 0 ? 'plus' : 'minus'];
   const laneId = (street, dir) => `${street}:${dir >= 0 ? '+' : '-'}`;
   if (a.street === b.street) {
-    const dir = Math.sign(b.u - a.u) || 1;
-    push(a.u, laneV(a.street, dir), null);
-    push(b.u, laneV(a.street, dir), laneId(a.street, dir));
+    const dir = Math.sign(bu - au) || 1;
+    push(au, laneV(a.street, dir), null);
+    push(bu, laneV(a.street, dir), laneId(a.street, dir));
   } else {
     const down = WALKWAYS[b.street].plus > WALKWAYS[a.street].plus; // travelling +v
     let best = null;
     for (let k = 0; k <= crossCount; k++) {
       const cu = crossStart(k) + (down ? CROSS_WALK.plus : CROSS_WALK.minus);
-      const cost = Math.abs(a.u - cu) + Math.abs(b.u - cu);
+      const cost = Math.abs(au - cu) + Math.abs(bu - cu);
       if (!best || cost < best.cost) best = { k, cu, cost };
     }
-    const d1 = Math.sign(best.cu - a.u) || 1, d2 = Math.sign(b.u - best.cu) || 1;
-    push(a.u, laneV(a.street, d1), null);
+    const d1 = Math.sign(best.cu - au) || 1, d2 = Math.sign(bu - best.cu) || 1;
+    push(au, laneV(a.street, d1), null);
     push(best.cu, laneV(a.street, d1), laneId(a.street, d1));
     push(best.cu, laneV(b.street, d2), `x${best.k}:${down ? '+' : '-'}`);
-    push(b.u, laneV(b.street, d2), laneId(b.street, d2));
+    push(bu, laneV(b.street, d2), laneId(b.street, d2));
   }
-  push(b.u, b.v, null);
-  for (const [u, v] of b.inner) push(u, v, null);
+  push(bu, b.v, null);
+  b.inner.forEach(([u, v], i) => push(i === b.inner.length - 1 ? u : u + IN, v, null)); // the last is where it will stand
   return pts;
 }
 
@@ -152,21 +157,35 @@ export function createWorld({ settings = SETTINGS, onBeat = () => {} } = {}) {
       const nu = m.u + (du / len) * step, nv = m.v + (dv / len) * step;
       const lane = to.lane;
       // cells
-      let want = [];
-      if (lane) {
-        const along = lane.startsWith('x') ? nv : nu;
-        if (m.kind === 'wagon') { const dir = lane.endsWith('+') ? 1 : -1; for (let s = 0; s <= 1.5; s += 0.5) want.push(cellKey(lane, along - dir * s)); }
-        else want.push(cellKey(lane, along));
+      const want = [];
+      const span = (ln, along) => {
+        const ks = m.kind === 'wagon'
+          ? [0, 0.5, 1, 1.5].map(d => cellKey(ln, along - (ln.endsWith('+') ? 1 : -1) * d)) // the wagon and its team
+          : [cellKey(ln, along - 0.25), cellKey(ln, along + 0.25)]; // a walker's half-tile span, so walkers stay over 0.5 tiles apart
+        for (const k of ks) if (!want.includes(k)) want.push(k);
+      };
+      const alongOf = (ln, u, v) => (ln.startsWith('x') ? v : u);
+      if (lane) span(lane, alongOf(lane, nu, nv));
+      // Joining a lane: hold its cells at the join point from 0.35 tiles out, so nobody steps onto a lane
+      // over a figure already on it. Leaving one: keep its cells until 0.35 tiles clear.
+      const JOIN = 0.35, nxt = m.path[m.i + 2], from = m.path[m.i];
+      if (nxt && nxt.lane && nxt.lane !== lane && Math.hypot(to.u - nu, to.v - nv) < JOIN) span(nxt.lane, alongOf(nxt.lane, to.u, to.v));
+      if (from && from.lane && from.lane !== lane && Math.hypot(from.u - nu, from.v - nv) < JOIN) span(from.lane, alongOf(from.lane, from.u, from.v));
+      const bx = boxFor(nu, nv);
+      // Stepping across a walkway (to or from a lot, or onto the far lane): hold the cells of any walkway lane
+      // whose line is within 0.3 tiles, so a figure walking that lane waits instead of passing through.
+      if (m.kind === 'walker' && !bx) for (const [street, w] of Object.entries(WALKWAYS)) for (const dir of ['minus', 'plus']) {
+        const id = `${street}:${dir === 'plus' ? '+' : '-'}`;
+        if (id !== lane && Math.abs(nv - w[dir]) < 0.3) span(id, nu);
       }
       const newCells = want.filter(k => !m.held.has(k));
       let blocked = false;
       for (const k of newCells) if (T.cells.get(k) && T.cells.get(k) !== m.id) { blocked = true; break; }
-      const bx = boxFor(nu, nv);
       if (!blocked && bx && bx !== m.box) blocked = !tryBox(T, bx, m);
       if (blocked) {
         m.wait += dt;
         // Stuck guard: after 5 s blocked, pass through once and count it, so a jam never freezes the town.
-        if (m.wait > 5) { world.stats.stuckPasses++; m.wait = 0; m.ghost = true; } else break;
+        if (m.wait > 5) { world.stats.stuckPasses++; m.wait = 0; m.ghost = true; m.passingUntil = world.t + 1.5; } else break;
       }
       // commit
       if (bx !== m.box) { if (m.box) freeBox(T, m.box, m); m.box = bx; }
@@ -484,6 +503,13 @@ export function createWorld({ settings = SETTINGS, onBeat = () => {} } = {}) {
   // Crates and storeys follow delivered PRs, so a storey rises when its crate lands, not when the PR merges.
   world.delivered = (T, e) => T.delivered.get(e.id) ?? (e.mergedPrs || 0);
   world.cratesShown = (T, e) => Math.min(3, world.delivered(T, e));
+  // A trip between two points of a town, removed on arrival. Used by the lane check to crowd the lanes.
+  world.trip = (townId, from, to, speed = 1.25) => {
+    const T = world.towns.get(townId);
+    const m = addMover(T, { id: nextId('trip'), kind: 'walker', role: 'townsfolk', speed, anim: 'walk' });
+    placeAt(m, from); walk(T, m, to, () => removeMover(T, m));
+    return m;
+  };
   // Jump every trip to its end, for a tab that was hidden or for reduced motion.
   world.settle = () => { for (const T of world.towns.values()) for (const m of [...T.movers.values()]) if (m.path) { const end = m.path[m.path.length - 1]; m.u = end.u; m.v = end.v; m.i = m.path.length - 1; stepMover(T, m, 0); } };
   return world;
