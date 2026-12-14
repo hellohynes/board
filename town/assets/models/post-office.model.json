@@ -83,7 +83,7 @@
   "porch": {
     "deckHeightMeters": 0.3,
     "cover": "porch-roof",
-    "overhangMeters": 0.25,
+    "overhangMeters": 0.18,
     "deckAssembly": "post-office-boardwalk"
   },
   "clips": {

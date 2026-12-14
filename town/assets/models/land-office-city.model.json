@@ -85,7 +85,7 @@
   "porch": {
     "deckHeightMeters": 0.3,
     "cover": "porch-roof",
-    "overhangMeters": 0.94,
+    "overhangMeters": 0.79,
     "deckAssembly": "land-office-city-boardwalk"
   },
   "clips": {

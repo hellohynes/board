@@ -83,7 +83,7 @@
   "porch": {
     "deckHeightMeters": 0.3,
     "cover": "porch-roof",
-    "overhangMeters": 0.82,
+    "overhangMeters": 0.66,
     "deckAssembly": "assay-office-camp-boardwalk"
   },
   "clips": {
