@@ -111,3 +111,5 @@
 - tools/sync-models.mjs <version> syncs the pack, validates, writes town/assets/models/VERSION (pack 2.0.0 synced; worker.glb changed).
 - Open: brow in the water view (0 of 14), scale at the plot framing, relief 2x baseline.
 - Ambient buildings: proposal only (ambient-buildings-proposal.md), not built.
+
+- Ambient buildings: Joshua kept the thresholds, corners at the two ends of Main Street, houses share the back row from railroad town. Tent meaning in an established town is open; hold, do not build.

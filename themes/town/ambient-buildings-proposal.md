@@ -2,7 +2,14 @@
 
 **TL;DR: Ambient buildings get their own fixed ground, which effort buildings never use. That ground is two end lanes beside each town's plat, a back row behind street 2, and the two corners where Main Street meets the end lanes. Their number and kind grow from the town's finished sub-efforts and stage, in a fixed order. Each building takes the next free slot in a fixed slot list and picks its look from a hash of its slot. Adding one never moves another, and the same data always draws the same town. They are scenery only: no markers, cues, smoke, clicks or state.**
 
-## What I need from you
+## Decided (Joshua, 2026-12-14)
+
+- Thresholds: keep the table below.
+- Corners: hotel and saloon at the two ends of Main Street, where it meets the end lanes.
+- Back row: houses share it with tents from the railroad stage on.
+- Open: what a tent means in an established town. The rule that tents keep their spots may change. Nothing is built until that is answered.
+
+## What I needed from you (answered above)
 
 1. **Thresholds:** keep the table below, or change the counts.
 2. **Corners:** "hotel and saloon on corners" and "Main Street lots stay reserved" collide if the corner is a Main Street lot. I propose the corners where Main Street meets the end lanes, outside the effort lots. Say yes, or name other corners.
