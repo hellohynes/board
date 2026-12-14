@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-9';
+export const GEN_VERSION = 'terrain-10';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -88,11 +88,23 @@ function shapeRiver(r, layout, n, seed) {
   const order = base.map((_, i) => i).filter(i => route[i] > 40 && roomNear[i] > half + 18).sort((a, b) => roomNear[b] - roomNear[a]);
   for (const i of order) { if (ponds.length >= 2) break; if (ponds.every(p => Math.abs(s[p.i] - s[i]) > 120)) ponds.push({ i, r: Math.min(13, roomNear[i] - half - 7) }); }
   const pond = s.map(sv => ponds.reduce((m, p) => Math.max(m, p.r * Math.exp(-(((sv - s[p.i]) / 16) ** 2))), 0));
-  const swing = smooth(roomNear.map((rm, i) => clamp(rm - half - 6 - pond[i], 0, 9)), 8);
-  const phase = lattice(5, 9, seed + r.id.length) * 6.283, wave = 70 + 25 * lattice(6, 9, seed);
+  // Room on each side separately: step out along the normal until a plat or route comes within the bank margin, so
+  // a river hemmed by the rail on one side still bends into open land on the other.
+  // What hems a bend: built lots (4 m clear), a town's streets and siding row, a cabin's yard and field, and every
+  // route. A plat's empty margin does not (two towns' plats leave the river a 14 m gap; their lots stand 25 m off).
+  const lotR = regionLots(layout).map(l => [l.rect[0] - 4, l.rect[1] - 4, l.rect[2] + 4, l.rect[3] + 4]);
+  const yardR = layout.all.filter(t => t.kind !== 'town' && t.kind !== 'seat').map(t => [t.origin[0] + 1, t.origin[1] + 3, t.origin[0] + 10, t.origin[1] + 16].map(v => v * TILE_M));
+  const rowS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').flatMap(t => [7.25, 13.75, PLAT.track].map(v => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + v) * TILE_M], [(t.origin[0] + 26) * TILE_M, (t.origin[1] + v) * TILE_M]]));
+  const hemR = [...lotR, ...yardR], hemS = [...segs, ...rowS];
+  const free = (x, z) => Math.min(...hemR.map(q => rectDist(x, z, q)), ...hemS.map(g => segDist(x, z, g)));
+  const normal = i => { const a = base[Math.max(0, i - 2)], b = base[Math.min(base.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  const side = sg => base.map(([x, z], i) => { const [nx, nz] = normal(i); let t = 0; while (t < 14 && free(x + nx * sg * (t + 1), z + nz * sg * (t + 1)) > half + 4.5 + pond[i]) t++; return t; });
+  const lim = [side(1), side(-1)].map(L => smooth(minRoom(L, 4), 6));
+  // Bends every 45 to 65 m with a shorter wobble on top, as the baseline creek's (windowed sinuosity about 1.12).
+  const phase = lattice(5, 9, seed + r.id.length) * 6.283, wave = 45 + 20 * lattice(6, 9, seed);
   const pts = base.map(([x, z], i) => {
-    const a = base[Math.max(0, i - 2)], b = base[Math.min(base.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
-    const off = swing[i] * (Math.sin(s[i] / wave * 6.283 + phase) * 0.8 + 0.2 * Math.sin(s[i] / (wave * 0.43) * 6.283 + 2 * phase));
+    const [nx, nz] = normal(i), w = Math.sin(s[i] / wave * 6.283 + phase) * 0.75 + 0.25 * Math.sin(s[i] / (wave * 0.41) * 6.283 + 2 * phase);
+    const off = w * (w >= 0 ? lim[0][i] : lim[1][i]);
     return [x + nx * off, z + nz * off];
   });
   return { id: r.id, kind: 'river', half, halves: pond.map(p => half + p), pts, ponds: ponds.map(p => ({ at: pts[p.i], r: p.r })) };

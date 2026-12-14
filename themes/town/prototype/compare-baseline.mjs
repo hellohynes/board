@@ -119,6 +119,7 @@ try {
     const rerr = []; rp.on('pageerror', e => rerr.push(e.message));
     await rp.goto(`http://127.0.0.1:${port}/town/#r=${region}`);
     await rp.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
+    await rp.waitForFunction(() => window.townReview.S.terrain.country.todo === 0, null, { timeout: 60000 });
     await rp.evaluate(() => { for (const s of ['#regions', '#inset', 'footer.bar', '#state', '#tip', '#debug']) { const e = document.querySelector(s); if (e) e.style.visibility = 'hidden'; } });
     const spots = await rp.evaluate(() => {
       const { S } = window.townReview, g = S.terrain.ground.ground, L = S.layout, TM = 3;
@@ -130,18 +131,27 @@ try {
       return { town: [tx, g(tx, tz), tz], water: best ? [best.x, 0, best.z] : [tx, 0, tz + 30], wide: best ? [(tx + best.x) / 2, 0.8, (tz + best.z) / 2] : [tx, 0.8, tz] };
     });
     stats.region = { region, spots, views: [] };
+    // Numbers per view, measured on what each side draws: relief and tree cover on both, and on the region its bank
+    // brows, ford and pale-water readings and wall balance. Region-wide shapes (roads, rivers, rail) are measured once.
+    const probe = name => readFileSync(new URL(`./probes/${name}.js`, import.meta.url), 'utf8');
+    const settle = async () => { await rp.waitForFunction(() => window.townReview.S.terrain.country.todo === 0, null, { timeout: 60000 }); await rp.waitForTimeout(1500); };
     for (const v of VIEWS) {
       await setBaselineView(A.p, v, false); await A.p.screenshot({ path: `${OUT}${v.id}-baseline.png` });
-      await rp.evaluate(({ f, k, t }) => {
-        const { cam, renderer, clock } = window.townReview; cam.setZoom(k); cam.centerOn(f[0], f[2], 0); window.townReview.S.terrain.country.fill(f[0], f[2]);
-        window.__pin = t; const base = renderer.render.bind(renderer);
+      const baseNums = { relief: await A.p.evaluate(probe('relief')) };
+      // wide: the region's own default view (the seat's whole plot at zoom 1), exactly what opens on the page.
+      if (v.id !== 'wide') await rp.evaluate(({ f, k }) => { const { cam, S } = window.townReview; cam.setZoom(k); cam.centerOn(f[0], f[2], 0); S.terrain.country.fill(f[0], f[2]); }, { f: spots[v.id], k: v.zoom });
+      await rp.evaluate(({ t }) => {
+        const { renderer, clock } = window.townReview; window.__pin = t; const base = renderer.render.bind(renderer);
         if (!renderer.__pinned) { renderer.__pinned = true; renderer.render = (s, c) => { if (window.__pin != null) clock.value = window.__pin; base(s, c); }; }
-      }, { f: spots[v.id], k: v.zoom, t: T_FIXED });
-      await rp.waitForTimeout(2500); // country chunks are filled above; this lets the frame settle
+      }, { t: T_FIXED });
+      await settle();
       await rp.screenshot({ path: `${OUT}${v.id}-region.png` });
+      const regionNums = {}; for (const name of ['relief', 'banks', 'water', 'walls']) regionNums[name] = await rp.evaluate(probe(name)).catch(e => ({ error: e.message.slice(0, 120) }));
+      const zoom = await rp.evaluate(() => +window.townReview.cam.camera.zoom.toFixed(2));
       const r = await diff(dp, `${OUT}${v.id}-baseline.png`, `${OUT}${v.id}-region.png`, `${OUT}${v.id}-diff.png`);
-      stats.region.views.push({ id: v.id, zoom: v.zoom, baselineFocus: v.base, regionFocus: spots[v.id], ...r }); console.log('region', v.id, JSON.stringify(r));
+      stats.region.views.push({ id: v.id, zoom: v.zoom, regionZoom: zoom, baselineFocus: v.base, regionFocus: v.id === 'wide' ? 'default view' : spots[v.id], baseNums, regionNums, ...r }); console.log('region', v.id, JSON.stringify({ ...r, baseNums, regionNums }));
     }
+    stats.region.shapes = {}; for (const name of ['roads', 'river', 'rail']) stats.region.shapes[name] = await rp.evaluate(probe(name)).catch(e => ({ error: e.message.slice(0, 120) }));
     stats.region.info = await rp.evaluate(() => ({ draws: window.townReview.renderer.info.render.calls, triangles: window.townReview.renderer.info.render.triangles }));
     stats.region.errors = rerr.slice(0, 5);
   }

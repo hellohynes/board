@@ -1,6 +1,7 @@
 // Water at the default view: each ford's middle against open river nearby (a ford read as a pale patch when its
-// water film went clear over pale gravel), and the share of river samples that read pale (luma over 110 and not
-// blue), bridges and fords left out.
+// water film went clear over pale gravel), and the share of river samples that read pale: luma over 110 and near
+// gray, as the old ford blotches did. Grass or a tree hiding the far river (green over blue, or orange) is not pale.
+// Bridges and fords left out.
 (async () => {
   const { regionNetwork } = await import('/town/engine/terrain-gen.js');
   const R = window.townReview, S = R.S, cam = R.cam.camera, net = regionNetwork(S.layout);
@@ -19,7 +20,7 @@
   for (const L of net.lines.filter(l => l.kind === 'river')) for (let i = 1; i < L.pts.length - 1; i++) {
     const P = L.pts, tx = P[i + 1][0] - P[i - 1][0], tz = P[i + 1][1] - P[i - 1][1], l = Math.hypot(tx, tz), half = (L.halves?.[i] ?? L.half) - 1.2;
     if (net.crossings.some(c => Math.hypot(c.at[0] - P[i][0], c.at[1] - P[i][1]) < c.span / 2 + 3)) continue;
-    for (let f = -0.75; f <= 0.751; f += 0.25) { const c = read(P[i][0] - tz / l * half * f, P[i][1] + tx / l * half * f); if (!c) continue; n++; if (luma(c) > 110 && c[2] < c[0] + 40) pale++; }
+    for (let f = -0.75; f <= 0.751; f += 0.25) { const c = read(P[i][0] - tz / l * half * f, P[i][1] + tx / l * half * f); if (!c) continue; n++; if (luma(c) > 110 && Math.max(...c) - Math.min(...c) < 60 && c[1] < c[2] + 30) pale++; }
   }
   return { fords, openRiverSamples: n, paleShare: +(pale / Math.max(1, n)).toFixed(4) };
 })()

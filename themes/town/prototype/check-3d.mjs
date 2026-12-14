@@ -94,7 +94,7 @@ try {
     const r1 = w.rail.zoom1;
     w.pass = { relief: w.relief.reliefP95P5m >= 4.7, trees: w.relief.treeCoverPct >= 11.5, roads: w.roads.axisAlignedShare <= 0.14,
       rail: r1.bed.sat < 45 && r1.rails.luma > r1.ties.luma, fords: w.water.fords.every(f => f.ratio < 2.2) && w.water.paleShare < 0.02, banks: w.banks.browShare >= 0.3,
-      rivers: w.river.every(r => r.ponds >= 1 && r.sinuosity60m >= 1.03 && r.widthMaxM > 1.5 * r.widthMinM), walls: w.walls.awayOverSun <= 0.75 };
+      rivers: w.river.every(r => r.ponds >= 1 && r.sinuosity60m >= 1.1 && r.widthMaxM > 1.5 * r.widthMinM), walls: w.walls.awayOverSun <= 0.75 };
     out.world = w;
     await page.close();
   }
