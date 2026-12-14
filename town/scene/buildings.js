@@ -41,6 +41,7 @@ function batcher(group) {
 }
 
 export function buildRegionPieces(group, layout, snap, ground, audit) {
+  const props = []; // near-side prop groups, for the spacing check
   const B = batcher(group), picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const effortById = new Map(snap.efforts.map(e => [e.id, e]));
@@ -72,7 +73,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
   // corral, yard or field; its gate is a gap between two taller posts, closed by a braced leaf. Every rail
   // ends at a post, so no segment floats. Runs are recorded for the fence check.
   const fences = [];
-  function fence(id, corners, { closed = true, gateSide = -1, gateAt = 0.5, ghost = false, color = 0x7d6648, ends = [] } = {}) {
+  function fence(id, corners, { closed = true, gateSide = -1, gateAt = 0.5, ghost = false, color = 0x7d6648, ends = [], holds = null } = {}) {
     const pts = closed ? [...corners, corners[0]] : corners, posts = [], col = tint(color, ghost), railCol = tint(0x8a7150, ghost);
     const post = (x, z, tall) => { const y = ground(x, z), h = tall ? 1.3 : 1.05; box(x, y + h / 2, z, 0.12, h, 0.12, col, 'solid', `${id}:post${posts.length}`, id); audit.bearing(`${id}:post`, y, ground(x, z)); posts.push([x, z]); };
     const rails = (a, b) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), ya = ground(...a), yb = ground(...b);
@@ -99,7 +100,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
         rails(from, at);
       }
     }
-    fences.push({ id, closed, posts: posts.length, gate: gateSide >= 0, ends: closed ? [] : ends, corners: pts.map(p => p.map(v => +v.toFixed(2))) });
+    fences.push({ id, closed, holds, posts: posts.length, gate: gateSide >= 0, ends: closed ? [] : ends, corners: pts.map(p => p.map(v => +v.toFixed(2))) });
   }
 
   // ---- one building on a lot. look: staked | construction | finished | garden | tent | block
@@ -196,7 +197,12 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
         gable((bx0 + bx1) / 2, by + 3.4, (bz0 + bz1) / 2, bx1 - bx0, bz1 - bz0, 1.6, tint(0x5f6460, ghost));
         // A fenced field behind, in the second street's ground: closed, gate on the side facing the house.
         const fx0 = W(O, 3), fx1 = W(O, 9), fz0 = Zw(O, 4), fz1 = Zw(O, 8);
-        fence(`${t.id}:field`, [[fx0, fz0], [fx1, fz0], [fx1, fz1], [fx0, fz1]], { gateSide: 2, gateAt: 0.3 + 0.4 * hunit(`${t.id}:gate`, layout.seed), ghost, color: 0x8b7556 });
+        fence(`${t.id}:field`, [[fx0, fz0], [fx1, fz0], [fx1, fz1], [fx0, fz1]], { gateSide: 2, gateAt: 0.3 + 0.4 * hunit(`${t.id}:gate`, layout.seed), ghost, color: 0x8b7556, holds: 'crops' });
+        // What the fence is for: crop rows across the field (low ridges of grain, a headland left at each end).
+        for (let fz = fz0 + 1.2; fz < fz1 - 0.9; fz += 1.15) {
+          const g = new T.BoxGeometry(fx1 - fx0 - 2.4, 0.32, 0.55), y = maxGround(fx0 + 1.2, fz - 0.3, fx1 - 1.2, fz + 0.3);
+          g.translate((fx0 + fx1) / 2, y + 0.1, fz); B.add(g, tint(fz % 2.3 < 1.15 ? 0xa39a4a : 0x968f45, ghost));
+        }
       }
       addEffortSignals(e, info, t.id, ghost);
       pick(t.id, [e.id], info, [W(O, lot.u[0]), Zw(O, lot.v[0]), W(O, lot.u[0] + 2), info.front], t.id);
@@ -280,35 +286,47 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
       for (const dz of [-0.62, 0.62]) { const g = new T.BoxGeometry(2.8 * s, 0.32, 0.06); g.translate(0, 0, dz); g.rotateY(yaw); g.translate(x, yb + 1.05 * s, z); B.add(g, tint(0x8f6a43, ghost)); }
       const tongue = new T.BoxGeometry(1.6, 0.07, 0.07); tongue.translate(-2.2 * s, 0, 0); tongue.rotateZ(-0.35); tongue.rotateY(yaw); tongue.translate(x, yb + 0.55, z); B.add(tongue, tint(0x6c573e, ghost));
     }
-    // One candidate group per lot frontage, in lot order; about a third are left open.
+    // Groups are not tied to lot frontages (one per lot put them at the lot pitch, evenly spaced): walk along
+    // the built stretch with uneven gaps (short ones and long empty runs), pick kinds so no two neighbors match,
+    // and cap each kind per town (one freight wagon, two each of hitch and yard, one corral).
     const spans = fronts.slice().sort((p, q) => p[0] - q[0]);
-    for (const [ua, ub] of spans) {
-      const id = `${t.id}:near:${k++}`, xa = W(O, ua), xb = W(O, ub);
-      if (rand() < 0.34) continue;
-      const kind = !corral && xb - xa > 6.5 && rand() < 0.4 ? 'corral' : ['freight', 'hitch', 'yard', 'freight', 'yard'][Math.floor(rand() * 5)];
-      const width = kind === 'corral' ? r(4.6, 6) : kind === 'freight' ? 4.4 : kind === 'hitch' ? 3.4 : 2.6;
-      const x = r(Math.max(xa, lastEnd + 2.2), Math.max(Math.max(xa, lastEnd + 2.2), xb - width));
-      if (x + width > xb + 0.01 || (x + width > cross[0] && x < cross[1])) continue;
-      lastEnd = x + width;
-      const zc = r(z0 + 1.2, z1 - 1.4);
+    if (!spans.length) return;
+    const xs0 = W(O, spans[0][0]) - 1, xs1 = W(O, spans[spans.length - 1][1]) + 1;
+    const left = { freight: t.kind === 'seat' ? 2 : 1, hitch: 2, yard: 2, corral: 1 };
+    let prev = null, x = xs0 + r(0.5, 6);
+    while (x < xs1) {
+      const id = `${t.id}:near:${k++}`;
+      const pool = Object.keys(left).filter(q => left[q] > 0 && q !== prev && (q !== 'corral' || corral === false));
+      if (!pool.length) break;
+      const kind = pool[Math.floor(rand() * pool.length)];
+      const width = kind === 'corral' ? r(4.6, 6) : kind === 'freight' ? 4.4 : kind === 'hitch' ? r(2.8, 3.6) : r(1.8, 3.2);
+      if (x + width > xs1 || (x + width > cross[0] && x < cross[1])) { x = Math.max(x + 2, cross[1]) + r(0.5, 3); continue; }
+      left[kind]--; prev = kind; lastEnd = x + width;
+      // The next group: usually a short gap, sometimes a long empty run.
+      const at = x; x = lastEnd + (rand() < 0.35 ? r(9, 20) : r(2.2, 6.5));
+      props.push({ town: t.id, kind, x: at, w: width });
+      const zc = r(z0 + 1.0, z1 - 1.2);
       if (kind === 'corral') {
         corral = true; const d = r(2.6, Math.min(3.6, z1 - z0 - 0.5)), zz = z0 + 0.25;
-        fence(id, [[x, zz], [x + width, zz], [x + width, zz + d], [x, zz + d]], { gateSide: 0, gateAt: r(0.3, 0.7), ghost, color: 0x7d6648 });
+        fence(id, [[at, zz], [at + width, zz], [at + width, zz + d], [at, zz + d]], { gateSide: 0, gateAt: r(0.3, 0.7), ghost, color: 0x7d6648, holds: ghost ? 'hay' : 'horse' });
+        // What the corral is for: a horse standing in it (movers.js) and a hay pile in a corner.
+        const hx = at + width - 0.9, hz = zz + d - 0.8, hy = ground(hx, hz), hay = new T.BoxGeometry(1.1, 0.5, 0.9); hay.rotateY(r(-0.3, 0.3)); hay.translate(hx, hy + 0.22, hz); B.add(hay, tint(0xb59d58, ghost));
+        if (!ghost) stations.push({ kind: 'corral', id: `${id}:horse`, at: [at + width * 0.42, ground(at + width * 0.42, zz + d / 2), zz + d / 2], yaw: Math.PI / 2 + r(-0.35, 0.35) + (rand() < 0.5 ? Math.PI : 0) });
       } else if (kind === 'freight') {
-        const s = r(0.88, 1.08), yaw = (rand() < 0.5 ? 0 : Math.PI) + r(-0.22, 0.22); wagon(id, id, x + 2.1, zc, s, yaw);
+        const s = r(0.88, 1.08), yaw = (rand() < 0.5 ? 0 : Math.PI) + r(-0.5, 0.5); wagon(id, id, at + 2.1, zc, s, yaw);
         const n = 1 + Math.floor(rand() * 3);
-        for (let q = 0; q < n; q++) { const cx = x + 2.1 + r(1.9, 2.5) * (rand() < 0.5 ? -1 : 1), cz = zc + r(-0.7, 0.7); rand() < 0.6 ? crate(`${id}:c${q}`, id + ':load', cx, cz, r(0.5, 0.78), r(0, 1.5)) : barrel(`${id}:b${q}`, id + ':load', cx, cz, r(0.85, 1.1)); }
+        for (let q = 0; q < n; q++) { const cx = at + 2.1 + r(1.9, 2.5) * (rand() < 0.5 ? -1 : 1), cz = zc + r(-0.7, 0.7); rand() < 0.6 ? crate(`${id}:c${q}`, id + ':load', cx, cz, r(0.5, 0.78), r(0, 1.5)) : barrel(`${id}:b${q}`, id + ':load', cx, cz, r(0.85, 1.1)); }
       } else if (kind === 'hitch') {
-        const L = r(2.2, 3.0), zz = z0 + r(0.7, 1.2), yaw = r(-0.08, 0.08), p1 = [x + 0.2, zz], p2 = [x + 0.2 + L * Math.cos(yaw), zz - L * Math.sin(yaw)];
+        const L = r(2.2, 3.0), zz = z0 + r(0.7, 1.2), yaw = r(-0.08, 0.08), p1 = [at + 0.2, zz], p2 = [at + 0.2 + L * Math.cos(yaw), zz - L * Math.sin(yaw)];
         for (const [px, pz] of [p1, p2]) { const py = ground(px, pz); box(px, py + 0.52, pz, 0.12, 1.04, 0.12, tint(0x746044, ghost), 'solid', `${id}:post${px.toFixed(2)}`, id); audit.bearing(`${id}:post`, py, ground(px, pz)); }
         const rl = new T.BoxGeometry(L + 0.2, 0.11, 0.11); rl.rotateY(yaw); rl.translate((p1[0] + p2[0]) / 2, Math.max(ground(...p1), ground(...p2)) + 1.04, (p1[1] + p2[1]) / 2); B.add(rl, tint(0x806848, ghost));
-        if (rand() < 0.6) { const tx = x + r(0.4, L - 1.6), tz = zz + r(1.0, 1.6), py = minGround(tx, tz - 0.3, tx + 1.8, tz + 0.3), top = maxGround(tx, tz - 0.3, tx + 1.8, tz + 0.3); box(tx + 0.9, (py + top + 0.55) / 2, tz, 1.8, top + 0.55 - py, 0.6, tint(0x6f5c42, ghost), 'solid', `${id}:trough`, id + ':trough'); box(tx + 0.9, top + 0.5, tz, 1.6, 0.04, 0.45, 0x3d5458); audit.bearing(`${id}:trough`, py, minGround(tx, tz - 0.3, tx + 1.8, tz + 0.3)); }
-        if (rand() < 0.4) barrel(`${id}:b`, id + ':b', x + L + 0.1, zz + r(0.8, 1.4), r(0.85, 1.05));
+        if (rand() < 0.6) { const tx = at + r(0.4, L - 1.6), tz = zz + r(1.0, 1.6), py = minGround(tx, tz - 0.3, tx + 1.8, tz + 0.3), top = maxGround(tx, tz - 0.3, tx + 1.8, tz + 0.3); box(tx + 0.9, (py + top + 0.55) / 2, tz, 1.8, top + 0.55 - py, 0.6, tint(0x6f5c42, ghost), 'solid', `${id}:trough`, id + ':trough'); box(tx + 0.9, top + 0.5, tz, 1.6, 0.04, 0.45, 0x3d5458); audit.bearing(`${id}:trough`, py, minGround(tx, tz - 0.3, tx + 1.8, tz + 0.3)); }
+        if (rand() < 0.4) barrel(`${id}:b`, id + ':b', at + L + 0.1, zz + r(0.8, 1.4), r(0.85, 1.05));
       } else {
         const n = 2 + Math.floor(rand() * 4); let below = null;
         for (let q = 0; q < n; q++) {
           if (below && rand() < 0.45) { const s = r(0.42, 0.6); crate(`${id}:c${q}`, `${id}:s${q}`, (below.min.x + below.max.x) / 2 + r(-0.06, 0.06), (below.min.z + below.max.z) / 2 + r(-0.06, 0.06), s, r(0, 1.5), below); below = null; continue; }
-          const cx = x + r(0.4, width - 0.4), cz = zc + r(-0.9, 0.9);
+          const cx = at + r(0.4, width - 0.4), cz = zc + r(-0.9, 0.9);
           if (rand() < 0.65) below = crate(`${id}:c${q}`, `${id}:p${q}`, cx, cz, r(0.55, 0.85), r(0, 1.5)); else barrel(`${id}:b${q}`, `${id}:p${q}`, cx, cz, r(0.85, 1.1));
         }
       }
@@ -379,21 +397,27 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     const [cx, cz] = br.at, [dx, dz] = br.dir, len = br.span, ang = Math.atan2(dz, dx), w = br.kind === 'rail' ? 2.8 : 3.6, id = br.id;
     const endA = [cx - dx * len / 2, cz - dz * len / 2], endB = [cx + dx * len / 2, cz + dz * len / 2];
     br.deck = Math.max(ground(...endA), ground(...endB), WATER_LEVEL + 0.9) + 0.18; br.deckY = br.deck + (br.kind === 'rail' ? 0.3 : 0); br.len = len; br.ramp = 0;
-    box(cx, br.deck - 0.09, cz, len, 0.18, w, br.kind === 'rail' ? 0x4e463c : 0x8a7457, 'solid', id, id, -ang);
+    box(cx, br.deck - 0.1, cz, len, 0.16, w, br.kind === 'rail' ? 0x4e463c : 0x5e3f27, 'solid', id, id, -ang);
+    // A road deck is laid in cross planks of weathered timber (two tones, small gaps), as the baseline's bridge,
+    // so it reads as wood and not as one pale slab over the water.
+    if (br.kind !== 'rail') for (let s = -len / 2 + 0.17, k = 0; s < len / 2 - 0.1; s += 0.34, k++) {
+      const g = new T.BoxGeometry(0.31, 0.05, w - 0.1); g.rotateY(-ang); g.translate(cx + dx * s, br.deck + 0.005, cz + dz * s);
+      B.add(g, [0x6d4a2f, 0x7b5636, 0x634329][(k * 7 + Math.floor(k / 3)) % 3]);
+    }
     for (const [ex, ez, sgn] of [[...endA, -1], [...endB, 1]]) {
       // Ramp from the deck end down to the ground, at most 1 in 6, on sleepers resting on the ground.
       const drop = br.deck - ground(ex, ez), L = Math.max(1.6, drop * 6), fx = ex + dx * sgn * L, fz = ez + dz * sgn * L, fy = ground(fx, fz);
       const rise = br.deck - fy, slope = Math.atan2(rise, L), g = new T.BoxGeometry(Math.hypot(L, rise), 0.14, w * 0.92);
-      g.rotateZ(sgn * -slope); g.rotateY(-ang); g.translate((ex + fx) / 2, (br.deck + fy) / 2 - 0.07, (ez + fz) / 2); B.add(g, br.kind === 'rail' ? 0x4e463c : 0x7f6a50);
+      g.rotateZ(sgn * -slope); g.rotateY(-ang); g.translate((ex + fx) / 2, (br.deck + fy) / 2 - 0.07, (ez + fz) / 2); B.add(g, br.kind === 'rail' ? 0x4e463c : 0x6a4a30);
       br.ramp = Math.max(br.ramp, L);
       for (const q of [0.35, 0.75]) { const px = ex + dx * sgn * L * q, pz = ez + dz * sgn * L * q, top = mix(br.deck, fy, q) - 0.14, bed = ground(px, pz); if (top - bed > 0.06) { rod([px, bed, pz], [px, top, pz], 0.08, 0x5a4a3a); audit.bearing(`${id}:ramp-post`, bed, ground(px, pz)); } }
       clear.push({ x: ex + dx * sgn * (L + 1.5), z: ez + dz * sgn * (L + 1.5), r: 5 }, { x: ex, z: ez, r: 4.5 });
     }
-    if (br.kind !== 'rail') for (const s of [-1, 1]) { const g = new T.BoxGeometry(len, 0.1, 0.1); g.rotateY(-ang); g.translate(cx - dz * s * (w / 2 - 0.05), br.deck + 0.9, cz + dx * s * (w / 2 - 0.05)); B.add(g, 0x76614a); }
+    if (br.kind !== 'rail') for (const s of [-1, 1]) { const g = new T.BoxGeometry(len, 0.1, 0.1); g.rotateY(-ang); g.translate(cx - dz * s * (w / 2 - 0.05), br.deck + 0.9, cz + dx * s * (w / 2 - 0.05)); B.add(g, 0x5c4129); }
     for (const f of [-0.33, 0, 0.33]) for (const s of [-1, 1]) {
       const px = cx + dx * f * len - dz * s * (w / 2 - 0.15), pz = cz + dz * f * len + dx * s * (w / 2 - 0.15), bed = ground(px, pz);
       rod([px, bed, pz], [px, br.deck - 0.18, pz], 0.12, 0x5a4a3a); audit.bearing(`${id}:pile`, bed, ground(px, pz));
-      if (br.kind !== 'rail') { const g = new T.BoxGeometry(0.1, 0.9, 0.1); g.translate(px, br.deck + 0.45, pz); B.add(g, 0x76614a); }
+      if (br.kind !== 'rail') { const g = new T.BoxGeometry(0.1, 0.9, 0.1); g.translate(px, br.deck + 0.45, pz); B.add(g, 0x5c4129); }
     }
   }
   // Height of a rail's running surface at a point: on a bridge deck or its ramp, else on the ground.
@@ -405,23 +429,24 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
       if (Math.abs(along) <= br.len / 2) return { y: br.deck, deck: true };
       const t = (Math.abs(along) - br.len / 2) / br.ramp; return { y: mix(br.deck, ground(x, z), t), deck: true };
     }
-    return { y: ground(x, z) + 0.2, deck: false };
+    return { y: ground(x, z) + 0.28, deck: false };
   }
   // ---- rail: a continuous gravel bed (a ribbon following the line, its bends included), dark timber ties
   // every 0.6 m and two steel rails laid as one unbroken strip each. On a bridge the deck carries the ties.
   const bedPos = [], bedCol = [], tieGeo = [], railPos = [];
-  const gravel = [new T.Color(0x8a857a), new T.Color(0x77736a), new T.Color(0x9a9386)].map(c => c.convertSRGBToLinear());
+  const gravel = [new T.Color(0x7a7770), new T.Color(0x74716a), new T.Color(0x807c74)].map(c => c.convertSRGBToLinear());
   lines.filter(l => l.kind === 'rail').forEach((L, li) => {
     const P = L.pts, n = P.length; if (n < 2) return;
     const tan = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
     const lift = 0.004 * li; // lines that overlap (a siding and its route) do not share one plane
     const base = P.map(([x, z]) => railBase(x, z));
-    // Bed: top 2.6 m, foot 3.6 m, 0.2 m high over the ground; none on a bridge.
+    // Bed: top 3.2 m, foot 4.6 m, 0.28 m high over the ground, so gray gravel shows past the tie ends at the
+    // default zoom; none on a bridge.
     for (let i = 1; i < n; i++) {
       if (base[i - 1].deck || base[i].deck) continue;
-      const q = [i - 1, i].map(k => { const [tx, tz] = tan(k), [x, z] = P[k], g = ground(x, z); return [[x + tz * 1.8, g - 0.05, z - tx * 1.8], [x + tz * 1.3, g + 0.2 + lift, z - tx * 1.3], [x - tz * 1.3, g + 0.2 + lift, z + tx * 1.3], [x - tz * 1.8, g - 0.05, z + tx * 1.8]]; });
+      const q = [i - 1, i].map(k => { const [tx, tz] = tan(k), [x, z] = P[k], g = ground(x, z); return [[x + tz * 2.3, g - 0.05, z - tx * 2.3], [x + tz * 1.6, g + 0.28 + lift, z - tx * 1.6], [x - tz * 1.6, g + 0.28 + lift, z + tx * 1.6], [x - tz * 2.3, g - 0.05, z + tx * 2.3]]; });
       const c = gravel[(i * 7 + li) % 3];
-      for (let s = 0; s < 3; s++) for (const [k, j] of [[0, s], [1, s], [1, s + 1], [0, s], [1, s + 1], [0, s + 1]]) { bedPos.push(...q[k][j]); bedCol.push(c.r, c.g, c.b); }
+      for (let s = 0; s < 3; s++) for (const [k, j] of [[0, s], [1, s + 1], [1, s], [0, s], [0, s + 1], [1, s + 1]]) { bedPos.push(...q[k][j]); bedCol.push(c.r, c.g, c.b); }
     }
     // Ties every 0.6 m of arc length.
     let acc = 0;
@@ -434,13 +459,14 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
       }
       if (seg < 0.6 - acc) acc += seg;
     }
-    // Rails: each an unbroken strip of quads 0.07 wide, 0.12 high, on the ties.
+    // Rails: each an unbroken strip of quads 0.1 wide (a little over a real head, so the pair still reads as two
+    // bright lines at the default zoom), 0.12 high, on the ties.
     for (const off of [-0.72, 0.72]) {
       const pts = P.map(([x, z], i) => { const [tx, tz] = tan(i), X = x - tz * off, Z = z + tx * off; return [X, railBase(X, Z).y + lift + 0.13, Z, tx, tz]; });
       for (let i = 1; i < pts.length; i++) {
         const [a, b] = [pts[i - 1], pts[i]];
         const quad = (h0, h1, w0, w1) => { const A0 = [a[0] - a[4] * w0, a[1] + h0, a[2] + a[3] * w0], A1 = [a[0] - a[4] * w1, a[1] + h1, a[2] + a[3] * w1], B0 = [b[0] - b[4] * w0, b[1] + h0, b[2] + b[3] * w0], B1 = [b[0] - b[4] * w1, b[1] + h1, b[2] + b[3] * w1]; railPos.push(...A0, ...B0, ...B1, ...A0, ...B1, ...A1); };
-        quad(0.12, 0.12, -0.035, 0.035); quad(0, 0.12, 0.035, 0.035); quad(0.12, 0, -0.035, -0.035);
+        quad(0.12, 0.12, -0.05, 0.05); quad(0, 0.12, 0.05, 0.05); quad(0.12, 0, -0.05, -0.05);
       }
     }
   });
@@ -458,8 +484,8 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     bufferStops.push({ id, at: [x, z] });
   }
   if (bedPos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(bedPos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(bedCol, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, envMapIntensity: 0.15 })); m.receiveShadow = true; m.name = 'Rail gravel bed'; group.add(m); }
-  if (tieGeo.length) { const m = new T.Mesh(mergeBufferGeometries(tieGeo), new T.MeshStandardMaterial({ color: new T.Color(0x3b3027).convertSRGBToLinear(), roughness: 0.92 })); m.receiveShadow = m.castShadow = true; m.name = 'Rail ties'; group.add(m); }
-  if (railPos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(railPos, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: new T.Color(0x6a6c6e).convertSRGBToLinear(), roughness: 0.38, metalness: 0.75, envMapIntensity: 0.6, side: T.DoubleSide })); m.castShadow = true; m.name = 'Rails'; group.add(m); }
+  if (tieGeo.length) { const m = new T.Mesh(mergeBufferGeometries(tieGeo), new T.MeshStandardMaterial({ color: new T.Color(0x33291f).convertSRGBToLinear(), roughness: 0.92 })); m.receiveShadow = m.castShadow = true; m.name = 'Rail ties'; group.add(m); }
+  if (railPos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(railPos, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: new T.Color(0xb9bdc1).convertSRGBToLinear(), roughness: 0.32, metalness: 0.3, envMapIntensity: 0.6, side: T.DoubleSide })); m.castShadow = true; m.name = 'Rails'; group.add(m); }
   // Diggings for orphaned branches, on the far edge of the open country (decision 8).
   const branches = (snap.branches || []).filter(b => b.region === layout.region).map(b => b.name).sort();
   branches.forEach((name, k) => {
@@ -470,5 +496,5 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     picks.push({ id, efforts: [], town: null, digging: name, box: [x - 2, y - 0.5, z - 1.5, x + 2, y + 1.2, z + 1.5], info: { top: { x, y: y + 1, z } } });
   });
   B.flush();
-  return { picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, standers, stations, walks };
+  return { picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, standers, stations, walks, props };
 }

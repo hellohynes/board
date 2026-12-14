@@ -122,7 +122,7 @@ function buildPieces(layout) {
   const figures = createFigures(group, S.figureKit, { camera: cam.camera, reduced });
   const movers = createMovers(group, layout, g, { reduced, log, figures, standers: out.standers, stations: out.stations, walks: out.walks, picks: out.picks, townsfolkPerTown: SETTINGS.townsfolkPerTown });
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
-  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks };
+  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks, props: out.props };
   S.layout = layout;
   window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
 }

@@ -191,6 +191,10 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
           const a = sparks.geometry.attributes.position; vel.forEach((v, i) => a.setXYZ(i, top[0] + v[0] * age, top[1] + v[1] * age - 4.9 * age * age, top[2] + v[2] * age)); a.needsUpdate = true;
         };
       }
+    } else if (st.kind === 'corral') {
+      const h = figures.horse({ x, y, z, yaw: st.yaw, clip: 'idle-graze', phase: rand() * 3, name: 'corral horse' }); statics.push(h);
+      h.idleIn = 4 + rand() * 4;
+      timers.push(dt => { if ((h.idleIn -= dt) > 0) return; h.play(HORSE_IDLES[Math.floor(rand() * HORSE_IDLES.length)]); h.idleIn = 5 + rand() * 5; });
     } else if (st.kind === 'depot') {
       const fig = standFigure('depot hand', x, z, st.yaw, { clip: 'load-crate', y });
       fig.play('load-crate', { fade: 0, once: true }); let rest = 0;
