@@ -6,6 +6,7 @@
 // Each tree takes one of four quarter turns, and its card is the bake of that same turn.
 import * as T from '../vendor/three/three.module.js';
 import { townLoader } from './figures.js';
+import { FRAME } from './world.js';
 
 const BASE = new URL('../assets/models/', import.meta.url).href;
 const MODELS = { ponderosa: 'ponderosa-1', lodgepole: 'lodgepole-1', 'douglas-fir': 'douglas-fir-1', aspen: 'aspen-1' };
@@ -74,9 +75,9 @@ export function createTrees(group, kit, { renderer, scene, camera, stands }) {
   const o = new T.Object3D(), color = new T.Color(), m4 = new T.Matrix4(), qTurn = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
   let lastX = Infinity, lastZ = Infinity;
   // Near: the ground the view can reach (the countryside builds chunks over the same reach).
-  const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 && t.z > fz - 52 && t.z < fz + 36;
+  const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 * FRAME && t.z > fz - 52 * FRAME && t.z < fz + 36 * FRAME;
   function update(fx, fz, force = false) {
-    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6) return;
+    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * FRAME) return;
     lastX = fx; lastZ = fz; stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
     for (const [species, trees] of Object.entries(list)) {
       const nm = near[species], fm = far[species], card = cards[species];

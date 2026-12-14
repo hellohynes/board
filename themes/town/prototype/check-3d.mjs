@@ -5,13 +5,15 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,telegram,frames,clicks,fences,figures').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,telegram,frames,clicks,fences,figures').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const kill = setTimeout(() => { console.log('hard timeout'); browser.close(); process.exit(2); }, 420000);
 const out = {};
 const ready = page => page.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
+// The country past the near ring builds over the first frames after load; frame and view checks wait for it.
+const settled = page => page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: 30000 });
 const errorsOf = page => { const e = []; page.on('pageerror', x => e.push(x.message)); page.on('console', m => { if (m.type() === 'error') e.push(m.text()); }); return e; };
 try {
   if (parts.includes('load')) {
@@ -56,6 +58,29 @@ try {
     });
     await page.close();
   }
+  // At default zoom one whole 24-tile plot (the seat's) fits on screen with country around it: every corner at least
+  // 24 px inside and the plot under half the screen. Measured again at full zoom-in, which is about the old framing
+  // and must not fit.
+  if (parts.includes('plotfit')) {
+    out.plotfit = [];
+    for (const [width, height] of [[1440, 900], [2560, 1440]]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.goto(`${base}/town/#r=ada`); await ready(page);
+      const measure = () => page.evaluate(() => {
+        const R = window.townReview, c = R.cam.camera, L = R.S.layout, seat = L.all.find(t => t.kind === 'seat') || L.all[0];
+        const g = R.S.terrain.ground.ground, TM = 3, [u0, v0] = seat.origin, V = c.position.constructor, w = innerWidth, h = innerHeight;
+        c.updateMatrixWorld(); c.updateProjectionMatrix();
+        const pts = [[u0, v0], [u0 + 24, v0], [u0 + 24, v0 + 24], [u0, v0 + 24]].map(([u, v]) => { const x = u * TM, z = v * TM, p = new V(x, g(x, z), z).project(c); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; });
+        let a = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % 4]; a += x1 * y2 - x2 * y1; }
+        const margin = Math.round(Math.min(...pts.flatMap(([x, y]) => [x, y, w - x, h - y]))), share = +(Math.abs(a) / 2 / (w * h)).toFixed(3);
+        return { zoom: +c.zoom.toFixed(2), distance: +R.cam.distance.toFixed(1), minMarginPx: margin, plotShareOfScreen: share, fits: margin >= 24 && share <= 0.5 };
+      });
+      const atDefault = await measure();
+      await page.evaluate(() => window.townReview.cam.setZoom(2.75)); await page.waitForTimeout(300);
+      out.plotfit.push({ viewport: `${width}x${height}`, atDefault, atZoomIn: await measure() });
+      await page.close();
+    }
+  }
   if (parts.includes('telegram')) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}/town/#r=ada`); await ready(page);
@@ -71,7 +96,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => { const { telegrams, cam } = window.townReview, p = telegrams[0].point; cam.centerOn(p.x, p.z, 0); });
     const ends = [];
-    for (const z of [0.91, 1.12]) { await page.evaluate(z => window.townReview.cam.setZoom(z), z); await page.waitForTimeout(400); ends.push(await measure()); }
+    for (const z of [0.9, 2.75]) { await page.evaluate(z => window.townReview.cam.setZoom(z), z); await page.waitForTimeout(400); ends.push(await measure()); }
     const sample = async ms => page.evaluate(ms => new Promise(res => { const tg = window.townReview.telegrams[0]; let max = 0; const t0 = performance.now(); (function f() { max = Math.max(max, Math.abs(tg.state.rest - tg.state.sy)); if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(max); })(); }), ms);
     const hopReduced = await sample(4000);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -97,7 +122,7 @@ try {
     // a figure whose clock moved while out of view fails. Also counts in-view figures that did not move (frozen).
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.figures = {};
     for (const [r, hash] of [['ada', '#r=ada&x=100&z=40&k=1.12'], ['dialpad', '#r=dialpad'], ['tools', '#r=tools']]) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/${hash}`); await ready(page); await page.waitForTimeout(1500);
+      await page.goto('about:blank'); await page.goto(`${base}/town/${hash}`); await ready(page); await settled(page); await page.waitForTimeout(1500);
       const sample = () => page.evaluate(async () => {
         const T = await import('/town/vendor/three/three.module.js'), { figures, cam } = window.townReview, c = cam.camera;
         const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), v = new T.Vector3();
@@ -133,7 +158,7 @@ try {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
       const page = await ctx.newPage();
       // FRAMES_HASH starts the pan elsewhere, e.g. at a region edge where the stand trees are full models.
-      await page.goto(`${base}/town/${process.env.FRAMES_HASH || '#r=ada'}`); await ready(page); await page.waitForTimeout(1500);
+      await page.goto(`${base}/town/${process.env.FRAMES_HASH || '#r=ada'}`); await ready(page); await settled(page); await page.waitForTimeout(1500);
       const r = await page.evaluate(() => new Promise(res => {
         const { S, cam, renderer } = window.townReview, c0 = [cam.focus.x, cam.focus.z];
         S.frameTimes = []; const t0 = performance.now();

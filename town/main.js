@@ -5,7 +5,7 @@ import { SETTINGS } from './config.js';
 import { createSource, SOURCES } from './data/source.js';
 import { layoutBoard, TILE_M } from './engine/region.js';
 import { terrainKey, WATER_LEVEL, regionNetwork } from './engine/terrain-gen.js';
-import { createWorld, applyTownGrade } from './scene/world.js';
+import { createWorld, applyTownGrade, ZOOM } from './scene/world.js';
 import { buildGround, loadTerrain, makeSampler } from './scene/ground.js';
 import { makeKit, seeded } from './scene/kit/core.js';
 import { createCountry } from './scene/country.js';
@@ -84,9 +84,9 @@ async function openRegion(id, view) {
   const b = layout.bounds, pad = footprintRadius() + 4;
   cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] });
   if (view && Number.isFinite(view.x) && view.x) { cam.setZoom(view.k || 1); cam.centerOn(view.x, view.z, 0); }
-  else { cam.setZoom(1); cam.centerOn(13 * TILE_M, 13 * TILE_M, 0); }
+  else { const seat = layout.seat || layout.all?.[0], o = seat?.origin || [0, 0]; cam.setZoom(1); cam.centerOn(...plotView((o[0] + 12) * TILE_M, (o[1] + 12) * TILE_M), 0); } // the seat's whole plot
   S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
-  const tCountry = performance.now(); country.fill(cam.focus.x, cam.focus.z); const countryMs = performance.now() - tCountry;
+  const tCountry = performance.now(); country.fill(cam.focus.x, cam.focus.z, 700); const countryMs = performance.now() - tCountry;
   let report = null; try { report = audit.finish(); } catch (err) { report = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
   S.terrain.clearance = report;
   applyTownGrade(scene, ground.water);
@@ -165,7 +165,7 @@ function warnMoves(a, b) {
 // The farthest ground point the screen can show from the focus, at the widest zoom: the camera keeps its
 // focus this far inside the region, so the generated ground's edge never comes into view.
 function footprintRadius() {
-  const k = cam.camera.zoom; cam.camera.zoom = 0.91; cam.camera.updateProjectionMatrix();
+  const k = cam.camera.zoom; cam.camera.zoom = ZOOM[0]; cam.camera.updateProjectionMatrix();
   const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -cam.focus.y), p = new T.Vector3(); let r = 0;
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ray.setFromCamera({ x: sx, y: sy }, cam.camera); if (ray.ray.intersectPlane(plane, p)) r = Math.max(r, Math.abs(p.x - cam.focus.x), Math.abs(p.z - cam.focus.z)); }
   cam.camera.zoom = k; cam.camera.updateProjectionMatrix();
@@ -210,10 +210,25 @@ inset.addEventListener('click', e => {
   let best = null;
   for (const tw of S.layout.all) { const cx = (tw.origin[0] + 12) * TILE_M, cz = (tw.origin[1] + 12) * TILE_M, [px, pz] = insetXY(cx, cz), d = Math.hypot(px - mx, pz - my); if (!best || d < best.d) best = { d, cx, cz }; }
   const [, , s] = insetXY(0, 0), b = S.layout.bounds;
-  const target = best && best.d < 10 ? [best.cx, best.cz] : [b.u[0] * TILE_M + (mx - (200 - (b.u[1] - b.u[0]) * TILE_M * s) / 2) / s, b.v[0] * TILE_M + (my - (200 - (b.v[1] - b.v[0]) * TILE_M * s) / 2) / s];
+  const target = best && best.d < 10 ? plotView(best.cx, best.cz) : [b.u[0] * TILE_M + (mx - (200 - (b.u[1] - b.u[0]) * TILE_M * s) / 2) / s, b.v[0] * TILE_M + (my - (200 - (b.v[1] - b.v[0]) * TILE_M * s) / 2) / s];
   glideTo(target[0], target[1]);
 });
 let glide = null;
+// Where to aim to frame a plot centered at (x, z): perspective draws a plot's near half larger, so the aim moves
+// toward the camera by 6% of its distance and the plot sits centered on screen.
+// The focus that centers the 24-tile plot around (x, z) on screen, measured from its projected corners at their
+// ground height (hills behind a plot lift its back corner), so the whole plot fits with country around it.
+function plotView(x, z) {
+  const f0 = cam.focus.clone(), g = S.terrain?.ground?.ground || (() => 0), half = 12 * TILE_M, c = cam.camera, v = new T.Vector3();
+  cam.centerOn(x, z, 0);
+  for (let pass = 0; pass < 3; pass++) {
+    c.updateMatrixWorld();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + dx * half, pz = z + dz * half; v.set(px, g(px, pz), pz).project(c); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    cam.pan(-(x0 + x1) / 4 * innerWidth, (y0 + y1) / 4 * innerHeight);
+  }
+  const out = [cam.focus.x, cam.focus.z]; cam.centerOn(f0.x, f0.z, f0.y); return out;
+}
 function glideTo(x, z) { if (reduced()) { cam.centerOn(x, z, 0); return; } glide = { from: [cam.focus.x, cam.focus.z], to: [x, z], t: 0 }; }
 
 // ---- picking: a ray against each lot's box
