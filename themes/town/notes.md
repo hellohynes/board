@@ -78,3 +78,12 @@
 - Figure checks pass in all regions: 0 animated out of view, 0 frozen in view, 0 ambient with a cue color, all agents lit.
 - Asset requests 7 to 10 filed (commit 11da83e): idle clips, run clip, batwing door, spark effect.
 - trees.js (near instanced models, far cards baked from the same models) wired in main.js, not yet committed.
+
+## 2026-12-14: Part 2 done (report-round-2.md, commit ee2dfee)
+- Stand trees: asset agent's four models instanced within the view's reach (58 m across, 52 back, 36 forward); cards baked at load from the same models at the town camera's angle and light, graded on screen like the models (userData.townGrade). Cards vs models with shadows off: 7.2% pixels over 24 levels, mean 4.4.
+- Stands sit at region edges: 0 near at town centers, 150 to 165 at the south edge of ada; frames there mean 8.33 to 8.36 ms, p99 9.3 to 9.4 (FRAMES_HASH option in check-3d).
+- Cue check now covers the needs-you color and station effects (userData.ambient); sparks pale yellow-white.
+- Traffic unit test passes stand-in figures (no browser); its townsfolk count is 0 without boardwalks.
+- check-network.mjs takes an output path, not a port: do not pass 4192.
+- Hash x=0 is read as unset (view.x falsy): use 0.5.
+- Open for Joshua: models in git (5.2 MB), reduced motion holds figures still, region framing.
