@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-7';
+export const GEN_VERSION = 'terrain-9';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -114,6 +114,10 @@ export function regionNetwork(layout) {
   const ph = [11, 12, 13, 14].map(k => lattice(k, 7, seed) * 6.283);
   const Mh = (x, z) => 2.1 * Math.sin(x * 0.17 + z * 0.071 + ph[0]) + 1.0 * Math.sin(x * 0.37 + z * 0.13 + ph[1]);
   const Mv = (x, z) => 2.1 * Math.sin(z * 0.17 + x * 0.067 + ph[2]) + 1.0 * Math.sin(z * 0.37 + x * 0.11 + ph[3]);
+  // The hills' broad shape (as the terrain's relief below, its 95 m term): roads lean off the slopes toward
+  // lower ground, so tracks bend around hills as wagon roads do instead of running the tile grid.
+  const platD = (x, z) => { let d = 1e9; for (const r of rects) d = Math.min(d, Math.hypot(x - clamp(x, r[0], r[2]), z - clamp(z, r[1], r[3]))); return d; };
+  const hillAt = (x, z) => soft((platD(x, z) - 4) / 30) * 9 * fbm(x / 95, z / 95, seed + 41, 3);
   const railPts = [];
   function clearOf(x, z, taper, others, room) {
     let px = 0, pz = 0;
@@ -137,7 +141,10 @@ export function regionNetwork(layout) {
       let near = null, dR = 1e9; for (const q of avoid) { const d = Math.hypot(x - q[0], z - q[1]); if (d < dR) { dR = d; near = q; } }
       const k = near ? 1 - soft((dR - 4.5) / 4.5) : 0, sx = k && dR > 1e-6 ? (x - near[0]) / dR * 1.6 * k : 0, sz = k && dR > 1e-6 ? (z - near[1]) / dR * 1.6 * k : 0;
       const taper = soft(segD(x, z) / 16), wander = taper * (0.35 + 0.65 * soft((riverD(x, z) - 4) / 14)) * amp * (1 - 0.45 * k);
-      const wx = x + sx * taper + tz * tz * Mv(x, z) * wander, wz = z + sz * taper + tx * tx * Mh(x, z) * wander, [px, pz] = clearOf(wx, wz, taper, avoid, room);
+      // Long bends (about 110 m) and the lean off the hill, across the line; both fade into town as the wander does.
+      const along = tz * tz * z + tx * tx * x, gx = (hillAt(x + 3, z) - hillAt(x - 3, z)) / 6, gz = (hillAt(x, z + 3) - hillAt(x, z - 3)) / 6;
+      const lean = clamp(-(gx * -tz + gz * tx) * 34, -7, 7), bendOff = (4.5 * Math.sin(along / 110 * 6.283 + ph[0] * 3) + lean) * wander * (1 - 0.6 * k);
+      const wx = x + sx * taper + tz * tz * Mv(x, z) * wander - tz * bendOff, wz = z + sz * taper + tx * tx * Mh(x, z) * wander + tx * bendOff, [px, pz] = clearOf(wx, wz, taper, avoid, room);
       out.push([wx + px, wz + pz]);
     }
     // A short moving average takes the kinks out of the pushes.
@@ -152,15 +159,28 @@ export function regionNetwork(layout) {
       // The baseline's main street: a center that wanders gently over tens of meters (no short wobble), narrowing at both ends into the
       // tracks that leave town (half width 4.6 m to 1.75 m, two wheel lanes to one).
       const usesTwo = t.kind === 'seat' || [...t.units].some(u => u.row === 's2');
-      const street = (id, v) => {
+      // Street 2 is worn to full width only along its built lots; past them it is a track (one wheel pair), so an
+      // empty row does not draw a broad straight band across the plat.
+      const s2lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] <= 6).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
+      const built = x => s2lots.length ? 1 - soft((Math.min(...s2lots.map(([a, b]) => Math.max(0, a - x, x - b))) - 3) / 9) : 0;
+      const street = (id, v, two = false) => {
         const pts = densify(toM([[w[0], v], [e[0], v]]), 1), L = pts.length - 1;
-        const fall = pts.map((_, k) => soft(1 - Math.min(k, L - k) / 9));
+        const fall = pts.map(([x], k) => Math.max(soft(1 - Math.min(k, L - k) / 9), two ? 1 - built(x) : 0));
         return { id, kind: 'street', half: 4.6, halves: fall.map(f => mix(4.6, 1.75, f)), lanes: fall.map(f => mix(2.48, 0.06, f)),
           pts: pts.map(([x, z], k) => [x, z + (0.55 * Math.sin(x * 0.1 + v) + 0.3 * Math.sin(x * 0.043 + 2 * v)) * (1 - fall[k])]) };
       };
       lines.push(street(`street1:${t.id}`, O[1] + 13.75));
-      if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + 7.25));
-      if (t.stage !== 'camp') lines.push({ id: `siding:${t.id}`, kind: 'rail', half: 1.5, pts: densify(toM([[O[0] - 2, O[1] + PLAT.track], [O[0] + 26, O[1] + PLAT.track]]), 1) });
+      if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + 7.25, true));
+      // A siding's ends stop 6 m short of a river's edge, and an end that joins no other line stays inside the plat,
+      // so a dead end never runs off the plat's grade down a valley slope (a buffer stop ends it).
+      if (t.stage !== 'camp') {
+        const all = densify(toM([[O[0] - 2, O[1] + PLAT.track], [O[0] + 26, O[1] + PLAT.track]]), 1), mid = all.length >> 1;
+        const joins = p => lines.some(l => l.kind === 'rail' && l.pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 4));
+        let a = 0, b = all.length - 1;
+        while (a < mid && (riverD(...all[a]) < 6 || (!joins(all[0]) && all[a][0] < (O[0] + 1) * TILE_M))) a++;
+        while (b > mid && (riverD(...all[b]) < 6 || (!joins(all[all.length - 1]) && all[b][0] > (O[0] + 23) * TILE_M))) b--;
+        if (b - a > 20) lines.push({ id: `siding:${t.id}`, kind: 'rail', half: 1.5, pts: all.slice(a, b + 1) });
+      }
     } else {
       // A cabin or homestead: a worn track from both trail ends to its door.
       lines.push({ id: `track:${t.id}`, kind: 'track', half: 0.95, pts: draw([w, [O[0] + 4, O[1] + 13.75], [O[0] + 4, O[1] + 11.5]], { amp: 0.5, corner: 3 }) });
@@ -249,11 +269,16 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   // so one surface (and one set of wheel ruts) is drawn there.
   const streetPts = lines.filter(l => l.kind === 'street').flatMap(l => l.pts.map(p => [p[0], p[1], l.half]));
   const inStreet = p => streetPts.some(q => Math.abs(p[0] - q[0]) < q[2] && Math.hypot(p[0] - q[0], p[1] - q[1]) < q[2] - 0.5);
+  // Routes that run side by side (tracks fanning out of one street end) share one surface: a route point
+  // within reach of a route already drawn is left to it, so parallel ruts do not cross into a web.
+  const drawnRoute = new Map(), cellKey = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+  const nearDrawn = (p, id, reach) => { const cx = Math.floor(p[0] / 4), cz = Math.floor(p[1] / 4); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of drawnRoute.get(`${cx + a},${cz + b}`) || []) if (q[2] !== id && Math.hypot(p[0] - q[0], p[1] - q[1]) < reach + q[3]) return true; return false; };
   function rasterLine(grid, L) {
     const route = L.kind === 'trail' || L.kind === 'road' || L.kind === 'track';
     for (let k = 0; k < L.pts.length; k++) {
       const p = L.pts[k], q = L.pts[Math.min(k + 1, L.pts.length - 1)], o = L.pts[Math.max(k - 1, 0)];
       if (route && inStreet(p)) continue;
+      if (route) { const h = L.halves?.[k] ?? L.half; if (nearDrawn(p, L.id, h + 0.6)) continue; const key = cellKey(...p); if (!drawnRoute.has(key)) drawnRoute.set(key, []); drawnRoute.get(key).push([p[0], p[1], L.id, h]); }
       const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell);
       if (i < 0 || j < 0 || i >= W || j >= H) continue;
       const tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1;
@@ -264,7 +289,8 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     }
   }
   const water = new Int32Array(N).fill(-1), road = new Int32Array(N).fill(-1), lotG = new Int32Array(N).fill(-1), plat = new Int32Array(N).fill(-1), railG = new Int32Array(N).fill(-1);
-  for (const L of lines) rasterLine(L.kind === 'river' ? water : road, L);
+  const routeRank = { road: 3, trail: 2, track: 1 };
+  for (const L of lines.slice().sort((a, b) => (routeRank[b.kind] || 9) - (routeRank[a.kind] || 9))) rasterLine(L.kind === 'river' ? water : road, L);
   // Rail on its own grid too: rail keeps a gentle grade, so hills stay clear of it; roads ride over them.
   for (const L of lines) if (L.kind === 'rail') for (const p of L.pts) { const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell); if (i >= 0 && j >= 0 && i < W && j < H) railG[j * W + i] = 1; }
   for (const l of lots) { const [a, b, c, d] = l.rect; for (let j = Math.max(0, Math.ceil((b - z0) / cell)); j <= Math.min(H - 1, Math.floor((d - z0) / cell)); j++) for (let i = Math.max(0, Math.ceil((a - x0) / cell)); i <= Math.min(W - 1, Math.floor((c - x0) / cell)); i++) lotG[j * W + i] = 1; }
