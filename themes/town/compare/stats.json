@@ -56,11 +56,11 @@
         },
         "regionNums": {
           "relief": {
-            "reliefP95P5m": 10.12,
-            "heightStdM": 2.58,
-            "steepShare12deg": 0.438,
-            "treeCoverPct": 14.5,
-            "treeObjects": 986,
+            "reliefP95P5m": 9.43,
+            "heightStdM": 2.38,
+            "steepShare12deg": 0.387,
+            "treeCoverPct": 13.2,
+            "treeObjects": 974,
             "treeNames": [
               "lodgepole model",
               "lodgepole card",
@@ -74,14 +74,14 @@
           },
           "mineral": {
             "landSamples": 298116,
-            "rockShare": 0.024
+            "rockShare": 0.017
           },
           "banks": {
             "samples": 24,
             "browShare": 0.208,
             "cutSamples": 11,
             "browShareCut": 0.455,
-            "meanFaceToGrass": 0.975
+            "meanFaceToGrass": 0.981
           },
           "water": {
             "fords": [
@@ -90,12 +90,12 @@
                   0,
                   69
                 ],
-                "fordLuma": 97,
+                "fordLuma": 98,
                 "riverLuma": 68,
-                "ratio": 1.44
+                "ratio": 1.45
               }
             ],
-            "openRiverSamples": 491,
+            "openRiverSamples": 476,
             "paleShare": 0
           },
           "walls": {
@@ -104,25 +104,25 @@
               0.73,
               0.23
             ],
-            "sunwardN": 358,
-            "awayN": 111,
-            "sunwardLuma": 108,
+            "sunwardN": 178,
+            "awayN": 18,
+            "sunwardLuma": 109,
             "awayLuma": 76,
-            "awayOverSun": 0.703
+            "awayOverSun": 0.697
           }
         },
-        "meanAbs": 52.237,
-        "meanAbsPct": 20.485,
-        "over32Pct": 62.719,
+        "meanAbs": 52.103,
+        "meanAbsPct": 20.433,
+        "over32Pct": 62.446,
         "meanBaseline": [
-          126.7,
+          126.8,
           136.4,
           75.4
         ],
         "meanOther": [
-          143.9,
-          147.9,
-          82.9
+          143,
+          146.4,
+          81.6
         ]
       },
       {
@@ -162,11 +162,11 @@
         },
         "regionNums": {
           "relief": {
-            "reliefP95P5m": 12.09,
-            "heightStdM": 3.08,
-            "steepShare12deg": 0.424,
-            "treeCoverPct": 13.2,
-            "treeObjects": 1124,
+            "reliefP95P5m": 12.05,
+            "heightStdM": 3.05,
+            "steepShare12deg": 0.401,
+            "treeCoverPct": 12.5,
+            "treeObjects": 1112,
             "treeNames": [
               "lodgepole model",
               "lodgepole card",
@@ -180,14 +180,14 @@
           },
           "mineral": {
             "landSamples": 298116,
-            "rockShare": 0.055
+            "rockShare": 0.054
           },
           "banks": {
             "samples": 5,
-            "browShare": 0.4,
+            "browShare": 0.2,
             "cutSamples": 4,
-            "browShareCut": 0.5,
-            "meanFaceToGrass": 0.926
+            "browShareCut": 0.25,
+            "meanFaceToGrass": 0.938
           },
           "water": {
             "fords": [],
@@ -200,25 +200,25 @@
               0.73,
               0.23
             ],
-            "sunwardN": 425,
-            "awayN": 331,
-            "sunwardLuma": 100,
-            "awayLuma": 75,
-            "awayOverSun": 0.745
+            "sunwardN": 170,
+            "awayN": 437,
+            "sunwardLuma": 97,
+            "awayLuma": 113,
+            "awayOverSun": 1.168
           }
         },
-        "meanAbs": 52.372,
-        "meanAbsPct": 20.538,
-        "over32Pct": 62.659,
+        "meanAbs": 52.2,
+        "meanAbsPct": 20.471,
+        "over32Pct": 62.379,
         "meanBaseline": [
-          135.3,
-          137.6,
-          76.8
+          135.5,
+          137.9,
+          77
         ],
         "meanOther": [
-          145.4,
-          149.4,
-          86.7
+          144.2,
+          146.8,
+          85.2
         ]
       },
       {
@@ -258,11 +258,11 @@
         },
         "regionNums": {
           "relief": {
-            "reliefP95P5m": 5.77,
-            "heightStdM": 1.87,
-            "steepShare12deg": 0.284,
-            "treeCoverPct": 10.9,
-            "treeObjects": 1186,
+            "reliefP95P5m": 5.69,
+            "heightStdM": 1.86,
+            "steepShare12deg": 0.257,
+            "treeCoverPct": 10.3,
+            "treeObjects": 1174,
             "treeNames": [
               "lodgepole model",
               "lodgepole card",
@@ -283,7 +283,7 @@
             "browShare": 0,
             "cutSamples": 14,
             "browShareCut": 0,
-            "meanFaceToGrass": 1.007
+            "meanFaceToGrass": 1.01
           },
           "water": {
             "fords": [],
@@ -296,45 +296,45 @@
               0.73,
               0.23
             ],
-            "sunwardN": 433,
-            "awayN": 221,
-            "sunwardLuma": 106,
-            "awayLuma": 84,
-            "awayOverSun": 0.795
+            "sunwardN": 179,
+            "awayN": 288,
+            "sunwardLuma": 96,
+            "awayLuma": 122,
+            "awayOverSun": 1.271
           }
         },
-        "meanAbs": 50.083,
-        "meanAbsPct": 19.64,
-        "over32Pct": 61.425,
+        "meanAbs": 50.604,
+        "meanAbsPct": 19.845,
+        "over32Pct": 61.887,
         "meanBaseline": [
-          143.1,
-          153.3,
-          81.8
+          142.9,
+          153.2,
+          81.6
         ],
         "meanOther": [
-          146.4,
-          149.9,
-          87.4
+          145.6,
+          147.9,
+          86
         ]
       }
     ],
     "shapes": {
       "roads": {
-        "wideStreetM": 270,
+        "wideStreetM": 225,
         "wideStreetM_oldRule": 315,
         "street2WideAwayFromLotsM": 0,
-        "street2WideAwayFromLotsM_oldRule": 1,
-        "routeLenM": 873,
-        "axisAlignedShare": 0.118,
+        "street2WideAwayFromLotsM_oldRule": 0,
+        "routeLenM": 872,
+        "axisAlignedShare": 0.109,
         "longestStraightM": 32,
-        "meanGrade": 0.118,
+        "meanGrade": 0.113,
         "lines": 32
       },
       "river": [
         {
           "id": "river",
-          "lengthM": 790,
-          "sinuosity60m": 1.268,
+          "lengthM": 789,
+          "sinuosity60m": 1.266,
           "sinuosityMax": 1.667,
           "widthMinM": 7.2,
           "widthMaxM": 33.2,
@@ -354,29 +354,29 @@
         "zoom1": {
           "ties": {
             "rgb": [
-              129,
+              130,
               116,
-              96
+              95
             ],
-            "sat": 34,
-            "luma": 117,
+            "sat": 35,
+            "luma": 118,
             "n": 284
           },
           "rails": {
             "rgb": [
-              139,
+              141,
               133,
               119
             ],
-            "sat": 23,
-            "luma": 133,
+            "sat": 25,
+            "luma": 134,
             "n": 283
           },
           "bed": {
             "rgb": [
               182,
               173,
-              149
+              150
             ],
             "sat": 35,
             "luma": 173,
@@ -384,62 +384,62 @@
           },
           "ground": {
             "rgb": [
-              159,
-              159,
+              158,
+              158,
               91
             ],
-            "sat": 78,
-            "luma": 154,
+            "sat": 79,
+            "luma": 153,
             "n": 283
           }
         },
         "zoom2.2": {
           "ties": {
             "rgb": [
-              131,
-              118,
-              97
+              135,
+              121,
+              100
             ],
-            "sat": 35,
-            "luma": 119,
+            "sat": 36,
+            "luma": 123,
             "n": 158
           },
           "rails": {
             "rgb": [
-              122,
-              112,
-              94
+              128,
+              115,
+              96
             ],
-            "sat": 32,
-            "luma": 113,
+            "sat": 35,
+            "luma": 116,
             "n": 158
           },
           "bed": {
             "rgb": [
-              176,
+              177,
               167,
-              142
+              143
             ],
             "sat": 38,
-            "luma": 167,
+            "luma": 168,
             "n": 160
           },
           "ground": {
             "rgb": [
               158,
-              158,
-              94
+              157,
+              93
             ],
             "sat": 79,
-            "luma": 153,
+            "luma": 152,
             "n": 154
           }
         }
       }
     },
     "info": {
-      "draws": 1231,
-      "triangles": 3236078
+      "draws": 1388,
+      "triangles": 3316055
     },
     "errors": []
   },
@@ -597,11 +597,11 @@
     "views": [
       {
         "id": "wide",
-        "meanAbs": 0.085,
-        "meanAbsPct": 0.033,
-        "over32Pct": 0.089,
+        "meanAbs": 0.071,
+        "meanAbsPct": 0.028,
+        "over32Pct": 0.068,
         "meanBaseline": [
-          127,
+          126.9,
           136.6,
           75.5
         ],
@@ -613,9 +613,9 @@
       },
       {
         "id": "town",
-        "meanAbs": 0.031,
-        "meanAbsPct": 0.012,
-        "over32Pct": 0.03,
+        "meanAbs": 0.013,
+        "meanAbsPct": 0.005,
+        "over32Pct": 0.015,
         "meanBaseline": [
           135.4,
           137.8,
@@ -629,9 +629,9 @@
       },
       {
         "id": "water",
-        "meanAbs": 0.016,
-        "meanAbsPct": 0.006,
-        "over32Pct": 0.02,
+        "meanAbs": 0.006,
+        "meanAbsPct": 0.002,
+        "over32Pct": 0.01,
         "meanBaseline": [
           142.9,
           153.1,

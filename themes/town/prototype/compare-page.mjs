@@ -1,7 +1,7 @@
 // Builds ../compare/index.html: one self-contained page (images inlined as JPEG) from the PNGs and stats.json
 // that compare-baseline.mjs writes. Open it straight from disk; the review server on 4191 does not serve themes/.
 // Usage: node compare-page.mjs   (after node compare-baseline.mjs)
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,8 +55,19 @@ const views = ['wide', 'town', 'water'];
 const proof = stats.proof?.views || [], region = stats.region?.views || [];
 const row = (title, cells) => `<section><h2>${esc(title)}</h2><div class="trio">${cells.map(([cap, src]) => `<figure><img src="${src}" alt="${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>`;
 
+// Camera comparison (prototype/compare-camera.mjs): the asset agent's current scene.html beside the town page.
+let camera = '';
+if (existsSync(join(DIR, 'camera.json'))) {
+  const c = JSON.parse(readFileSync(join(DIR, 'camera.json'), 'utf8'));
+  const tr = (k, l) => `<tr><td>${esc(l)}</td><td>${c[k].fov}</td><td>${c[k].pitch}</td><td>${c[k].yaw}</td><td>${c[k].distance}</td><td>${c[k].cameraHeight}</td><td>${c[k].viewHeightAtTarget}</td></tr>`;
+  camera = `<h2 class="part">0. Camera: asset agent's scene against the town page (${c.viewport.join(' x ')})</h2>
+<p class="lead"><b>Lens, tilt and azimuth are the same: 30, 50 and 32 degrees. Only the distance differs at the default view.</b> The town opens 181.5 m back so that one whole 24-tile plot fits on screen (round 3 rule). Zoom is a dolly with the lens fixed at 30 degrees, and fully zoomed in it stops at the asset scene's 75 m, so that view is the same framing.</p>
+<table><tr><th>Camera</th><th>Lens (fov)</th><th>Tilt (pitch)</th><th>Azimuth (yaw)</th><th>Distance m</th><th>Height m</th><th>Ground spanned m</th></tr>${tr('asset', 'Asset agent scene.html')}${tr('town', 'Town default view')}${tr('townZoomed', 'Town zoomed fully in')}</table>`
+    + row('Side by side', [['Asset agent scene.html', img('camera-asset.png')], ['Town default view (whole plot)', img('camera-town-default.png')], ['Town zoomed fully in (75 m, same framing)', img('camera-town-zoomed.png')]]) + '</section>';
+}
 let body = `<h1>Town scene against the asset agent's baseline</h1>
 <p class="lead"><b>Two comparisons.</b> The proof shows that the split baseline modules draw the asset agent's scene exactly. The region rows compare that scene with the /town region page at matching views. The ground under the two differs by design (the region's is generated from its seed), so the region numbers measure difference, not error.</p>
+${camera}
 <h2 class="part">1. Proof: packed scene against split modules</h2>
 <p>Same assets, pinned clock, moving pieces hidden. Pass is a mean difference under 0.5% per view. Draw calls and triangles: packed ${stats.proof.packed.draws} and ${stats.proof.packed.triangles}, split ${stats.proof.split.draws} and ${stats.proof.split.triangles}.</p>`;
 for (const id of views) {

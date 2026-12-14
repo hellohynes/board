@@ -147,7 +147,7 @@ try {
       await settle();
       await rp.screenshot({ path: `${OUT}${v.id}-region.png` });
       const regionNums = {}; for (const name of ['relief', 'mineral', 'banks', 'water', 'walls']) regionNums[name] = await rp.evaluate(probe(name)).catch(e => ({ error: e.message.slice(0, 120) }));
-      const zoom = await rp.evaluate(() => +window.townReview.cam.camera.zoom.toFixed(2));
+      const zoom = await rp.evaluate(() => +window.townReview.cam.k.toFixed(2));
       const r = await diff(dp, `${OUT}${v.id}-baseline.png`, `${OUT}${v.id}-region.png`, `${OUT}${v.id}-diff.png`);
       stats.region.views.push({ id: v.id, zoom: v.zoom, regionZoom: zoom, baselineFocus: v.base, regionFocus: v.id === 'wide' ? 'default view' : spots[v.id], baseNums, regionNums, ...r }); console.log('region', v.id, JSON.stringify({ ...r, baseNums, regionNums }));
     }

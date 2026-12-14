@@ -50,7 +50,7 @@ try {
         if (kind < 0.4) { canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: (rnd() - 0.5) * 2000, bubbles: true, cancelable: true })); zooms++; }
         else if (kind < 0.55) { cam.zoomBy(Math.exp((rnd() - 0.5) * 6)); zooms++; }
         else { const q = cam.camera.quaternion.clone(); cam.pan((rnd() - 0.5) * 900, (rnd() - 0.5) * 900); maxRotPan = Math.max(maxRotPan, q.angleTo(cam.camera.quaternion)); pans++; }
-        zmin = Math.min(zmin, cam.camera.zoom); zmax = Math.max(zmax, cam.camera.zoom);
+        zmin = Math.min(zmin, cam.k); zmax = Math.max(zmax, cam.k);
         maxRot = Math.max(maxRot, q0.angleTo(cam.camera.quaternion));
       }
       const a1 = cam.angles();
@@ -73,10 +73,10 @@ try {
         const pts = [[u0, v0], [u0 + 24, v0], [u0 + 24, v0 + 24], [u0, v0 + 24]].map(([u, v]) => { const x = u * TM, z = v * TM, p = new V(x, g(x, z), z).project(c); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; });
         let a = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % 4]; a += x1 * y2 - x2 * y1; }
         const margin = Math.round(Math.min(...pts.flatMap(([x, y]) => [x, y, w - x, h - y]))), share = +(Math.abs(a) / 2 / (w * h)).toFixed(3);
-        return { zoom: +c.zoom.toFixed(2), distance: +R.cam.distance.toFixed(1), minMarginPx: margin, plotShareOfScreen: share, fits: margin >= 24 && share <= 0.5 };
+        return { zoom: +R.cam.k.toFixed(2), distance: +R.cam.distance.toFixed(1), minMarginPx: margin, plotShareOfScreen: share, fits: margin >= 24 && share <= 0.5 };
       });
       const atDefault = await measure();
-      await page.evaluate(() => window.townReview.cam.setZoom(2.75)); await page.waitForTimeout(300);
+      await page.evaluate(() => window.townReview.cam.setZoom(99)); await page.waitForTimeout(300);
       out.plotfit.push({ viewport: `${width}x${height}`, atDefault, atZoomIn: await measure() });
       await page.close();
     }
@@ -108,13 +108,13 @@ try {
       const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
       tg.body.updateMatrixWorld(true);
       tg.body.traverse(o => { const p = o.geometry?.attributes?.position; if (!p) return; const v = new o.position.constructor(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).project(cam.camera); const x = (v.x + 1) * innerWidth / 2, y = (1 - v.y) * innerHeight / 2; box.minX = Math.min(box.minX, x); box.maxX = Math.max(box.maxX, x); box.minY = Math.min(box.minY, y); box.maxY = Math.max(box.maxY, y); } });
-      return { zoom: cam.camera.zoom, envelopeW: box.maxX - box.minX, envelopeH: box.maxY - box.minY, targetW: b.width, targetH: b.height, shown: tg.state.shown, effort: tg.effortId };
+      return { zoom: cam.k, distance: cam.distance, envelopeW: box.maxX - box.minX, envelopeH: box.maxY - box.minY, targetW: b.width, targetH: b.height, shown: tg.state.shown, effort: tg.effortId };
     });
     // Center on the first telegram, then measure at both zoom ends with motion reduced (no hop, no squash).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => { const { telegrams, cam } = window.townReview, p = telegrams[0].point; cam.centerOn(p.x, p.z, 0); });
     const ends = [];
-    for (const z of [0.9, 2.75]) { await page.evaluate(z => window.townReview.cam.setZoom(z), z); await page.waitForTimeout(400); ends.push(await measure()); }
+    for (const z of [0.9, 99]) { await page.evaluate(z => window.townReview.cam.setZoom(z), z); await page.waitForTimeout(400); ends.push(await measure()); }
     const sample = async ms => page.evaluate(ms => new Promise(res => { const tg = window.townReview.telegrams[0]; let max = 0; const t0 = performance.now(); (function f() { max = Math.max(max, Math.abs(tg.state.rest - tg.state.sy)); if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(max); })(); }), ms);
     const hopReduced = await sample(4000);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -279,7 +279,7 @@ try {
     });
     await page.evaluate(() => { const t = window.townReview.S.layout.towns.find(t => t.id === 'ada-byron'); window.townReview.cam.centerOn((t.origin[0] + 10) * 3, (t.origin[1] + 11) * 3, 0); window.townReview.cam.setZoom(1.05); }); await page.waitForTimeout(100);
     const t = await target(); if (!t) throw new Error('no building on screen to click');
-    const viewBefore = await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.camera.zoom.toFixed(3) }));
+    const viewBefore = await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.k.toFixed(3) }));
     const res = { target: t, viewBefore };
     // Cmd click: a new tab with the card; this tab stays.
     const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), page.mouse.move(t.x, t.y).then(() => page.keyboard.down('Meta')).then(() => page.mouse.down()).then(() => page.mouse.up()).then(() => page.keyboard.up('Meta'))]);
@@ -289,7 +289,7 @@ try {
     await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/town'), { timeout: 8000 }), page.mouse.click(t.x, t.y)]);
     res.plainClick = { url: page.url() };
     await page.goBack(); await ready(page);
-    res.afterBack = { url: page.url(), view: await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.camera.zoom.toFixed(3) })) };
+    res.afterBack = { url: page.url(), view: await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.k.toFixed(3) })) };
     // A telegram's button opens the decision card.
     const tg = await page.evaluate(() => { const tg = window.townReview.telegrams[0], p = tg.point; window.townReview.cam.centerOn(p.x, p.z, 0); return tg.effortId; });
     await page.waitForTimeout(300);

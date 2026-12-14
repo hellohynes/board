@@ -80,11 +80,11 @@ export function createTrees(group, kit, { renderer, scene, camera, stands }) {
   // Near: full models over the baseline's own reach when zoomed in (zoom 2.75 frames what the baseline frames), and
   // over about the seat's plot at the default zoom, where a tree is some 20 px tall and its card reads the same.
   // Beyond that, cards. Every model in a FRAME-wide reach cost 1,067 models and 6.1M triangles (p95 25 ms).
-  const reach = () => Math.max(1, FRAME / camera.zoom * 0.45);
+  const zoomK = () => camera.userData.k ?? 1, reach = () => Math.max(1, FRAME / zoomK() * 0.45);
   const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 * r && t.z > fz - 52 * r && t.z < fz + 36 * r;
   function update(fx, fz, force = false) {
-    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * r && Math.abs(camera.zoom - lastK) < 0.15 * lastK) return;
-    lastX = fx; lastZ = fz; lastK = camera.zoom; r = reach(); stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
+    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * r && Math.abs(zoomK() - lastK) < 0.15 * lastK) return;
+    lastX = fx; lastZ = fz; lastK = zoomK(); r = reach(); stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
     for (const [species, trees] of Object.entries(list)) {
       const nm = near[species], fm = far[species], card = cards[species];
       let n = 0; const fc = new Array(TURNS).fill(0);

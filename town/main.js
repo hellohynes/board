@@ -36,7 +36,7 @@ window.townReview = { S, cam, scene, renderer, cards, clock, ready: false };
 // ---- address: region and camera view live in the hash, so Back from a card returns to the same view
 function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { r: p.get('r'), x: +p.get('x'), z: +p.get('z'), k: +p.get('k') }; }
 let hashTimer = 0;
-const writeView = () => { clearTimeout(hashTimer); history.replaceState(null, '', `${location.search}#r=${S.regionId}&x=${cam.focus.x.toFixed(1)}&z=${cam.focus.z.toFixed(1)}&k=${cam.camera.zoom.toFixed(3)}`); };
+const writeView = () => { clearTimeout(hashTimer); history.replaceState(null, '', `${location.search}#r=${S.regionId}&x=${cam.focus.x.toFixed(1)}&z=${cam.focus.z.toFixed(1)}&k=${cam.k.toFixed(3)}`); };
 function saveView() { clearTimeout(hashTimer); hashTimer = setTimeout(writeView, 250); }
 cam.onChange(() => { if (S.regionId) saveView(); drawInsetView(); });
 
@@ -146,7 +146,7 @@ async function applySnapshot(snap, step) {
   if (!S.terrain) return;
   const layout = S.board.regions.find(r => r.region === S.regionId);
   if (prevLayout) warnMoves(prevLayout, layout);
-  if (terrainKey(layout) !== S.terrain.key) { const v = { x: cam.focus.x, z: cam.focus.z, k: cam.camera.zoom }; await openRegion(S.regionId, v); }
+  if (terrainKey(layout) !== S.terrain.key) { const v = { x: cam.focus.x, z: cam.focus.z, k: cam.k }; await openRegion(S.regionId, v); }
   else {
     S.storefrontKit = await loadStorefronts(storefrontNames(layout)); // cached; loads only a stage new to this region
     const runs = S.built.movers; disposePieces(); buildPieces(layout); applyTownGrade(scene, S.terrain.ground.water);
@@ -170,10 +170,10 @@ function warnMoves(a, b) {
 // The farthest ground point the screen can show from the focus, at the widest zoom: the camera keeps its
 // focus this far inside the region, so the generated ground's edge never comes into view.
 function footprintRadius() {
-  const k = cam.camera.zoom; cam.camera.zoom = ZOOM[0]; cam.camera.updateProjectionMatrix();
+  const k = cam.k; cam.setZoom(ZOOM[0]);
   const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -cam.focus.y), p = new T.Vector3(); let r = 0;
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ray.setFromCamera({ x: sx, y: sy }, cam.camera); if (ray.ray.intersectPlane(plane, p)) r = Math.max(r, Math.abs(p.x - cam.focus.x), Math.abs(p.z - cam.focus.z)); }
-  cam.camera.zoom = k; cam.camera.updateProjectionMatrix();
+  cam.setZoom(k);
   return r;
 }
 addEventListener('resize', () => { if (S.layout) { const b = S.layout.bounds, pad = footprintRadius() + 4; cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] }); } });
@@ -310,7 +310,7 @@ function renderStats() {
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
     `stands ${Object.entries(fc).map(([k, v]) => k + ' ' + v).join(', ')} · grove trees ${d.woods} · pines ${d.pines} · stones ${d.stones} · skerries ${d.skerries} · chunks ${S.terrain.country.count} (last ${d.lastMs.toFixed(0)} ms, max ${d.maxMs.toFixed(0)} ms)`,
     c ? `movers ${c.moving} moving, ${c.standing} standing, ${c.folk} townsfolk · shared cells ${tr.sharedCells} · longest wait ${tr.maxBlockedS.toFixed(1)} s` : '',
-    `zoom ${cam.camera.zoom.toFixed(3)} · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)} · water level ${WATER_LEVEL} m`,
+    `zoom ${cam.k.toFixed(3)} (${cam.distance.toFixed(1)} m) · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)} · water level ${WATER_LEVEL} m`,
   ].join('\n');
 }
 
