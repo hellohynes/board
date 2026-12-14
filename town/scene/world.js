@@ -16,12 +16,16 @@ export function createWorld(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   configureRenderer(renderer);
   const scene = new T.Scene(); setSky(scene);
-  // The baseline's lights. Its 70 m shadow box follows the camera focus here, because the region is wide.
+  // The baseline's lights; the shadow box follows the camera focus, because the region is wide.
   const { sun } = addLights(scene, renderer), sunOffset = sun.position.clone(); scene.add(sun.target);
-  // The baseline's 70 m shadow box covers its view; this view is FRAME times wider, so the box is too, at twice the
-  // map size (texels 3.9 cm against the baseline's 3.4).
-  const BOX = 70 * FRAME; Object.assign(sun.shadow.camera, { left: -BOX / 2, right: BOX / 2, top: BOX / 2, bottom: -BOX / 2, far: 95 * FRAME }); sun.shadow.mapSize.set(4096, 4096);
-  sunOffset.multiplyScalar(FRAME); sun.shadow.camera.updateProjectionMatrix();
+  // Shadow box fitted to the view (round 5): the sun's box covers just the ground the camera sees (its four corner rays
+  // met with the ground, from 2 m below the focus to 22 m above it, so hills and trees inside the view still cast),
+  // in the sun's own frame, rounded out to whole meters. The ground in view sits the same way around the focus at a
+  // given zoom, so the box is refitted only on zoom and resize, and panning moves it whole. Map 2048 (was a fixed
+  // 192 m box at 4096).
+  const SHADOW_MAP = 2048; sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  sunOffset.multiplyScalar(FRAME); Object.assign(sun.shadow.camera, { far: 95 * FRAME });
+  let boxW = 70 * FRAME;
 
   // ---- camera: fixed angle, pan in the ground plane, bounded zoom. Orientation never changes.
   const camera = new T.PerspectiveCamera(LENS, 1, 0.5, 700);
@@ -35,7 +39,7 @@ export function createWorld(canvas) {
     focus.x = clamp(focus.x, bounds.x[0], bounds.x[1]); focus.z = clamp(focus.z, bounds.z[0], bounds.z[1]);
     camera.position.copy(focus).addScaledVector(view, distance); camera.lookAt(focus); camera.updateMatrixWorld();
     // Shadow box follows the focus, snapped to whole shadow texels so edges do not crawl while panning.
-    const texel = BOX / 4096, snap = v => Math.round(v / texel) * texel;
+    const texel = boxW / SHADOW_MAP, snap = v => Math.round(v / texel) * texel;
     sun.target.position.set(snap(focus.x), focus.y, snap(focus.z)); sun.position.copy(sun.target.position).add(sunOffset);
     sun.target.updateMatrixWorld();
     for (const fn of listeners) fn();
@@ -48,10 +52,25 @@ export function createWorld(canvas) {
   // Fog stays where it was at zoom 1 (it hides the generated ground's edge), whatever the dolly.
   function dolly(z) {
     k = clamp(z, ZOOM[0], ZOOM[1]); distance = base / k; camera.userData.k = k;
-    scene.fog.near = base + 19 * FRAME; scene.fog.far = base + 97 * FRAME; update();
+    scene.fog.near = base + 19 * FRAME; scene.fog.far = base + 97 * FRAME; fitShadow(); update();
+  }
+  // The view's ground in the sun's frame, relative to the focus (see the shadow note above).
+  function fitShadow() {
+    const eye = view.clone().multiplyScalar(distance), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(eye, new T.Vector3(), new T.Vector3(0, 1, 0)));
+    const light = new T.Matrix4().lookAt(sunOffset, new T.Vector3(), new T.Vector3(0, 1, 0)).invert(), th = Math.tan(LENS * Math.PI / 360);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const dir = new T.Vector3(sx * th * camera.aspect, sy * th, -1).applyQuaternion(q).normalize();
+      for (const h of [-2, 22]) {
+        const t = (h - eye.y) / dir.y, p = t > 0 ? eye.clone().addScaledVector(dir, Math.min(t, 4 * distance)) : eye.clone().addScaledVector(dir, 4 * distance);
+        const v = p.applyMatrix4(light); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+      }
+    }
+    Object.assign(sun.shadow.camera, { left: Math.floor(x0), right: Math.ceil(x1), bottom: Math.floor(y0), top: Math.ceil(y1) });
+    boxW = Math.max(Math.ceil(x1) - Math.floor(x0), Math.ceil(y1) - Math.floor(y0)); sun.shadow.camera.updateProjectionMatrix();
   }
   const cam = {
-    camera, focus, forward, right, get distance() { return distance; },
+    camera, focus, forward, right, get distance() { return distance; }, get shadowBox() { const c = sun.shadow.camera; return { w: c.right - c.left, h: c.top - c.bottom, map: SHADOW_MAP }; },
     setBounds(b) { bounds = b; update(); },
     // Screen-pixel pan, as in the baseline: drag right moves the land right.
     pan(dx, dy) {

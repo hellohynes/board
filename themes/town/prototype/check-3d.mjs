@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail,bridges,grading').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail,bridges,grading,shadow').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -328,6 +328,35 @@ try {
       }, { RISE: 0.15, GRADE: 0.10, CROSS: 0.06 }); // roads are formed at 8% (ROAD_GRADE); pins where roads meet allow a little more
     }
     await page.close();
+  }
+  if (parts.includes('shadow')) {
+    // Shadow box fitted to the view (round 5 item 5): at zoom 1 and fully in, at both review sizes and after a pan,
+    // the view's ground (the four screen corners met with the focus plane, in the sun's frame) lies inside the
+    // shadow box and fills at least SHARE of it, with texels no coarser than TEXEL_CM. The old fixed 192 m box
+    // used 7% of itself fully zoomed in.
+    out.shadow = []; const SHARE = 0.4, TEXEL_CM = 9;
+    for (const [w, h] of [[1440, 900], [2560, 1600]]) {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await page.goto(`${base}/town/#r=ada`); await ready(page);
+      for (const z of ['1', 'max', 'max-pan']) {
+        const r = await page.evaluate(async z => {
+          const { cam, scene } = window.townReview, c = cam.camera, V = c.position.constructor;
+          let sun; scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) sun = o; });
+          cam.setZoom(z === '1' ? 1 : cam.zoomRange[1]); if (z === 'max-pan') cam.pan(-700, 450);
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const sc = sun.shadow.camera; sc.updateMatrixWorld(); const light = sc.matrixWorldInverse, pts = [];
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            const d = new V(sx, sy, 0.5).unproject(c).sub(c.position).normalize(), t = (cam.focus.y - c.position.y) / d.y;
+            pts.push(c.position.clone().addScaledVector(d, t).applyMatrix4(light));
+          }
+          let a = 0; for (let i = 0; i < 4; i++) { const p = pts[i], q = pts[(i + 1) % 4]; a += p.x * q.y - q.x * p.y; }
+          const bw = sc.right - sc.left, bh = sc.top - sc.bottom, inside = pts.every(p => p.x >= sc.left - 0.01 && p.x <= sc.right + 0.01 && p.y >= sc.bottom - 0.01 && p.y <= sc.top + 0.01);
+          return { zoom: z, boxM: [+bw.toFixed(1), +bh.toFixed(1)], map: sun.shadow.mapSize.x, texelCm: +(100 * Math.max(bw, bh) / sun.shadow.mapSize.x).toFixed(2), viewShare: +(Math.abs(a) / 2 / (bw * bh)).toFixed(3), inside };
+        }, z);
+        out.shadow.push({ viewport: `${w}x${h}`, ...r, pass: r.inside && r.viewShare >= SHARE && r.texelCm <= TEXEL_CM });
+      }
+      await page.close();
+    }
   }
   if (parts.includes('fences')) {
     // Every fence run is closed, or each of its two ends meets a post on a building or a gate.

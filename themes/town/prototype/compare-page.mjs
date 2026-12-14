@@ -86,6 +86,12 @@ if (sh) {
   const rv = (sh.river || []).map(r => `${r.id}: sinuosity ${r.sinuosity60m} (max ${r.sinuosityMax}), width ${r.widthMinM} to ${r.widthMaxM} m, ${r.ponds} ponds`).join('; ');
   body += `<h2 class="part">3. Region-wide shapes</h2><ul><li>Rivers: ${esc(rv)}</li><li>Roads: ${esc(`share on the tile axes ${sh.roads?.axisAlignedShare}, longest straight ${sh.roads?.longestStraightM} m`)}</li><li>Rail at zoom 1: ${esc(`bed saturation ${sh.rail?.zoom1?.bed?.sat}, rails luma ${sh.rail?.zoom1?.rails?.luma} over ties ${sh.rail?.zoom1?.ties?.luma}`)}</li></ul>`;
 }
+// Shadow close-ups (round 5 item 5), at 2560 x 1600, an 800 x 600 crop at the view's center, when they were shot.
+if (['shadow-before.png', 'shadow-after.png', 'shadow-before-z1.png', 'shadow-after-z1.png'].every(f => existsSync(join(DIR, f)))) {
+  body += `<h2 class="part">4. Shadows: fixed box against the box fitted to the view</h2>`;
+  body += row('Fully zoomed in (75 m)', [['Before: fixed 192 m box, 4096 map (4.7 cm texels)', img('shadow-before.png')], ['After: fitted 80 x 71 m box, 2048 map (3.9 cm texels)', img('shadow-after.png')]]) + '</section>';
+  body += row('Zoom 1 (whole plot)', [['Before: fixed 192 m box, 4096 map (4.7 cm texels)', img('shadow-before-z1.png')], ['After: fitted 177 x 155 m box, 2048 map (8.6 cm texels)', img('shadow-after-z1.png')]]) + '</section>';
+}
 rmSync(tmp, { recursive: true, force: true });
 
 writeFileSync(join(DIR, 'index.html'), `<!DOCTYPE html>

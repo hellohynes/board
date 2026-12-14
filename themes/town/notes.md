@@ -154,3 +154,10 @@
 - check-3d grading: building rise 0 m everywhere (first run: cabins 0.92 m, town lots 0.3 m); road grade max 9.5% (formation 8%, pins where roads meet), cross slope max 3.6% on straight stretches away from junctions (first run 21%); 28 of 28 walk ends at steps (before: walks ran the full plat width into grass); street ends 0 open (first run 7).
 - All other parts pass; proof 0.033 / 0.005 / 0.002%.
 - Not used: timber-road-bridge (4.6 m humped span, deck 1.5 m up on short steep ramps; our spans are 10 to 14 m and models are never scaled). Ask the asset agent for a modular level deck section, bent and abutment.
+
+## 2026-12-14: Round 5 item 5 done (shadow fit)
+- Shadow box fitted to the view: the four screen-corner rays met with the ground from 2 m below to 22 m above the focus, in the sun's frame, rounded out to whole meters; refit on zoom and resize, carried whole by pans. Map 2048 (was a fixed 192.5 m box at 4096).
+- check-3d shadow (2 sizes, zoom 1, fully in, after a pan): box 177 x 155 m at zoom 1 (8.6 cm texels), 80 x 71 m fully in (3.9 cm); view ground fills 58% and 48% of the box. Old box: 7% fully in, and at zoom 1 the view's far corners fell outside it (no shadows there). Old fails all 6 rows, new passes all 6.
+- Frames at 2560 x 1600: mean 12.1 to 11.0 ms, p95 17.4 to 16.9, p99 24.8 to 18.0 (load average about 8 to 14 during both runs).
+- Close-ups (compare page part 4): fully in, the same shadows a little crisper; zoom 1, no visible difference at 2560 despite the coarser texels.
+- Proof 0.019 / 0.003 / 0.001%.
