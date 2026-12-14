@@ -167,7 +167,7 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
 
   // ---- work stations at finished buildings (positions from buildings.js)
   const sparkGeo = new T.BufferGeometry(); sparkGeo.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(12 * 3), 3));
-  const sparkMat = new T.PointsMaterial({ color: new T.Color('#ff6a1f'), size: 0.07, transparent: true, opacity: 0.95, depthWrite: false }); sparkMat.userData.keep = true;
+  const sparkMat = new T.PointsMaterial({ color: new T.Color('#ffe7a8'), size: 0.07, transparent: true, opacity: 0.95, depthWrite: false }); sparkMat.userData.keep = true;
   const doorMat = new T.MeshStandardMaterial({ color: new T.Color(0x8b8a84).convertSRGBToLinear(), roughness: 0.8 }); doorMat.userData.keep = true;
   const doorGeo = new T.BoxGeometry(0.44, 1.05, 0.04).translate(0.22, 0, 0); // a leaf hinged at its outer edge
   const timers = [];
@@ -181,7 +181,7 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
       if (st.kind === 'telegraph') { fig.play('tap-telegraph', { fade: 0 }); piece.play('key-down', { fade: 0 }); fig.onTick = () => { piece.action('key-down').time = fig.clipTime() % piece.action('key-down').getClip().duration; }; }
       else {
         // Sparks off the anvil at the clip's hammer-hit event (300 ms into each 1.16 s swing).
-        const sparks = new T.Points(sparkGeo.clone(), sparkMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks); extras.push({ dispose: () => { sparks.parent?.remove(sparks); sparks.geometry.dispose(); } });
+        const sparks = new T.Points(sparkGeo.clone(), sparkMat); sparks.frustumCulled = false; sparks.userData.ambient = true; sparks.visible = false; group.add(sparks); extras.push({ dispose: () => { sparks.parent?.remove(sparks); sparks.geometry.dispose(); } });
         const top = [px, py + 0.95, pz], vel = Array.from({ length: 12 }, () => [(rand() - 0.5) * 2.2, 1 + rand() * 1.6, (rand() - 0.5) * 2.2]);
         let last = 0, age = 9;
         fig.onTick = dt => {
@@ -197,7 +197,7 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
       timers.push(dt => { if (fig.action('load-crate').isRunning()) return; rest += dt; if (rest > 1.4) { rest = 0; fig.current = null; fig.play('load-crate', { fade: 0, once: true }); } });
     } else if (st.kind === 'doors') {
       // Batwing doors (a gray stand-in: the asset agent has no door model yet) that swing on the clip's events.
-      const [dx, dy, dz] = st.door, leaves = [-1, 1].map(s => { const m = new T.Mesh(doorGeo, doorMat); m.position.set(dx + s * 0.45, dy + 1.0, dz + 0.03); m.rotation.y = s < 0 ? 0 : Math.PI; m.castShadow = true; group.add(m); extras.push({ dispose: () => m.parent?.remove(m) }); return m; });
+      const [dx, dy, dz] = st.door, leaves = [-1, 1].map(s => { const m = new T.Mesh(doorGeo, doorMat); m.position.set(dx + s * 0.45, dy + 1.0, dz + 0.03); m.rotation.y = s < 0 ? 0 : Math.PI; m.castShadow = true; m.userData.ambient = true; group.add(m); extras.push({ dispose: () => m.parent?.remove(m) }); return m; });
       const fig = standFigure('customer', x, z, st.yaw, { y });
       const swing = t => t < 0.45 ? 0 : t < 0.75 ? (t - 0.45) / 0.3 : t < 2.84 ? 1 : Math.exp(-(t - 2.84) * 3) * Math.cos((t - 2.84) * 9);
       let rest = st.pause * rand(), walking = false;

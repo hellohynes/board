@@ -91,8 +91,8 @@ try {
     await page.close();
   }
   if (parts.includes('figures')) {
-    // Cue color: no ambient figure carries the agent or work cue color (any material color or lit emissive
-    // within 60 of either, in 0-255 sRGB); every agent has its lit lens.
+    // Cue color: no ambient figure or station effect carries the agent, work or needs-you cue color (any material
+    // color or lit emissive within 60 of one, in 0-255 sRGB); every agent has its lit lens.
     // Out-of-view animation: sample each figure's clip clock twice, 1 s apart, with an independent frustum test;
     // a figure whose clock moved while out of view fails. Also counts in-view figures that did not move (frozen).
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.figures = {};
@@ -107,7 +107,7 @@ try {
       const moved = b.filter((x, i) => a[i] && x.time !== a[i].time), outMoved = moved.filter((x, i) => !x.inView && !a[x.i]?.inView);
       const frozen = b.filter(x => x.inView && a[x.i]?.inView && x.time === a[x.i].time);
       const cue = await page.evaluate(async () => {
-        const T = await import('/town/vendor/three/three.module.js'), cues = ['#12dcce', '#ffcf05'].map(h => new T.Color(h)), hits = [], agentsLit = { agents: 0, lit: 0 };
+        const T = await import('/town/vendor/three/three.module.js'), cues = ['#12dcce', '#ffcf05', '#fa4b15'].map(h => new T.Color(h)), hits = [], agentsLit = { agents: 0, lit: 0 };
         const near = col => { const a = col.clone().convertLinearToSRGB(); return cues.some(q => Math.hypot(a.r - q.r, a.g - q.g, a.b - q.b) * 255 < 60); };
         for (const f of window.townReview.figures.all) {
           let lit = false;
@@ -118,6 +118,8 @@ try {
           } });
           if (f.agent) { agentsLit.agents++; if (lit) agentsLit.lit++; }
         }
+        // Station effects drawn in code (sparks, door leaves) are ambient too.
+        window.townReview.scene.traverse(o => { if (!o.userData.ambient) return; for (const m of [o.material].flat()) if (m?.color && near(m.color)) hits.push(`effect:${o.type}:${m.type}`); });
         return { ambientWithCue: hits.length, hits: hits.slice(0, 5), ...agentsLit };
       });
       out.figures[r] = { total: b.length, inView: b.filter(x => x.inView).length, animatedInView: moved.filter(x => x.inView).length, animatedOutOfView: outMoved.length, frozenInView: frozen.length,

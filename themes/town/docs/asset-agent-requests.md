@@ -32,4 +32,4 @@ The town now plays your worker (`walk`, `wait-blink`, `hammer`, `sweep`, `tap-te
 | 7 | **Worker idle clips:** `idle-shift-weight`, `idle-look-around`, `idle-talk` (two figures facing), `idle-check-watch`, each a seamless loop of 3 to 6 s. | Standing people should not repeat one motion. | Idles alternate `wait-blink` and `sweep` with varied phase and speed. |
 | 8 | **Worker `run` clip** with `advancePerCycleTiles` in the manifest. | Message runners move at 2.6 m/s. | `walk` at 2.06 times speed. |
 | 9 | **Batwing door model** (two leaves, hinge nodes, a `swing` clip with `open` and `shut` events) sized to a 0.9 m doorway. | `walk-through-doors` needs doors to push. | Gray stand-in leaves, swung from the clip's `door-open` and `door-shut` events. |
-| 10 | **Spark effect or clip** at `attach:spark` for `hammer-hit`. | The smith's sparks. | A small orange particle burst drawn in code at each `hammer-hit` event. |
+| 10 | **Spark effect or clip** at `attach:spark` for `hammer-hit`. | The smith's sparks. | A small pale yellow-white particle burst drawn in code at each `hammer-hit` event. |
