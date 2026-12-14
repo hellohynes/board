@@ -1,0 +1,126 @@
+{
+  "viewport": {
+    "width": 1456,
+    "height": 819
+  },
+  "region": "ada",
+  "views": [
+    {
+      "id": "wide",
+      "zoom": 0.91,
+      "baselineFocus": [
+        -4.5,
+        0.82,
+        5.55
+      ],
+      "regionFocus": [
+        109.5,
+        0.8,
+        46.5
+      ],
+      "meanAbs": 54.61415355096412,
+      "meanAbsPct": 21.417315118025147,
+      "over32Pct": 61.3179098069208,
+      "meanBaseline": [
+        126.7,
+        136.4,
+        75.4
+      ],
+      "meanRegion": [
+        164.3,
+        159.3,
+        101.1
+      ]
+    },
+    {
+      "id": "town",
+      "zoom": 1.12,
+      "baselineFocus": [
+        -8.5,
+        0.82,
+        1.5
+      ],
+      "regionFocus": [
+        109.5,
+        1.5718568563461304,
+        25.5
+      ],
+      "meanAbs": 51.829005320073286,
+      "meanAbsPct": 20.325100125518937,
+      "over32Pct": 61.22901823451274,
+      "meanBaseline": [
+        135.1,
+        137.5,
+        76.7
+      ],
+      "meanRegion": [
+        176.4,
+        158.6,
+        108.4
+      ]
+    },
+    {
+      "id": "water",
+      "zoom": 1.12,
+      "baselineFocus": [
+        -3,
+        0,
+        17.5
+      ],
+      "regionFocus": [
+        109.5,
+        0,
+        67.5
+      ],
+      "meanAbs": 43.57630335171733,
+      "meanAbsPct": 17.08874641243817,
+      "over32Pct": 52.052305142964485,
+      "meanBaseline": [
+        142.5,
+        152.8,
+        81.4
+      ],
+      "meanRegion": [
+        134.3,
+        151.2,
+        88.4
+      ]
+    }
+  ],
+  "baselineInfo": {
+    "pixelRatio": 1,
+    "exposure": 0.88,
+    "fogNear": 85,
+    "fogFar": 163,
+    "forest": {
+      "counts": {
+        "ponderosa": 52,
+        "lodgepole": 75,
+        "douglas-fir": 66,
+        "aspen": 69
+      },
+      "farCards": 234
+    }
+  },
+  "regionSpots": {
+    "town": [
+      109.5,
+      1.5718568563461304,
+      25.5
+    ],
+    "water": [
+      109.5,
+      0,
+      67.5
+    ],
+    "wide": [
+      109.5,
+      0.8,
+      46.5
+    ]
+  },
+  "errors": {
+    "baseline": [],
+    "region": []
+  }
+}

@@ -1,0 +1,53 @@
+# Board town skin: session notes (2026-12-13)
+
+## Phase 1 (done, reported to t1)
+- Schema 1.0.0, town plan, lot rule with property test, movement, choreography in `docs/`.
+- Checks: 5 manifests valid (127 semantic checks, 0 fail); foundry measured (worker 23px, door 27px, 0 off-palette px); lot property test 5/5.
+
+## Phase 2 (in progress)
+- Joshua accepted S1, T1-T6, L1, M2, M3, C1, C2. S2 changed (no runtime mirroring); 1.1.0 proposed and sent to t1, waiting on approval. M1 held behind one setting (`ambientPeople: false`).
+- Build: `/town` route on the board server, worktree `~/.board/worktrees/board/town-view`, branch `town-view` from origin/main (a98beb2). Sample data only; live source is a stub.
+- Done so far: `town/engine/{plat,lots,iso,camera,sim}.js`, foundry assets copied (13:21 revision).
+- Next: render, data source and sample JSON, main and index, server route, checks, isolated server on a spare port, first-version report to t1.
+- Docs to fix: cue colors (vermilion telegram seal and flag tip for needs you, turquoise eye for agent presence, amber for work happening) in town-plan.md and choreography.md; tell t1 it is a color mapping change only.
+
+## Phase 2 (done, 2026-12-13 evening)
+- First version reported to t1 (commit 1d25ed0); done in caa34ae on branch town-view, local only, not pushed.
+- Joshua's terrain note (via t1): engine draws river, pond and tailings from noise-roughened outlines, banded by ground distance to shore, snapped to palette.json; gray ramps. Ramp file format added to the 1.1.0 proposal (`docs/schema/town-terrain-ramps-1.1.0.schema.json`, `tools/validate-ramps.mjs`). Plat unchanged.
+- Stress check found walkers overlapping off-lane; fixed with span reservations, join/leave holds, lane-line crossing holds, and one-way entrance columns. A quarter-tile footprint grid was tried and dropped (it deadlocked).
+- Cue colors fixed in docs (vermilion needs you, turquoise agent, amber work).
+- Server on :4191 stopped after the done report; restart with `node prototype/serve-town.mjs 4191`.
+- Waiting on: Joshua's approval of 1.1.0 (directions + ramps); M1 still held.
+
+## 2026-12-13: 3D heads-up from t1
+- Art may move to real-time 3D (three.js), depending on one sample scene.
+- Keeping on: town plan, lot rules, movement and events docs; sim.js, lots.js, the data source and their checks.
+- Paused: render.js, terrain.js, and the terrain-ramps part of 1.1.0. If 3D is approved, render.js becomes a three.js gray-box scene with a fixed angle and pan only.
+- Replied to t1 in three lines.
+
+## 2026-12-14: Region of small towns (plan only)
+- t1 relayed Joshua's change: a region per area, a town per top-level effort, sub-efforts as buildings, supporting links as roads or rail, ghost towns for stale efforts.
+- Wrote docs/town-plan-2.md (R1 to R8). Recommendations: no world map screen (a region switcher plus an inset map); a 24-tile site grid in rings around a region seat in (createdAt, id) order; a new `supports` fact on efforts.
+- Board facts checked read-only: 52 efforts, 43 top-level, 9 sub-efforts all under one parent; 0 of 41 stream files set serves; 2 of 52 efforts have an area.
+- Sent the path to t1. Not building until Joshua approves.
+
+## 2026-12-14: 3D confirmed; manifest 2.0.0 and merge plan (no build yet)
+- Baseline: the asset agent's frontier-3d sample (source in its work/modern scene.mjs, three.js 0.139.2, terrain baked offline, packed into a 34 MB scene.html).
+- Wrote docs/schema/town-model-2.0.0.schema.json, examples/model-2.0.0 (foundry, worker, draft horse), tools/validate-model.mjs (checks against the real glTF), tools/graybox-glb.mjs.
+- Results: gray boxes pass 3 of 3. The sample foundry.glb fails: slag-7 is 0.391 m past the side, stock-0 0.30 m past the rear, amber and eye cue colors are always visible; it has no state nodes, attach points or clips.
+- Wrote docs/3d-merge-plan.md (D1 to D4). Updated schema README and CHANGELOG (1.1.0 withdrawn) and town-plan-2 R3.
+- Board facts: cards open via /#card=<id>; the main page sets frame-ancestors 'none'.
+- Sent to t1. Waiting on Joshua before building.
+
+## 2026-12-14: Card rebuilt as round 5
+- decision:2026-12-13/board-skin-phase1: ask.mjs --replace-open put 15 questions on the card (scene, region, towns, life, go, notes). 30 old questions are marked superseded; his 13 Dec send answers still show in History.
+- 14 closed as answered on the card, 3 by direction (s11, r9, notes), 13 kept and reworded, 2 new. Replied with reply.mjs, logged a decision event, reported to t1. Not building.
+
+## 2026-12-14: 3D build (phase 3) in progress
+
+- Brief: `brief-build-3d.md` (town builder, local commits only on `town-view`).
+- Done and committed: 516f096 (baseline scene + three.js 0.139.2 copied with hashes), d7334bb (region layout, merge rule, property tests 5/5, sample data v2).
+- Written, not yet committed: terrain-gen (browser, worker, IndexedDB cache), traffic, world, ground, buildings, markers, dressing, movers, cards, new index/css/main.
+- Helper docs done: `docs/asset-agent-requests.md`, `docs/supports-proposal.md`, town-plan-2 R1-R8 edits.
+- Server: `node prototype/serve-town.mjs 4191`. First headless boot: page loads, ada terrain generated in ~410 ms; clearance flags overlapping bridges, a fence pair, a tree pair and 3 submerged rocks; one NaN bounding sphere.
+- Done 2026-12-14: steps 1-6 built, 6 local commits on `town-view` (516f096..a74f919), nothing pushed. All plan checks pass with numbers; report at `report-build-3d.md`. Not done: baseline split pixel proof, glTF loading from manifests. Asks for Joshua: L2 closedAt set-once, supports proposal, forward asset requests. Server 4191 stopped.

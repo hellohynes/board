@@ -1,0 +1,137 @@
+// Hidden headless checks for the 3D /town page: terrain load time (cold and cached), scene clearance per
+// region, camera angles and limits, telegram size and motion, frame times during pan and zoom, and card clicks.
+// One browser, hard timeout, closed in finally. Usage: node check-3d.mjs [port] [part,...]
+import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
+const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
+const { chromium } = require('playwright-core');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,telegram,frames,clicks').split(',');
+const base = `http://127.0.0.1:${port}`;
+const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const kill = setTimeout(() => { console.log('hard timeout'); browser.close(); process.exit(2); }, 420000);
+const out = {};
+const ready = page => page.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
+const errorsOf = page => { const e = []; page.on('pageerror', x => e.push(x.message)); page.on('console', m => { if (m.type() === 'error') e.push(m.text()); }); return e; };
+try {
+  if (parts.includes('load')) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage(), errors = errorsOf(page);
+    out.gpu = await (async () => { await page.goto(`${base}/town/`); await ready(page); return page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl'), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'n/a'; }); })();
+    // Fresh cache for the cold numbers.
+    await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('town-terrain'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+    out.load = [];
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      const row = { region: r };
+      for (const pass of ['cold', 'warm']) {
+        await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+        const s = await page.evaluate(() => ({ load: window.townReview.load, clearance: window.townReview.S.terrain.clearance, towns: window.townReview.S.layout.towns.length, dress: window.townReview.S.terrain.dress.stats }));
+        row[pass] = { source: s.load.terrainSource, terrainMs: s.load.terrainMs, sceneMs: s.load.totalMs, genMs: s.load.genMs?.totalMs };
+        if (pass === 'cold') await page.waitForTimeout(3000); // let the cache write finish
+        if (pass === 'cold') { row.clearance = s.clearance; row.towns = s.towns; row.dress = s.dress; }
+      }
+      out.load.push(row);
+    }
+    out.loadErrors = errors.slice(0, 5);
+    await ctx.close();
+  }
+  if (parts.includes('camera')) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}/town/#r=ada`); await ready(page);
+    out.camera = await page.evaluate(() => {
+      const { cam } = window.townReview, a0 = cam.angles();
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      let zmin = Infinity, zmax = -Infinity, maxRot = 0, maxRotPan = 0, pans = 0, zooms = 0;
+      const canvas = document.querySelector('#screen'), q0 = cam.camera.quaternion.clone();
+      for (let i = 0; i < 5000; i++) {
+        const kind = rnd();
+        if (kind < 0.4) { canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: (rnd() - 0.5) * 2000, bubbles: true, cancelable: true })); zooms++; }
+        else if (kind < 0.55) { cam.zoomBy(Math.exp((rnd() - 0.5) * 6)); zooms++; }
+        else { const q = cam.camera.quaternion.clone(); cam.pan((rnd() - 0.5) * 900, (rnd() - 0.5) * 900); maxRotPan = Math.max(maxRotPan, q.angleTo(cam.camera.quaternion)); pans++; }
+        zmin = Math.min(zmin, cam.camera.zoom); zmax = Math.max(zmax, cam.camera.zoom);
+        maxRot = Math.max(maxRot, q0.angleTo(cam.camera.quaternion));
+      }
+      const a1 = cam.angles();
+      return { before: a0, after: a1, inputs: 5000, zooms, pans, zoomMin: zmin, zoomMax: zmax, maxRotationRadAnyInput: maxRot, maxRotationRadPerPan: maxRotPan };
+    });
+    await page.close();
+  }
+  if (parts.includes('telegram')) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}/town/#r=ada`); await ready(page);
+    const measure = () => page.evaluate(() => {
+      const { telegrams, cam } = window.townReview, T = window.townReview.scene.constructor;
+      const tg = telegrams[0], b = tg.button.getBoundingClientRect();
+      const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+      tg.body.updateMatrixWorld(true);
+      tg.body.traverse(o => { const p = o.geometry?.attributes?.position; if (!p) return; const v = new o.position.constructor(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).project(cam.camera); const x = (v.x + 1) * innerWidth / 2, y = (1 - v.y) * innerHeight / 2; box.minX = Math.min(box.minX, x); box.maxX = Math.max(box.maxX, x); box.minY = Math.min(box.minY, y); box.maxY = Math.max(box.maxY, y); } });
+      return { zoom: cam.camera.zoom, envelopeW: box.maxX - box.minX, envelopeH: box.maxY - box.minY, targetW: b.width, targetH: b.height, shown: tg.state.shown, effort: tg.effortId };
+    });
+    // Center on the first telegram, then measure at both zoom ends with motion reduced (no hop, no squash).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => { const { telegrams, cam } = window.townReview, p = telegrams[0].point; cam.centerOn(p.x, p.z, 0); });
+    const ends = [];
+    for (const z of [0.91, 1.12]) { await page.evaluate(z => window.townReview.cam.setZoom(z), z); await page.waitForTimeout(400); ends.push(await measure()); }
+    const sample = async ms => page.evaluate(ms => new Promise(res => { const tg = window.townReview.telegrams[0]; let max = 0; const t0 = performance.now(); (function f() { max = Math.max(max, Math.abs(tg.state.rest - tg.state.sy)); if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(max); })(); }), ms);
+    const hopReduced = await sample(4000);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const hopFull = await sample(4000);
+    out.telegram = { ends, sizeDiffPx: Math.max(Math.abs(ends[0].envelopeW - ends[1].envelopeW), Math.abs(ends[0].envelopeH - ends[1].envelopeH)), hopReducedPx: hopReduced, hopFullMotionPx: hopFull, count: await page.evaluate(() => window.townReview.telegrams.length) };
+    await page.close();
+  }
+  if (parts.includes('frames')) {
+    out.frames = [];
+    for (const [w, h, dpr] of [[1440, 900, 2], [1440, 900, 1], [2560, 1600, 1]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+      const page = await ctx.newPage();
+      await page.goto(`${base}/town/#r=ada`); await ready(page); await page.waitForTimeout(1500);
+      const r = await page.evaluate(() => new Promise(res => {
+        const { S, cam, renderer } = window.townReview, c0 = [cam.focus.x, cam.focus.z];
+        S.frameTimes = []; const t0 = performance.now();
+        (function f(now) {
+          const t = (now - t0) / 1000;
+          cam.pan(Math.sin(t * 0.7) * 9, Math.cos(t * 0.45) * 6);
+          cam.setZoom(1.015 + 0.105 * Math.sin(t * 1.3));
+          if (t < 10) requestAnimationFrame(f);
+          else { const ft = S.frameTimes.slice(1); S.frameTimes = null; ft.sort((a, b) => a - b); const q = p => ft[Math.min(ft.length - 1, Math.floor(p * ft.length))]; res({ frames: ft.length, meanMs: ft.reduce((a, b) => a + b, 0) / ft.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: ft[ft.length - 1], over20ms: ft.filter(x => x > 20).length, pixelRatio: renderer.getPixelRatio(), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, panned: Math.hypot(cam.focus.x - c0[0], cam.focus.z - c0[1]) }); }
+        })(t0);
+      }));
+      out.frames.push({ viewport: `${w}x${h}@${dpr}x`, ...r });
+      await ctx.close();
+    }
+  }
+  if (parts.includes('clicks')) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/town/?follow=1#r=ada`); await ready(page);
+    // A building on screen: the first pick with an effort whose box center projects inside the view.
+    const target = async () => page.evaluate(() => {
+      const { picks, cam } = window.townReview, V = cam.focus.constructor;
+      for (const p of picks) { if (!p.efforts.length) continue; const v = new V((p.box[0] + p.box[3]) / 2, p.box[4] - 0.3, (p.box[2] + p.box[5]) / 2).project(cam.camera); const x = (v.x + 1) * innerWidth / 2, y = (1 - v.y) * innerHeight / 2; if (x > 300 && x < innerWidth - 300 && y > 150 && y < innerHeight - 250) { const e = window.townReview.S.snap.efforts.find(e => e.id === p.efforts[0]); return { x, y, effort: e.id, card: e.cardId }; } }
+      return null;
+    });
+    await page.evaluate(() => { const t = window.townReview.S.layout.towns.find(t => t.id === 'ada-byron'); window.townReview.cam.centerOn((t.origin[0] + 10) * 3, (t.origin[1] + 11) * 3, 0); window.townReview.cam.setZoom(1.05); }); await page.waitForTimeout(100);
+    const t = await target(); if (!t) throw new Error('no building on screen to click');
+    const viewBefore = await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.camera.zoom.toFixed(3) }));
+    const res = { target: t, viewBefore };
+    // Cmd click: a new tab with the card; this tab stays.
+    const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), page.mouse.move(t.x, t.y).then(() => page.keyboard.down('Meta')).then(() => page.mouse.down()).then(() => page.mouse.up()).then(() => page.keyboard.up('Meta'))]);
+    res.cmdClick = { newTab: !!popup, newTabUrl: popup ? popup.url() : null, thisTabUrl: page.url() };
+    if (popup) await popup.close();
+    // Plain click: same tab, the card's link; Back returns to the same view.
+    await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/town'), { timeout: 8000 }), page.mouse.click(t.x, t.y)]);
+    res.plainClick = { url: page.url() };
+    await page.goBack(); await ready(page);
+    res.afterBack = { url: page.url(), view: await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.camera.zoom.toFixed(3) })) };
+    // A telegram's button opens the decision card.
+    const tg = await page.evaluate(() => { const tg = window.townReview.telegrams[0], p = tg.point; window.townReview.cam.centerOn(p.x, p.z, 0); return tg.effortId; });
+    await page.waitForTimeout(300);
+    await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/town'), { timeout: 8000 }), page.click(`button.telegram-target[data-effort-id="${tg}"]`)]);
+    res.telegramClick = { effort: tg, url: page.url() };
+    out.clicks = res;
+    await ctx.close();
+  }
+} finally { clearTimeout(kill); await browser.close(); }
+const file = process.env.OUT || new URL('./check-3d-results.json', import.meta.url).pathname;
+writeFileSync(file, JSON.stringify(out, null, 1));
+console.log(JSON.stringify(out, null, 1));

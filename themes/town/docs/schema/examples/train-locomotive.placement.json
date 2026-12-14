@@ -1,0 +1,202 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "locomotive-and-tender",
+  "kind": "train",
+  "family": "locomotive",
+  "state": "running",
+  "footprintTiles": [
+    3,
+    1
+  ],
+  "frontageTiles": null,
+  "tilePx": [
+    64,
+    32
+  ],
+  "anchorPx": [
+    100,
+    104
+  ],
+  "pathPointPx": [
+    68,
+    72
+  ],
+  "canvasPx": [
+    144,
+    116
+  ],
+  "axes": [
+    [
+      32,
+      16
+    ],
+    [
+      -32,
+      16
+    ]
+  ],
+  "layers": [
+    "loco-shadow.png",
+    "loco-u-plus.png"
+  ],
+  "layerRoles": {
+    "loco-shadow.png": "shadow",
+    "loco-u-plus.png": "body",
+    "loco-headlamp.png": "light"
+  },
+  "smokeEmitterPx": [
+    103,
+    40
+  ],
+  "shadowProjectionPerVerticalPixel": [
+    0.62,
+    0.31
+  ],
+  "shadowKernel": [
+    1,
+    4,
+    6,
+    4,
+    1
+  ],
+  "light": "upper left",
+  "sign": "blank",
+  "paletteFamily": {
+    "material": "iron",
+    "paint": "oxblood"
+  },
+  "paletteSize": 48,
+  "streetAxisPx": [
+    32,
+    16
+  ],
+  "states": {
+    "running": {
+      "layers": [
+        "loco-shadow.png",
+        "loco-u-plus.png"
+      ],
+      "animations": [
+        "drive-u-plus"
+      ]
+    },
+    "standing": {
+      "layers": [
+        "loco-shadow.png",
+        "loco-u-plus.png",
+        "loco-headlamp.png"
+      ]
+    }
+  },
+  "animations": [
+    {
+      "id": "drive-u-plus",
+      "loop": true,
+      "direction": "u+",
+      "replaces": "loco-u-plus.png",
+      "frames": [
+        {
+          "file": "loco-u-plus-rods-0.png",
+          "ms": 90,
+          "event": "chuff"
+        },
+        {
+          "file": "loco-u-plus-rods-1.png",
+          "ms": 90
+        },
+        {
+          "file": "loco-u-plus-rods-2.png",
+          "ms": 90,
+          "event": "chuff"
+        }
+      ]
+    },
+    {
+      "id": "drive-u-minus",
+      "loop": true,
+      "direction": "u-",
+      "replaces": "loco-u-plus.png",
+      "frames": [
+        {
+          "file": "loco-u-minus-rods-0.png",
+          "ms": 90,
+          "event": "chuff"
+        },
+        {
+          "file": "loco-u-minus-rods-1.png",
+          "ms": 90
+        },
+        {
+          "file": "loco-u-minus-rods-2.png",
+          "ms": 90,
+          "event": "chuff"
+        }
+      ]
+    },
+    {
+      "id": "arrive",
+      "loop": false,
+      "replaces": "loco-u-plus.png",
+      "frames": [
+        {
+          "file": "loco-u-plus-rods-0.png",
+          "ms": 400,
+          "event": "whistle"
+        },
+        {
+          "file": "loco-u-plus-brake-0.png",
+          "ms": 300,
+          "event": "brake"
+        },
+        {
+          "file": "loco-u-plus.png",
+          "ms": 200,
+          "event": "stop"
+        }
+      ]
+    },
+    {
+      "id": "depart",
+      "loop": false,
+      "replaces": "loco-u-plus.png",
+      "frames": [
+        {
+          "file": "loco-u-plus.png",
+          "ms": 300,
+          "event": "whistle"
+        },
+        {
+          "file": "loco-u-plus-rods-0.png",
+          "ms": 150,
+          "event": "steam"
+        },
+        {
+          "file": "loco-u-plus-rods-1.png",
+          "ms": 150
+        }
+      ]
+    }
+  ],
+  "movement": {
+    "tilesPerSecond": 4,
+    "directions": {
+      "u+": {
+        "animation": "drive-u-plus"
+      },
+      "u-": {
+        "animation": "drive-u-minus"
+      }
+    },
+    "couplersPx": {
+      "front": [
+        116,
+        96
+      ],
+      "rear": [
+        20,
+        48
+      ]
+    },
+    "advancePerCycleTiles": 1.08
+  }
+}

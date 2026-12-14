@@ -1,0 +1,225 @@
+{
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+ "load": [
+  {
+   "region": "ada",
+   "cold": {
+    "source": "generated",
+    "terrainMs": 348,
+    "sceneMs": 462,
+    "genMs": 336
+   },
+   "clearance": {
+    "solids": 3617,
+    "independentBroadPhasePairs": 95499,
+    "bearings": 3540,
+    "penetrations": 0,
+    "unsupported": 0,
+    "toleranceMeters": 0.001
+   },
+   "towns": 12,
+   "dress": {
+    "pines": 2080,
+    "aspens": 891,
+    "stones": 93,
+    "submerged": 91,
+    "reeds": 34
+   },
+   "warm": {
+    "source": "cache",
+    "terrainMs": 22,
+    "sceneMs": 148,
+    "genMs": 336
+   }
+  },
+  {
+   "region": "dialpad",
+   "cold": {
+    "source": "generated",
+    "terrainMs": 390,
+    "sceneMs": 516,
+    "genMs": 380
+   },
+   "clearance": {
+    "solids": 3571,
+    "independentBroadPhasePairs": 95897,
+    "bearings": 3529,
+    "penetrations": 0,
+    "unsupported": 0,
+    "toleranceMeters": 0.001
+   },
+   "towns": 14,
+   "dress": {
+    "pines": 2057,
+    "aspens": 846,
+    "stones": 71,
+    "submerged": 75,
+    "reeds": 23
+   },
+   "warm": {
+    "source": "cache",
+    "terrainMs": 61,
+    "sceneMs": 234,
+    "genMs": 380
+   }
+  },
+  {
+   "region": "tools",
+   "cold": {
+    "source": "generated",
+    "terrainMs": 356,
+    "sceneMs": 459,
+    "genMs": 343
+   },
+   "clearance": {
+    "solids": 3235,
+    "independentBroadPhasePairs": 71118,
+    "bearings": 3186,
+    "penetrations": 0,
+    "unsupported": 0,
+    "toleranceMeters": 0.001
+   },
+   "towns": 10,
+   "dress": {
+    "pines": 1857,
+    "aspens": 769,
+    "stones": 115,
+    "submerged": 111,
+    "reeds": 33
+   },
+   "warm": {
+    "source": "cache",
+    "terrainMs": 23,
+    "sceneMs": 283,
+    "genMs": 343
+   }
+  }
+ ],
+ "loadErrors": [],
+ "camera": {
+  "before": {
+   "lens": 30,
+   "tilt": 50.000000000000014,
+   "azimuth": 31.999999999999996,
+   "zoom": 1,
+   "roll": 1
+  },
+  "after": {
+   "lens": 30,
+   "tilt": 50.000000000000014,
+   "azimuth": 31.999999999999996,
+   "zoom": 1.12,
+   "roll": 1
+  },
+  "inputs": 5000,
+  "zooms": 2720,
+  "pans": 2280,
+  "zoomMin": 0.91,
+  "zoomMax": 1.12,
+  "maxRotationRadAnyInput": 2.9802322387695312e-8,
+  "maxRotationRadPerPan": 4.2146848510894035e-8
+ },
+ "telegram": {
+  "ends": [
+   {
+    "zoom": 0.91,
+    "envelopeW": 58.00743371949545,
+    "envelopeH": 39.143838860766664,
+    "targetW": 76,
+    "targetH": 72,
+    "shown": true,
+    "effort": "byron-17"
+   },
+   {
+    "zoom": 1.12,
+    "envelopeW": 58.004238561031684,
+    "envelopeH": 39.11613398633597,
+    "targetW": 76,
+    "targetH": 72,
+    "shown": true,
+    "effort": "byron-17"
+   }
+  ],
+  "sizeDiffPx": 0.02770487443069669,
+  "hopReducedPx": 0,
+  "hopFullMotionPx": 8.999743877657693,
+  "count": 2
+ },
+ "frames": [
+  {
+   "viewport": "1440x900@2x",
+   "frames": 1197,
+   "meanMs": 8.357978279030908,
+   "p50": 8.300000000000182,
+   "p95": 9.199999999999818,
+   "p99": 9.400000000001455,
+   "max": 16.799999999999272,
+   "over20ms": 0,
+   "pixelRatio": 1.65,
+   "drawCalls": 842,
+   "triangles": 838390,
+   "panned": 89.9146245448906
+  },
+  {
+   "viewport": "1440x900@1x",
+   "frames": 1199,
+   "meanMs": 8.34078398665554,
+   "p50": 8.300000000000182,
+   "p95": 9.199999999999818,
+   "p99": 9.300000000001091,
+   "max": 16.5,
+   "over20ms": 0,
+   "pixelRatio": 1,
+   "drawCalls": 841,
+   "triangles": 837304,
+   "panned": 90.11844593206816
+  },
+  {
+   "viewport": "2560x1600@1x",
+   "frames": 1201,
+   "meanMs": 8.329641965029134,
+   "p50": 8.300000000000182,
+   "p95": 9.199999999999818,
+   "p99": 9.300000000000182,
+   "max": 9.400000000001455,
+   "over20ms": 0,
+   "pixelRatio": 1,
+   "drawCalls": 796,
+   "triangles": 828070,
+   "panned": 48.05775974052116
+  }
+ ],
+ "clicks": {
+  "target": {
+   "x": 735.9432812554053,
+   "y": 346.40878970531287,
+   "effort": "byron-3",
+   "card": "card-103"
+  },
+  "viewBefore": {
+   "x": 103.5,
+   "z": 31.5,
+   "k": 1.05
+  },
+  "cmdClick": {
+   "newTab": true,
+   "newTabUrl": "",
+   "thisTabUrl": "http://127.0.0.1:4191/town/?follow=1#r=ada"
+  },
+  "plainClick": {
+   "url": "http://127.0.0.1:4191/#card=card-103"
+  },
+  "afterBack": {
+   "url": "http://127.0.0.1:4191/town/?follow=1#r=ada&x=103.5&z=31.5&k=1.050",
+   "view": {
+    "x": 103.5,
+    "z": 31.5,
+    "k": 1.05
+   }
+  },
+  "telegramClick": {
+   "effort": "byron-17",
+   "url": "http://127.0.0.1:4191/#card=card-117"
+  }
+ }
+}

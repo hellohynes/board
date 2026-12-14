@@ -1,0 +1,962 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://board-skin.local/schema/town-asset/1.0.0",
+  "title": "Town asset placement manifest",
+  "description": "One placement.json per asset. Version 1.0.0 extends the foundry sample's placement.json: every sample field keeps its name, unit and meaning, and every new field is optional at the top level. A file that uses any new field must declare schemaVersion. Rules that JSON Schema cannot express (frontage equals footprint, the default state matches the top-level layers, layer names resolve) are checked by tools/validate.mjs.",
+  "type": "object",
+  "required": [
+    "id",
+    "footprintTiles",
+    "tilePx",
+    "anchorPx",
+    "canvasPx",
+    "axes",
+    "layers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of this schema the file was written for. Absent only in the original foundry sample (treated as 0.x). Required as soon as any field added in 1.0.0 is used.",
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "id": {
+      "$ref": "#/$defs/name",
+      "description": "Unique asset id, kebab case. Variants of one design share a family, not an id."
+    },
+    "state": {
+      "$ref": "#/$defs/name",
+      "description": "The state the top-level layers depict (the default state). In the sample: active."
+    },
+    "footprintTiles": {
+      "description": "[along the street axis (+32,+16), along the depth axis (-32,+16)] in tiles. For buildings the first number is the frontage. Movers may use half or quarter tiles.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/tiles"
+        },
+        {
+          "$ref": "#/$defs/tiles"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "tilePx": {
+      "description": "Official ruler: one tile projects to a 64 x 32 diamond.",
+      "const": [
+        64,
+        32
+      ]
+    },
+    "anchorPx": {
+      "$ref": "#/$defs/point",
+      "description": "Canvas pixel of the bottom vertex of the logical footprint (the ground corner nearest the viewer, where the lower-left and lower-right faces meet). Measured on the sample: the packed-earth layer reaches within 1 to 3 px of every footprint vertex computed from this point."
+    },
+    "canvasPx": {
+      "description": "[width, height] of every registered layer.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/posInt"
+        },
+        {
+          "$ref": "#/$defs/posInt"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "axes": {
+      "description": "Ground axis vectors in px: street axis, depth axis.",
+      "const": [
+        [
+          32,
+          16
+        ],
+        [
+          -32,
+          16
+        ]
+      ]
+    },
+    "doorHeightPx": {
+      "description": "Ruler: door opening, threshold to soffit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "wallStoreyPx": {
+      "description": "Ruler: one storey.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "layers": {
+      "$ref": "#/$defs/layerList",
+      "description": "Registered layers of the default state, drawn in this order. All share canvasPx and anchorPx."
+    },
+    "smokeEmitterPx": {
+      "$ref": "#/$defs/pointOrNull",
+      "description": "Where chimney smoke starts, or null."
+    },
+    "shadowProjectionPerVerticalPixel": {
+      "description": "Ground shadow displacement per pixel of height.",
+      "const": [
+        0.62,
+        0.31
+      ]
+    },
+    "shadowKernel": {
+      "description": "Separable shadow edge softness.",
+      "const": [
+        1,
+        4,
+        6,
+        4,
+        1
+      ]
+    },
+    "light": {
+      "const": "upper left"
+    },
+    "sign": {
+      "description": "Signs carry no lettering; the engine letters them.",
+      "const": "blank"
+    },
+    "paletteSize": {
+      "description": "Number of colors in the master palette the asset was drawn from.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "streetAxisPx": {
+      "description": "Streets run along this vector.",
+      "const": [
+        32,
+        16
+      ]
+    },
+    "facing": {
+      "enum": [
+        "front",
+        "back"
+      ],
+      "description": "front: the entrance is on the lower-left face (far side of the street). back: the entrance faces the street on the upper-right and the viewer sees the rear (near side)."
+    },
+    "streetSide": {
+      "enum": [
+        "far",
+        "near"
+      ],
+      "description": "Which side of the street the asset is drawn for. front goes with far, back with near."
+    },
+    "workerScaleCheck": {
+      "description": "Reference figure registered on the asset's canvas to check scale. footPx is the ground point under the feet; heightPx is footPx.y minus the top opaque row.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "footPx",
+        "heightPx"
+      ],
+      "properties": {
+        "footPx": {
+          "$ref": "#/$defs/point"
+        },
+        "heightPx": {
+          "type": "integer",
+          "minimum": 22,
+          "maximum": 24
+        },
+        "optionalLayers": {
+          "$ref": "#/$defs/layerList"
+        },
+        "identityCue": {
+          "type": "string",
+          "description": "What identifies the reference figure, e.g. brass faceplate."
+        }
+      }
+    },
+    "kind": {
+      "description": "1.0.0. What the asset is. building: sits on an effort lot. institution: sits on a fixed civic, rail-and-industry or park lot. prop, overlay, terrain, tree: decoration with a meaning set by the town plan. walker, vehicle, train: movers.",
+      "enum": [
+        "building",
+        "institution",
+        "prop",
+        "overlay",
+        "terrain",
+        "tree",
+        "walker",
+        "vehicle",
+        "train"
+      ]
+    },
+    "family": {
+      "$ref": "#/$defs/name",
+      "description": "1.0.0. Design family. Variants that differ only by town stage, facing or storeys share a family and the same footprint, so a stage upgrade swaps art without moving anything."
+    },
+    "townStage": {
+      "$ref": "#/$defs/townStage",
+      "description": "1.0.0. The town stage this art belongs to."
+    },
+    "frontageTiles": {
+      "description": "Tiles of street frontage, parallel to the street. Equals footprintTiles[0]. null for terrain and other assets without a street frontage. Effort buildings use 1 to 3, institutions up to 8.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "storeys": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "1.0.0. Storeys above the ground floor line, measured in wallStoreyPx. 0 for open lots, tents and props."
+    },
+    "paletteFamily": {
+      "description": "1.0.0. Which palette roles the asset uses, from the style guide.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material"
+      ],
+      "properties": {
+        "material": {
+          "enum": [
+            "brick",
+            "wood",
+            "iron",
+            "stone",
+            "canvas",
+            "earth",
+            "water",
+            "foliage"
+          ]
+        },
+        "roof": {
+          "enum": [
+            "slate",
+            "tin",
+            "cedar",
+            "copper",
+            "canvas",
+            "none"
+          ]
+        },
+        "paint": {
+          "enum": [
+            "forest-green",
+            "slate-blue",
+            "cream",
+            "oxblood",
+            "mustard",
+            "none"
+          ]
+        }
+      }
+    },
+    "lotRules": {
+      "description": "1.0.0. Where the town may place this asset. Buildings and institutions only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "districts"
+      ],
+      "properties": {
+        "districts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/district"
+          }
+        },
+        "townStages": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/townStage"
+          },
+          "description": "Stages the art may be used in. Default: [townStage]."
+        },
+        "institution": {
+          "enum": [
+            "town-hall",
+            "telegraph-office",
+            "courthouse",
+            "land-office",
+            "depot",
+            "foundry",
+            "freight-shed",
+            "water-tower",
+            "bandstand",
+            "mine-head"
+          ],
+          "description": "For kind institution: which fixed building of the town plan this is."
+        },
+        "setbackTiles": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "multipleOf": 0.125,
+          "description": "Depth of the apron between the street edge of the lot and the wall. Walkers stand on it."
+        }
+      }
+    },
+    "layerRoles": {
+      "description": "1.0.0. Render pass of each layer. ground and shadow draw under every object in the town; body, door, sign and machinery are depth sorted with the object; light draws above the body; occluder draws after any figure standing on the lot (railings, fences in front); figure and figure-shadow belong to removable reference figures. A layer without a role is drawn with the body.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/fileName"
+      },
+      "additionalProperties": {
+        "enum": [
+          "ground",
+          "shadow",
+          "body",
+          "door",
+          "sign",
+          "machinery",
+          "light",
+          "occluder",
+          "figure-shadow",
+          "figure",
+          "overlay"
+        ]
+      }
+    },
+    "doorPx": {
+      "description": "1.0.0. Where the door is measured: column x, first row of the opening (soffit) and first row of the threshold below it. thresholdY minus topY must equal doorHeightPx.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "topY",
+        "thresholdY"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "topY": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "thresholdY": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "pathPointPx": {
+      "$ref": "#/$defs/point",
+      "description": "1.0.0. Movers only: the ground point that follows the path (center of the footprint)."
+    },
+    "attachPointsPx": {
+      "description": "1.0.0. Named canvas points where shared overlay assets attach (their anchorPx goes here).",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "emittersPx": {
+      "description": "1.0.0. Other particle sources (sparks, steam, dust), each a point or null. Smoke stays in smokeEmitterPx.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/pointOrNull"
+      }
+    },
+    "states": {
+      "description": "1.0.0. Every state the asset can show. Must include the default state, with the same layers as the top level.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "layers"
+        ],
+        "properties": {
+          "layers": {
+            "$ref": "#/$defs/layerList"
+          },
+          "smokeEmitterPx": {
+            "$ref": "#/$defs/pointOrNull"
+          },
+          "emittersPx": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/name"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/pointOrNull"
+            }
+          },
+          "overlays": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/name"
+            },
+            "description": "Overlay ids shown by default in this state."
+          },
+          "animations": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/name"
+            },
+            "description": "Animation ids that loop while in this state."
+          }
+        }
+      }
+    },
+    "overlays": {
+      "description": "1.0.0. Registered overlay layers the town switches on and off from board facts.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "layers"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/name"
+          },
+          "layers": {
+            "$ref": "#/$defs/layerList"
+          },
+          "insertAfter": {
+            "$ref": "#/$defs/fileName",
+            "description": "Draw right after this layer of the current state. Default: after the last layer."
+          },
+          "role": {
+            "enum": [
+              "ground",
+              "shadow",
+              "body",
+              "occluder",
+              "overlay",
+              "light"
+            ]
+          }
+        }
+      }
+    },
+    "animations": {
+      "description": "1.0.0. Frame animations. Frames are registered same-canvas files, or cells of one sheet.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "loop",
+          "frames"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/name"
+          },
+          "loop": {
+            "type": "boolean",
+            "description": "true loops; false plays once and holds the last frame."
+          },
+          "replaces": {
+            "$ref": "#/$defs/fileName",
+            "description": "Layer the frames stand in for while playing. Omit to draw frames on top."
+          },
+          "direction": {
+            "$ref": "#/$defs/direction"
+          },
+          "sheet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "frameSizePx",
+              "columns"
+            ],
+            "properties": {
+              "file": {
+                "$ref": "#/$defs/fileName"
+              },
+              "frameSizePx": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "$ref": "#/$defs/posInt"
+                  },
+                  {
+                    "$ref": "#/$defs/posInt"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "items": false
+              },
+              "columns": {
+                "$ref": "#/$defs/posInt"
+              }
+            }
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ms"
+              ],
+              "properties": {
+                "file": {
+                  "$ref": "#/$defs/fileName"
+                },
+                "sheetIndex": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ms": {
+                  "type": "integer",
+                  "minimum": 16,
+                  "maximum": 10000,
+                  "description": "How long this frame shows."
+                },
+                "event": {
+                  "$ref": "#/$defs/name",
+                  "description": "Marker fired when this frame starts, e.g. foot-down, hammer-hit, whistle, doors-open."
+                },
+                "offsetPx": {
+                  "$ref": "#/$defs/offset",
+                  "description": "Shift of the frame relative to the anchor, for bob or recoil."
+                }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "file"
+                  ]
+                },
+                {
+                  "required": [
+                    "sheetIndex"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "movement": {
+      "description": "1.0.0. Movers only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tilesPerSecond",
+        "directions"
+      ],
+      "properties": {
+        "tilesPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 12
+        },
+        "directions": {
+          "description": "Animation for each travel direction along the grid. A direction may reuse another mirrored, only where the town plan allows mirroring.",
+          "type": "object",
+          "additionalProperties": false,
+          "propertyNames": {
+            "$ref": "#/$defs/direction"
+          },
+          "patternProperties": {
+            ".*": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "animation"
+              ],
+              "properties": {
+                "animation": {
+                  "$ref": "#/$defs/name"
+                },
+                "mirror": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "couplersPx": {
+          "description": "Trains only: front and rear coupler points, for chaining cars.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "front",
+            "rear"
+          ],
+          "properties": {
+            "front": {
+              "$ref": "#/$defs/point"
+            },
+            "rear": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "advancePerCycleTiles": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8,
+          "description": "Distance the engine moves the sprite during one loop of a travel animation, so the planted foot or wheel does not slide. tilesPerSecond must equal this divided by the loop duration."
+        }
+      }
+    }
+  },
+  "dependentRequired": {
+    "kind": [
+      "schemaVersion"
+    ],
+    "family": [
+      "schemaVersion"
+    ],
+    "townStage": [
+      "schemaVersion"
+    ],
+    "storeys": [
+      "schemaVersion"
+    ],
+    "paletteFamily": [
+      "schemaVersion"
+    ],
+    "lotRules": [
+      "schemaVersion"
+    ],
+    "layerRoles": [
+      "schemaVersion"
+    ],
+    "doorPx": [
+      "schemaVersion"
+    ],
+    "pathPointPx": [
+      "schemaVersion"
+    ],
+    "attachPointsPx": [
+      "schemaVersion"
+    ],
+    "emittersPx": [
+      "schemaVersion"
+    ],
+    "states": [
+      "schemaVersion"
+    ],
+    "overlays": [
+      "schemaVersion"
+    ],
+    "animations": [
+      "schemaVersion"
+    ],
+    "movement": [
+      "schemaVersion"
+    ]
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "schemaVersion"
+        ]
+      },
+      "then": {
+        "required": [
+          "kind",
+          "state",
+          "paletteSize"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "building",
+              "institution"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "family",
+          "townStage",
+          "frontageTiles",
+          "storeys",
+          "facing",
+          "streetSide",
+          "doorHeightPx",
+          "wallStoreyPx",
+          "lotRules",
+          "layerRoles",
+          "states",
+          "paletteFamily"
+        ],
+        "properties": {
+          "doorHeightPx": {
+            "const": 27
+          },
+          "wallStoreyPx": {
+            "const": 30
+          },
+          "state": {
+            "$ref": "#/$defs/buildingState"
+          },
+          "states": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/buildingState"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "building"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "frontageTiles": {
+            "type": "integer",
+            "maximum": 3
+          },
+          "footprintTiles": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "maximum": 3
+              },
+              {
+                "const": 2
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "walker",
+              "vehicle",
+              "train"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pathPointPx",
+          "movement",
+          "animations"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "walker"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "workerScaleCheck"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "facing": {
+            "const": "front"
+          }
+        },
+        "required": [
+          "facing",
+          "streetSide"
+        ]
+      },
+      "then": {
+        "properties": {
+          "streetSide": {
+            "const": "far"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "facing": {
+            "const": "back"
+          }
+        },
+        "required": [
+          "facing",
+          "streetSide"
+        ]
+      },
+      "then": {
+        "properties": {
+          "streetSide": {
+            "const": "near"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "fileName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*\\.png$"
+    },
+    "layerList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/fileName"
+      }
+    },
+    "posInt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "tiles": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 16,
+      "multipleOf": 0.25
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "offset": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "pointOrNull": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/point"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "townStage": {
+      "enum": [
+        "camp",
+        "railroad-town",
+        "city"
+      ]
+    },
+    "district": {
+      "enum": [
+        "main-street",
+        "residential",
+        "civic-row",
+        "rail-industry",
+        "park",
+        "mine-edge"
+      ]
+    },
+    "direction": {
+      "enum": [
+        "u+",
+        "u-",
+        "v+",
+        "v-"
+      ],
+      "description": "u+ travels along (+32,+16) (down right on screen), u- up left, v+ along (-32,+16) (down left), v- up right."
+    },
+    "buildingState": {
+      "enum": [
+        "construction",
+        "active",
+        "idle",
+        "stale",
+        "paused",
+        "shipped"
+      ],
+      "description": "Canonical building states. construction is the effort's site; active, idle, stale, paused and shipped follow the style guide's building states table."
+    }
+  }
+}

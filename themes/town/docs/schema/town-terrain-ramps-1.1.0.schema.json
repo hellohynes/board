@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "town-terrain-ramps-1.1.0.schema.json",
+  "title": "Town terrain ramps, 1.1.0 (proposed)",
+  "description": "Color ramps the engine uses to paint terrain shapes (water, river, tailings) by distance to the shore. One file for the whole town art set. Every color must be in palette.json; the validator checks that, and the engine snaps any stray color to the nearest palette color when it loads.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "ramps"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^1\\.1\\.[0-9]+$" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "palette": { "type": "string", "description": "Palette file the colors come from, relative to this file. Default palette.json." },
+    "ramps": {
+      "type": "object",
+      "description": "One ramp per material. water and tailings are inside ramps; shore and tailings-rim are the outside ramps drawn around them.",
+      "required": ["water", "shore", "tailings", "tailings-rim"],
+      "propertyNames": { "pattern": "^[a-z][a-z-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/ramp" }
+    }
+  },
+  "$defs": {
+    "ramp": {
+      "type": "object",
+      "required": ["side", "stops"],
+      "additionalProperties": false,
+      "properties": {
+        "side": { "enum": ["inside", "outside"], "description": "inside: distance counted into the shape from its edge; outside: counted away from it." },
+        "stops": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "Bands from the shore outward or inward. A pixel takes the first stop whose toPx is at or above its distance. toPx increases. Only an inside ramp's last stop may be null, meaning everything deeper.",
+          "items": {
+            "type": "object",
+            "required": ["toPx", "color"],
+            "additionalProperties": false,
+            "properties": {
+              "toPx": { "type": ["integer", "null"], "minimum": 1, "maximum": 512, "description": "Outer limit of the band in ground pixels (1 tile = 32 px)." },
+              "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "town-model-2.0.0.schema.json",
+  "title": "Town model manifest 2.0.0 (3D)",
+  "description": "One manifest per glTF model the asset agent delivers. Units are meters; 1 tile = 3 m. World axes: +X is the street axis, +Y is up, +Z points toward the camera. Field names follow the 3D sample's placement.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "kind", "model", "tileMeters", "axesWorld", "up", "localOrigin", "footprintTiles", "frontageTiles", "state", "states", "parts"],
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^2\\.0\\.[0-9]+$" },
+    "id": { "$ref": "#/$defs/name" },
+    "kind": { "enum": ["building", "institution", "prop", "overlay", "terrain-piece", "tree", "walker", "horse", "vehicle", "train"] },
+    "family": { "$ref": "#/$defs/name", "description": "Design family. Stage and storey variants of one family share footprint, facing and attach point names, so a stage change swaps the model in place." },
+    "model": { "type": "string", "pattern": "^[a-z0-9][a-z0-9/_.-]*\\.(glb|gltf)$", "description": "glTF 2.0 file, relative to the manifest." },
+    "tileMeters": { "const": 3 },
+    "axesWorld": { "const": [[1, 0, 0], [0, 0, 1]], "description": "Tile axes in world space: along the street (+X), then depth toward the camera (+Z)." },
+    "up": { "const": [0, 1, 0] },
+    "streetAxisWorld": { "const": [1, 0, 0] },
+    "localOrigin": { "enum": ["lot center at grade", "path point at grade"], "description": "The anchor. Buildings, institutions, props, overlays, terrain pieces and trees: the center of the footprint at grade (y = 0). Movers: the ground point that follows the path." },
+    "footprintTiles": {
+      "type": "array", "prefixItems": [{ "$ref": "#/$defs/tiles" }, { "$ref": "#/$defs/tiles" }], "items": false, "minItems": 2,
+      "description": "[along the street, depth]. Whole tiles for buildings and institutions; quarter tiles allowed for props, movers and trees."
+    },
+    "frontageTiles": { "type": ["integer", "null"], "minimum": 1, "maximum": 4, "description": "Equals footprintTiles[0] for buildings and institutions; null for everything else." },
+    "facing": { "enum": ["front", "back"], "description": "front: the door faces +Z, toward the camera. Every Main Street building is front facing (decided: street facades face the camera)." },
+    "streetSide": { "enum": ["far", "near"] },
+    "frontNormalWorld": { "enum": [[0, 0, 1], [0, 0, -1]] },
+    "frontFootprintVertexLocalMeters": { "$ref": "#/$defs/vec3", "description": "Optional, derived: the footprint corner nearest the camera. Checked against footprintTiles." },
+    "townStage": { "enum": ["camp", "railroad-town", "city"] },
+    "storeys": { "type": "integer", "minimum": 0, "maximum": 4 },
+    "lotRules": {
+      "type": "object", "additionalProperties": false, "required": ["districts", "townStages"],
+      "properties": {
+        "districts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["founding", "town-lot", "homestead", "seat", "rail-siding", "open-country"] } },
+        "townStages": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["camp", "railroad-town", "city"] } },
+        "institution": { "enum": ["town-hall", "courthouse", "land-office", "telegraph-office", "depot", "water-tower", "freight-shed", "foundry", "mine-head", "bandstand"] }
+      }
+    },
+    "porch": {
+      "type": "object", "additionalProperties": false, "required": ["deckHeightMeters", "cover", "overhangMeters", "deckAssembly"],
+      "description": "Raised boardwalk with a porch roof or awning, required on every Main Street building (decided). The deck may reach past the footprint toward the street by overhangMeters; nothing else may leave the footprint.",
+      "properties": {
+        "deckHeightMeters": { "type": "number", "minimum": 0.15, "maximum": 0.6 },
+        "cover": { "enum": ["porch-roof", "awning"] },
+        "overhangMeters": { "type": "number", "minimum": 0, "maximum": 1.5 },
+        "deckAssembly": { "$ref": "#/$defs/name", "description": "The parts assembly whose top surface walkers and props stand on." }
+      }
+    },
+    "state": { "$ref": "#/$defs/name", "description": "The default state; must be a key of states." },
+    "states": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": { "enum": ["default", "staked", "construction", "active", "idle", "stale", "paused", "shipped", "ghost", "walk", "stand", "work", "wait", "stuck", "run", "stopped"] },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["nodes"],
+        "properties": {
+          "nodes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "glTF node names shown in this state; every other node with a state tag is hidden." },
+          "clips": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Looping clips that play in this state." },
+          "cueLights": { "type": "array", "uniqueItems": true, "items": { "enum": ["work", "agent"] }, "description": "Engine-drawn cue lights shown in this state at the attach point of the same name." }
+        }
+      }
+    },
+    "clips": {
+      "type": "object",
+      "description": "glTF animation clips by name.",
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["loop"],
+        "properties": {
+          "loop": { "type": "boolean", "description": "false: one shot, holds the last frame." },
+          "events": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["atMs", "event"], "properties": { "atMs": { "type": "number", "minimum": 0 }, "event": { "$ref": "#/$defs/name" } } } }
+        }
+      }
+    },
+    "attachPoints": {
+      "type": "object",
+      "description": "Named points for markers and cue lights, each an empty glTF node named attach:<name>. Required names by kind are checked by the validator.",
+      "propertyNames": { "pattern": "^(telegram|work|agent|entrance|smoke|work-spot-[0-9]+|rider|cargo|withers|coupler-front|coupler-rear)$" },
+      "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["node"], "properties": { "node": { "type": "string", "pattern": "^attach:" } } }
+    },
+    "parts": {
+      "type": "object", "additionalProperties": false, "required": ["tagging", "joinedAssemblies"],
+      "description": "How the clearance check finds independent parts: each primitive's extras.parts lists {assembly, first, count, axes} vertex ranges, as in the foundry sample.",
+      "properties": {
+        "tagging": { "const": "primitive-extras-parts" },
+        "joinedAssemblies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" }, "description": "Assemblies whose parts deliberately touch or overlap (joinery, fasteners). Skipped by the clearance check." }
+      }
+    },
+    "support": { "enum": ["terrain", "lot", "deck", "rail", "road"], "description": "Props and movers: the surface the model rests on. The scene snaps the model's lowest point to it and the check measures the gap." },
+    "movement": {
+      "type": "object", "additionalProperties": false, "required": ["tilesPerSecond", "advancePerCycleTiles", "cycleClip"],
+      "properties": {
+        "tilesPerSecond": { "type": "number", "exclusiveMinimum": 0, "maximum": 8 },
+        "advancePerCycleTiles": { "type": "number", "exclusiveMinimum": 0, "description": "Distance per cycle of cycleClip, so feet and wheels do not slide; checked against the clip length." },
+        "cycleClip": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scaleCheck": {
+      "type": "object", "additionalProperties": false, "required": ["measure", "meters"],
+      "description": "Movers: the height the validator measures from the model bounds.",
+      "properties": {
+        "measure": { "enum": ["figure-height", "withers-height", "wheel-diameter"] },
+        "meters": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "enum": ["building", "institution"] } } },
+      "then": { "required": ["family", "townStage", "storeys", "lotRules", "facing", "streetSide", "frontNormalWorld", "attachPoints"], "properties": { "frontageTiles": { "type": "integer" }, "localOrigin": { "const": "lot center at grade" } } } },
+    { "if": { "properties": { "kind": { "enum": ["walker", "horse", "vehicle", "train"] } } },
+      "then": { "required": ["movement", "scaleCheck", "support"], "properties": { "frontageTiles": { "const": null }, "localOrigin": { "const": "path point at grade" } } },
+      "else": { "properties": { "movement": false } } },
+    { "if": { "properties": { "kind": { "const": "prop" } } }, "then": { "required": ["support"] } },
+    { "if": { "properties": { "kind": { "const": "horse" } } }, "then": { "properties": { "scaleCheck": { "type": "object", "properties": { "measure": { "const": "withers-height" }, "meters": { "type": "number", "minimum": 1.6, "maximum": 1.9 } } } } } },
+    { "if": { "properties": { "kind": { "const": "walker" } } }, "then": { "properties": { "scaleCheck": { "type": "object", "properties": { "measure": { "const": "figure-height" }, "meters": { "type": "number", "minimum": 1.66, "maximum": 1.86 } } } } } },
+    { "if": { "required": ["facing"], "properties": { "facing": { "const": "front" } } }, "then": { "properties": { "streetSide": { "const": "far" }, "frontNormalWorld": { "const": [0, 0, 1] } } } },
+    { "if": { "required": ["facing"], "properties": { "facing": { "const": "back" } } }, "then": { "properties": { "streetSide": { "const": "near" }, "frontNormalWorld": { "const": [0, 0, -1] } } } }
+  ],
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "tiles": { "type": "number", "exclusiveMinimum": 0, "maximum": 8, "multipleOf": 0.25 },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+  }
+}
