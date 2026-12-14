@@ -5,221 +5,151 @@
    "region": "ada",
    "cold": {
     "source": "generated",
-    "terrainMs": 348,
-    "sceneMs": 462,
-    "genMs": 336
+    "terrainMs": 370,
+    "sceneMs": 1095,
+    "genMs": 361
    },
    "clearance": {
-    "solids": 3617,
-    "independentBroadPhasePairs": 95499,
-    "bearings": 3540,
+    "solids": 7492,
+    "independentBroadPhasePairs": 143563,
+    "bearings": 751,
     "penetrations": 0,
     "unsupported": 0,
     "toleranceMeters": 0.001
    },
    "towns": 12,
    "dress": {
-    "pines": 2080,
-    "aspens": 891,
-    "stones": 93,
-    "submerged": 91,
-    "reeds": 34
+    "built": 35,
+    "lastMs": 19.200000047683716,
+    "maxMs": 31.40000009536743,
+    "stepMs": {
+     "plan": 0.10000014305114746,
+     "plants": 1.2000000476837158,
+     "meadow": 0.7000000476837158,
+     "grass": 10.299999952316284,
+     "flowers": 1.2999999523162842,
+     "rocks": 9.099999904632568,
+     "woods": 19.800000190734863
+    },
+    "centers": 11,
+    "groups": 4,
+    "woods": 69,
+    "pines": 9,
+    "stones": 351,
+    "skerries": 42,
+    "stands": {
+     "lodgepole": 1785,
+     "aspen": 145,
+     "douglas-fir": 1178,
+     "ponderosa": 26
+    }
    },
    "warm": {
     "source": "cache",
-    "terrainMs": 22,
-    "sceneMs": 148,
-    "genMs": 336
+    "terrainMs": 18,
+    "sceneMs": 713,
+    "genMs": 361
    }
   },
   {
    "region": "dialpad",
    "cold": {
     "source": "generated",
-    "terrainMs": 390,
-    "sceneMs": 516,
-    "genMs": 380
+    "terrainMs": 402,
+    "sceneMs": 1124,
+    "genMs": 382
    },
    "clearance": {
-    "solids": 3571,
-    "independentBroadPhasePairs": 95897,
-    "bearings": 3529,
+    "solids": 7713,
+    "independentBroadPhasePairs": 140638,
+    "bearings": 861,
     "penetrations": 0,
     "unsupported": 0,
     "toleranceMeters": 0.001
    },
    "towns": 14,
    "dress": {
-    "pines": 2057,
-    "aspens": 846,
-    "stones": 71,
-    "submerged": 75,
-    "reeds": 23
+    "built": 35,
+    "lastMs": 21.09999990463257,
+    "maxMs": 27.700000047683716,
+    "stepMs": {
+     "plan": 0.09999990463256836,
+     "plants": 0.39999985694885254,
+     "meadow": 0.6999998092651367,
+     "grass": 11.5,
+     "flowers": 1.1000001430511475,
+     "rocks": 6.8999998569488525,
+     "woods": 8.200000047683716
+    },
+    "centers": 11,
+    "groups": 1,
+    "woods": 72,
+    "pines": 0,
+    "stones": 388,
+    "skerries": 56,
+    "stands": {
+     "douglas-fir": 813,
+     "lodgepole": 2200,
+     "aspen": 91,
+     "ponderosa": 61
+    }
    },
    "warm": {
     "source": "cache",
-    "terrainMs": 61,
-    "sceneMs": 234,
-    "genMs": 380
+    "terrainMs": 15,
+    "sceneMs": 736,
+    "genMs": 382
    }
   },
   {
    "region": "tools",
    "cold": {
     "source": "generated",
-    "terrainMs": 356,
-    "sceneMs": 459,
-    "genMs": 343
+    "terrainMs": 409,
+    "sceneMs": 1098,
+    "genMs": 368
    },
    "clearance": {
-    "solids": 3235,
-    "independentBroadPhasePairs": 71118,
-    "bearings": 3186,
+    "solids": 6531,
+    "independentBroadPhasePairs": 101966,
+    "bearings": 746,
     "penetrations": 0,
     "unsupported": 0,
     "toleranceMeters": 0.001
    },
    "towns": 10,
    "dress": {
-    "pines": 1857,
-    "aspens": 769,
-    "stones": 115,
-    "submerged": 111,
-    "reeds": 33
+    "built": 35,
+    "lastMs": 13.5,
+    "maxMs": 25.299999952316284,
+    "stepMs": {
+     "plan": 0.10000014305114746,
+     "plants": 1,
+     "meadow": 0.7000000476837158,
+     "grass": 9.599999904632568,
+     "flowers": 2.1000001430511475,
+     "rocks": 8.700000047683716,
+     "woods": 8.100000143051147
+    },
+    "centers": 10,
+    "groups": 7,
+    "woods": 53,
+    "pines": 19,
+    "stones": 383,
+    "skerries": 50,
+    "stands": {
+     "douglas-fir": 958,
+     "lodgepole": 1510,
+     "aspen": 250
+    }
    },
    "warm": {
     "source": "cache",
-    "terrainMs": 23,
-    "sceneMs": 283,
-    "genMs": 343
+    "terrainMs": 17,
+    "sceneMs": 713,
+    "genMs": 368
    }
   }
  ],
- "loadErrors": [],
- "camera": {
-  "before": {
-   "lens": 30,
-   "tilt": 50.000000000000014,
-   "azimuth": 31.999999999999996,
-   "zoom": 1,
-   "roll": 1
-  },
-  "after": {
-   "lens": 30,
-   "tilt": 50.000000000000014,
-   "azimuth": 31.999999999999996,
-   "zoom": 1.12,
-   "roll": 1
-  },
-  "inputs": 5000,
-  "zooms": 2720,
-  "pans": 2280,
-  "zoomMin": 0.91,
-  "zoomMax": 1.12,
-  "maxRotationRadAnyInput": 2.9802322387695312e-8,
-  "maxRotationRadPerPan": 4.2146848510894035e-8
- },
- "telegram": {
-  "ends": [
-   {
-    "zoom": 0.91,
-    "envelopeW": 58.00743371949545,
-    "envelopeH": 39.143838860766664,
-    "targetW": 76,
-    "targetH": 72,
-    "shown": true,
-    "effort": "byron-17"
-   },
-   {
-    "zoom": 1.12,
-    "envelopeW": 58.004238561031684,
-    "envelopeH": 39.11613398633597,
-    "targetW": 76,
-    "targetH": 72,
-    "shown": true,
-    "effort": "byron-17"
-   }
-  ],
-  "sizeDiffPx": 0.02770487443069669,
-  "hopReducedPx": 0,
-  "hopFullMotionPx": 8.999743877657693,
-  "count": 2
- },
- "frames": [
-  {
-   "viewport": "1440x900@2x",
-   "frames": 1197,
-   "meanMs": 8.357978279030908,
-   "p50": 8.300000000000182,
-   "p95": 9.199999999999818,
-   "p99": 9.400000000001455,
-   "max": 16.799999999999272,
-   "over20ms": 0,
-   "pixelRatio": 1.65,
-   "drawCalls": 842,
-   "triangles": 838390,
-   "panned": 89.9146245448906
-  },
-  {
-   "viewport": "1440x900@1x",
-   "frames": 1199,
-   "meanMs": 8.34078398665554,
-   "p50": 8.300000000000182,
-   "p95": 9.199999999999818,
-   "p99": 9.300000000001091,
-   "max": 16.5,
-   "over20ms": 0,
-   "pixelRatio": 1,
-   "drawCalls": 841,
-   "triangles": 837304,
-   "panned": 90.11844593206816
-  },
-  {
-   "viewport": "2560x1600@1x",
-   "frames": 1201,
-   "meanMs": 8.329641965029134,
-   "p50": 8.300000000000182,
-   "p95": 9.199999999999818,
-   "p99": 9.300000000000182,
-   "max": 9.400000000001455,
-   "over20ms": 0,
-   "pixelRatio": 1,
-   "drawCalls": 796,
-   "triangles": 828070,
-   "panned": 48.05775974052116
-  }
- ],
- "clicks": {
-  "target": {
-   "x": 735.9432812554053,
-   "y": 346.40878970531287,
-   "effort": "byron-3",
-   "card": "card-103"
-  },
-  "viewBefore": {
-   "x": 103.5,
-   "z": 31.5,
-   "k": 1.05
-  },
-  "cmdClick": {
-   "newTab": true,
-   "newTabUrl": "",
-   "thisTabUrl": "http://127.0.0.1:4191/town/?follow=1#r=ada"
-  },
-  "plainClick": {
-   "url": "http://127.0.0.1:4191/#card=card-103"
-  },
-  "afterBack": {
-   "url": "http://127.0.0.1:4191/town/?follow=1#r=ada&x=103.5&z=31.5&k=1.050",
-   "view": {
-    "x": 103.5,
-    "z": 31.5,
-    "k": 1.05
-   }
-  },
-  "telegramClick": {
-   "effort": "byron-17",
-   "url": "http://127.0.0.1:4191/#card=card-117"
-  }
- }
+ "loadErrors": []
 }

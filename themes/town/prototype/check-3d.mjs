@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,telegram,frames,clicks').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,telegram,frames,clicks,fences').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -79,6 +79,17 @@ try {
     out.telegram = { ends, sizeDiffPx: Math.max(Math.abs(ends[0].envelopeW - ends[1].envelopeW), Math.abs(ends[0].envelopeH - ends[1].envelopeH)), hopReducedPx: hopReduced, hopFullMotionPx: hopFull, count: await page.evaluate(() => window.townReview.telegrams.length) };
     await page.close();
   }
+  if (parts.includes('fences')) {
+    // Every fence run is closed, or each of its two ends meets a post on a building or a gate.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.fences = {};
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      const runs = await page.evaluate(() => window.townReview.fences);
+      const bad = runs.filter(f => !(f.closed && f.corners.length > 3 && f.corners[0].join() === f.corners.at(-1).join()) && !(f.ends.length === 2 && f.ends.every(e => ['building', 'gate'].includes(e))));
+      out.fences[r] = { runs: runs.length, closed: runs.filter(f => f.closed).length, withGate: runs.filter(f => f.gate).length, posts: runs.reduce((n, f) => n + f.posts, 0), open: bad.map(f => f.id), pass: bad.length === 0 };
+    }
+    await page.close();
+  }
   if (parts.includes('frames')) {
     out.frames = [];
     for (const [w, h, dpr] of [[1440, 900, 2], [1440, 900, 1], [2560, 1600, 1]]) {
@@ -93,7 +104,7 @@ try {
           cam.pan(Math.sin(t * 0.7) * 9, Math.cos(t * 0.45) * 6);
           cam.setZoom(1.015 + 0.105 * Math.sin(t * 1.3));
           if (t < 10) requestAnimationFrame(f);
-          else { const ft = S.frameTimes.slice(1); S.frameTimes = null; ft.sort((a, b) => a - b); const q = p => ft[Math.min(ft.length - 1, Math.floor(p * ft.length))]; res({ frames: ft.length, meanMs: ft.reduce((a, b) => a + b, 0) / ft.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: ft[ft.length - 1], over20ms: ft.filter(x => x > 20).length, pixelRatio: renderer.getPixelRatio(), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, panned: Math.hypot(cam.focus.x - c0[0], cam.focus.z - c0[1]) }); }
+          else { const ft = S.frameTimes.slice(1); S.frameTimes = null; ft.sort((a, b) => a - b); const q = p => ft[Math.min(ft.length - 1, Math.floor(p * ft.length))]; res({ frames: ft.length, meanMs: ft.reduce((a, b) => a + b, 0) / ft.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: ft[ft.length - 1], over20ms: ft.filter(x => x > 20).length, pixelRatio: renderer.getPixelRatio(), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, panned: Math.hypot(cam.focus.x - c0[0], cam.focus.z - c0[1]), chunkStepMaxMs: Object.fromEntries(Object.entries(S.terrain.country.stats.stepMs).map(([k, v]) => [k, +v.toFixed(1)])), chunksBuilt: S.terrain.country.stats.built }); }
         })(t0);
       }));
       out.frames.push({ viewport: `${w}x${h}@${dpr}x`, ...r });

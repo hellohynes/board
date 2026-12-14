@@ -389,6 +389,19 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
       }
     }
   });
+  // Buffer stop where a rail line ends inside the map without meeting another rail line: two timber posts and
+  // a beam across the track, set just past the last tie.
+  const railLines = lines.filter(l => l.kind === 'rail'), bx0 = layout.bounds.u[0] * TILE_M + 8, bx1 = layout.bounds.u[1] * TILE_M - 8, bz0 = layout.bounds.v[0] * TILE_M + 8, bz1 = layout.bounds.v[1] * TILE_M - 8;
+  const nearOther = (L, x, z) => railLines.some(o => o !== L && o.pts.some(([px, pz]) => Math.hypot(px - x, pz - z) < 3));
+  const bufferStops = [];
+  for (const L of railLines) for (const [e, f] of [[0, 1], [L.pts.length - 1, L.pts.length - 2]]) {
+    const [x, z] = L.pts[e]; if (L.pts.length < 2 || x < bx0 || x > bx1 || z < bz0 || z > bz1 || nearOther(L, x, z)) continue;
+    const dx = x - L.pts[f][0], dz = z - L.pts[f][1], l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l, rot = -Math.atan2(tz, tx), id = `buffer-stop:${L.id}:${e}`;
+    const g = ground(x, z) + 0.2;
+    for (const s of [-0.72, 0.72]) box(x - tz * s, g + 0.45, z + tx * s, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', id, id, rot);
+    box(x - tx * 0.02, g + 0.78, z - tz * 0.02, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', id, id, rot);
+    bufferStops.push({ id, at: [x, z] });
+  }
   if (bedPos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(bedPos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(bedCol, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, envMapIntensity: 0.15 })); m.receiveShadow = true; m.name = 'Rail gravel bed'; group.add(m); }
   if (tieGeo.length) { const m = new T.Mesh(mergeBufferGeometries(tieGeo), new T.MeshStandardMaterial({ color: new T.Color(0x3b3027).convertSRGBToLinear(), roughness: 0.92 })); m.receiveShadow = m.castShadow = true; m.name = 'Rail ties'; group.add(m); }
   if (railPos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(railPos, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: new T.Color(0x6a6c6e).convertSRGBToLinear(), roughness: 0.38, metalness: 0.75, envMapIntensity: 0.6, side: T.DoubleSide })); m.castShadow = true; m.name = 'Rails'; group.add(m); }
@@ -402,5 +415,5 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     picks.push({ id, efforts: [], town: null, digging: name, box: [x - 2, y - 0.5, z - 1.5, x + 2, y + 1.2, z + 1.5], info: { top: { x, y: y + 1, z } } });
   });
   B.flush();
-  return { picks, telegraphs, cues, smoke, lamps, fences, clear, bridges };
+  return { picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops };
 }

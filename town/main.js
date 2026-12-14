@@ -112,7 +112,7 @@ function buildPieces(layout) {
   const smoke = createSmoke(group, out.smoke);
   const movers = createMovers(group, layout, g, { reduced, log, townsfolkPerTown: SETTINGS.townsfolkPerTown });
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
-  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges };
+  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops };
   S.layout = layout;
   window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers;
 }
@@ -266,7 +266,7 @@ function frame(now) {
     const t = now / 1000; for (const tg of S.built.telegrams) tg.update(t);
     S.built.smoke.update(clock.value, reduced());
   }
-  if (S.terrain?.country) S.terrain.country.update(cam.focus.x, cam.focus.z, 1);
+  if (S.terrain?.country) S.terrain.country.update(cam.focus.x, cam.focus.z, 2);
   renderer.render(scene, cam.camera);
   frames++; if (now - fpsAt > 1000) { S.fps = frames; frames = 0; fpsAt = now; renderStats(); }
 }

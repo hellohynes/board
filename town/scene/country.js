@@ -95,11 +95,15 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   const meadow = makeMeadowField({ trees: standCrowns, ground, rect, nx, nz });
 
   // ---- chunks near the view
-  const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
+  const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, stepMs: {}, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
+  let job = null;
   const fade = (x, z) => clamp(edge(x, z) / 4.3);
-  function build(ci, cj) {
-    const t0 = performance.now(), cx0 = ci * CHUNK, cz0 = cj * CHUNK, area = { x0: cx0, w: CHUNK, z0: cz0, h: CHUNK };
-    const chunk = new T.Group(); chunk.name = `country ${ci},${cj}`; group.add(chunk);
+  // A chunk is built in steps so a frame never pays for a whole chunk; it shows when the last step is done.
+  function* build(ci, cj) {
+    let t0 = performance.now(), ms = 0;
+    const step = name => { const d = performance.now() - t0; ms += d; stats.stepMs[name] = Math.max(stats.stepMs[name] || 0, d); };
+    const cx0 = ci * CHUNK, cz0 = cj * CHUNK, area = { x0: cx0, w: CHUNK, z0: cz0, h: CHUNK };
+    const chunk = new T.Group(); chunk.name = `country ${ci},${cj}`; chunk.visible = false; group.add(chunk);
     const rand = seeded(hash32(`${ci},${cj}`, seed)), crowns = [];
     const kit = makeKit({ scene: group, parent: chunk, ground, rand, reserve, audit, treeCrowns: crowns, waterY: WATER_LEVEL, grassMaterial });
     // Groves: 0 to 2 centers in this chunk, weighted by the grove field and edge forest.
@@ -110,17 +114,27 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
       const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
       if (rand() < q && !inPlat(px, pz, 2)) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);
     }
-    const woods = centers.length ? addWoodlands(kit, { centers, keepClear: (x, z) => inPlat(x, z, 0.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }) : { trees: 0 };
+    step('plan'); yield; t0 = performance.now();
+    const woods = { trees: 0 };
+    for (const c of centers) {
+      woods.trees += addWoodlands(kit, { centers: [c], keepClear: (x, z) => inPlat(x, z, 0.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }).trees;
+      step('woods'); yield; t0 = performance.now();
+    }
     const plants = addPlants(kit, { groups, pineMaterial, timberMaterial, reedMaterial,
       reeds: { tries: Math.round(PER_M2.reeds * AREA), ...area, where: (x, z) => ground(x, z, 4) > .48 } });
+    step('plants'); yield; t0 = performance.now();
     if (crowns.length) meadow.addTrees(crowns, [cx0 - 6, cz0 - 6, cx0 + CHUNK + 6, cz0 + CHUNK + 6]);
-    const grass = addGrass(kit, { ...area, tries: Math.round(GRASS_TRIES_PER_M2 * AREA), boundary: fade });
-    tintGrass(grass, meadow);
+    step('meadow'); yield; t0 = performance.now();
+    for (const z0 of [cz0, cz0 + CHUNK / 2]) {
+      tintGrass(addGrass(kit, { ...area, z0, h: CHUNK / 2, tries: Math.round(GRASS_TRIES_PER_M2 * AREA / 2), boundary: fade }), meadow);
+      step('grass'); yield; t0 = performance.now();
+    }
     addFlowers(chunk, meadow, ground, { seed: hash32(`flowers ${ci},${cj}`, seed), groups: Math.round(PER_M2.flowers * AREA), ...area, material: flowerMaterial });
+    step('flowers'); yield; t0 = performance.now();
     const rocks = addRocks(kit, { fixed: [], material: stoneMaterial,
       scatter: { tries: Math.round(PER_M2.rocks * AREA), ...area },
       skerries: { tries: Math.round(PER_M2.skerryTries * AREA), max: 6, ...area } });
-    const ms = performance.now() - t0;
+    step('rocks'); chunk.visible = true;
     stats.centers += centers.length; stats.groups += groups.length;
     stats.built++; stats.lastMs = ms; stats.maxMs = Math.max(stats.maxMs, ms);
     stats.woods += woods.trees; stats.pines += plants.pines; stats.stones += rocks.stones; stats.skerries += rocks.skerries;
@@ -134,21 +148,26 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   return {
     meadow, forest, stands, stats,
     hook(landMaterial) { hookMeadow(landMaterial, meadow); },
-    // Build at most `budget` missing chunks in view this frame (nearest first); drop chunks well out of view.
-    update(fx, fz, budget = 1) {
+    // Work on missing chunks in view (nearest first) for at most `budgetMs` this frame; drop chunks well out of view.
+    update(fx, fz, budgetMs = 3) {
       const ci0 = Math.floor((fx - 70) / CHUNK), ci1 = Math.floor((fx + 70) / CHUNK), cj0 = Math.floor((fz - 60) / CHUNK), cj1 = Math.floor((fz + 40) / CHUNK);
       const want = [];
       for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) if (inside(i, j) && !live.has(`${i},${j}`)) want.push([Math.hypot((i + 0.5) * CHUNK - fx, (j + 0.5) * CHUNK - fz), i, j]);
       want.sort((a, b) => a[0] - b[0]);
-      let built = 0;
-      for (const [, i, j] of want.slice(0, budget)) { live.set(`${i},${j}`, build(i, j)); built++; }
+      const t0 = performance.now();
+      let built = 0, next = 0;
+      while (performance.now() - t0 < budgetMs) {
+        if (!job) { while (next < want.length && live.has(`${want[next][1]},${want[next][2]}`)) next++; if (next >= want.length) break; const [, i, j] = want[next++]; job = { key: `${i},${j}`, it: build(i, j) }; }
+        const r = job.it.next();
+        if (r.done) { live.set(job.key, r.value); job = null; built++; }
+      }
       for (const [k, c] of live) { const [i, j] = k.split(',').map(Number); if (i < ci0 - 2 || i > ci1 + 2 || j < cj0 - 2 || j > cj1 + 2) { drop(c); live.delete(k); } }
       return built;
     },
     // Build every chunk in view now (load, and the checks).
-    fill(fx, fz) { let n = 0; while (this.update(fx, fz, 64)) n++; return n; },
+    fill(fx, fz) { let n = 0; while (this.update(fx, fz, 1e9)) n++; return n; },
     get count() { return live.size; },
-    get pending() { return false; },
-    dispose() { for (const c of live.values()) drop(c); live.clear(); for (const m of shared) m.dispose(); meadow.fieldMap.dispose(); Object.values(art).forEach(t => t.dispose()); },
+    get pending() { return !!job; },
+    dispose() { if (job) { job.it.return(); job = null; } for (const c of live.values()) drop(c); live.clear(); for (const m of shared) m.dispose(); meadow.fieldMap.dispose(); Object.values(art).forEach(t => t.dispose()); },
   };
 }
