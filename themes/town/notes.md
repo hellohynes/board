@@ -127,3 +127,8 @@
 - Numbers: models ada 24 / dialpad 7 / tools 8, 0 misses, 0 scaled, all in their lots; frontage 46.5 px at 1440x900 default (5.0 m models). Load 217 to 306 ms for models; scene 1.47 to 1.62 s; clearance 0/0; proof 0.028/0.005/0.002%. Frames 2560x1600 mean 13.6 ms, p95 19.0 (round 3: 12.8, 18.5); shadow fit is the planned fix.
 - Gotcha: three's GLTFLoader drops ':' from node names (attach:telegram is attachtelegram).
 - Screenshot for Joshua: ~/notes/sessions/2026-12-14/town/round5-item1-default-view.png (1456x829, his size).
+
+## 2026-12-14: Round 5 item 2 done
+- Measured at 1456x829 (compare-camera.mjs): asset scene.html fov 30, pitch 50, yaw 32, distance 75 m (its camera moved from 66 since the pinned snapshot). Town default: same angles, 181.5 m (2.4x farther: 97 m of ground tall against 40 m), set by the round 3 rule that one whole plot fits.
+- Fix: zoom was camera.zoom (a narrower lens, 11 degrees at full zoom, flat telephoto look). Now a dolly: lens 30 at every zoom, distance = default / k, k from 0.9 to 2.42, so fully zoomed in = the asset framing exactly (all six numbers equal). Logical zoom is cam.k (camera.userData.k for trees); fog stays at the default distance.
+- Checks: camera angles exact over 5000 inputs, zoom 0.9 to 2.42; plot fits at default (72 / 116 px margins); telegram size difference 0.3 px; clicks pass.
