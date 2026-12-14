@@ -61,7 +61,7 @@ const LAND_COLOR = `{
  float erode=landSoft((d+.46*cut+.03)/.13)*cut;rgb=landBlend(rgb,vec3(104,85,65),erode);
  // Banks: the slope face under the grass lip is bare dark earth except on
  // sand bars, so a bank reads as a brow over the water as the baseline's cut banks do.
- float brow=landSoft((d+1.6)/.5)*(1.-landSoft((d+.04)/.1))*(1.-landSoft(bar/.45));rgb=landBlend(rgb,landBlend(vec3(80,64,45),vec3(102,83,58),rough),brow*.9);
+ float brow=landSoft((d+1.6+1.2*cut)/.5)*(1.-landSoft((d+.04)/.1))*(1.-landSoft(bar/.45));rgb=landBlend(rgb,landBlend(vec3(80,64,45),vec3(102,83,58),rough),brow*.9);
  float grit=mix(landField(q*vec2(517.,445.)/88.,101u),.5,smoothstep(.1,.3,px)),packed=landField(q*vec2(147.,182.)/88.,15u);
  // The baker's street edge wanders by up to .64+.38 m; a narrow track's by .21 m. Lane says which.
  float wide=clamp(lane/2.48,0.,1.);

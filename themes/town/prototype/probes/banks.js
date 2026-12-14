@@ -1,12 +1,17 @@
 // Bank brow: on river banks whose slope faces the camera, the slope face's luma against the grass 4 m up;
-// browShare is the share of faces at least 20% darker than their grass.
+// browShare is the share of faces at least 20% darker than their grass; browShareCut counts cut banks only
+// (no sand bar at the waterline), since a bar on an inner bend is pale sand in the baseline too.
 (async () => {
   const { regionNetwork } = await import('/town/engine/terrain-gen.js');
   const R = window.townReview, S = R.S, cam = R.cam.camera, g = S.terrain.ground.ground, net = regionNetwork(S.layout);
+  // Land and water only: a tree, its shadow or the rail over the grass reference would swing the ratio (33 to 209).
+  let land = null; R.scene.traverse(o => { if (/^Region terrain/.test(o.name)) land = o; });
+  const keep = o => o === land || /^Region terrain|ridge|water|river/i.test(o.name), hidden = [];
+  R.scene.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.visible && !keep(o)) { o.visible = false; hidden.push(o); } });
   R.renderer.render(R.scene, cam);
   const gl = R.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(4), v = new cam.position.constructor();
   const luma = (x, z) => { v.set(x, g(x, z), z).project(cam); if (Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.97 || v.z > 1) return null; gl.readPixels(Math.round((v.x + 1) / 2 * W), Math.round((v.y + 1) / 2 * H), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2]; };
-  let n = 0, dark = 0, ratioSum = 0;
+  let n = 0, dark = 0, ratioSum = 0, nc = 0, darkC = 0;
   for (const L of net.lines.filter(l => l.kind === 'river')) {
     const P = L.pts;
     for (let i = 1; i < P.length - 1; i += 2) {
@@ -18,8 +23,11 @@
         for (let o = -1.5; o <= 3; o += 0.25) { const x = P[i][0] + nx * s * (half + o), z = P[i][1] + nz * s * (half + o), h = g(x, z); if (h < -0.22 || h > top - 0.25) continue; const y = luma(x, z); if (y !== null) { fs += y; fn++; } }
         if (!fn || grass === null) continue; const face = fs / fn;
         n++; ratioSum += face / grass; if (face / grass < 0.8) dark++;
+        // A cut bank (no sand bar at the waterline): its face should be the dark brow. Bars are sand by design.
+        if (g(P[i][0] + nx * s * (half + 0.5), P[i][1] + nz * s * (half + 0.5), 4) < 0.3) { nc++; if (face / grass < 0.8) darkC++; }
       }
     }
   }
-  return { samples: n, browShare: +(dark / n).toFixed(3), meanFaceToGrass: +(ratioSum / n).toFixed(3) };
+  hidden.forEach(o => o.visible = true); R.renderer.render(R.scene, cam);
+  return { samples: n, browShare: +(dark / n).toFixed(3), cutSamples: nc, browShareCut: +(darkC / Math.max(1, nc)).toFixed(3), meanFaceToGrass: +(ratioSum / n).toFixed(3) };
 })()

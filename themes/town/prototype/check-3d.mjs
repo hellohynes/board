@@ -83,7 +83,7 @@ try {
   }
   // The same world as the baseline at the default view (ada, 1440x900): relief and tree cover at least the
   // baseline's (4.7 m, 11.5%); routes off the tile grid; rail with a gray bed and rails brighter than the ties;
-  // fords that do not read as pale patches; dark bank brows on camera-facing banks; rivers that bend, widen and pond;
+  // fords that do not read as pale patches; dark brows on camera-facing cut banks (bars are sand by design); rivers that bend, widen and pond;
   // walls turned from the sun at most 0.75 of a sunlit wall's luma; trees not over 16% (40% above the baseline);
   // pale rock on at most 4.5% of the land (baseline 3%; generated hills painted 7.3% before rock followed the relief ratio).
   if (parts.includes('world')) {
@@ -94,7 +94,7 @@ try {
     for (const name of ['relief', 'mineral', 'roads', 'rail', 'water', 'banks', 'river', 'walls']) w[name] = await page.evaluate(probe(name));
     const r1 = w.rail.zoom1;
     w.pass = { relief: w.relief.reliefP95P5m >= 4.7, trees: w.relief.treeCoverPct >= 11.5 && w.relief.treeCoverPct <= 16, rock: w.mineral.rockShare <= 0.045, roads: w.roads.axisAlignedShare <= 0.14,
-      rail: r1.bed.sat < 45 && r1.rails.luma > r1.ties.luma, fords: w.water.fords.every(f => f.ratio < 2.2) && w.water.paleShare < 0.02, banks: w.banks.browShare >= 0.3,
+      rail: r1.bed.sat < 45 && r1.rails.luma > r1.ties.luma, fords: w.water.fords.every(f => f.ratio < 2.2) && w.water.paleShare < 0.02, banks: w.banks.browShareCut >= 0.4,
       rivers: w.river.every(r => r.ponds >= 1 && r.sinuosity60m >= 1.1 && r.widthMaxM > 1.5 * r.widthMinM), walls: w.walls.awayOverSun <= 0.75 };
     out.world = w;
     await page.close();
