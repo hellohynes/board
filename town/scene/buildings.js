@@ -18,6 +18,9 @@ const STYLE = {
 };
 const GHOST = 0x8b8a84;
 
+// Fill light kept on built pieces, as a share of the shared fill, and their direct sun, as a share of the shared
+// sun (see batcher): less fill and a little more sun keep sunlit walls as bright and shade the others.
+export const BUILT_FILL = 0.5, BUILT_SUN = 1.3;
 // Batches geometry by material; flush() merges each batch into one mesh in the group.
 function batcher(group) {
   const lists = new Map();
@@ -26,10 +29,15 @@ function batcher(group) {
     cloth: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.15, side: T.DoubleSide }),
     metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6, envMapIntensity: 0.5 }),
   };
-  function add(g, color, mat = 'solid') {
+  // Built pieces take less fill (sky, hemisphere and reflection light) than the land, so a wall turned from the
+  // sun reads clearly shaded against one facing it (BUILT_SUN keeps the sunlit wall's brightness); the land and the shared lights (kit/lighting.js, also the
+  // baseline's) stay as they are.
+  for (const m of Object.values(mats)) m.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n\tirradiance *= ${BUILT_FILL.toFixed(2)}; iblIrradiance *= ${BUILT_FILL.toFixed(2)};`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n\treflectedLight.directDiffuse *= ${BUILT_SUN.toFixed(2)};`); };
+  // shade(x, y, z): an optional per-vertex factor on the color (contact shading under eaves and porch roofs).
+  function add(g, color, mat = 'solid', shade = null) {
     if (g.index) g = g.toNonIndexed();
-    const c = new T.Color(color).convertSRGBToLinear(), a = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+    const c = new T.Color(color).convertSRGBToLinear(), a = new Float32Array(g.attributes.position.count * 3), P = g.attributes.position;
+    for (let i = 0; i < a.length; i += 3) { const f = shade ? shade(P.getX(i / 3), P.getY(i / 3), P.getZ(i / 3)) : 1; a[i] = c.r * f; a[i + 1] = c.g * f; a[i + 2] = c.b * f; }
     g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv');
     if (!lists.has(mat)) lists.set(mat, []); lists.get(mat).push(g);
   }
@@ -154,11 +162,17 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
       // Chimney for smoke facts, on the rear slope.
       box(x1 - 0.6, y + DECK + h + 0.9, zb + 0.9, 0.45, 1.8, 0.45, tint(0x7b7770, ghost));
     }
+    // Contact shading: walls darken toward the eave line (a band 0.6 m deep just outside the shell, dark at the
+    // top, the wall's own color at the bottom), where the sun's shadow map is too coarse to show it.
+    if (look !== 'construction') { const yt = y + DECK + h, g = new T.BoxGeometry(w + 0.024, 0.6, d + 0.024); g.translate(cx, yt - 0.3, cz); B.add(g, wall, 'solid', (_, yy) => 1 - 0.45 * clamp((yy - (yt - 0.6)) / 0.6, 0, 1)); }
     // Porch: deck and a roof on posts, reaching up to 0.9 m past the lot front toward the street.
     const pf = zf + 0.85;
     box(cx, y + DECK - 0.05, (shellFront + pf) / 2, w, 0.1, pf - shellFront, tint(0x947e63, ghost), 'solid', `${id}:deck`, id);
     if (look !== 'construction') {
       box(cx, y + DECK + 2.75, (shellFront + pf) / 2 + 0.05, w + 0.1, 0.1, pf - shellFront + 0.1, roof);
+      // Under the porch roof: the front wall darkens toward the roof, the deck toward the wall.
+      { const yr = y + DECK + 2.7, g = new T.BoxGeometry(w - 0.02, 1.0, 0.02); g.translate(cx, yr - 0.5, shellFront + 0.032); B.add(g, wall, 'solid', (_, yy) => 1 - 0.5 * clamp((yy - (yr - 1.0)) / 1.0, 0, 1)); }
+      { const g = new T.BoxGeometry(w - 0.02, 0.012, 0.8); g.translate(cx, y + DECK + 0.006, shellFront + 0.4); B.add(g, tint(0x947e63, ghost), 'solid', (_, __, zz) => 1 - 0.45 * clamp(1 - (zz - shellFront) / 0.8, 0, 1)); }
       for (const xx of [x0 + 0.12, x1 - 0.12]) box(xx, y + DECK + 1.35, pf - 0.12, 0.11, 2.7, 0.11, trim);
     }
     if (extra.crossboards) { const fz = shellFront + 0.08; for (const s of [-1, 1]) { const g = new T.BoxGeometry(1.15, 0.1, 0.05); g.rotateZ(s * 0.9); g.translate(cx - w * 0.12, y + DECK + 1.05, fz); B.add(g, 0x6d5a41); } }
