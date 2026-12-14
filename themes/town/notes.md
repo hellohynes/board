@@ -93,3 +93,12 @@
 - terrain-7: rivers meander and pond where there is room (shapeRiver), row benches (1.2 m per occupied row), hills rise away from plats and rail (roads climb them), rock color follows height above the bench.
 - Relief at default view: p95-p5 10.1 m (baseline 4.7), steep share 37.5% (baseline 32.7%). Trees thicken on hills: cover 14.9% (baseline 11.5%).
 - Country fill at FRAME 2.5 is about 192 chunks (4 s): needs a progressive fill.
+
+## 2026-12-14: Round 3 progress (2)
+- Framing: FRAME 2.75, ZOOM [0.9, 2.75]; plotView fits the seat plot by projected corners. Margins 61 px at 1440x900, 97 px at 2560x1440; plot covers 28.9% and 26% of the screen. At zoom 2.75 the plot does not fit (-620 px).
+- terrain-9: roads bend (110 m, 4.5 m) and lean off hills; street 2 falls to a track away from built lots; sidings stay in the plat and stop 6 m from a river; side-by-side routes share one surface. Axis-aligned share 0.179 to 0.118.
+- Rail: gravel bed visible (winding was culled), steel rails luma 140 over ties 127, bed saturation 83 to 36. Fords: luma ratio to open river 1.77, pale share 0. Brow share 0.263 to 0.316. River sinuosity 1.054, widths 7.2 to 33.2 m, 2 ponds.
+- Props: kind caps and no same-kind neighbors (0/0/0 pairs). Fences hold crops or a grazing horse.
+- Lighting: BUILT_FILL 0.5, BUILT_SUN 1.3 on built pieces; eave and porch contact bands. Walls away/sun 0.943 to 0.718 (ada), 0.83 to 0.623 (dialpad). Asset requests 11 to 13.
+- Checks: new parts plotfit, world (relief, trees, roads, rail, fords, banks, rivers, walls), fences, props.
+- Left: compare page per-view numbers, proof, frames/clicks/figures/network, asset sync script, reduced-motion rules, report-round-3.md.

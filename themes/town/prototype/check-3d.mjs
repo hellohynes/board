@@ -83,17 +83,18 @@ try {
   }
   // The same world as the baseline at the default view (ada, 1440x900): relief and tree cover at least the
   // baseline's (4.7 m, 11.5%); routes off the tile grid; rail with a gray bed and rails brighter than the ties;
-  // fords that do not read as pale patches; dark bank brows on camera-facing banks; rivers that bend, widen and pond.
+  // fords that do not read as pale patches; dark bank brows on camera-facing banks; rivers that bend, widen and pond;
+  // walls turned from the sun at most 0.75 of a sunlit wall's luma.
   if (parts.includes('world')) {
     const probe = name => readFileSync(new URL(`./probes/${name}.js`, import.meta.url), 'utf8');
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
     const w = {};
-    for (const name of ['relief', 'roads', 'rail', 'water', 'banks', 'river']) w[name] = await page.evaluate(probe(name));
+    for (const name of ['relief', 'roads', 'rail', 'water', 'banks', 'river', 'walls']) w[name] = await page.evaluate(probe(name));
     const r1 = w.rail.zoom1;
     w.pass = { relief: w.relief.reliefP95P5m >= 4.7, trees: w.relief.treeCoverPct >= 11.5, roads: w.roads.axisAlignedShare <= 0.14,
       rail: r1.bed.sat < 45 && r1.rails.luma > r1.ties.luma, fords: w.water.fords.every(f => f.ratio < 2.2) && w.water.paleShare < 0.02, banks: w.banks.browShare >= 0.3,
-      rivers: w.river.every(r => r.ponds >= 1 && r.sinuosity60m >= 1.03 && r.widthMaxM > 1.5 * r.widthMinM) };
+      rivers: w.river.every(r => r.ponds >= 1 && r.sinuosity60m >= 1.03 && r.widthMaxM > 1.5 * r.widthMinM), walls: w.walls.awayOverSun <= 0.75 };
     out.world = w;
     await page.close();
   }
