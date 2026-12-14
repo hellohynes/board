@@ -22,3 +22,14 @@
 ## What passes already
 
 Anchor at grade (0 mm), all 354 parts tagged, and the porch reaches 0.936 m toward the street (the manifest allows 1.0).
+
+## Round 2 requests (2026-12-14)
+
+The town now plays your worker (`walk`, `wait-blink`, `hammer`, `sweep`, `tap-telegraph`, `load-crate`, `walk-through-doors`), your draft horse (`walk` and its four idles), the telegraph desk (`key-down`) and the anvil. The worker's lens is dark by default and the town lights it turquoise only for agents, so request 1 holds for the worker. These are missing; the town uses what is named in the last column until they arrive.
+
+| # | Request | Why | Until then |
+| --- | --- | --- | --- |
+| 7 | **Worker idle clips:** `idle-shift-weight`, `idle-look-around`, `idle-talk` (two figures facing), `idle-check-watch`, each a seamless loop of 3 to 6 s. | Standing people should not repeat one motion. | Idles alternate `wait-blink` and `sweep` with varied phase and speed. |
+| 8 | **Worker `run` clip** with `advancePerCycleTiles` in the manifest. | Message runners move at 2.6 m/s. | `walk` at 2.06 times speed. |
+| 9 | **Batwing door model** (two leaves, hinge nodes, a `swing` clip with `open` and `shut` events) sized to a 0.9 m doorway. | `walk-through-doors` needs doors to push. | Gray stand-in leaves, swung from the clip's `door-open` and `door-shut` events. |
+| 10 | **Spark effect or clip** at `attach:spark` for `hammer-hit`. | The smith's sparks. | A small orange particle burst drawn in code at each `hammer-hit` event. |
