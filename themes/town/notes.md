@@ -113,3 +113,8 @@
 - Ambient buildings: proposal only (ambient-buildings-proposal.md), not built.
 
 - Ambient buildings: Joshua kept the thresholds, corners at the two ends of Main Street, houses share the back row from railroad town. Tent meaning in an established town is open; hold, do not build.
+
+## 2026-12-14: Round 5 item 1 in progress
+- Storefronts synced (commit c06f3b1): 15 storefronts, 5 families x camp / railroad / city, 2 tiles wide, 3 deep (bank 4).
+- Plat plan: lots 2 tiles wide, 4 deep (PATTERN [2,2,2,2]); s2 lots [1,5], s2 road [5,7.5] (street 2 center 7.25 to 6.25), s1 lots [7.5,11.5]; Main Street 13.75 unchanged; overflow tents move above the back lots.
+- Gotcha: zsh does not word-split an unquoted $A, so a list of --add flags in one variable reaches the script as one argument. Pass flags explicitly.
