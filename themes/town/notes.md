@@ -87,3 +87,9 @@
 - check-network.mjs takes an output path, not a port: do not pass 4192.
 - Hash x=0 is read as unset (view.x falsy): use 0.5.
 - Open for Joshua: models in git (5.2 MB), reduced motion holds figures still, region framing.
+
+## 2026-12-14: Round 3 in progress
+- Framing: FRAME 2.5 scales the baseline camera distance and fog (165 m at 1440x900 and 2560x1440), ZOOM [0.9, 2.5]; default view centers the seat plot with a 6% forward offset. Plot fits with 63 px and 101 px margins.
+- terrain-7: rivers meander and pond where there is room (shapeRiver), row benches (1.2 m per occupied row), hills rise away from plats and rail (roads climb them), rock color follows height above the bench.
+- Relief at default view: p95-p5 10.1 m (baseline 4.7), steep share 37.5% (baseline 32.7%). Trees thicken on hills: cover 14.9% (baseline 11.5%).
+- Country fill at FRAME 2.5 is about 192 chunks (4 s): needs a progressive fill.
