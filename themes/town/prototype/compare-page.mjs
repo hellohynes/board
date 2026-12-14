@@ -18,27 +18,39 @@ const img = name => {
 const pct = v => `${v.toFixed(3)}%`;
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-// What still differs between the asset agent's scene and the region page, per view. Written from the images.
+// Per view: what was a captioned difference in round 2, what changed in round 3, and where it stands. Numbers in the
+// table come from stats.json (probes in prototype/probes, run on both pages at each view).
 const CAPTIONS = {
   wide: [
-    'Framing: at the same zoom value the region camera shows less ground (objects about 1.4 times larger), because its frame follows the board camera rules from round 1 (lens 30, tilt 50).',
-    'Ground relief: the baseline view is a valley with hills that shade themselves; the region view is a gentle generated plain, so it reads lighter overall.',
-    'Trees: the baseline packs about 260 near trees and 234 far cards into its view; the region grows groves behind lots and along lines, and thicker forest stands toward the map edges, so a town-center view shows fewer trees.',
-    'Buildings are gray boxes on the region page (model loading from manifests is not done yet).',
-    'Only the region has a rail line, siding and station.',
+    'Framing: the region now opens on the asset agent\'s framing, one 24-tile plot whole with country around it (FRAME 2.75; the plot covers 29% of a 1440 x 900 screen with 61 px to spare). The baseline\'s town is about a third of a plot in meters, so its buildings and trees look larger at this framing.',
+    'Relief (round 2: region 2.5 m against baseline 4.7 m): hills rise away from plats and rail and roads climb them. Now about twice the baseline\'s spread; rock follows height scaled by that ratio, so pale rock covers what the baseline\'s does.',
+    'Tree count (round 2: fewer than the baseline): groves and stands thicken on hills; now a little above the baseline\'s cover, and the world check bounds it at 11.5 to 16%.',
+    'Buildings are gray boxes on the region page (the one accepted difference).',
   ],
   town: [
-    'Street: both are rutted dirt with long smooth wheel lanes; the region street is longer and wider (a two-lane town street over 60 m) and paler.',
-    'Shade: the baseline street sits between hills and trees that cast shadow on it; the region street is open ground in full sun.',
-    'Building style: baseline buildings are the asset agent\'s detailed models; region buildings are boxes with porches and roofs.',
+    'Roads (round 2: read as grid lines): roads bend every 110 m and lean off the hills; ruts stay on a road\'s own surface; a second street becomes a track away from built lots. Share of route length on the tile axes 0.179 to 0.118.',
+    'Rail: gravel bed (it was back-face culled before), steel rails brighter than dark ties.',
+    'Walls: fill on built pieces halved against the sun, with contact shade under eaves and porch roofs; a wall turned from the sun reads 0.72 of a sunlit one (0.94 before).',
   ],
   water: [
-    'Matched: water color, flow, shine and the pale shallows rim use the same shader and the same field encoding.',
-    'Bank: the baseline carves a dark cut brow under a grass lip; the region bank is a smooth slope, because its land grid is 1.5 m, too coarse for a brow under a meter wide.',
-    'Shape: the baseline has a pond, a narrow creek, sand bars and a ford in one view; a region river is one wide channel, with its ford and bridges elsewhere along it.',
+    'River shape (round 2: one straight channel): rivers bend into whatever side has room (a plat\'s empty margin no longer hems them), widen into two ponds each and narrow at crossings. Windowed sinuosity about 1.27 (river) and 1.39 (creek); the baseline creek\'s is about 1.12 by the same windows of its own path; 1.05 before.',
+    'Bank brow (round 2: smooth slope): cut banks carry a dark earth face under the grass lip, wider where the bank is cut; inner bends keep sand bars, as the baseline\'s do.',
+    'Water: fords stay water-colored (ford to open river luma 1.85, 2.7 before) and no open river reads pale.',
   ],
 };
-
+const f1 = v => (v == null ? 'n/a' : typeof v === 'number' ? (Math.abs(v) < 1 ? v.toFixed(3) : v.toFixed(1)) : v);
+function numbers(v) {
+  const b = v.baseNums || {}, r = v.regionNums || {}, rows = [
+    ['Relief p95 to p5 (m)', b.relief?.reliefP95P5m, r.relief?.reliefP95P5m],
+    ['Tree cover (% of screen)', b.relief?.treeCoverPct, r.relief?.treeCoverPct],
+    ['Pale rock (share of land)', b.mineral?.rockShare, r.mineral?.rockShare],
+    ['Cut banks with a dark brow', 'brow under a grass lip', r.banks ? `${f1(r.banks.browShareCut)} of ${r.banks.cutSamples}` : null],
+    ['Ford to open river luma', 'no pale ford', r.water?.fords?.[0]?.ratio],
+    ['Open river reading pale', '0', r.water?.paleShare],
+    ['Walls away from the sun / sunlit', 'n/a (one sun side in view)', r.walls?.awayOverSun],
+  ];
+  return `<table><tr><th>Measure</th><th>Baseline</th><th>Region</th></tr>${rows.map(([k, x, y]) => `<tr><td>${esc(k)}</td><td>${esc(String(f1(x)))}</td><td>${esc(String(f1(y)))}</td></tr>`).join('')}</table>`;
+}
 const views = ['wide', 'town', 'water'];
 const proof = stats.proof?.views || [], region = stats.region?.views || [];
 const row = (title, cells) => `<section><h2>${esc(title)}</h2><div class="trio">${cells.map(([cap, src]) => `<figure><img src="${src}" alt="${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>`).join('')}</div>`;
@@ -54,9 +66,14 @@ for (const id of views) {
 body += `<h2 class="part">2. Region page against the baseline</h2>`;
 for (const id of views) {
   const v = region.find(p => p.id === id); if (!v) continue;
-  body += row(`${id}: mean difference ${pct(v.meanAbsPct)} (mean RGB baseline ${v.meanBaseline.join(' / ')}, region ${v.meanOther.join(' / ')})`,
+  body += row(`${id}: baseline zoom ${v.zoom}, region ${v.id === 'wide' ? 'default view' : 'zoom ' + v.regionZoom}`,
     [['Baseline (asset agent)', img(`${id}-baseline.png`)], ['Region page', img(`${id}-region.png`)], ['Difference', img(`${id}-diff.png`)]]);
-  body += `<ul>${(CAPTIONS[id] || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>`;
+  body += numbers(v) + `<ul>${(CAPTIONS[id] || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>`;
+}
+const sh = stats.region?.shapes;
+if (sh) {
+  const rv = (sh.river || []).map(r => `${r.id}: sinuosity ${r.sinuosity60m} (max ${r.sinuosityMax}), width ${r.widthMinM} to ${r.widthMaxM} m, ${r.ponds} ponds`).join('; ');
+  body += `<h2 class="part">3. Region-wide shapes</h2><ul><li>Rivers: ${esc(rv)}</li><li>Roads: ${esc(`share on the tile axes ${sh.roads?.axisAlignedShare}, longest straight ${sh.roads?.longestStraightM} m`)}</li><li>Rail at zoom 1: ${esc(`bed saturation ${sh.rail?.zoom1?.bed?.sat}, rails luma ${sh.rail?.zoom1?.rails?.luma} over ties ${sh.rail?.zoom1?.ties?.luma}`)}</li></ul>`;
 }
 rmSync(tmp, { recursive: true, force: true });
 
@@ -67,6 +84,6 @@ body{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:0 auto;max-width:18
 h1{font-size:24px;margin:0 0 8px} h2{font-size:16px;margin:28px 0 8px} h2.part{font-size:19px;border-top:1px solid #ccc;padding-top:18px}
 .lead{max-width:900px} .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 figure{margin:0} img{width:100%;display:block;border-radius:4px;background:#fff} figcaption{font-size:13px;color:#555;margin-top:4px}
-ul{max-width:1100px;margin:10px 0 0;padding-left:20px} li{margin:3px 0}
+ul{max-width:1100px;margin:10px 0 0;padding-left:20px} li{margin:3px 0}\ntable{border-collapse:collapse;margin:12px 0 0;font-size:14px} td,th{border-bottom:1px solid #ddd;padding:4px 14px 4px 0;text-align:left}
 </style></head><body>${body}</body></html>`);
 console.log('wrote', join(DIR, 'index.html'));
