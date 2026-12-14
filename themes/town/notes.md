@@ -118,3 +118,12 @@
 - Storefronts synced (commit c06f3b1): 15 storefronts, 5 families x camp / railroad / city, 2 tiles wide, 3 deep (bank 4).
 - Plat plan: lots 2 tiles wide, 4 deep (PATTERN [2,2,2,2]); s2 lots [1,5], s2 road [5,7.5] (street 2 center 7.25 to 6.25), s1 lots [7.5,11.5]; Main Street 13.75 unchanged; overflow tents move above the back lots.
 - Gotcha: zsh does not word-split an unquoted $A, so a list of --add flags in one variable reaches the script as one argument. Pass flags explicitly.
+
+## 2026-12-14: Round 5 item 1 done (commits 47d0e5c, b6d4900, 222d8e3)
+- Real models: storefronts on every built lot (finished, or work with a merged PR: provisional until the item 8 thresholds are approved). Staked lots, scaffolds, gardens, tents and merged brick blocks stay gray, on the footprint of the model they will get. Seat: land, telegraph and post offices at the seat stage; town hall and courthouse models in a city seat (ada), gray elsewhere (city-only models).
+- Plat: lots 2 x 4 on Main Street, 2 x 3 on street 2; street 2 a 3.6 m back street at v 6.65; seat lots 3,3,2,2,2. Tents stay at v 1.4 (the 4-tile town gap held; first try put them at -0.15 and the gap test failed at 2.65).
+- Pack 2.0.0 zip was republished in place (new sha256 c1deb505..., porch overhang revisions); synced the new files.
+- Draws: storefront meshes per town and model, untextured trim merged into one vertex-colored part, glass and pieces under 0.6 m cast no shadow: 382 to 208 meshes (ada).
+- Numbers: models ada 24 / dialpad 7 / tools 8, 0 misses, 0 scaled, all in their lots; frontage 46.5 px at 1440x900 default (5.0 m models). Load 217 to 306 ms for models; scene 1.47 to 1.62 s; clearance 0/0; proof 0.028/0.005/0.002%. Frames 2560x1600 mean 13.6 ms, p95 19.0 (round 3: 12.8, 18.5); shadow fit is the planned fix.
+- Gotcha: three's GLTFLoader drops ':' from node names (attach:telegram is attachtelegram).
+- Screenshot for Joshua: ~/notes/sessions/2026-12-14/town/round5-item1-default-view.png (1456x829, his size).
