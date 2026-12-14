@@ -137,7 +137,7 @@ try {
     const settle = async () => { await rp.waitForFunction(() => window.townReview.S.terrain.country.todo === 0, null, { timeout: 60000 }); await rp.waitForTimeout(1500); };
     for (const v of VIEWS) {
       await setBaselineView(A.p, v, false); await A.p.screenshot({ path: `${OUT}${v.id}-baseline.png` });
-      const baseNums = { relief: await A.p.evaluate(probe('relief')) };
+      const baseNums = { relief: await A.p.evaluate(probe('relief')), mineral: await A.p.evaluate(probe('mineral')) };
       // wide: the region's own default view (the seat's whole plot at zoom 1), exactly what opens on the page.
       if (v.id !== 'wide') await rp.evaluate(({ f, k }) => { const { cam, S } = window.townReview; cam.setZoom(k); cam.centerOn(f[0], f[2], 0); S.terrain.country.fill(f[0], f[2]); }, { f: spots[v.id], k: v.zoom });
       await rp.evaluate(({ t }) => {
@@ -146,7 +146,7 @@ try {
       }, { t: T_FIXED });
       await settle();
       await rp.screenshot({ path: `${OUT}${v.id}-region.png` });
-      const regionNums = {}; for (const name of ['relief', 'banks', 'water', 'walls']) regionNums[name] = await rp.evaluate(probe(name)).catch(e => ({ error: e.message.slice(0, 120) }));
+      const regionNums = {}; for (const name of ['relief', 'mineral', 'banks', 'water', 'walls']) regionNums[name] = await rp.evaluate(probe(name)).catch(e => ({ error: e.message.slice(0, 120) }));
       const zoom = await rp.evaluate(() => +window.townReview.cam.camera.zoom.toFixed(2));
       const r = await diff(dp, `${OUT}${v.id}-baseline.png`, `${OUT}${v.id}-region.png`, `${OUT}${v.id}-diff.png`);
       stats.region.views.push({ id: v.id, zoom: v.zoom, regionZoom: zoom, baselineFocus: v.base, regionFocus: v.id === 'wide' ? 'default view' : spots[v.id], baseNums, regionNums, ...r }); console.log('region', v.id, JSON.stringify({ ...r, baseNums, regionNums }));

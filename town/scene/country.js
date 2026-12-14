@@ -76,7 +76,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   const standRand = seeded(hash32('stands', seed)), stands = [];
   for (let x = x0 + 11; x < x1; x += 22) for (let z = z0 + 11; z < z1; z += 22) {
     const cx = x + (standRand() - 0.5) * 14, cz = z + (standRand() - 0.5) * 14;
-    const p = Math.min(0.92, forestness(cx, cz) * 1.1 + grove(cx, cz) * 0.35 + hill(cx, cz) * 0.9);
+    const p = Math.min(0.92, forestness(cx, cz) * 1.1 + grove(cx, cz) * 0.35 + hill(cx, cz) * 0.3);
     if (standRand() > p || inPlat(cx, cz, 2) || ground(cx, cz, 1) > -3 || ground(cx, cz, 2) < 4) continue;
     const high = ground(cx, cz) > 4, wet = ground(cx, cz, 1) > -12;
     const species = wet && standRand() < 0.6 ? 'aspen' : high ? (standRand() < 0.6 ? 'lodgepole' : 'douglas-fir') : SPECIES[Math.floor(standRand() * 4)];
@@ -116,7 +116,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     // Groves: up to 3 centers in this chunk, weighted by the grove field and edge forest, and 2 more on hills.
     const centers = [], groups = [];
     for (let k = 0; k < 5; k++) {
-      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, hl = hill(x, z), p = k < 3 ? Math.min(0.9, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.45 + hl * 0.4) : hl * 0.85;
+      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, hl = hill(x, z), p = k < 3 ? Math.min(0.9, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.45 + hl * 0.4) : hl * 0.3;
       if (rand() < p && !inLot(x, z, 3) && ground(x, z, 2) > 2.5) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
       const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
       if (rand() < q && !inLot(px, pz, 3) && ground(px, pz, 2) > 2.5) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);

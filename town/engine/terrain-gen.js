@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-10';
+export const GEN_VERSION = 'terrain-11';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -421,7 +421,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     }
     fields[p] = flip(0.5 + d / 3.6); fields[p + 1] = flip((WATER_LEVEL - h) / 1.3); fields[p + 2] = flip(ford); fields[p + 3] = 255;
     const th = samp(x, z, 8); flowTex[p] = flip(Math.cos(th) * 0.5 + 0.5); flowTex[p + 1] = flip(Math.sin(th) * 0.5 + 0.5); flowTex[p + 2] = flip(fbm(x / 26, z / 26, seed + 21)); flowTex[p + 3] = 255;
-    landA[p] = flip(0.5 + d / 7.2); landA[p + 1] = flip(0.5 + signed / 16); landA[p + 2] = flip(lotD / 8); landA[p + 3] = flip((h - bench(z) + 2) / 32); // height above its row's bench: the baseline paints rock by relief, not by altitude
+    landA[p] = flip(0.5 + d / 7.2); landA[p + 1] = flip(0.5 + signed / 16); landA[p + 2] = flip(lotD / 8); landA[p + 3] = flip(((h - bench(z)) * 0.55 + 2) / 32); // height above its row's bench: the baseline paints rock by relief, not by altitude; scaled by the relief ratio (region about 10 m, baseline 5.5 m) so rock covers as much
     landB[p] = flip(lat / 6); landB[p + 1] = flip(lane / 9); landB[p + 2] = flip(bar); landB[p + 3] = flip(cut);
     landC[p] = flip(1 - sampG(occG, x, z) * 0.74); landC[p + 1] = flip(shelf / 2); landC[p + 2] = flip(ford); landC[p + 3] = 255;
   }
