@@ -33,3 +33,13 @@ The town now plays your worker (`walk`, `wait-blink`, `hammer`, `sweep`, `tap-te
 | 8 | **Worker `run` clip** with `advancePerCycleTiles` in the manifest. | Message runners move at 2.6 m/s. | `walk` at 2.06 times speed. |
 | 9 | **Batwing door model** (two leaves, hinge nodes, a `swing` clip with `open` and `shut` events) sized to a 0.9 m doorway. | `walk-through-doors` needs doors to push. | Gray stand-in leaves, swung from the clip's `door-open` and `door-shut` events. |
 | 10 | **Spark effect or clip** at `attach:spark` for `hammer-hit`. | The smith's sparks. | A small pale yellow-white particle burst drawn in code at each `hammer-hit` event. |
+
+## Round 3 requests (2026-12-14): light balance
+
+The town now measures wall light by face: a wall turned from the sun (sun from the upper left, direction -0.64, 0.73, 0.23) should read at most 0.75 of a sunlit wall's luma at the default view. Gray boxes went from 0.94 to 0.72 (ada) and 0.83 to 0.62 (dialpad) by cutting fill on built pieces to 0.5 and raising their direct sun to 1.3, with contact shading under eaves and porch roofs. Your models load with their own materials, so these need your side too.
+
+| # | Request | Why | How it is checked |
+| --- | --- | --- | --- |
+| 11 | **Wall normals face out and are flat per wall:** no smoothed normals across a building's corners (each wall its own vertices), no flipped faces. | Smoothed corner normals average a sunlit and a shaded wall, so both read at the same brightness, as Joshua saw. | Town probe `themes/town/prototype/probes/walls.js` (rays through each building's pixels, face normal against the sun): away over sunward at most 0.75. Your validator: per wall, normal within 5 degrees of the face's plane normal. |
+| 12 | **Baked contact shading** (or an `aoMap` with `uv2`) under eaves, porch roofs and awnings, darkening at most 45% at the eave line and fading out within 0.6 to 1.0 m. | The sun's shadow map at this framing is 4.7 cm a texel and does not draw thin contact shadow; the gray boxes do it with a vertex-color band. | Town probe: wall luma just under an eave at most 0.7 of the same wall at mid height. |
+| 13 | **No emissive or unlit wall materials;** roughness 0.8 to 0.95, metalness 0 on painted wood. | Unlit or glossy walls ignore the light balance and read bright on every side. | Validator: wall materials are standard, emissive black, roughness and metalness in range. |
