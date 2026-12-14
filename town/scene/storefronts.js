@@ -16,7 +16,7 @@ export function modelName(family, stage) {
   if (family === 'bank') return stage === 'camp' ? 'bank-camp' : stage === 'city' ? 'bank' : 'bank-railroad-town';
   return stage === 'camp' ? `${family}-camp` : stage === 'city' ? `${family}-city` : family;
 }
-export const modelsForStages = stages => [...new Set(stages)].flatMap(s => [...FAMILIES.map(f => modelName(f, s)), ...(s === 'city' ? ['town-hall', 'courthouse'] : [])]);
+export const modelsForStages = stages => ['depot', 'depot-platform', ...[...new Set(stages)].flatMap(s => [...FAMILIES.map(f => modelName(f, s)), ...(s === 'city' ? ['town-hall', 'courthouse'] : [])])];
 
 // A lot's family, from its effort id: no bank on a 3-deep lot, and never the family of the lot to its left.
 export function familyFor(effortId, depthTiles, left) {
@@ -81,7 +81,7 @@ async function load(name) {
   // Glass and small pieces (latches, hinges, signs under 0.6 m) cast no shadow: no visible change, half the shadow draws.
   for (const p of parts) { p.geometry.computeBoundingBox(); const sz = p.geometry.boundingBox.getSize(new T.Vector3()); p.castShadow = !p.material.transparent && Math.max(sz.x, sz.y, sz.z) >= 0.6; }
   const [fw, fd] = contract.footprintTiles;
-  for (const k of ['telegram', 'work', 'entrance', 'work-spot-0']) if (!attach[k]) throw new Error(`${name}: no attach point ${k}`);
+  if (contract.kind === 'building' || contract.kind === 'institution') for (const k of ['telegram', 'work', 'entrance', 'work-spot-0']) if (!attach[k]) throw new Error(`${name}: no attach point ${k}`);
   return { name, contract, parts, box, attach, footprint: [fw, fd], family: contract.family, stage: contract.townStage };
 }
 
@@ -90,7 +90,8 @@ export function drawStorefronts(group, kit, placements) {
   const ghostMats = new Map();
   const ghostOf = m => { if (!ghostMats.has(m)) { const c = m.clone(); c.color = m.color.clone().lerp(new T.Color(GHOST), 0.55); c.userData = { ...m.userData, keep: false }; ghostMats.set(m, c); } return ghostMats.get(m); };
   const sets = new Map();
-  for (const p of placements) { const k = `${p.town}|${p.name}|${p.ghost ? 1 : 0}`; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); }
+  // Depots (one per railroad town, about 15 parts each) are drawn as one set per region: 15 draws, not 15 a town.
+  for (const p of placements) { const k = `${p.kind === 'depot' ? '*' : p.town}|${p.name}|${p.ghost ? 1 : 0}`; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); }
   const meshes = [], o = new T.Object3D();
   for (const list of sets.values()) {
     const model = kit[list[0].name], ghost = list[0].ghost;

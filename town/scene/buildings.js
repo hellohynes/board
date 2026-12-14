@@ -53,6 +53,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   const props = []; // near-side prop groups, for the spacing check
   const B = batcher(group), placements = [], misses = [], picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
+  const net = regionNetwork(layout), stationBy = new Map(net.stations.map(s => [s.town, s]));
   const effortById = new Map(snap.efforts.map(e => [e.id, e]));
   const runsBy = new Map(); for (const r of snap.runs) if (r.status === 'running') runsBy.set(r.effortId, (runsBy.get(r.effortId) || 0) + 1);
   const leads = new Set(snap.agents.filter(a => a.role === 'lead').map(a => a.effortId));
@@ -320,6 +321,8 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   function nearSide(t, O, ghost, fronts) {
     const z0 = Zw(O, PLAT.dress[0]), z1 = Zw(O, PLAT.dress[1]), rand = seeded(hash32(`${t.id}:props`, layout.seed) || 1), r = (a, b) => a + (b - a) * rand();
     const cross = [W(O, PLAT.cross[0]) - 1.5, W(O, PLAT.cross[1]) + 1.5];
+    // The depot stands at the back of the near side: no props across its width.
+    const st = stationBy.get(t.id), depot = st && [st.depotX - 7, st.depotX + 7];
     let lastEnd = -Infinity, corral = false, k = 0;
     // Footprints taken in this town's near side (circles): a piece that would touch another is not placed.
     const taken = [], free = (x, z, rad) => !taken.some(([a, b, c]) => Math.hypot(x - a, z - b) < rad + c + 0.08), take = (x, z, rad) => (taken.push([x, z, rad]), true);
@@ -358,6 +361,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       const kind = pool[Math.floor(rand() * pool.length)];
       const width = kind === 'corral' ? r(4.6, 6) : kind === 'freight' ? 4.4 : kind === 'hitch' ? r(2.8, 3.6) : r(1.8, 3.2);
       if (x + width > xs1 || (x + width > cross[0] && x < cross[1])) { x = Math.max(x + 2, cross[1]) + r(0.5, 3); continue; }
+      if (depot && x + width > depot[0] && x < depot[1]) { x = depot[1] + r(0.5, 3); continue; }
       left[kind]--; prev = kind; lastEnd = x + width;
       // The next group: usually a short gap, sometimes a long empty run.
       const at = x; x = lastEnd + (rand() < 0.35 ? r(9, 20) : r(2.2, 6.5));
@@ -389,15 +393,22 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       }
     }
   }
+  // ---- the station: the asset agent's depot and its platform beside the station track (engine railPlan). A railroad
+  // town no line reaches yet has no station.
   function platform(t, O, ghost) {
-    const x0 = W(O, 4), x1 = W(O, 9), z0 = Zw(O, PLAT.platform[0]), z1 = Zw(O, PLAT.platform[1]);
-    const y = maxGround(x0, z0, x1, z1), b = minGround(x0, z0, x1, z1);
-    box((x0 + x1) / 2, (b + y + 0.45) / 2, (z0 + z1) / 2, x1 - x0, y + 0.45 - b, z1 - z0, tint(0x8f7d62, ghost), 'solid', `${t.id}:platform`, `${t.id}:platform`); audit.bearing(`${t.id}:platform`, b, minGround(x0, z0, x1, z1));
-    // The depot hand works at the platform's open east end, clear of the canopy, facing the platform.
-    if (!ghost) { const hx = x1 + 1.0, hz = (z0 + z1) / 2; stations.push({ kind: 'depot', id: `${t.id}:depot`, at: [hx, ground(hx, hz), hz], yaw: -Math.PI / 2 }); }
-    // A low open shelter: canopy on posts, no walls (the near side stays see-through).
-    for (const px of [x0 + 0.3, (x0 + x1) / 2, x1 - 0.3]) box(px, y + 0.45 + 1.25, (z0 + z1) / 2, 0.12, 2.5, 0.12, tint(0x6f6656, ghost));
-    box((x0 + x1) / 2, y + 0.45 + 2.55, (z0 + z1) / 2, x1 - x0 + 0.6, 0.12, z1 - z0 + 1.2, tint(0x5f6460, ghost));
+    const st = stationBy.get(t.id), dm = storefrontKit.depot, pm = storefrontKit['depot-platform'];
+    if (!st) return;
+    // Platform: its track-side edge at the bed's top edge (1.6 m from the track center). Depot: its front on the platform's back.
+    const pz = st.z - 1.6 - (pm ? pm.box.max.z : 0.82), dz = pz + (pm ? pm.box.min.z : -0.82) - (dm ? dm.box.max.z : 3.27);
+    const x0 = st.depotX + (dm ? dm.box.min.x : -5.7), x1 = st.depotX + (dm ? dm.box.max.x : 5.7), za = dz + (dm ? dm.box.min.z : -2.15), zb = st.z - 1.6;
+    const y = maxGround(Math.min(x0, st.platform[0]), za, Math.max(x1, st.platform[1]), zb), base = minGround(Math.min(x0, st.platform[0]), za, Math.max(x1, st.platform[1]), zb);
+    if (y - base > 0.01) { box((st.platform[0] + st.platform[1]) / 2, (base + y) / 2, (za + zb) / 2, st.platform[1] - st.platform[0], y - base, zb - za, tint(0x797568, ghost), 'solid', `${t.id}:depot:foundation`, `${t.id}:depot`); audit.bearing(`${t.id}:depot:foundation`, base, minGround(st.platform[0], za, st.platform[1], zb)); }
+    else audit.bearing(`${t.id}:depot`, y, maxGround(x0, za, x1, zb));
+    if (pm) { placements.push({ id: `${t.id}:depot-platform`, town: t.id, name: pm.name, x: (st.platform[0] + st.platform[1]) / 2, y, z: pz, ghost, kind: 'depot' }); audit.solid(`${t.id}:depot-platform`, `${t.id}:depot`, [st.platform[0], y, pz + pm.box.min.z], [st.platform[1], y + pm.box.max.y, pz + pm.box.max.z]); }
+    if (dm) { placements.push({ id: `${t.id}:depot`, town: t.id, name: dm.name, x: st.depotX, y, z: dz, ghost, kind: 'depot' }); audit.solid(`${t.id}:depot:body`, `${t.id}:depot`, [x0, y, za], [x1, y + dm.box.max.y, dz + dm.box.max.z - 1.4]); }
+    // The depot hand works at the platform's east end, facing the track.
+    if (!ghost) { const hx = st.platform[1] - 1.2, hz = pz; stations.push({ kind: 'depot', id: `${t.id}:depot`, at: [hx, y + (pm ? pm.box.max.y : 0), hz], yaw: 0 }); }
+    return { x0, x1, za, zb, y };
   }
 
   // ---- boardwalks: plank walks along both sides of street 1 (the north one in front of the porches, the
@@ -448,7 +459,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
 
   // ---- crossings: a bridge for a road or rail, lined up with its own line, with a timber ramp down to the
   // ground at each end; a trail fords (drawn by the ground and water). Bridge ends keep a clear zone.
-  const net = regionNetwork(layout), lines = net.lines, clear = [];
+  const lines = net.lines, clear = [];
   const bridges = net.crossings.filter(c => c.kind !== 'ford');
   for (const br of bridges) {
     const [cx, cz] = br.at, [dx, dz] = br.dir, len = br.span, ang = Math.atan2(dz, dx), w = br.kind === 'rail' ? 2.8 : 3.6, id = br.id;
@@ -527,18 +538,25 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       }
     }
   });
-  // Buffer stop where a rail line ends inside the map without meeting another rail line: two timber posts and
-  // a beam across the track, set just past the last tie.
-  const railLines = lines.filter(l => l.kind === 'rail'), bx0 = layout.bounds.u[0] * TILE_M + 8, bx1 = layout.bounds.u[1] * TILE_M - 8, bz0 = layout.bounds.v[0] * TILE_M + 8, bz1 = layout.bounds.v[1] * TILE_M - 8;
-  const nearOther = (L, x, z) => railLines.some(o => o !== L && o.pts.some(([px, pz]) => Math.hypot(px - x, pz - z) < 3));
-  const bufferStops = [];
-  for (const L of railLines) for (const [e, f] of [[0, 1], [L.pts.length - 1, L.pts.length - 2]]) {
-    const [x, z] = L.pts[e]; if (L.pts.length < 2 || x < bx0 || x > bx1 || z < bz0 || z > bz1 || nearOther(L, x, z)) continue;
-    const dx = x - L.pts[f][0], dz = z - L.pts[f][1], l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l, rot = -Math.atan2(tz, tx), id = `buffer-stop:${L.id}:${e}`;
-    const g = ground(x, z) + 0.2;
-    for (const s of [-0.72, 0.72]) box(x - tz * s, g + 0.45, z + tx * s, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', id, id, rot);
-    box(x - tx * 0.02, g + 0.78, z - tz * 0.02, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', id, id, rot);
-    bufferStops.push({ id, at: [x, z] });
+  // Buffer stops at true ends only (a station track end that no line goes on from), set just past the last tie;
+  // a switch stand (lever post and target) beside each switch, on the side away from the line that leaves.
+  const bufferStops = [], switches = [];
+  for (const st of net.stations) {
+    for (const b of st.buffers) {
+      const x = b.x, z = b.z, id = `buffer-stop:${st.town}:${b.side > 0 ? 'east' : 'west'}`;
+      const g = railBase(x, z).y - 0.08;
+      for (const sd of [-0.72, 0.72]) box(x, g + 0.45, z + sd, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', `${id}:post${sd}`, id);
+      box(x, g + 0.78, z, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id);
+      audit.bearing(id, g, railBase(x, z).y - 0.08);
+      bufferStops.push({ id, at: [x, z], station: st.town, side: b.side });
+    }
+    for (const w of st.switches) {
+      const id = `switch:${st.town}:${w.line}`, x = w.x, z = w.z - 2.0, y = ground(x, z);
+      box(x, y + 0.5, z, 0.14, 1.0, 0.14, 0x3d3a35, 'solid', id, id);
+      box(x, y + 1.05, z, 0.42, 0.3, 0.06, 0xd2c3a0);
+      audit.bearing(id, y, ground(x, z));
+      switches.push({ id, at: [w.x, w.z], station: st.town, line: w.line, dir: w.dir });
+    }
   }
   if (bedPos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(bedPos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(bedCol, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, envMapIntensity: 0.15 })); m.receiveShadow = true; m.name = 'Rail gravel bed'; group.add(m); }
   if (tieGeo.length) { const m = new T.Mesh(mergeBufferGeometries(tieGeo), new T.MeshStandardMaterial({ color: new T.Color(0x33291f).convertSRGBToLinear(), roughness: 0.92 })); m.receiveShadow = m.castShadow = true; m.name = 'Rail ties'; group.add(m); }
@@ -554,5 +572,6 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   });
   B.flush();
   const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses };
-  return { storefronts, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, standers, stations, walks, props };
+  const rail = { lines: lines.filter(l => l.kind === 'rail'), stations: net.stations, depots: placements.filter(p => p.kind === 'depot') };
+  return { storefronts, rail, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, switches, standers, stations, walks, props };
 }

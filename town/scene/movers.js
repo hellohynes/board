@@ -78,7 +78,8 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
   for (const L of lines) {
     const n = lineEnds.get(L.id); if (!n) continue;
     const off = L.kind === 'rail' ? 0 : L.kind === 'trail' ? 0.65 : 0.95;
-    const fwd = lane(`${L.id}:ab`, off ? offsetLine(L.pts, off) : L.pts), back = lane(`${L.id}:ba`, off ? offsetLine(L.pts.slice().reverse(), off) : L.pts.slice().reverse());
+    const P = L.run || L.pts; // a rail line's run goes depot to depot
+    const fwd = lane(`${L.id}:ab`, off ? offsetLine(P, off) : P), back = lane(`${L.id}:ba`, off ? offsetLine(P.slice().reverse(), off) : P.slice().reverse());
     edges.push({ a: n.a, b: n.b, kind: L.kind, fwd, back });
   }
   // Shortest route between two towns by number of links; rail-only when asked.

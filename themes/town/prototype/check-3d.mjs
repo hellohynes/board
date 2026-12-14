@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -132,7 +132,7 @@ try {
       out.models[r] = await page.evaluate(() => {
         const sf = window.townReview.storefronts || { placements: [], misses: [] }, bad = [];
         const scales = []; window.townReview.scene.traverse(o => { if (o.isInstancedMesh && /^storefront /.test(o.name)) for (let i = 0; i < o.count; i++) { const e = o.instanceMatrix.array.slice(i * 16, i * 16 + 16); scales.push(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])); } });
-        for (const p of sf.placements) {
+        for (const p of sf.placements.filter(p => p.lot)) {
           const [lx0, lz0, lx1, lz1] = p.lot, [x0, z0, x1, z1] = p.box;
           if (x0 < lx0 - 0.01 || x1 > lx1 + 0.01) bad.push(`${p.id}: wider than its lot`);
           if (z0 < lz0 - 0.01) bad.push(`${p.id}: deeper than its lot`);
@@ -140,12 +140,72 @@ try {
         }
         // Frontage in pixels at the default view: the widest storefront nearest the view center.
         const cam = window.townReview.cam.camera, w = innerWidth, h = innerHeight, px = (x, y, z) => { const v = new cam.position.constructor(x, y, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
-        const widths = sf.placements.map(p => { const a = px(p.box[0], p.y, p.box[3]), b = px(p.box[2], p.y, p.box[3]); return { id: p.id, name: p.name, px: Math.hypot(b[0] - a[0], b[1] - a[1]), m: p.box[2] - p.box[0], on: a[0] > 0 && b[0] < w && a[1] > 0 && a[1] < h }; }).filter(x => x.on);
+        const widths = sf.placements.filter(p => p.box).map(p => { const a = px(p.box[0], p.y, p.box[3]), b = px(p.box[2], p.y, p.box[3]); return { id: p.id, name: p.name, px: Math.hypot(b[0] - a[0], b[1] - a[1]), m: p.box[2] - p.box[0], on: a[0] > 0 && b[0] < w && a[1] > 0 && a[1] < h }; }).filter(x => x.on);
         const names = [...new Set(sf.placements.map(p => p.name))];
         return { models: sf.count, kinds: names.length, names, misses: sf.misses, maxScaleError: Math.max(0, ...scales.map(v => Math.abs(v - 1))), bad, drawCalls: sf.drawCalls, loadMs: sf.ms,
           frontagePx: widths.length ? { n: widths.length, meanPx: +(widths.reduce((a, x) => a + x.px, 0) / widths.length).toFixed(1), meanM: +(widths.reduce((a, x) => a + x.m, 0) / widths.length).toFixed(2) } : null,
           pass: sf.count > 0 && !sf.misses.length && !bad.length && Math.max(0, ...scales.map(v => Math.abs(v - 1))) < 1e-6 };
       });
+    }
+    await page.close();
+  }
+  if (parts.includes('rail')) {
+    // Rail as a network (Joshua's round 3 item 3): curves no tighter than the minimum radius, no sharp corner
+    // (heading change over any 6 m), a buffer stop at every true end and nowhere else, every line between
+    // stations running depot to depot, and the bed level (grade along the line, flat station tracks, no cross slope).
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.rail = {};
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      out.rail[r] = await page.evaluate(({ RMIN, GRADE }) => {
+        const R = window.townReview.rail, g = R.ground, bad = [];
+        const onBridge = (x, z) => g(x, z, 1) > -4 || R.bridges.some(b => b.kind === 'rail' && Math.abs((x - b.at[0]) * b.dir[1] - (z - b.at[1]) * b.dir[0]) < 3 && Math.abs((x - b.at[0]) * b.dir[0] + (z - b.at[1]) * b.dir[1]) < b.len / 2 + 8); // the bridge, its approaches and the bank (item 4 checks those)
+        let minR = Infinity, maxTurn = 0, maxGrade = 0, maxStation = 0, maxCross = 0, worst = {};
+        for (const L of R.lines) for (const P of [L.pts, L.run].filter(Boolean)) {
+          for (let i = 3; i < P.length - 3; i++) {
+            const [a, b, c] = [P[i - 3], P[i], P[i + 3]], ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
+            const area2 = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+            if (area2 > 1e-6) minR = Math.min(minR, ab * bc * ca / (2 * area2));
+          }
+          for (let i = 0; i < P.length; i++) {
+            let j = i; while (j < P.length - 1 && Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]) < 6) j++;
+            if (j <= i + 1) continue;
+            const h0 = Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]), h1 = Math.atan2(P[j][1] - P[j - 1][1], P[j][0] - P[j - 1][0]);
+            let d = Math.abs(h1 - h0); if (d > Math.PI) d = 2 * Math.PI - d; maxTurn = Math.max(maxTurn, d);
+          }
+        }
+        // grade along each line over 5 m, off bridges and their ramps
+        for (const L of R.lines) { const P = L.pts; let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < P.length; i++) {
+            const [x, z] = P[i]; if (onBridge(x, z)) continue;
+            const h = g(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h);
+            const t = [P[Math.min(P.length - 1, i + 1)][0] - P[Math.max(0, i - 1)][0], P[Math.min(P.length - 1, i + 1)][1] - P[Math.max(0, i - 1)][1]], tl = Math.hypot(...t) || 1;
+            const cs = Math.abs(g(x - t[1] / tl * 1.6, z + t[0] / tl * 1.6) - g(x + t[1] / tl * 1.6, z - t[0] / tl * 1.6)) / 3.2; if (cs > maxCross) { maxCross = cs; worst.cross = [L.id, +x.toFixed(1), +z.toFixed(1)]; }
+            const k = i + 5; if (k < P.length && !onBridge(...P[k])) { const gr = Math.abs(g(...P[k]) - h) / Math.hypot(P[k][0] - x, P[k][1] - z); if (gr > maxGrade) { maxGrade = gr; worst.grade = [L.id, +x.toFixed(1), +z.toFixed(1)]; } }
+          }
+          if (L.station) maxStation = Math.max(maxStation, hi - lo);
+        }
+        // true ends: a line end that no other rail line reaches
+        const ends = R.lines.flatMap(L => [L.pts[0], L.pts.at(-1)].map(p => ({ p, id: L.id })));
+        const near = (p, q, d = 0.6) => Math.hypot(p[0] - q[0], p[1] - q[1]) < d;
+        const trueEnds = ends.filter(e => !R.lines.some(L => L.id !== e.id && L.pts.some(q => near(e.p, q))));
+        for (const e of trueEnds) if (!R.bufferStops.some(b => near(b.at, e.p, 1))) bad.push(`${e.id}: true end at ${e.p.map(v => v.toFixed(1))} has no buffer stop`);
+        for (const b of R.bufferStops) if (!trueEnds.some(e => near(b.at, e.p, 1))) bad.push(`${b.id}: buffer stop not at a true end`);
+        // depot to depot: every line between stations has a run from one depot to another
+        const depotOf = new Map(R.depots.filter(d => d.name === 'depot').map(d => [d.town, d]));
+        const links = R.lines.filter(L => !L.station);
+        for (const L of links) {
+          const [ta, tb] = L.ends || [], da = depotOf.get(ta), db = depotOf.get(tb);
+          if (!da || !db) { bad.push(`${L.id}: no depot at ${!da ? ta : tb}`); continue; }
+          if (!L.run || Math.abs(L.run[0][0] - da.x) > 1 || Math.abs(L.run.at(-1)[0] - db.x) > 1) bad.push(`${L.id}: run does not go depot to depot`);
+        }
+        if (minR < RMIN) bad.push(`radius ${minR.toFixed(1)} m under ${RMIN}`);
+        if (maxTurn > 6 / RMIN + 0.05) bad.push(`turn ${(maxTurn * 180 / Math.PI).toFixed(0)} deg in 6 m`);
+        if (maxGrade > GRADE + 0.004) bad.push(`grade ${(maxGrade * 100).toFixed(2)}%`);
+        if (maxStation > 0.06) bad.push(`station track not flat (${maxStation.toFixed(2)} m)`);
+        if (maxCross > 0.03) bad.push(`bed cross slope ${(maxCross * 100).toFixed(1)}%`);
+        return { lines: R.lines.length, links: links.length, stations: R.stations.length, depots: depotOf.size, bufferStops: R.bufferStops.length, trueEnds: trueEnds.length, switches: R.switches.length,
+          minRadius: +minR.toFixed(1), maxTurnDeg6m: +(maxTurn * 180 / Math.PI).toFixed(1), maxGradePct: +(maxGrade * 100).toFixed(2), stationRise: +maxStation.toFixed(3), maxCrossPct: +(maxCross * 100).toFixed(2), worst, bad, pass: !bad.length && links.length > 0 };
+      }, { RMIN: 23, GRADE: 0.02 });
     }
     await page.close();
   }
