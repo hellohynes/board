@@ -39,7 +39,7 @@ function model(kind) {
   return (MODELS[kind] = mergeBufferGeometries(parts));
 }
 
-export function createMovers(group, layout, ground, { reduced, log }) {
+export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
   const traffic = createTraffic(), meshes = new Map(), statics = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const townOf = new Map(); // effort id -> town
@@ -123,11 +123,11 @@ export function createMovers(group, layout, ground, { reduced, log }) {
     const hit = lotOf.get(e.id); if (!hit) continue;
     staticFigure('lead', W(t.origin, hit.u.u[0]) + 0.5, Zw(t.origin, hit.u.v[1]) + 0.3, Math.PI / 2 + 0.4);
   }
-  // A few townsfolk: two in each live railroad town or city and at the seat, none in camps or ghost towns.
+  // A few townsfolk (config townsfolkPerTown) in each live railroad town or city and at the seat, none in camps or ghost towns.
   const folk = [];
   for (const t of layout.all) {
     if (t.look !== 'live' || t.stage === 'camp' || (t.kind !== 'town' && t.kind !== 'seat')) continue;
-    for (let k = 0; k < 2; k++) folk.push({ t, k, m: null, wait: k * 6 + (hash32(t.id) % 5) });
+    for (let k = 0; k < (opts.townsfolkPerTown ?? 2); k++) folk.push({ t, k, m: null, wait: k * 6 + (hash32(t.id) % 5) });
   }
   // Messages: vehicle between towns, then a runner to the receiving lot.
   const seen = new Set();

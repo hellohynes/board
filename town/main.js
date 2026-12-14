@@ -108,7 +108,7 @@ function buildPieces(layout) {
   const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => cards.open(e, ev, 'decision') }));
   const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
   const smoke = createSmoke(group, out.smoke);
-  const movers = createMovers(group, layout, g, { reduced, log });
+  const movers = createMovers(group, layout, g, { reduced, log, townsfolkPerTown: SETTINGS.townsfolkPerTown });
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
   S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps };
   S.layout = layout;
@@ -135,7 +135,11 @@ async function applySnapshot(snap, step) {
     const runs = S.built.movers; disposePieces(); buildPieces(layout); applyGrade(scene);
     void runs;
   }
-  if (step && step.set && step.set.some(s => s[0] === 'refresh')) S.built.movers.scheduledTrain();
+  // A refresh sends the scheduled train, at most once per scheduledTrainGapS (decision M2).
+  if (step && step.set && step.set.some(s => s[0] === 'refresh')) {
+    if (S.lastTrainAt == null || clock.value - S.lastTrainAt >= SETTINGS.scheduledTrainGapS) { S.lastTrainAt = clock.value; S.built.movers.scheduledTrain(); }
+    else log('refresh: a scheduled train ran recently, so this one waits');
+  }
   drawInsetMap();
 }
 // The lot rule promises no building moves; warn in the console if a refresh would move one.
