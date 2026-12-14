@@ -36,18 +36,18 @@
           0.8,
           49.5
         ],
-        "meanAbs": 55.932,
-        "meanAbsPct": 21.934,
-        "over32Pct": 65.678,
+        "meanAbs": 56.205,
+        "meanAbsPct": 22.041,
+        "over32Pct": 65.635,
         "meanBaseline": [
           126.7,
           136.4,
           75.4
         ],
         "meanOther": [
-          152.3,
-          152.9,
-          94.1
+          153.6,
+          153,
+          95.5
         ]
       },
       {
@@ -63,18 +63,18 @@
           1.5718568563461304,
           31.5
         ],
-        "meanAbs": 51.464,
-        "meanAbsPct": 20.182,
-        "over32Pct": 60.518,
+        "meanAbs": 52.779,
+        "meanAbsPct": 20.698,
+        "over32Pct": 62.018,
         "meanBaseline": [
           135.1,
           137.5,
           76.7
         ],
         "meanOther": [
-          176.8,
-          161.8,
-          105.7
+          179,
+          162.1,
+          108.2
         ]
       },
       {
@@ -90,24 +90,24 @@
           0,
           67.5
         ],
-        "meanAbs": 52.313,
-        "meanAbsPct": 20.515,
-        "over32Pct": 63.799,
+        "meanAbs": 52.505,
+        "meanAbsPct": 20.59,
+        "over32Pct": 63.72,
         "meanBaseline": [
           142.6,
           152.9,
           81.4
         ],
         "meanOther": [
-          123.7,
-          141.5,
-          81.9
+          124.4,
+          141.6,
+          82.6
         ]
       }
     ],
     "info": {
-      "draws": 93,
-      "triangles": 727282
+      "draws": 131,
+      "triangles": 786670
     },
     "errors": []
   },
@@ -265,9 +265,9 @@
     "views": [
       {
         "id": "wide",
-        "meanAbs": 0.084,
-        "meanAbsPct": 0.033,
-        "over32Pct": 0.079,
+        "meanAbs": 0.093,
+        "meanAbsPct": 0.036,
+        "over32Pct": 0.1,
         "meanBaseline": [
           127,
           136.6,
@@ -281,9 +281,9 @@
       },
       {
         "id": "town",
-        "meanAbs": 0.04,
-        "meanAbsPct": 0.016,
-        "over32Pct": 0.041,
+        "meanAbs": 0.022,
+        "meanAbsPct": 0.009,
+        "over32Pct": 0.025,
         "meanBaseline": [
           135.4,
           137.8,
@@ -297,9 +297,9 @@
       },
       {
         "id": "water",
-        "meanAbs": 0.025,
-        "meanAbsPct": 0.01,
-        "over32Pct": 0.026,
+        "meanAbs": 0.011,
+        "meanAbsPct": 0.004,
+        "over32Pct": 0.016,
         "meanBaseline": [
           142.9,
           153.1,
