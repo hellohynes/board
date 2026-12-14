@@ -1,0 +1,103 @@
+// Stand trees from the asset agent's models (ponderosa-1, lodgepole-1, douglas-fir-1, aspen-1 in
+// town/assets/models). Where the stands are comes from the forest kit (country.js); this draws them.
+// Near and mid distance (the ground the view can reach while panning): the full model, instanced per species.
+// The far edge: a card per tree, baked once from the same model at the town camera's fixed angle under the
+// scene's own lights. The camera never turns, so a card facing it shows the model's silhouette and shading.
+// Each tree takes one of four quarter turns, and its card is the bake of that same turn.
+import * as T from '../vendor/three/three.module.js';
+import { townLoader } from './figures.js';
+
+const BASE = new URL('../assets/models/', import.meta.url).href;
+const MODELS = { ponderosa: 'ponderosa-1', lodgepole: 'lodgepole-1', 'douglas-fir': 'douglas-fir-1', aspen: 'aspen-1' };
+const TURNS = 4, TEX = 256;
+let kitPromise = null;
+
+export function loadTreeKit() {
+  return (kitPromise ||= (async () => {
+    const loader = townLoader(), kit = {};
+    await Promise.all(Object.entries(MODELS).map(async ([species, file]) => {
+      const g = await loader.loadAsync(`${BASE}${file}.glb`); g.scene.updateMatrixWorld(true);
+      const parts = [], box = new T.Box3();
+      g.scene.traverse(o => { if (!o.isMesh) return; const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld); geometry.computeBoundingBox(); box.union(geometry.boundingBox); o.material.userData.keep = true; parts.push({ geometry, material: o.material }); });
+      kit[species] = { parts, box, height: box.max.y - box.min.y };
+    }));
+    return kit;
+  })());
+}
+
+// Bake each species' four turns into one atlas row, through the given camera's orientation and the scene's lights.
+function bake(kit, renderer, scene, camera) {
+  if (kit.cards) return kit.cards;
+  const q = camera.getWorldQuaternion(new T.Quaternion()), dir = new T.Vector3(0, 0, -1).applyQuaternion(q);
+  const stage = new T.Scene(); stage.environment = scene.environment;
+  scene.traverse(o => {
+    if (!o.isLight) return;
+    const l = o.clone(); l.castShadow = false; o.getWorldPosition(l.position);
+    if (o.target) { l.target = new T.Object3D(); o.target.getWorldPosition(l.target.position); stage.add(l.target); }
+    stage.add(l);
+  });
+  const prevTarget = renderer.getRenderTarget(), prevColor = renderer.getClearColor(new T.Color()), prevAlpha = renderer.getClearAlpha(), prevShadow = renderer.shadowMap.enabled;
+  renderer.shadowMap.enabled = false; renderer.setClearColor(0x000000, 0);
+  const cards = {};
+  for (const [species, k] of Object.entries(kit)) {
+    if (species === 'cards') continue;
+    const rt = new T.WebGLRenderTarget(TEX * TURNS, TEX, { type: T.HalfFloatType }); rt.texture.generateMipmaps = false;
+    const sphere = k.box.getBoundingSphere(new T.Sphere()), r = sphere.radius * 1.02, centers = [];
+    renderer.setRenderTarget(rt); renderer.clear();
+    for (let v = 0; v < TURNS; v++) {
+      const model = new T.Group(); for (const p of k.parts) model.add(new T.Mesh(p.geometry, p.material)); model.rotation.y = v * Math.PI / 2; stage.add(model);
+      const c = sphere.center.clone().applyAxisAngle(new T.Vector3(0, 1, 0), v * Math.PI / 2); centers.push(c);
+      const cam = new T.OrthographicCamera(-r, r, r, -r, 0.01, r * 6); cam.quaternion.copy(q); cam.position.copy(c).addScaledVector(dir, -r * 3); cam.updateMatrixWorld(true);
+      rt.viewport.set(v * TEX, 0, TEX, TEX); rt.scissor.set(v * TEX, 0, TEX, TEX); rt.scissorTest = true; renderer.setRenderTarget(rt);
+      renderer.render(stage, cam); stage.remove(model);
+    }
+    rt.scissorTest = false;
+    const material = new T.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.5 }); material.userData.keep = material.userData.townGrade = true;
+    const geometries = Array.from({ length: TURNS }, (_, v) => { const g = new T.PlaneGeometry(1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (v + uv.getX(i)) / TURNS); return g; });
+    cards[species] = { rt, material, geometries, centers, size: 2 * r };
+  }
+  renderer.setRenderTarget(prevTarget); renderer.setClearColor(prevColor, prevAlpha); renderer.shadowMap.enabled = prevShadow;
+  return (kit.cards = cards);
+}
+
+export function createTrees(group, kit, { renderer, scene, camera, stands }) {
+  const cards = bake(kit, renderer, scene, camera), q = camera.getWorldQuaternion(new T.Quaternion());
+  const meshes = [], near = {}, far = {}, stats = { near: 0, far: 0, nearTriangles: 0, rebuilds: 0 };
+  const list = {};
+  for (const [species, trees] of Object.entries(stands)) {
+    const k = kit[species]; if (!k) continue;
+    list[species] = trees.map((t, i) => ({ ...t, turn: (Math.imul(i + 1, 2654435761) >>> 0) % TURNS, s: t.H / k.height }));
+    near[species] = k.parts.map(p => { const m = new T.InstancedMesh(p.geometry, p.material, trees.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.name = `${species} model`; group.add(m); meshes.push(m); return m; });
+    far[species] = cards[species].geometries.map(g => { const m = new T.InstancedMesh(g, cards[species].material, trees.length); m.frustumCulled = false; m.count = 0; m.name = `${species} card`; group.add(m); meshes.push(m); return m; });
+  }
+  const tris = Object.fromEntries(Object.entries(kit).filter(([s]) => s !== 'cards').map(([s, k]) => [s, k.parts.reduce((n, p) => n + (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3, 0)]));
+  const o = new T.Object3D(), color = new T.Color(), m4 = new T.Matrix4(), qTurn = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
+  let lastX = Infinity, lastZ = Infinity;
+  // Near: the ground the view can reach (the countryside builds chunks over the same reach).
+  const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 && t.z > fz - 52 && t.z < fz + 36;
+  function update(fx, fz, force = false) {
+    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6) return;
+    lastX = fx; lastZ = fz; stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
+    for (const [species, trees] of Object.entries(list)) {
+      const nm = near[species], fm = far[species], card = cards[species];
+      let n = 0; const fc = new Array(TURNS).fill(0);
+      for (const t of trees) {
+        color.setScalar(t.tint);
+        if (isNear(t, fx, fz)) {
+          o.position.set(t.x, t.y - 0.02, t.z); o.quaternion.setFromAxisAngle(up, t.turn * Math.PI / 2); o.scale.setScalar(t.s); o.updateMatrix();
+          for (const m of nm) { m.setMatrixAt(n, o.matrix); m.setColorAt(n, color); }
+          n++;
+        } else {
+          const c = card.centers[t.turn], k = fc[t.turn]++;
+          o.position.set(t.x + c.x * t.s, t.y + c.y * t.s, t.z + c.z * t.s); o.quaternion.copy(q); o.scale.set(card.size * t.s, card.size * t.s, 1); o.updateMatrix();
+          fm[t.turn].setMatrixAt(k, o.matrix); fm[t.turn].setColorAt(k, color);
+        }
+      }
+      for (const m of nm) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      fm.forEach((m, v) => { m.count = fc[v]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      stats.near += n; stats.far += fc.reduce((a, b) => a + b, 0); stats.nearTriangles += n * tris[species];
+    }
+  }
+  function dispose() { for (const m of meshes) { m.parent?.remove(m); m.dispose?.(); } }
+  return { update, dispose, stats, meshes };
+}

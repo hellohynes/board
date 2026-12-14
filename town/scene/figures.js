@@ -11,12 +11,13 @@ export const CUE_COLORS = { agent: '#12dcce', work: '#ffcf05' };
 const BASE = new URL('../assets/models/', import.meta.url).href;
 const NAMES = ['worker', 'draft-horse', 'telegraph-desk', 'anvil'];
 let kitPromise = null;
+// Embedded textures load through <img> (the page's policy allows blob: images but not blob: fetches,
+// which three's default ImageBitmapLoader uses).
+export function townLoader() { return new GLTFLoader().register(parser => { parser.textureLoader = new T.TextureLoader(parser.options.manager); return { name: 'town_img_textures' }; }); }
 
 export function loadFigureKit() { return (kitPromise ||= load()); }
 async function load() {
-  // Embedded textures load through <img> (the page's policy allows blob: images but not blob: fetches,
-  // which three's default ImageBitmapLoader uses).
-  const loader = new GLTFLoader().register(parser => { parser.textureLoader = new T.TextureLoader(parser.options.manager); return { name: 'town_img_textures' }; });
+  const loader = townLoader();
   const [gltfs, contracts] = await Promise.all([
     Promise.all(NAMES.map(n => loader.loadAsync(`${BASE}${n}.glb`))),
     Promise.all(NAMES.map(n => fetch(`${BASE}${n}.model.json`).then(r => r.json()))),

@@ -23,11 +23,12 @@ export function addLights(scene, renderer) {
   const pm = new T.PMREMGenerator(renderer), env = pm.fromEquirectangular(sky); scene.environment = env.texture; sky.dispose(); pm.dispose();
   return { sun };
 }
-// The town grade, applied to every standard and Lambert material and to the water.
+// The town grade, applied to every standard and Lambert material, to the water, and to any material marked
+// userData.townGrade (the tree cards, baked before the grade so they take it once on screen like the models).
 export function applyTownGrade(scene, water) {
   const graded = new Set(); scene.traverse(obj => {
     for (const mat of [obj.material].flat()) {
-      if (!mat || graded.has(mat) || mat.userData.townGraded || (!mat.isMeshStandardMaterial && !mat.isMeshLambertMaterial && obj !== water)) continue;
+      if (!mat || graded.has(mat) || mat.userData.townGraded || (!mat.isMeshStandardMaterial && !mat.isMeshLambertMaterial && !mat.userData.townGrade && obj !== water)) continue;
       graded.add(mat); mat.userData.townGraded = true; const apply = mat.onBeforeCompile;
       mat.onBeforeCompile = function (shader, ...args) {
         apply.call(this, shader, ...args);

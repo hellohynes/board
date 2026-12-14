@@ -13,6 +13,7 @@ import { buildRegionPieces } from './scene/buildings.js';
 import { createSmoke } from './scene/dressing.js';
 import { createMovers } from './scene/movers.js';
 import { loadFigureKit, createFigures } from './scene/figures.js';
+import { loadTreeKit, createTrees } from './scene/trees.js';
 import { createTelegram, createCue } from './scene/markers.js';
 import { ClearanceAudit } from './scene/clearance.js';
 import { createCardAdapter } from './cards.js';
@@ -59,7 +60,7 @@ async function openRegion(id, view) {
   stateEl.hidden = false; stateEl.textContent = 'Surveying the region…';
   const t0 = performance.now();
   const key = terrainKey(layout);
-  const [{ terrain, source, ms }, figureKit] = await Promise.all([loadTerrain(layout, key), loadFigureKit()]);
+  const [{ terrain, source, ms }, figureKit, treeKit] = await Promise.all([loadTerrain(layout, key), loadFigureKit(), loadTreeKit()]);
   S.figureKit = figureKit;
   if (seq !== buildSeq) return;
   const tTerrain = performance.now() - t0;
@@ -74,25 +75,31 @@ async function openRegion(id, view) {
   const country = createCountry(group, layout, sampler, { audit, reserve: S.built.reserve, rect: ground.rect, clear: S.built.clear });
   country.hook(ground.land.material);
   S.terrain.country = country;
+  // Stand trees: the asset agent's models near the view, cards baked from them at the far edge (scene/trees.js).
+  for (const m of country.forest.meshes) m.visible = false;
+  const tTrees = performance.now();
+  S.terrain.trees = createTrees(group, treeKit, { renderer, scene, camera: cam.camera, stands: country.forest.trees });
+  const treesMs = performance.now() - tTrees;
   // camera: clamp to the occupied sites plus one ring of open country, inset so the edge stays in view
   const b = layout.bounds, pad = footprintRadius() + 4;
   cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] });
   if (view && Number.isFinite(view.x) && view.x) { cam.setZoom(view.k || 1); cam.centerOn(view.x, view.z, 0); }
   else { cam.setZoom(1); cam.centerOn(13 * TILE_M, 13 * TILE_M, 0); }
+  S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
   const tCountry = performance.now(); country.fill(cam.focus.x, cam.focus.z); const countryMs = performance.now() - tCountry;
   let report = null; try { report = audit.finish(); } catch (err) { report = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
   S.terrain.clearance = report;
   applyTownGrade(scene, ground.water);
   drawInsetMap(); renderRegionButtons();
   const total = performance.now() - t0;
-  S.load = { region: id, countryMs: Math.round(countryMs), countryChunks: country.count, terrainSource: source, terrainMs: Math.round(ms), terrainStepMs: Math.round(tTerrain), totalMs: Math.round(total), genMs: terrain.timings };
+  S.load = { region: id, countryMs: Math.round(countryMs), countryChunks: country.count, terrainSource: source, terrainMs: Math.round(ms), terrainStepMs: Math.round(tTerrain), treesMs: Math.round(treesMs), totalMs: Math.round(total), genMs: terrain.timings };
   log(`region ${id}: terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${Math.round(total)} ms`);
   stateEl.hidden = true;
   window.townReview.ready = true; window.townReview.load = S.load;
 }
 function disposeRegion() {
   if (S.built) disposePieces();
-  if (S.terrain) { S.terrain.country?.dispose(); scene.remove(S.terrain.group); S.terrain.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); }); S.terrain.ground.textures.forEach(t => t.dispose()); S.terrain = null; }
+  if (S.terrain) { S.terrain.country?.dispose(); S.terrain.trees?.dispose(); scene.remove(S.terrain.group); S.terrain.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); }); S.terrain.ground.textures.forEach(t => t.dispose()); S.terrain = null; }
 }
 // Pieces (buildings, markers, movers) rebuild on every data change without touching the terrain.
 function buildPieces(layout) {
@@ -269,7 +276,7 @@ function frame(now) {
     const t = now / 1000; for (const tg of S.built.telegrams) tg.update(t);
     S.built.smoke.update(clock.value, reduced());
   }
-  if (S.terrain?.country) S.terrain.country.update(cam.focus.x, cam.focus.z, 2);
+  if (S.terrain?.country) { S.terrain.country.update(cam.focus.x, cam.focus.z, 2); S.terrain.trees.update(cam.focus.x, cam.focus.z); }
   renderer.render(scene, cam.camera);
   frames++; if (now - fpsAt > 1000) { S.fps = frames; frames = 0; fpsAt = now; renderStats(); }
 }
