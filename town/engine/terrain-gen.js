@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-6';
+export const GEN_VERSION = 'terrain-7';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -66,10 +66,41 @@ const NETS = new WeakMap();
 export function platRect(t) {
   return t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + PLAT.u0, t.origin[1] + 1, t.origin[0] + PLAT.u1, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 8.5, t.origin[0] + 8, t.origin[1] + 15.5];
 }
+// A river as the baseline draws one: it meanders where the land has room and runs straight where it has none
+// (beside a plat or a rail bed, and where a route crosses it, so bridges and fords meet it squarely), and it
+// opens into a pond where it passes through open country. Room is measured from the river's grid line to
+// every plat, rail and route (tile lines, before their own wander, with margin for it).
+function shapeRiver(r, layout, n, seed) {
+  const half = r.halfWidth * TILE_M, base = smoothLine(toM(r.line), 2);
+  const rects = layout.all.map(t => platRect(t).map(v => v * TILE_M));
+  const segs = [...n.rails, ...n.roads, ...n.trails].flatMap(l => { const m = toM(l.line); return m.slice(1).map((q, i) => [m[i], q]); });
+  const segDist = (x, z, [a, b]) => { const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = L2 ? clamp(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / L2) : 0; return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1])); };
+  const rectDist = (x, z, q) => Math.hypot(x - clamp(x, q[0], q[2]), z - clamp(z, q[1], q[3]));
+  const room = base.map(([x, z]) => Math.min(...rects.map(q => rectDist(x, z, q)), ...segs.map(g => segDist(x, z, g) + (g[0][1] === g[1][1] ? 0 : -3))));
+  const route = base.map(([x, z]) => Math.min(...segs.map(g => segDist(x, z, g))));
+  // Arc length along the river, and a gentle moving average so widths and swings change over tens of meters.
+  const s = [0]; for (let i = 1; i < base.length; i++) s.push(s[i - 1] + Math.hypot(base[i][0] - base[i - 1][0], base[i][1] - base[i - 1][1]));
+  const smooth = (arr, k) => arr.map((_, i) => { let a = 0, c = 0; for (let j = Math.max(0, i - k); j <= Math.min(arr.length - 1, i + k); j++) { a += arr[j]; c++; } return a / c; });
+  const minRoom = (arr, k) => arr.map((_, i) => { let m = Infinity; for (let j = Math.max(0, i - k); j <= Math.min(arr.length - 1, i + k); j++) m = Math.min(m, arr[j]); return m; });
+  const roomNear = minRoom(room, 10);
+  // Ponds: at most two per river, where the room is widest, 120 m apart and 40 m or more from any route.
+  const ponds = [];
+  const order = base.map((_, i) => i).filter(i => route[i] > 40 && roomNear[i] > half + 18).sort((a, b) => roomNear[b] - roomNear[a]);
+  for (const i of order) { if (ponds.length >= 2) break; if (ponds.every(p => Math.abs(s[p.i] - s[i]) > 120)) ponds.push({ i, r: Math.min(13, roomNear[i] - half - 7) }); }
+  const pond = s.map(sv => ponds.reduce((m, p) => Math.max(m, p.r * Math.exp(-(((sv - s[p.i]) / 16) ** 2))), 0));
+  const swing = smooth(roomNear.map((rm, i) => clamp(rm - half - 6 - pond[i], 0, 9)), 8);
+  const phase = lattice(5, 9, seed + r.id.length) * 6.283, wave = 70 + 25 * lattice(6, 9, seed);
+  const pts = base.map(([x, z], i) => {
+    const a = base[Math.max(0, i - 2)], b = base[Math.min(base.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+    const off = swing[i] * (Math.sin(s[i] / wave * 6.283 + phase) * 0.8 + 0.2 * Math.sin(s[i] / (wave * 0.43) * 6.283 + 2 * phase));
+    return [x + nx * off, z + nz * off];
+  });
+  return { id: r.id, kind: 'river', half, halves: pond.map(p => half + p), pts, ponds: ponds.map(p => ({ at: pts[p.i], r: p.r })) };
+}
 export function regionNetwork(layout) {
   let net = NETS.get(layout); if (net) return net;
   const n = layout.network, seed = layout.seed | 0, lines = [];
-  const rivers = n.rivers.map(r => ({ id: r.id, kind: 'river', half: r.halfWidth * TILE_M, pts: smoothLine(toM(r.line), 2) }));
+  const rivers = n.rivers.map(r => shapeRiver(r, layout, n, seed));
   lines.push(...rivers);
   // Where the wander fades: a town's streets (a road through town runs as its street), a cabin's track ends.
   const segs = layout.all.flatMap(t => {
@@ -79,7 +110,7 @@ export function regionNetwork(layout) {
   });
   const segD = (x, z) => { let d = 1e9; for (const [a, b] of segs) { const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = L2 ? clamp(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / L2) : 0; d = Math.min(d, Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))); } return d; };
   const rects = layout.all.map(t => platRect(t).map(v => v * TILE_M));
-  const riverD = (x, z) => { let d = 1e9; for (const r of rivers) for (const p of r.pts) { const q = Math.hypot(x - p[0], z - p[1]) - r.half; if (q < d) d = q; } return d; };
+  const riverD = (x, z) => { let d = 1e9; for (const r of rivers) r.pts.forEach((p, i) => { const q = Math.hypot(x - p[0], z - p[1]) - r.halves[i]; if (q < d) d = q; }); return d; };
   const ph = [11, 12, 13, 14].map(k => lattice(k, 7, seed) * 6.283);
   const Mh = (x, z) => 2.1 * Math.sin(x * 0.17 + z * 0.071 + ph[0]) + 1.0 * Math.sin(x * 0.37 + z * 0.13 + ph[1]);
   const Mv = (x, z) => 2.1 * Math.sin(z * 0.17 + x * 0.067 + ph[2]) + 1.0 * Math.sin(z * 0.37 + x * 0.11 + ph[3]);
@@ -156,14 +187,14 @@ function findCrossings(lines) {
       const t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / den, w = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den;
       if (t >= 0 && t < 1 && w >= 0 && w < 1) {
         const a = L.pts[Math.max(0, i - 4)], b = L.pts[Math.min(L.pts.length - 1, i + 3)], dl = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        hit = { at: [p[0] + t * r[0], p[1] + t * r[1]], dir: [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl], index: i };
+        hit = { at: [p[0] + t * r[0], p[1] + t * r[1]], dir: [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl], index: i, half: R.halves?.[j] ?? R.half };
       }
     }
     if (!hit) continue;
     const rail = L.kind === 'rail';
     const same = out.find(c => c.river === R.id && (c.kind === 'rail') === rail && Math.hypot(c.at[0] - hit.at[0], c.at[1] - hit.at[1]) < (L.kind === 'trail' ? 14 : 3));
     if (same) { same.on.push(L.id); continue; }
-    out.push({ id: `crossing:${L.id}:${R.id}`, on: [L.id], line: L.id, river: R.id, kind: rail ? 'rail' : L.kind === 'trail' || L.kind === 'track' ? 'ford' : 'road', at: hit.at, dir: hit.dir, span: 2 * R.half + 2.4 });
+    out.push({ id: `crossing:${L.id}:${R.id}`, on: [L.id], line: L.id, river: R.id, kind: rail ? 'rail' : L.kind === 'trail' || L.kind === 'track' ? 'ford' : 'road', at: hit.at, dir: hit.dir, span: 2 * hit.half + 2.4 });
   }
   return out;
 }
@@ -210,7 +241,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   const X = i => x0 + i * cell, Z = j => z0 + j * cell, N = W * H;
   const net = regionNetwork(layout), lines = net.lines, lots = regionLots(layout);
   // Fords: the trail's own points near each ford crossing, for the bed and the graded banks.
-  const fords = net.crossings.filter(c => c.kind === 'ford').map(c => { const L = lines.find(l => l.id === c.line), R = lines.find(l => l.id === c.river); return { c, half: R.half, pts: L.pts.filter(p => Math.hypot(p[0] - c.at[0], p[1] - c.at[1]) < R.half + 16) }; });
+  const fords = net.crossings.filter(c => c.kind === 'ford').map(c => { const L = lines.find(l => l.id === c.line), R = lines.find(l => l.id === c.river); return { c, half: c.span / 2 - 1.2, pts: L.pts.filter(p => Math.hypot(p[0] - c.at[0], p[1] - c.at[1]) < R.half + 16) }; });
 
   // Feature rasters. Each feature point keeps its own record (line, tangent, curvature) by index.
   const feats = [];
@@ -232,13 +263,18 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
       grid[j * W + i] = feats.length - 1;
     }
   }
-  const water = new Int32Array(N).fill(-1), road = new Int32Array(N).fill(-1), lotG = new Int32Array(N).fill(-1), plat = new Int32Array(N).fill(-1);
+  const water = new Int32Array(N).fill(-1), road = new Int32Array(N).fill(-1), lotG = new Int32Array(N).fill(-1), plat = new Int32Array(N).fill(-1), railG = new Int32Array(N).fill(-1);
   for (const L of lines) rasterLine(L.kind === 'river' ? water : road, L);
+  // Rail on its own grid too: rail keeps a gentle grade, so hills stay clear of it; roads ride over them.
+  for (const L of lines) if (L.kind === 'rail') for (const p of L.pts) { const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell); if (i >= 0 && j >= 0 && i < W && j < H) railG[j * W + i] = 1; }
   for (const l of lots) { const [a, b, c, d] = l.rect; for (let j = Math.max(0, Math.ceil((b - z0) / cell)); j <= Math.min(H - 1, Math.floor((d - z0) / cell)); j++) for (let i = Math.max(0, Math.ceil((a - x0) / cell)); i <= Math.min(W - 1, Math.floor((c - x0) / cell)); i++) lotG[j * W + i] = 1; }
   // Town grade: each town's flat ground covers its plat; height eases out over 12 m.
-  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + 12) * TILE_M, cz: (t.origin[1] + 12) * TILE_M, rect: t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + 1.5, t.origin[1] + 1, t.origin[0] + 22.5, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 8.5, t.origin[0] + 8, t.origin[1] + 15.5] }));
+  // The flat town grade covers the rows a town uses (from its first lot, less a margin, to its track bed), so
+  // the unused ground behind a one-row town is country, and climbs into a hill as the baseline's does.
+  const firstLotV = new Map(); for (const l of lots) firstLotV.set(l.town, Math.min(firstLotV.get(l.town) ?? 1e9, l.rect[1] / TILE_M));
+  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + 12) * TILE_M, cz: (t.origin[1] + 12) * TILE_M, rect: t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + 1.5, Math.max(t.origin[1] + 1, Math.min(t.origin[1] + 8, (firstLotV.get(t.id) ?? 1e9) - 1.5)), t.origin[0] + 22.5, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 8.5, t.origin[0] + 8, t.origin[1] + 15.5] }));
   for (const T of towns) { const [a, b, c, d] = T.rect.map(v => v * TILE_M); for (let j = Math.max(0, Math.ceil((b - z0) / cell)); j <= Math.min(H - 1, Math.floor((d - z0) / cell)); j++) for (let i = Math.max(0, Math.ceil((a - x0) / cell)); i <= Math.min(W - 1, Math.floor((c - x0) / cell)); i++) plat[j * W + i] = T.k; }
-  const ew = edt(water, W, H), er = edt(road, W, H), el = edt(lotG, W, H), ep = edt(plat, W, H);
+  const ew = edt(water, W, H), er = edt(road, W, H), el = edt(lotG, W, H), ep = edt(plat, W, H), eR = edt(railG, W, H);
 
   // Base land: low rolling meadow, hills toward the edges of the region (forest country), ridges beyond.
   const bx = [x0, x1], bz = [z0, z1], edgeRun = 3 * 24 * TILE_M * 0.55;
@@ -248,7 +284,12 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     return 0.55 + 1.3 * fbm(x / 70, z / 70, seed) + 0.5 * fbm(x / 23, z / 23, seed + 7) + rise * (4 + 9 * fbm(x / 40, z / 40, seed + 13)) + rise * rise * 6;
   };
   const gradeOf = new Float64Array(towns.length);
-  for (const T of towns) gradeOf[T.k] = Math.max(0.6, 0.55 + 1.3 * fbm(T.cx / 70, T.cz / 70, seed) + 0.25);
+  // Benches: each row of occupied sites sits 1.2 m above the row nearer the camera, so the land steps up away from the
+  // viewer as the baseline's valley does, and each river between rows runs below a real bank on its far side.
+  const rowsJ = layout.all.map(t => Math.round(t.origin[1] / 24)), steps = [];
+  for (let j = Math.min(...rowsJ) + 1; j <= Math.max(...rowsJ); j++) steps.push((24 * j - 1.2) * TILE_M);
+  const bench = z => steps.reduce((h, zb) => h + 1.2 * soft((zb - z) / 12 + 0.5), 0);
+  for (const T of towns) gradeOf[T.k] = Math.max(0.6, 0.55 + 0.6 * fbm(T.cx / 70, T.cz / 70, seed) + 0.25) + bench(T.cz);
   const data = new Float32Array(N * CHANNELS);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, x = X(i), z = Z(j);
@@ -266,11 +307,18 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     const rd = er.I[k] >= 0 ? Math.max(0, Math.sqrt(er.D[k]) * cell - feats[er.I[k]].half) : 99;
     const lotD = el.I[k] >= 0 ? Math.sqrt(el.D[k]) * cell : 99;
     const pd = ep.I[k] >= 0 ? Math.sqrt(ep.D[k]) * cell : 99;
-    let h = base(x, z);
+    let h = base(x, z) + bench(z);
     if (ep.I[k] >= 0) h = mix(gradeOf[ep.I[k]], h, soft(pd / 14));
+    // Relief, as the baseline's valley: hills rise away from every plat, river and rail bed, so towns and rail
+    // sit on valley floors and the country between them climbs into hills that shade themselves. Roads and
+    // trails ride over the hills as rutted tracks, following the ground. Hills start 4 m out and reach full
+    // height about 34 m out (3 to 14 m).
+    { const railD = eR.I[k] >= 0 ? Math.sqrt(eR.D[k]) * cell : 99, vd = Math.min(pd, railD - 1.5, d < 0 ? -d : 0), rise = soft((vd - 4) / 30);
+      if (rise > 0) h += rise * (3 + 9 * fbm(x / 95, z / 95, seed + 41) + 2 * fbm(x / 31, z / 31, seed + 43)); }
     // River valleys: land eases down toward the water instead of standing as a cliff over it, so a river
     // through the edge hills runs in a valley (smooth min with a cap that rises away from the bank).
-    if (ew.I[k] >= 0) { const away = Math.max(0, -d - 2), cap = WATER_LEVEL + 1.05 + 0.2 * away + 0.004 * away * away, kk = 1.5, hh = clamp(0.5 + 0.5 * (cap - h) / kk); h = mix(cap, h, hh) - kk * hh * (1 - hh); }
+    // A town's plat keeps its grade (it is never cut down by a river's valley).
+    if (ew.I[k] >= 0) { const away = Math.max(0, -d - 2), cap = WATER_LEVEL + 1.05 + 0.2 * away + 0.004 * away * away, kk = 1.5, hh = clamp(0.5 + 0.5 * (cap - h) / kk), keep = 1 - soft(pd / 8); h = mix(mix(cap, h, hh) - kk * hh * (1 - hh), h, keep); }
     // Banks with real height: dry land stands at least ~0.9 m over the water near a river, so the
     // camera's angle hides the near shallows behind the bank lip.
     const dryNear = Math.max(h, WATER_LEVEL + 0.95 + 0.25 * fbm(x / 6, z / 6, seed + 9));
@@ -305,7 +353,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   //  fields (water, the baseline's own encoding): r = .5 + d/3.6, g = depth/1.3 m, b = ford.
   //  flow: rg = channel tangent (world xz), b = broad noise.
   //  landA: r = .5 + d/7.2 (water distance), g = .5 + s/16 (signed distance outside the nearest road's edge),
-  //         b = lot distance/8, a = (height + 2)/32.
+  //         b = lot distance/8, a = (height above the row's bench + 2)/32.
   //  landB: r = distance from the nearest road's centerline/6, g = its wheel lane/9, b = bar, a = cut.
   //  landC: r = horizon occlusion (1 - occ*.74, the baker's), g = shelf/2, b = ford, a = 1.
   const samp = (x, z, c) => {
@@ -335,7 +383,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     }
     fields[p] = flip(0.5 + d / 3.6); fields[p + 1] = flip((WATER_LEVEL - h) / 1.3); fields[p + 2] = flip(ford); fields[p + 3] = 255;
     const th = samp(x, z, 8); flowTex[p] = flip(Math.cos(th) * 0.5 + 0.5); flowTex[p + 1] = flip(Math.sin(th) * 0.5 + 0.5); flowTex[p + 2] = flip(fbm(x / 26, z / 26, seed + 21)); flowTex[p + 3] = 255;
-    landA[p] = flip(0.5 + d / 7.2); landA[p + 1] = flip(0.5 + signed / 16); landA[p + 2] = flip(lotD / 8); landA[p + 3] = flip((h + 2) / 32);
+    landA[p] = flip(0.5 + d / 7.2); landA[p + 1] = flip(0.5 + signed / 16); landA[p + 2] = flip(lotD / 8); landA[p + 3] = flip((h - bench(z) + 2) / 32); // height above its row's bench: the baseline paints rock by relief, not by altitude
     landB[p] = flip(lat / 6); landB[p + 1] = flip(lane / 9); landB[p + 2] = flip(bar); landB[p + 3] = flip(cut);
     landC[p] = flip(1 - sampG(occG, x, z) * 0.74); landC[p + 1] = flip(shelf / 2); landC[p + 2] = flip(ford); landC[p + 3] = 255;
   }

@@ -4,6 +4,7 @@
 // A region is 24 times the baseline valley, so the dense pieces are built in 24 m chunks around the view and
 // dropped when far away. Each chunk has its own seeded random, so a place looks the same on every visit.
 // Forest stands are cards, cheap enough to place over the whole region at once.
+import { FRAME } from './world.js';
 import * as T from '../vendor/three/three.module.js';
 import { TILE_M, PLAT, hash32 } from '../engine/region.js';
 import { WATER_LEVEL, regionLots } from '../engine/terrain-gen.js';
@@ -52,6 +53,9 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   const edge = (x, z) => Math.min(x - x0, x1 - x, z - z0, z1 - z);
   const forestness = (x, z) => Math.max(0, 1 - edge(x, z) / 70) ** 1.3;
   const grove = (x, z) => Math.max(0, groveAt(x, z, seed % 97) - 1.0);
+  // Hill country: how far a spot stands above the lowest ground within 24 m. The baseline's slopes are
+  // forest, so stands and groves thicken with it.
+  const hill = (x, z) => { const h0 = ground(x, z); let m = h0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; m = Math.min(m, ground(x + 24 * Math.cos(a), z + 24 * Math.sin(a))); } const r = h0 - m; return r <= 1.5 ? 0 : Math.min(1, (r - 1.5) / 4); };
 
   // Shared materials and textures: one set per region, as the baseline makes one set per scene.
   const artRand = seeded(seed ^ 0x51ed);
@@ -72,7 +76,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   const standRand = seeded(hash32('stands', seed)), stands = [];
   for (let x = x0 + 11; x < x1; x += 22) for (let z = z0 + 11; z < z1; z += 22) {
     const cx = x + (standRand() - 0.5) * 14, cz = z + (standRand() - 0.5) * 14;
-    const p = Math.min(0.9, forestness(cx, cz) * 1.1 + grove(cx, cz) * 0.35);
+    const p = Math.min(0.92, forestness(cx, cz) * 1.1 + grove(cx, cz) * 0.35 + hill(cx, cz) * 0.9);
     if (standRand() > p || inPlat(cx, cz, 2) || ground(cx, cz, 1) > -3 || ground(cx, cz, 2) < 4) continue;
     const high = ground(cx, cz) > 4, wet = ground(cx, cz, 1) > -12;
     const species = wet && standRand() < 0.6 ? 'aspen' : high ? (standRand() < 0.6 ? 'lodgepole' : 'douglas-fir') : SPECIES[Math.floor(standRand() * 4)];
@@ -99,7 +103,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
 
   // ---- chunks near the view
   const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, stepMs: {}, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
-  let job = null;
+  let job = null, todo = 0;
   const fade = (x, z) => clamp(edge(x, z) / 4.3);
   // A chunk is built in steps so a frame never pays for a whole chunk; it shows when the last step is done.
   function* build(ci, cj) {
@@ -109,10 +113,10 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     const chunk = new T.Group(); chunk.name = `country ${ci},${cj}`; chunk.visible = false; group.add(chunk);
     const rand = seeded(hash32(`${ci},${cj}`, seed)), crowns = [];
     const kit = makeKit({ scene: group, parent: chunk, ground, rand, reserve, audit, treeCrowns: crowns, waterY: WATER_LEVEL, grassMaterial });
-    // Groves: 0 to 2 centers in this chunk, weighted by the grove field and edge forest.
+    // Groves: up to 3 centers in this chunk, weighted by the grove field and edge forest, and 2 more on hills.
     const centers = [], groups = [];
-    for (let k = 0; k < 3; k++) {
-      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, p = Math.min(0.9, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.45);
+    for (let k = 0; k < 5; k++) {
+      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, hl = hill(x, z), p = k < 3 ? Math.min(0.9, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.45 + hl * 0.4) : hl * 0.85;
       if (rand() < p && !inLot(x, z, 3) && ground(x, z, 2) > 2.5) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
       const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
       if (rand() < q && !inLot(px, pz, 3) && ground(px, pz, 2) > 2.5) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);
@@ -154,10 +158,10 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     hook(landMaterial) { hookMeadow(landMaterial, meadow); },
     // Work on missing chunks in view (nearest first) for at most `budgetMs` this frame; drop chunks well out of view.
     update(fx, fz, budgetMs = 3) {
-      const ci0 = Math.floor((fx - 70) / CHUNK), ci1 = Math.floor((fx + 70) / CHUNK), cj0 = Math.floor((fz - 60) / CHUNK), cj1 = Math.floor((fz + 40) / CHUNK);
+      const ci0 = Math.floor((fx - 70 * FRAME) / CHUNK), ci1 = Math.floor((fx + 70 * FRAME) / CHUNK), cj0 = Math.floor((fz - 60 * FRAME) / CHUNK), cj1 = Math.floor((fz + 40 * FRAME) / CHUNK);
       const want = [];
       for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) if (inside(i, j) && !live.has(`${i},${j}`)) want.push([Math.hypot((i + 0.5) * CHUNK - fx, (j + 0.5) * CHUNK - fz), i, j]);
-      want.sort((a, b) => a[0] - b[0]);
+      want.sort((a, b) => a[0] - b[0]); todo = want.length;
       // After a jump (many chunks missing at once) fill faster: one slow frame beats seconds of bare ground.
       if (want.length > 10) budgetMs = Math.max(budgetMs, 12);
       const t0 = performance.now();
@@ -165,13 +169,16 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
       while (performance.now() - t0 < budgetMs) {
         if (!job) { while (next < want.length && live.has(`${want[next][1]},${want[next][2]}`)) next++; if (next >= want.length) break; const [, i, j] = want[next++]; job = { key: `${i},${j}`, it: build(i, j) }; }
         const r = job.it.next();
-        if (r.done) { live.set(job.key, r.value); job = null; built++; }
+        if (r.done) { live.set(job.key, r.value); job = null; built++; todo--; }
       }
       for (const [k, c] of live) { const [i, j] = k.split(',').map(Number); if (i < ci0 - 2 || i > ci1 + 2 || j < cj0 - 2 || j > cj1 + 2) { drop(c); live.delete(k); } }
       return built;
     },
-    // Build every chunk in view now (load, and the checks).
-    fill(fx, fz) { let n = 0; while (this.update(fx, fz, 1e9)) n++; return n; },
+    // Build chunks in view now, nearest first: all of them (the checks) or until `maxMs` runs out (load, where
+    // update finishes the far ones over the next frames).
+    fill(fx, fz, maxMs = Infinity) { const t0 = performance.now(); let n = 0; while (performance.now() - t0 < maxMs && this.update(fx, fz, Math.min(1e9, maxMs - (performance.now() - t0)))) n++; return n; },
+    // Chunks in view not built yet, as of the last update.
+    get todo() { return todo + (job ? 1 : 0); },
     get count() { return live.size; },
     get pending() { return !!job; },
     dispose() { if (job) { job.it.return(); job = null; } for (const c of live.values()) drop(c); live.clear(); for (const m of shared) m.dispose(); meadow.fieldMap.dispose(); Object.values(art).forEach(t => t.dispose()); },
