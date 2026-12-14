@@ -132,7 +132,8 @@ try {
     for (const [w, h, dpr] of [[1440, 900, 2], [1440, 900, 1], [2560, 1600, 1]]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
       const page = await ctx.newPage();
-      await page.goto(`${base}/town/#r=ada`); await ready(page); await page.waitForTimeout(1500);
+      // FRAMES_HASH starts the pan elsewhere, e.g. at a region edge where the stand trees are full models.
+      await page.goto(`${base}/town/${process.env.FRAMES_HASH || '#r=ada'}`); await ready(page); await page.waitForTimeout(1500);
       const r = await page.evaluate(() => new Promise(res => {
         const { S, cam, renderer } = window.townReview, c0 = [cam.focus.x, cam.focus.z];
         S.frameTimes = []; const t0 = performance.now();
@@ -141,7 +142,7 @@ try {
           cam.pan(Math.sin(t * 0.7) * 9, Math.cos(t * 0.45) * 6);
           cam.setZoom(1.015 + 0.105 * Math.sin(t * 1.3));
           if (t < 10) requestAnimationFrame(f);
-          else { const ft = S.frameTimes.slice(1); S.frameTimes = null; ft.sort((a, b) => a - b); const q = p => ft[Math.min(ft.length - 1, Math.floor(p * ft.length))]; res({ frames: ft.length, meanMs: ft.reduce((a, b) => a + b, 0) / ft.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: ft[ft.length - 1], over20ms: ft.filter(x => x > 20).length, pixelRatio: renderer.getPixelRatio(), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, panned: Math.hypot(cam.focus.x - c0[0], cam.focus.z - c0[1]), chunkStepMaxMs: Object.fromEntries(Object.entries(S.terrain.country.stats.stepMs).map(([k, v]) => [k, +v.toFixed(1)])), chunksBuilt: S.terrain.country.stats.built }); }
+          else { const ft = S.frameTimes.slice(1); S.frameTimes = null; ft.sort((a, b) => a - b); const q = p => ft[Math.min(ft.length - 1, Math.floor(p * ft.length))]; res({ frames: ft.length, meanMs: ft.reduce((a, b) => a + b, 0) / ft.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: ft[ft.length - 1], over20ms: ft.filter(x => x > 20).length, pixelRatio: renderer.getPixelRatio(), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, panned: Math.hypot(cam.focus.x - c0[0], cam.focus.z - c0[1]), chunkStepMaxMs: Object.fromEntries(Object.entries(S.terrain.country.stats.stepMs).map(([k, v]) => [k, +v.toFixed(1)])), chunksBuilt: S.terrain.country.stats.built, nearTrees: S.terrain.trees?.stats.near, nearTreeTriangles: S.terrain.trees?.stats.nearTriangles }); }
         })(t0);
       }));
       out.frames.push({ viewport: `${w}x${h}@${dpr}x`, ...r });
