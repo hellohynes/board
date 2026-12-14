@@ -50,15 +50,17 @@ export function plotOffset(seed, n) {
 export const PLAT = {
   u0: 3, u1: 21,                        // two 8-tile blocks and a 2-tile cross street
   blocks: [[3, 11], [13, 21]], cross: [11, 13],
+  // Lots are 2 tiles wide, the asset agent's storefront frontage. Street 1 lots are 4 deep (the bank is 2 x 4);
+  // street 2 lots are 3 deep (every other storefront is 2 x 3), on a 3.6 m back street. street: its center line.
   rows: [                               // far to near
-    { id: 's2', lots: [3, 5], road: [5, 9.5] },
-    { id: 's1', lots: [9.5, 11.5], road: [11.5, 16] },
+    { id: 's2', lots: [2.75, 5.75], road: [5.75, 7.5], street: 6.65 },
+    { id: 's1', lots: [7.5, 11.5], road: [11.5, 16], street: 13.75 },
   ],
   dress: [16, 17.8],                      // near-side dressing of street 1: rails, troughs, corral, wagons, crates
   platform: [17.8, 18.6], track: 19.2,      // railroad stage siding
-  overflow: { v: [1.4, 2.8], u0: 3, step: 1.5, count: 12 }, // tents on the far margin when no merge frees a lot
+  overflow: { v: [1.4, 2.65], u0: 3, step: 1.5, count: 12 }, // tents on the far margin when no merge frees a lot
 };
-const PATTERN = [2, 3, 1, 2];
+const PATTERN = [2, 2, 2, 2];
 // Lots in allocation order: street 1 block 0, block 1, then street 2 block 0, block 1. 16 lots.
 export function platLots() {
   const out = [];
@@ -75,6 +77,11 @@ export function platLots() {
   return out;
 }
 export const LOTS = platLots();
+// The seat's institutions on Main Street: the town hall and courthouse take 3 tiles (the asset agent's 3 x 3
+// city models), the three offices 2 like a storefront.
+const S1 = PLAT.rows[1];
+export const SEAT_LOTS = [['town-hall', 3, 6, 0], ['courthouse', 6, 9, 0], ['land-office', 9, 11, 0], ['telegraph-office', 13, 15, 1], ['post-office', 15, 17, 1]]
+  .map(([id, u0, u1, block]) => ({ id, row: S1.id, block, u: [u0, u1], v: S1.lots }));
 export const SLOTS = LOTS.length - 1; // 15 sub-effort slots; lot 0 is the founding building
 
 // ---- facts
@@ -161,7 +168,7 @@ export function layoutRegion(region, efforts) {
   });
   const seatStage = towns.reduce((s, t) => STAGE_RANK[t.stage] > STAGE_RANK[s] ? t.stage : s, 'camp');
   const seat = { id: 'seat', site: 0, i: 0, j: 0, origin: [0, 0], offset: [0, 0], stage: seatStage, kind: 'seat', look: 'live',
-    institutions: ['town-hall', 'courthouse', 'land-office', 'telegraph-office', 'post-office'].map((id, k) => ({ ...LOTS[k], lot: LOTS[k].id, id })) };
+    institutions: SEAT_LOTS.map(l => ({ ...l, lot: l.id })) };
   const all = [seat, ...towns];
 
   // Bounds: occupied sites plus one ring of open country.
@@ -176,7 +183,7 @@ export function layoutRegion(region, efforts) {
 
 // ---- trails, roads, rail and rivers. Geometry in tiles; polylines are smoothed in the scene.
 // Street 1 runs along v = origin.v + 13.75 from u = origin.u + 3 to + 21.
-const STREET_V = 13.75;
+const STREET_V = PLAT.rows[1].street;
 export const streetEnds = t => [[t.origin[0] + PLAT.u0, t.origin[1] + STREET_V], [t.origin[0] + PLAT.u1, t.origin[1] + STREET_V]];
 
 function route(a, b) {

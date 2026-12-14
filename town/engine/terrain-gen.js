@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-11';
+export const GEN_VERSION = 'terrain-12';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -94,7 +94,7 @@ function shapeRiver(r, layout, n, seed) {
   // route. A plat's empty margin does not (two towns' plats leave the river a 14 m gap; their lots stand 25 m off).
   const lotR = regionLots(layout).map(l => [l.rect[0] - 4, l.rect[1] - 4, l.rect[2] + 4, l.rect[3] + 4]);
   const yardR = layout.all.filter(t => t.kind !== 'town' && t.kind !== 'seat').map(t => [t.origin[0] + 1, t.origin[1] + 3, t.origin[0] + 10, t.origin[1] + 16].map(v => v * TILE_M));
-  const rowS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').flatMap(t => [7.25, 13.75, PLAT.track].map(v => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + v) * TILE_M], [(t.origin[0] + 26) * TILE_M, (t.origin[1] + v) * TILE_M]]));
+  const rowS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').flatMap(t => [PLAT.rows[0].street, PLAT.rows[1].street, PLAT.track].map(v => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + v) * TILE_M], [(t.origin[0] + 26) * TILE_M, (t.origin[1] + v) * TILE_M]]));
   const hemR = [...lotR, ...yardR], hemS = [...segs, ...rowS];
   const free = (x, z) => Math.min(...hemR.map(q => rectDist(x, z, q)), ...hemS.map(g => segDist(x, z, g)));
   const normal = i => { const a = base[Math.max(0, i - 2)], b = base[Math.min(base.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
@@ -118,7 +118,7 @@ export function regionNetwork(layout) {
   const segs = layout.all.flatMap(t => {
     const [w, e] = streetEnds(t).map(([u, v]) => [u * TILE_M, v * TILE_M]);
     if (t.kind !== 'town' && t.kind !== 'seat') return [[w, w], [e, e]];
-    return [[w, e], [[w[0], (t.origin[1] + 7.25) * TILE_M], [e[0], (t.origin[1] + 7.25) * TILE_M]]];
+    return [[w, e], [[w[0], (t.origin[1] + PLAT.rows[0].street) * TILE_M], [e[0], (t.origin[1] + PLAT.rows[0].street) * TILE_M]]];
   });
   const segD = (x, z) => { let d = 1e9; for (const [a, b] of segs) { const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = L2 ? clamp(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / L2) : 0; d = Math.min(d, Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))); } return d; };
   const rects = layout.all.map(t => platRect(t).map(v => v * TILE_M));
@@ -178,11 +178,12 @@ export function regionNetwork(layout) {
       const street = (id, v, two = false) => {
         const pts = densify(toM([[w[0], v], [e[0], v]]), 1), L = pts.length - 1;
         const fall = pts.map(([x], k) => Math.max(soft(1 - Math.min(k, L - k) / 9), two ? 1 - built(x) : 0));
-        return { id, kind: 'street', half: 4.6, halves: fall.map(f => mix(4.6, 1.75, f)), lanes: fall.map(f => mix(2.48, 0.06, f)),
+        const H = two ? 1.8 : 4.6, lane = two ? 1.1 : 2.48; // street 2 is a 3.6 m back street, so 4-deep Main Street lots fit behind it
+        return { id, kind: 'street', half: H, halves: fall.map(f => mix(H, Math.min(H, 1.75), f)), lanes: fall.map(f => mix(lane, 0.06, f)),
           pts: pts.map(([x, z], k) => [x, z + (0.55 * Math.sin(x * 0.1 + v) + 0.3 * Math.sin(x * 0.043 + 2 * v)) * (1 - fall[k])]) };
       };
-      lines.push(street(`street1:${t.id}`, O[1] + 13.75));
-      if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + 7.25, true));
+      lines.push(street(`street1:${t.id}`, O[1] + PLAT.rows[1].street));
+      if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + PLAT.rows[0].street, true));
       // A siding's ends stop 6 m short of a river's edge, and an end that joins no other line stays inside the plat,
       // so a dead end never runs off the plat's grade down a valley slope (a buffer stop ends it).
       if (t.stage !== 'camp') {

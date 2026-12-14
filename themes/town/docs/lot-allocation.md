@@ -95,7 +95,8 @@ Results, 2026-12-13: 5 of 5 pass in 0.4s. To check the test can fail, I ran it a
 ### Lots inside a town (decision 2)
 
 - One-sided streets: buildings stand on the far side of each street, facing the camera. The near side holds only low pieces (hitching rails, troughs, corral fence, wagons, crates).
-- Street 1 (front) has two 8-tile blocks; street 2 opens behind it. Each block is cut 2, 3, 1, 2 tiles, rotated one step per block, so 16 lots: lot 0 for the founding building and 15 for sub-efforts. The largest effort on the board today has 9.
+- Street 1 (front) has two 8-tile blocks; street 2 opens behind it. Each block is cut into four 2-tile lots, so 16 lots: lot 0 for the founding building and 15 for sub-efforts. The largest effort on the board today has 9.
+- Changed 2026-12-14 (round 5, real models): lots are 2 tiles wide, the storefront models' frontage (was 2, 3, 1, 2). Street 1 lots are 4 deep (the bank is 2 x 4), street 2 lots 3 deep (every other storefront is 2 x 3), and street 2 is a 3.6 m back street at v 6.65 (was 9 m at 7.25), so the plat and the 4-tile gap between towns stay the same size. No bank on a street 2 lot. The seat's town hall and courthouse take 3 tiles each (3 x 3 city models), its three offices 2. The plat table above (line 77) describes the separate prototype in tools/lots.mjs, which is unchanged.
 - Lots are taken in order: street 1 block 0, street 1 block 1, street 2 block 0, street 2 block 1.
 
 ### When a town is full: the merge rule (decision 5)

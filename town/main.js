@@ -14,6 +14,8 @@ import { createSmoke } from './scene/dressing.js';
 import { createMovers } from './scene/movers.js';
 import { loadFigureKit, createFigures } from './scene/figures.js';
 import { loadTreeKit, createTrees } from './scene/trees.js';
+import { loadStorefronts, modelsForStages } from './scene/storefronts.js';
+const storefrontNames = layout => modelsForStages([layout.seat.stage, ...layout.towns.map(t => t.stage)]);
 import { createTelegram, createCue } from './scene/markers.js';
 import { ClearanceAudit } from './scene/clearance.js';
 import { createCardAdapter } from './cards.js';
@@ -60,7 +62,9 @@ async function openRegion(id, view) {
   stateEl.hidden = false; stateEl.textContent = 'Surveying the region…';
   const t0 = performance.now();
   const key = terrainKey(layout);
-  const [{ terrain, source, ms }, figureKit, treeKit] = await Promise.all([loadTerrain(layout, key), loadFigureKit(), loadTreeKit()]);
+  const tModels = performance.now();
+  const [{ terrain, source, ms }, figureKit, treeKit, storefrontKit] = await Promise.all([loadTerrain(layout, key), loadFigureKit(), loadTreeKit(), loadStorefronts(storefrontNames(layout)).then(k => (S.storefrontsMs = Math.round(performance.now() - tModels), k))]);
+  S.storefrontKit = storefrontKit;
   S.figureKit = figureKit;
   if (seq !== buildSeq) return;
   const tTerrain = performance.now() - t0;
@@ -114,7 +118,7 @@ function buildPieces(layout) {
   };
   const group = new T.Group(); group.name = 'pieces'; S.terrain.group.add(group);
   const g = S.terrain.ground.ground;
-  const out = buildRegionPieces(group, layout, S.snap, g, { solid(id, asm, min, max) { audit.solid(id, asm, min, max); const keys = []; for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`); for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); } }, bearing: (...a) => audit.bearing(...a) });
+  const out = buildRegionPieces(group, layout, S.snap, g, { solid(id, asm, min, max) { audit.solid(id, asm, min, max); const keys = []; for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`); for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); } }, bearing: (...a) => audit.bearing(...a) }, S.storefrontKit);
   const layer = $('#markers');
   const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => cards.open(e, ev, 'decision') }));
   const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
@@ -124,7 +128,7 @@ function buildPieces(layout) {
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
   S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks, props: out.props };
   S.layout = layout;
-  window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
+  window.townReview.storefronts = out.storefronts && { count: out.storefronts.count, drawCalls: out.storefronts.drawCalls, ms: S.storefrontsMs }; window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
 }
 function disposePieces() {
   for (const t of S.built.telegrams) t.dispose();
@@ -144,6 +148,7 @@ async function applySnapshot(snap, step) {
   if (prevLayout) warnMoves(prevLayout, layout);
   if (terrainKey(layout) !== S.terrain.key) { const v = { x: cam.focus.x, z: cam.focus.z, k: cam.camera.zoom }; await openRegion(S.regionId, v); }
   else {
+    S.storefrontKit = await loadStorefronts(storefrontNames(layout)); // cached; loads only a stage new to this region
     const runs = S.built.movers; disposePieces(); buildPieces(layout); applyTownGrade(scene, S.terrain.ground.water);
     void runs;
   }
