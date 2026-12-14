@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,frames,clicks,fences,props,figures').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -192,6 +192,30 @@ try {
       out.figures[r] = { total: b.length, inView: b.filter(x => x.inView).length, animatedInView: moved.filter(x => x.inView).length, animatedOutOfView: outMoved.length, frozenInView: frozen.length,
         people: b.filter(x => x.kind === 'worker').length, horses: b.filter(x => x.kind === 'draft-horse').length, ...cue, pass: outMoved.length === 0 && cue.ambientWithCue === 0 && cue.lit === cue.agents && frozen.length === 0 };
     }
+    await page.close();
+  }
+  // Reduced motion: an arriving agent fades in at its lot (opacity passes through the middle over several frames,
+  // not a pop), a message's train or coach is never drawn, and no figure clip advances. Before this round the
+  // agent popped in (0 fade frames) and the vehicle showed for a frame at the trip's end.
+  if (parts.includes('reduced')) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(800);
+    out.reduced = await page.evaluate(() => new Promise(res => {
+      const { S } = window.townReview, L = S.layout, towns = L.towns.filter(t => t.kind === 'town');
+      const e = towns[0].effort, far = towns.at(-1).effort, figs = () => { const o = []; S.built.figures && window.townReview.scene.traverse(m => { if (m.isSkinnedMesh) for (const x of [m.material].flat()) if (x.transparent && x.opacity < 1) o.push(x.opacity); }); return o; };
+      S.built.movers.syncRuns([{ id: 'reduced-check-run', effortId: e.id, status: 'running' }]);
+      S.built.movers.syncMessages([{ id: 'reduced-check-msg', from: 'seat', to: far.id }]);
+      const t0 = performance.now(); let fadeFrames = 0, firstOpacity = null, tripsShownMax = 0, moving = 0, animatedMax = 0;
+      (function f() {
+        const o = figs(); if (o.length) { fadeFrames++; if (firstOpacity == null) firstOpacity = Math.min(...o); }
+        const c = S.built.movers.counts(); tripsShownMax = Math.max(tripsShownMax, c.tripsShown); moving = Math.max(moving, c.moving);
+        animatedMax = Math.max(animatedMax, S.built.figures.stats?.animated || 0);
+        if (performance.now() - t0 < 2500) requestAnimationFrame(f);
+        else res({ fadeFrames, firstOpacity: firstOpacity == null ? null : +firstOpacity.toFixed(2), tripsShownMax, tripsStarted: moving, animatedFiguresMax: animatedMax });
+      })();
+    }));
+    out.reduced.pass = out.reduced.fadeFrames >= 5 && out.reduced.firstOpacity < 0.5 && out.reduced.tripsShownMax === 0 && out.reduced.animatedFiguresMax === 0;
     await page.close();
   }
   if (parts.includes('frames')) {

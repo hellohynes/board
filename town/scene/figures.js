@@ -56,6 +56,18 @@ export function createFigures(group, kit, { camera, reduced }) {
     const cue = new T.Color(CUE_COLORS.agent).convertSRGBToLinear(), m = src.clone(); m.emissive = cue.clone(); m.emissiveIntensity = 1.6; m.color = cue.clone(); m.userData.keep = true; m.name = 'agentPresent:lit'; return m;
   })();
   const stats = { total: 0, inView: 0, animated: 0 };
+  // Fades (allowed under reduced motion, where travel, bouncing and loops are not): opacity on per-figure material
+  // clones that carry the town grade, swapped back to the shared materials when the fade ends.
+  const fading = new Set();
+  function fade(fig, to, sec, done) {
+    const swaps = [];
+    fig.root.traverse(o => {
+      if (!o.isMesh) return;
+      const orig = o.material, list = [orig].flat().map(m => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true; c.opacity = 1 - to; return c; });
+      o.material = Array.isArray(orig) ? list : list[0]; swaps.push([o, orig, list]);
+    });
+    fading.add({ fig, swaps, to, sec, t: 0, done });
+  }
 
   function make(kind, { x = 0, y = 0, z = 0, yaw = 0, parent = group, agent = false, clip, phase = 0, timeScale = 1, name = kind }) {
     const k = kit[kind], root = cloneSkinned(k.scene);
@@ -73,6 +85,8 @@ export function createFigures(group, kit, { camera, reduced }) {
       },
       clipTime() { return fig.current ? fig.action(fig.current).time : 0; },
       dispose() { mixer.stopAllAction(); root.parent?.remove(root); all.delete(fig); },
+      fadeIn(sec = 0.45) { fade(fig, 1, sec); return fig; },
+      fadeOut(sec = 0.45) { fade(fig, 0, sec, () => fig.dispose()); return fig; },
     };
     if (clip) { fig.play(clip, { fade: 0, scale: timeScale }); mixer.update(phase); } // a varied, settled pose from frame one
     all.add(fig);
@@ -81,10 +95,17 @@ export function createFigures(group, kit, { camera, reduced }) {
   const worker = opts => make('worker', opts), horse = opts => make('draft-horse', opts);
   const prop = (kind, { x, y, z, yaw = 0, parent = group, clip, phase = 0 }) => make(kind, { x, y, z, yaw, parent, clip, phase });
 
-  // Advance clips for figures in the camera's view only. Reduced motion holds every figure at its pose.
+  // Advance clips for figures in the camera's view only. Reduced motion holds every figure at its pose (fades run).
   const world = new T.Vector3();
   function update(dt) {
     m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(m4);
+    for (const f of fading) {
+      f.t += dt; const k = Math.min(1, f.t / f.sec), a = f.to ? k : 1 - k;
+      for (const [, , list] of f.swaps) for (const m of list) m.opacity = a;
+      if (k < 1) continue;
+      for (const [o, orig, list] of f.swaps) { o.material = orig; list.forEach(m => m.dispose()); }
+      fading.delete(f); f.done?.();
+    }
     let inView = 0, animated = 0;
     for (const f of all) {
       f.root.getWorldPosition(world); sphere.set(world, f.radius); sphere.center.y += 0.9;

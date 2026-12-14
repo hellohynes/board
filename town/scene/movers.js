@@ -112,7 +112,8 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
   function spawn(kind, legs, info = {}) {
     if (reduced()) { legs = [{ ...legs.at(-1), from: legs.at(-1).to - 0.01 }]; }
     const m = traffic.add(kind, legs, info);
-    const b = body(kind, info); b.speed = 0; b.still = 0; bodies.set(m.id, b);
+    // Under reduced motion a trip is not drawn: the delivery lands as its marker or state change, with no vehicle.
+    const b = body(kind, info); b.speed = 0; b.still = 0; bodies.set(m.id, b); if (reduced()) b.root.visible = false;
     return m;
   }
   function dropBody(m) { const b = bodies.get(m.id); if (!b) return; bodies.delete(m.id); disposeBody(b); }
@@ -147,11 +148,11 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
         workers.set(r.id, w);
         const atWork = () => { w.status = 'working'; w.fig = standFigure('worker', spot.x, spot.z, 0, { clip: 'hammer' }); };
         if (spot.t.kind === 'town' && !reduced()) w.walk = walkTo(spot.t, spot, 'worker', m => { traffic.remove(m); dropBody(m); atWork(); });
-        else atWork();
+        else { atWork(); if (reduced()) w.fig.fadeIn(); } // reduced motion: appears at the lot with a short fade, no pop
       } else if (have && r.status !== 'running' && have.status !== 'leaving') {
-        have.status = 'leaving'; if (have.fig) { statics.splice(statics.indexOf(have.fig), 1); have.fig.dispose(); have.fig = null; }
+        have.status = 'leaving'; if (have.fig) { statics.splice(statics.indexOf(have.fig), 1); if (reduced() && r.status !== 'blocked') have.fig.fadeOut(); else have.fig.dispose(); have.fig = null; }
         if (r.status === 'blocked') { have.status = 'blocked'; have.fig = standFigure('worker', spot.x, spot.z, 0, { y: heightAt(spot.x, spot.z) - 0.45 }); continue; }
-        if (spot.t.kind === 'town') walkOut(spot.t, spot, 'worker', m => { traffic.remove(m); dropBody(m); });
+        if (spot.t.kind === 'town' && !reduced()) walkOut(spot.t, spot, 'worker', m => { traffic.remove(m); dropBody(m); });
         workers.delete(r.id);
       }
     }
@@ -310,6 +311,6 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
     }
   }
   function dispose() { for (const b of bodies.values()) disposeBody(b); bodies.clear(); for (const f of statics) f.dispose(); statics.length = 0; for (const e of extras) e.dispose(); extras.length = 0; for (const f of folk) f.fig?.dispose(); }
-  return { step, syncRuns, syncMessages, scheduledTrain, dispose, traffic, lanes, edges, route, counts: () => ({ moving: traffic.movers.size, standing: statics.length, folk: folk.length, stations: stations.length }) };
+  return { step, syncRuns, syncMessages, scheduledTrain, dispose, traffic, lanes, edges, route, counts: () => ({ moving: traffic.movers.size, tripsShown: [...bodies.values()].filter(b => b.root.visible).length, standing: statics.length, folk: folk.length, stations: stations.length }) };
 }
 export { lanePoint };
