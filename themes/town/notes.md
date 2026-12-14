@@ -60,3 +60,12 @@
 - Old region vs baseline: mean diff 21.4 / 20.3 / 17.1%.
 - Pale water blotches: the region water shader mixes fields.b toward pale gray-green, and the generator filled b with a random rock mask. Baseline b is the ford mask.
 - Next: generator emits baseline water fields plus landA/B/C inputs (terrain-3); ground shader runs the baker recipe; region rewired to the kit.
+
+## 2026-12-14: Part 1 done (report-round-2-part-1.md, commit 16be69f)
+
+- Region draws with the baseline kit: lights, sky, land recipe shader, water, hinterland, grass, meadow, groves, forest stands, pines, reeds, stones in seeded 24 m chunks.
+- Roads wander, streets taper and wander gently (terrain-6), rail has bed, ties, steel rails and buffer stops, one crossing per line, grouped seeded props, closed fences with gates.
+- Chunks build in timed steps (2 ms a frame, 12 ms after a jump). Groves keep off lots, not the whole core. Road distance channel caps near 3 m: never test it above 2.5.
+- Checks: proof 0.033/0.016/0.010%, clearance 0/0, network and fences pass, bundle byte-identical (121 files), terrain 353 to 383 ms, frames mean 8.34 ms p99 9.3 ms.
+- Compare page: node prototype/compare-baseline.mjs 4192 ada, then node prototype/compare-page.mjs; open compare/index.html from disk (gitignored).
+- Next: Part 2 items 1 to 4, 9, 10 (walkers on boardwalks, idles, work stations, horse clips, near trees as full models, stand-in cards from models), cue-color and out-of-view checks.
