@@ -128,7 +128,7 @@ function buildPieces(layout) {
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
   S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks, props: out.props };
   S.layout = layout;
-  window.townReview.storefronts = out.storefronts && { count: out.storefronts.count, drawCalls: out.storefronts.drawCalls, ms: S.storefrontsMs, placements: out.storefronts.placements, misses: out.storefronts.misses }; window.townReview.rail = { ...out.rail, bufferStops: out.bufferStops, switches: out.switches, bridges: out.bridges, ground: g }; window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
+  window.townReview.storefronts = out.storefronts && { count: out.storefronts.count, drawCalls: out.storefronts.drawCalls, ms: S.storefrontsMs, placements: out.storefronts.placements, misses: out.storefronts.misses }; window.townReview.walks = { walks: out.walks, steps: out.steps, picks: out.picks }; window.townReview.rail = { ...out.rail, bufferStops: out.bufferStops, switches: out.switches, bridges: out.bridges, ground: g }; window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
 }
 function disposePieces() {
   for (const t of S.built.telegrams) t.dispose();

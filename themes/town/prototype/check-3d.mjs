@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail,bridges,grading').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -206,6 +206,126 @@ try {
         return { lines: R.lines.length, links: links.length, stations: R.stations.length, depots: depotOf.size, bufferStops: R.bufferStops.length, trueEnds: trueEnds.length, switches: R.switches.length,
           minRadius: +minR.toFixed(1), maxTurnDeg6m: +(maxTurn * 180 / Math.PI).toFixed(1), maxGradePct: +(maxGrade * 100).toFixed(2), stationRise: +maxStation.toFixed(3), maxCrossPct: +(maxCross * 100).toFixed(2), worst, bad, pass: !bad.length && links.length > 0 };
       }, { RMIN: 23, GRADE: 0.02 });
+    }
+    await page.close();
+  }
+  if (parts.includes('bridges')) {
+    // Bridges (Joshua's round 3 item 4), measured on what is drawn: the surface along each bridged road or rail is the
+    // highest of the ground and any piece under a ray cast down its centerline (deck, ramp, bed; ties and rails left
+    // out). Each crossing: angle off perpendicular to the river; the deck over the water level (spread) and at bank
+    // height or above (the dry ground where the bank stops falling toward the water, 3 m from the water's edge); and
+    // the deepest dip along the line within 12 m of the banks: on each side, from the deck outward, how far a point
+    // sits below both the deck and the surface farther out (a road that sags toward the water and climbs back onto the
+    // deck, or a step down off the deck end). A valley (both sides climbing away) is fine; valleyTrough reports it.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.bridges = {};
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      out.bridges[r] = await page.evaluate(async ({ TOL, DIP }) => {
+        const T = await import('/town/vendor/three/three.module.js');
+        const TR = window.townReview, g = TR.rail.ground, net = TR.rail.network, bad = [], rows = [];
+        const targets = []; TR.S.built.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !/^(Rails|Rail ties)$/.test(o.name)) targets.push(o); });
+        const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0);
+        const surf = (x, z) => { ray.set(new T.Vector3(x, 60, z), down); const h = ray.intersectObjects(targets, false)[0]; return Math.max(g(x, z), h ? h.point.y : -99); };
+        const tan = (P, i, k) => { const a = P[Math.max(0, i - k)], b = P[Math.min(P.length - 1, i + k)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+        for (const c of net.crossings.filter(c => c.kind !== 'ford')) {
+          const L = net.lines.find(l => l.id === c.line), R = net.lines.find(l => l.id === c.river);
+          // the crossing on the drawn line and river
+          let hit = null;
+          for (let i = 1; i < L.pts.length && !hit; i++) for (let j = 1; j < R.pts.length && !hit; j++) {
+            const [p, p2] = [L.pts[i - 1], L.pts[i]], [q, q2] = [R.pts[j - 1], R.pts[j]], rr = [p2[0] - p[0], p2[1] - p[1]], ss = [q2[0] - q[0], q2[1] - q[1]], den = rr[0] * ss[1] - rr[1] * ss[0];
+            if (Math.abs(den) < 1e-9) continue;
+            const t = ((q[0] - p[0]) * ss[1] - (q[1] - p[1]) * ss[0]) / den, w = ((q[0] - p[0]) * rr[1] - (q[1] - p[1]) * rr[0]) / den;
+            if (t >= 0 && t < 1 && w >= 0 && w < 1) hit = { i, j };
+          }
+          if (!hit) { bad.push(`${c.id}: line does not cross its river`); continue; }
+          const rail = c.kind === 'rail', rails = net.lines.filter(l => l.kind === 'rail').flatMap(l => l.pts);
+          const tl = tan(L.pts, hit.i, 3), tr = tan(R.pts, hit.j, 2), off = Math.abs(90 - Math.acos(Math.min(1, Math.abs(tl[0] * tr[0] + tl[1] * tr[1]))) * 180 / Math.PI);
+          // walk the line both ways: wet (over water), then out to the dry bank (3 m from the edge), then 12 m on
+          const prof = []; let bank = [null, null];
+          for (const dir of [-1, 1]) { let dry = null;
+            for (let k = hit.i + (dir < 0 ? -1 : 0), n = 0; k >= 0 && k < L.pts.length && n < 60; k += dir, n++) {
+              const [x, z] = L.pts[k], d = g(x, z, 1); if (dry === null && d <= -3) dry = n;
+              // the approach ends 12 m past the dry bank, or where the line meets a rail bed (a level crossing)
+              if (dry !== null && (n > dry + 12 || (!rail && rails.some(q => Math.hypot(q[0] - x, q[1] - z) < 3.2)))) break;
+              prof.push({ k, x, z, d, s: surf(x, z) }); if (dry === n) bank[dir < 0 ? 0 : 1] = g(x, z);
+            } }
+          prof.sort((a, b) => a.k - b.k);
+          const wet = prof.filter(p => p.d > 0), deck = wet.map(p => p.s), spread = deck.length ? Math.max(...deck) - Math.min(...deck) : 0;
+          const bankTop = Math.max(...bank.filter(v => v !== null)), deckLow = deck.length ? Math.min(...deck) : NaN;
+          // dip: how far the approach drops below the deck before it (a road sagging toward the water, a step down off
+          // the deck). The valley itself is fine (the hills stay): valleyTrough is reported, not judged.
+          let dip = 0, dipAt = null, trough = 0;
+          // per side, from the deck outward: a point below both the deck and something farther out on its side
+          const iw = prof.findIndex(p => p.d > 0), jw = prof.length - 1 - [...prof].reverse().findIndex(p => p.d > 0);
+          for (const side of [prof.slice(0, iw).reverse(), prof.slice(jw + 1)]) for (let q = 0; q < side.length; q++) {
+            const far = Math.max(-Infinity, ...side.slice(q + 1).map(p => p.s)), dd = Math.min(deckLow, far) - side[q].s;
+            if (dd > dip) { dip = dd; dipAt = [+side[q].x.toFixed(1), +side[q].z.toFixed(1)]; }
+          }
+          for (let q = 1; q < prof.length - 1; q++) trough = Math.max(trough, Math.min(Math.max(...prof.slice(0, q).map(p => p.s)), Math.max(...prof.slice(q + 1).map(p => p.s))) - prof[q].s);
+          const row = { id: c.id, kind: c.kind, offPerpendicularDeg: +off.toFixed(1), deckSpread: +spread.toFixed(3), deckOverBank: +(deckLow - bankTop).toFixed(2), maxDip: +dip.toFixed(2), dipAt, valleyTrough: +trough.toFixed(2) };
+          rows.push(row);
+          if (off > TOL) bad.push(`${c.id}: ${off.toFixed(0)} deg off perpendicular`);
+          if (spread > 0.08) bad.push(`${c.id}: deck not level (${spread.toFixed(2)} m)`);
+          if (!(deckLow >= bankTop - 0.02)) bad.push(`${c.id}: deck ${(bankTop - deckLow).toFixed(2)} m under bank height`);
+          if (dip > DIP) bad.push(`${c.id}: dips ${dip.toFixed(2)} m at ${dipAt}`);
+        }
+        return { bridges: rows.length, rows, bad, pass: !bad.length && rows.length > 0 };
+      }, { TOL: 15, DIP: 0.1 });
+    }
+    await page.close();
+  }
+  if (parts.includes('grading')) {
+    // Grading (Joshua's round 3 item 5): level ground under everything built (rise across each building's footprint,
+    // the depot's included), roads on graded beds (grade over 5 m and cross slope, off the water and bridges and away
+    // from the rail, where the rail's bed wins), every boardwalk end at a step, a crossing or a building, and every
+    // street end at another route.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.grading = {};
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      out.grading[r] = await page.evaluate(({ RISE, GRADE, CROSS }) => {
+        const TR = window.townReview, g = TR.rail.ground, net = TR.rail.network, kit = TR.S.storefrontKit, bad = [];
+        const rise = (x0, z0, x1, z1) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const h = g(x0 + (x1 - x0) * i / 6, z0 + (z1 - z0) * j / 6); lo = Math.min(lo, h); hi = Math.max(hi, h); } return hi - lo; };
+        // buildings: storefront lots, other picked buildings, the depot
+        const feet = [];
+        for (const p of TR.storefronts.placements) {
+          if (p.lot) feet.push([p.id, ...p.lot]);
+          else if (p.kind === 'depot' && kit[p.name]) { const b = kit[p.name].box; feet.push([p.id, p.x + b.min.x, p.z + b.min.z, p.x + b.max.x, p.z + b.max.z]); }
+        }
+        for (const p of TR.walks.picks) if (p.town && !p.digging && !feet.some(f => f[0] === p.id)) feet.push([p.id, p.box[0], p.box[2], p.box[3], p.box[5]]);
+        let worstB = 0, worstBAt = null;
+        for (const [id, x0, z0, x1, z1] of feet) { const v = rise(x0, z0, x1, z1); if (v > worstB) { worstB = v; worstBAt = id; } if (v > RISE) bad.push(`${id}: ground rises ${v.toFixed(2)} m under it`); }
+        // roads
+        const rails = net.lines.filter(l => l.kind === 'rail').flatMap(l => l.pts), onBridge = (x, z) => net.crossings.some(c => c.path && c.surface && c.surface(x, z) !== null);
+        let maxGrade = 0, maxCross = 0, gAt = null, cAt = null, n = 0;
+        for (const L of net.lines.filter(l => l.kind === 'road')) { const P = L.pts, arc = [0]; for (let k = 1; k < P.length; k++) arc.push(arc[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+          const head = k => Math.atan2(P[Math.min(P.length - 1, k + 1)][1] - P[k][1], P[Math.min(P.length - 1, k + 1)][0] - P[k][0]), bend = k => { let d = Math.abs(head(Math.min(P.length - 2, k + 3)) - head(Math.max(0, k - 3))); return d > Math.PI ? 2 * Math.PI - d : d; };
+          const ok = k => { const [x, z] = P[k]; return g(x, z, 1) <= -3 && !onBridge(x, z) && !rails.some(q => Math.hypot(q[0] - x, q[1] - z) < 6); };
+          const others = net.lines.filter(l => l !== L && ['road', 'trail', 'track', 'street'].includes(l.kind)).flatMap(l => l.pts), junction = k => others.some(q => Math.hypot(q[0] - P[k][0], q[1] - P[k][1]) < 4);
+          for (let k = 0; k < P.length; k++) { if (!ok(k)) continue; n++;
+            const [x, z] = P[k], a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / tl, tz = (b[1] - a[1]) / tl;
+            // across, on straight stretches away from junctions only
+            const cs = bend(k) > 0.35 || junction(k) ? 0 : Math.abs(g(x - tz * 1.5, z + tx * 1.5) - g(x + tz * 1.5, z - tx * 1.5)) / 3; if (cs > maxCross) { maxCross = cs; cAt = [L.id, +x.toFixed(1), +z.toFixed(1)]; }
+            const q = k + 5; if (q < P.length && ok(q)) { const gr = Math.abs(g(...P[q]) - g(x, z)) / (arc[q] - arc[k]); if (gr > maxGrade) { maxGrade = gr; gAt = [L.id, +x.toFixed(1), +z.toFixed(1)]; } }
+          } }
+        if (maxGrade > GRADE) bad.push(`road grade ${(maxGrade * 100).toFixed(1)}% at ${gAt}`);
+        if (maxCross > CROSS) bad.push(`road cross slope ${(maxCross * 100).toFixed(1)}% at ${cAt}`);
+        // boardwalk ends
+        const { walks, steps } = TR.walks; let ends = 0, stepEnds = 0;
+        for (const w of walks.filter(w => w.side !== 'crossing')) for (const [ex, dir] of [[w.x[0], -1], [w.x[1], 1]]) {
+          ends++; const st = (steps || []).find(s => s.town === w.town && s.side === w.side && Math.abs(s.at[0] - (ex + dir * 0.225)) < 0.3);
+          const cross = walks.find(c => c.town === w.town && c.side === 'crossing' && ex >= c.x[0] - 0.1 && ex <= c.x[1] + 0.1);
+          if (st) stepEnds++; else if (!cross) bad.push(`${w.town} ${w.side} walk ends at ${ex.toFixed(1)} in the open`);
+        }
+        for (const c of walks.filter(w => w.side === 'crossing')) { const ns = walks.filter(w => w.town === c.town && w.side !== 'crossing' && (c.x[0] + c.x[1]) / 2 >= w.x[0] && (c.x[0] + c.x[1]) / 2 <= w.x[1]); if (ns.length < 2) bad.push(`${c.town} crossing joins ${ns.length} walks`); }
+        // street ends: each end of a street meets a road, trail or track (within 4 m), or stops at a built lot's side
+        const routes = net.lines.filter(l => ['road', 'trail', 'track'].includes(l.kind)).flatMap(l => l.pts);
+        let streetEnds = 0, open = [];
+        const atLot = p => TR.walks.picks.some(b => b.town && Math.abs(p[1] - (b.box[2] + b.box[5]) / 2) < 14 && (Math.abs(p[0] - b.box[0]) < 1.5 || Math.abs(p[0] - b.box[3]) < 1.5));
+        for (const L of net.lines.filter(l => l.kind === 'street')) for (const p of [L.pts[0], L.pts.at(-1)]) { streetEnds++; if (!routes.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 4) && !atLot(p)) open.push(`${L.id}@${p.map(v => v.toFixed(0))}`); }
+        for (const o of open) bad.push(`street end in the open: ${o}`);
+        return { buildings: feet.length, worstRise: +worstB.toFixed(3), worstRiseAt: worstBAt, roadPoints: n, roadGradePct: +(maxGrade * 100).toFixed(2), roadGradeAt: gAt, roadCrossPct: +(maxCross * 100).toFixed(2), roadCrossAt: cAt,
+          walkEnds: ends, stepEnds, streetEnds, openStreetEnds: open.length, bad, pass: !bad.length };
+      }, { RISE: 0.15, GRADE: 0.10, CROSS: 0.06 }); // roads are formed at 8% (ROAD_GRADE); pins where roads meet allow a little more
     }
     await page.close();
   }

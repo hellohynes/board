@@ -53,7 +53,7 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
   function heightAt(x, z) {
     for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return d.y;
     const h = ground(x, z);
-    if (ground(x, z, 1) > -0.8) { const br = crossings.find(b => Math.hypot(x - b.at[0], z - b.at[1]) < b.span / 2 + 2.5); if (br) return Math.max(h, br.deckY); }
+    for (const br of crossings) if (br.surface && Math.hypot(x - br.at[0], z - br.at[1]) < br.len / 2 + br.ramp + 4) { const y = br.surface(x, z); if (y !== null) return Math.max(h, y + (br.kind === 'rail' ? 0.13 : 0)); }
     return h + walkTop(x, z);
   }
 

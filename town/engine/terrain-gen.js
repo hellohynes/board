@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, SITE, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-14';
+export const GEN_VERSION = 'terrain-22';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -191,30 +191,56 @@ export function railPlan(layout) {
   }
   return { lines, stations };
 }
-// A level profile for each rail line from the ground under it (hAt(x, z) height, hAt(x, z, 1) signed water distance).
-// Stations first: each station's track is flat at the mean ground over it. A line between stations: ground over
-// water (and 3 m of bank) is bridged by a straight run between the dry points either side, smoothed over 15 m,
-// its two ends pinned to their stations' levels, then held to RAIL_GRADE by a forward and a backward pass.
-export function railFormation(rails, stations, hAt) {
+// A level profile for each rail line and road from the ground under it (hAt(x, z) height, hAt(x, z, 1) signed water
+// distance). Rail stations first: each station's track is flat at the mean ground over it. Then each line: ground over
+// water (and 3 m of bank) is bridged by a straight run between the dry points either side, and the line smoothed (rail
+// over 15 m, a road over 8 m). Pinned: a rail line's ends and every point beside a station's track (that station's
+// level); each crossing, level from 4 m before the water to 4 m past it, at the higher bank's height (for rail, as near
+// it as the grade allows from the nearest station). Within 24 m of a crossing a hollow is filled up to the ground on
+// either side, so the approach never dips toward the water. Then the grade is held (rail RAIL_GRADE, road ROAD_GRADE)
+// by a forward and a backward pass. A road on a town's or cabin's pad keeps the pad's level there.
+// flat: the half width graded level (then 1 in 2 side slopes).
+export const ROAD_GRADE = 0.08;
+export function routeFormation(lines, stations, hAt, onPad = () => false) {
   const level = new Map(), out = [];
-  for (const L of rails.filter(l => l.station)) { const v = L.pts.reduce((a, p) => a + hAt(p[0], p[1]), 0) / L.pts.length; level.set(L.station, v); out.push({ id: L.id, pts: L.pts, f: L.pts.map(() => v) }); }
-  for (const L of rails.filter(l => !l.station)) {
+  for (const L of lines.filter(l => l.kind === 'rail' && l.station)) { const v = L.pts.reduce((a, p) => a + hAt(p[0], p[1]), 0) / L.pts.length; level.set(L.station, v); out.push({ id: L.id, kind: 'rail', pts: L.pts, flat: RAIL_FLAT, f: L.pts.map(() => v) }); }
+  const done = out.flatMap(r => r.pts.map((p, k) => [p[0], p[1], r.f[k]]));
+  for (const L of lines.filter(l => (l.kind === 'rail' && !l.station) || l.kind === 'road').sort((a, b) => (a.kind === 'rail' ? 0 : 1) - (b.kind === 'rail' ? 0 : 1))) {
+    const rail = L.kind === 'rail', G = rail ? RAIL_GRADE : ROAD_GRADE, win = rail ? 15 : 8;
     const P = L.pts, n = P.length, raw = P.map(p => hAt(p[0], p[1])), wet = P.map(p => hAt(p[0], p[1], 1) > -3);
+    const s = [0]; for (let k = 1; k < n; k++) s.push(s[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+    const runs = [];
     for (let k = 0; k < n; k++) if (wet[k]) {
-      let a = k; while (a > 0 && wet[a - 1]) a--; let b = k; while (b < n - 1 && wet[b + 1]) b++;
+      let a = k; while (a > 0 && wet[a - 1]) a--; let b = k; while (b < n - 1 && wet[b + 1]) b++; runs.push([a, b]);
       const ha = a > 0 ? raw[a - 1] : raw[b + 1 < n ? b + 1 : a], hb = b < n - 1 ? raw[b + 1] : ha;
       for (let q = a; q <= b; q++) raw[q] = Math.max(mix(ha, hb, (q - a + 1) / (b - a + 2)), WATER_LEVEL + 1.1);
       k = b;
     }
-    const sm = raw.map((_, k) => { let t = 0, c = 0; for (let q = Math.max(0, k - 15); q <= Math.min(n - 1, k + 15); q++) { t += raw[q]; c++; } return t / c; });
-    // Pinned to a station's level: the line's ends, and every point still beside a station's track (within 2.5 m of it).
-    const pin = new Map([[0, level.get(L.ends?.[0])], [n - 1, level.get(L.ends?.[1])]].filter(([, v]) => v !== undefined));
-    for (const st of stations) if (level.has(st.town)) P.forEach((p, k) => { if (Math.abs(p[1] - st.z) < 2.5 && p[0] > st.span[0] - 2.5 && p[0] < st.span[1] + 2.5) pin.set(k, level.get(st.town)); });
+    const sm = raw.map((_, k) => { let t = 0, c = 0; for (let q = Math.max(0, k - win); q <= Math.min(n - 1, k + win); q++) { t += raw[q]; c++; } return t / c; });
+    const pin = new Map();
+    // A road meeting a line already graded (a road it runs beside, the rail it crosses) takes that line's level there.
+    if (!rail) P.forEach((p, k) => { if (onPad(p[0], p[1])) { pin.set(k, raw[k]); return; } let best = 2.5, v; for (const q of done) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; v = q[2]; } } if (v !== undefined) pin.set(k, v); });
+    if (rail) {
+      for (const [k, v] of [[0, level.get(L.ends?.[0])], [n - 1, level.get(L.ends?.[1])]]) if (v !== undefined) pin.set(k, v);
+      for (const st of stations) if (level.has(st.town)) P.forEach((p, k) => { if (Math.abs(p[1] - st.z) < 2.5 && p[0] > st.span[0] - 2.5 && p[0] < st.span[1] + 2.5) pin.set(k, level.get(st.town)); });
+    }
+    const fixed = [...pin];
+    for (const [a, b] of runs) {
+      const lo = Math.max(0, a - 4), hi = Math.min(n - 1, b + 4);
+      let lev = Math.max(sm[lo], sm[hi], WATER_LEVEL + 1.1);
+      for (const [k, v] of fixed) { const d = k < lo ? s[lo] - s[k] : k > hi ? s[k] - s[hi] : 0; lev = clamp(lev, v - G * d, v + G * d); }
+      for (let k = lo; k <= hi; k++) if (!pin.has(k)) pin.set(k, lev);
+      // fill hollows on the approaches: up to the lower of the deck and the highest ground farther out
+      for (const [from, dir] of [[hi, 1], [lo, -1]]) {
+        const ks = []; for (let k = from + dir; k >= 0 && k < n && Math.abs(s[k] - s[from]) <= 24; k += dir) ks.push(k);
+        for (let q = 0; q < ks.length; q++) { const k = ks[q]; if (pin.has(k)) break; let farMax = -Infinity; for (let r = q; r < Math.min(ks.length, q + 30); r++) farMax = Math.max(farMax, sm[ks[r]]); sm[k] = Math.max(sm[k], Math.min(lev, farMax)); }
+      }
+    }
     for (const [k, v] of pin) sm[k] = v;
-    const ds = k => Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
-    for (let k = 1; k < n; k++) if (!pin.has(k)) sm[k] = clamp(sm[k], sm[k - 1] - RAIL_GRADE * ds(k), sm[k - 1] + RAIL_GRADE * ds(k));
-    for (let k = n - 2; k >= 0; k--) if (!pin.has(k)) sm[k] = clamp(sm[k], sm[k + 1] - RAIL_GRADE * ds(k + 1), sm[k + 1] + RAIL_GRADE * ds(k + 1));
-    out.push({ id: L.id, pts: P, f: sm });
+    const ds = k => s[k] - s[k - 1];
+    for (let k = 1; k < n; k++) if (!pin.has(k)) sm[k] = clamp(sm[k], sm[k - 1] - G * ds(k), sm[k - 1] + G * ds(k));
+    for (let k = n - 2; k >= 0; k--) if (!pin.has(k)) sm[k] = clamp(sm[k], sm[k + 1] - G * ds(k + 1), sm[k + 1] + G * ds(k + 1));
+    out.push({ id: L.id, kind: L.kind, pts: P, flat: rail ? RAIL_FLAT : (L.half ?? 1.75) + 0.6, f: sm }); P.forEach((p, k) => done.push([p[0], p[1], sm[k]]));
   }
   return out;
 }
@@ -281,13 +307,19 @@ export function regionNetwork(layout) {
     if (t.kind === 'town' || t.kind === 'seat') {
       // The baseline's main street: a center that wanders gently over tens of meters (no short wobble), narrowing at both ends into the
       // tracks that leave town (half width 4.6 m to 1.75 m, two wheel lanes to one).
-      const usesTwo = t.kind === 'seat' || [...t.units].some(u => u.row === 's2');
+      const usesTwo = [...(t.kind === 'seat' ? t.institutions : t.units)].some(u => u.v[1] <= 6); // a back street only with a lot on it
       // Street 2 is worn to full width only along its built lots; past them it is a track (one wheel pair), so an
       // empty row does not draw a broad straight band across the plat.
       const s2lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] <= 6).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
       const built = x => s2lots.length ? 1 - soft((Math.min(...s2lots.map(([a, b]) => Math.max(0, a - x, x - b))) - 3) / 9) : 0;
+      // A street end that no road, trail or track meets is cut back to its last lot (it ends at a building).
+      const s1lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] > 6).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
+      const met = p => lines.some(l => (l.kind === 'road' || l.kind === 'trail' || l.kind === 'track') && l.pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 4));
       const street = (id, v, two = false) => {
-        const pts = densify(toM([[w[0], v], [e[0], v]]), 1), L = pts.length - 1;
+        let pts = densify(toM([[w[0], v], [e[0], v]]), 1);
+        const lots = two ? s2lots : s1lots;
+        if (lots.length) { const a = Math.min(...lots.map(l => l[0])), b = Math.max(...lots.map(l => l[1])); pts = pts.filter((p, k) => (p[0] >= a - 0.5 || met(pts[0])) && (p[0] <= b + 0.5 || met(pts.at(-1)))); }
+        const L = pts.length - 1;
         const fall = pts.map(([x], k) => Math.max(soft(1 - Math.min(k, L - k) / 9), two ? 1 - built(x) : 0));
         const H = two ? 1.8 : 4.6, lane = two ? 1.1 : 2.48; // street 2 is a 3.6 m back street, so 4-deep Main Street lots fit behind it
         return { id, kind: 'street', half: H, halves: fall.map(f => mix(H, Math.min(H, 1.75), f)), lanes: fall.map(f => mix(lane, 0.06, f)),
@@ -301,10 +333,43 @@ export function regionNetwork(layout) {
       lines.push({ id: `track2:${t.id}`, kind: 'track', half: 0.95, pts: draw([[O[0] + 4, O[1] + 13.75], e], { amp: 1, corner: 3, avoid: railPts }) });
     }
   }
+  // Bridges cross square: each river turns to meet a road or a rail line at right angles at its bridge.
+  for (const R of rivers) squareRiver(R, lines.filter(l => l.kind === 'road' || (l.kind === 'rail' && !l.station)));
   net = { lines, crossings: findCrossings(lines), stations: plan.stations };
   NETS.set(layout, net); return net;
 }
 
+// The first point where polyline A crosses polyline B: { i, j, t, w, at } (segments A[i-1..i] and B[j-1..j]).
+function firstCross(A, B) {
+  for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) {
+    const [p, p2] = [A[i - 1], A[i]], [q, q2] = [B[j - 1], B[j]];
+    const r = [p2[0] - p[0], p2[1] - p[1]], s = [q2[0] - q[0], q2[1] - q[1]], den = r[0] * s[1] - r[1] * s[0];
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / den, w = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den;
+    if (t >= 0 && t < 1 && w >= 0 && w < 1) return { i, j, t, w, at: [p[0] + t * r[0], p[1] + t * r[1]] };
+  }
+  return null;
+}
+// Turn a river square to every road and rail line it crosses: near each crossing the river runs straight through the
+// crossing point at right angles to the line (over the water and its banks, the river's half width + 4 m each way),
+// easing back into its own course over the next 14 m. Two crossings close together share the turn (a weighted mean).
+function squareRiver(R, routes) {
+  const P = R.pts, n = P.length, s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const tan = (Q, i, k) => { const a = Q[Math.max(0, i - k)], b = Q[Math.min(Q.length - 1, i + k)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const pulls = [];
+  for (const L of routes) {
+    const h = firstCross(L.pts, P); if (!h) continue;
+    const t = tan(L.pts, h.i, 3), d0 = tan(P, h.j, 2); let nn = [-t[1], t[0]]; if (nn[0] * d0[0] + nn[1] * d0[1] < 0) nn = [-nn[0], -nn[1]];
+    pulls.push({ c: h.at, n: nn, sc: s[h.j - 1] + h.w * (s[h.j] - s[h.j - 1]), core: (R.halves?.[h.j] ?? R.half) + 4 });
+  }
+  if (!pulls.length) return;
+  R.pts = P.map((p, k) => {
+    let W = 0, x = 0, z = 0;
+    for (const q of pulls) { const ds = s[k] - q.sc, a = Math.abs(ds), w = a < q.core ? 1 : 1 - soft((a - q.core) / 14); if (w <= 0) continue; x += w * (q.c[0] + q.n[0] * ds); z += w * (q.c[1] + q.n[1] * ds); W += w; }
+    if (!W) return p; const rest = Math.max(0, 1 - W); return [(x + rest * p[0]) / (W + rest), (z + rest * p[1]) / (W + rest)];
+  });
+}
 // Where a road, trail or rail meets a river: one crossing per line and river (the first). Roads and rails
 // cross on a bridge; a trail fords, unless a bridge already stands within 14 m on the same river, where the
 // trail uses that bridge (one crossing, the bridge kept). Lines sharing a corridor share one crossing.
@@ -326,9 +391,9 @@ function findCrossings(lines) {
     }
     if (!hit) continue;
     const rail = L.kind === 'rail';
-    const same = out.find(c => c.river === R.id && (c.kind === 'rail') === rail && Math.hypot(c.at[0] - hit.at[0], c.at[1] - hit.at[1]) < (L.kind === 'trail' ? 14 : 3));
-    if (same) { same.on.push(L.id); continue; }
-    out.push({ id: `crossing:${L.id}:${R.id}`, on: [L.id], line: L.id, river: R.id, kind: rail ? 'rail' : L.kind === 'trail' || L.kind === 'track' ? 'ford' : 'road', at: hit.at, dir: hit.dir, span: 2 * hit.half + 2.4 });
+    const same = out.find(c => c.river === R.id && (c.kind === 'rail') === rail && Math.hypot(c.at[0] - hit.at[0], c.at[1] - hit.at[1]) < (L.kind === 'trail' ? 14 : rail ? 3 : 9));
+    if (same) { same.on.push(L.id); (same.shared ||= []).push({ line: L.id, at: hit.at }); continue; }
+    out.push({ id: `crossing:${L.id}:${R.id}`, on: [L.id], line: L.id, river: R.id, kind: rail ? 'rail' : L.kind === 'trail' || L.kind === 'track' ? 'ford' : 'road', at: hit.at, dir: hit.dir, span: 2 * hit.half + 2.4, index: hit.index });
   }
   return out;
 }
@@ -412,7 +477,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   // The flat town grade covers the rows a town uses (from its first lot, less a margin, to its track bed), so
   // the unused ground behind a one-row town is country, and climbs into a hill as the baseline's does.
   const firstLotV = new Map(); for (const l of lots) firstLotV.set(l.town, Math.min(firstLotV.get(l.town) ?? 1e9, l.rect[1] / TILE_M));
-  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + 12) * TILE_M, cz: (t.origin[1] + 12) * TILE_M, rect: t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + 1.5, Math.max(t.origin[1] + 1, Math.min(t.origin[1] + 8, (firstLotV.get(t.id) ?? 1e9) - 1.5)), t.origin[0] + 22.5, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 8.5, t.origin[0] + 8, t.origin[1] + 15.5] }));
+  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + 12) * TILE_M, cz: (t.origin[1] + 12) * TILE_M, rect: t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + 1.5, Math.max(t.origin[1] + 1, Math.min(t.origin[1] + 8, (firstLotV.get(t.id) ?? 1e9) - 1.5)), t.origin[0] + 22.5, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 6.5, t.origin[0] + 8, t.origin[1] + 15.5] }));
   for (const T of towns) { const [a, b, c, d] = T.rect.map(v => v * TILE_M); for (let j = Math.max(0, Math.ceil((b - z0) / cell)); j <= Math.min(H - 1, Math.floor((d - z0) / cell)); j++) for (let i = Math.max(0, Math.ceil((a - x0) / cell)); i <= Math.min(W - 1, Math.floor((c - x0) / cell)); i++) plat[j * W + i] = T.k; }
   const ew = edt(water, W, H), er = edt(road, W, H), el = edt(lotG, W, H), ep = edt(plat, W, H), eR = edt(railG, W, H);
 
@@ -478,23 +543,26 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     const o = k * CHANNELS;
     data[o] = h; data[o + 1] = d; data[o + 2] = rd; data[o + 3] = lotD; data[o + 4] = clamp(bar); data[o + 5] = clamp(cut); data[o + 6] = shelf; data[o + 7] = ford; data[o + 8] = flow;
   }
-  // Rail formation: every rail line gets a level profile (a station's track flat at its mean ground, a line between
-  // stations smoothed and held to RAIL_GRADE, meeting each station at its level; over water it spans from bank to
-  // bank). The ground is graded to it: flat RAIL_FLAT m each side of the center, then 1 in 2 side slopes, so the line
-  // runs on an embankment over hollows and in a cut through rises. Water and its banks are left to the bridges.
+  // Route formation (routeFormation): every rail line and road gets a level profile, and the ground is graded to it:
+  // flat over its formation's half width, then 1 in 2 side slopes, so a line runs on an embankment over hollows and in
+  // a cut through rises. Where two lines' grading meets, the nearer line's formation wins, and rail wins over a road. Water and its banks are
+  // left to the bridges.
   const hAt = (x, z, c = 0) => { const a = clamp((x - x0) / cell, 0, W - 1.001), b = clamp((z - z0) / cell, 0, H - 1.001), i = Math.floor(a), j = Math.floor(b), fa = a - i, fb = b - j, q = (j * W + i) * CHANNELS + c; return mix(mix(data[q], data[q + CHANNELS], fa), mix(data[q + W * CHANNELS], data[q + (W + 1) * CHANNELS], fa), fb); };
-  const railProfile = railFormation(lines.filter(L => L.kind === 'rail'), net.stations, hAt);
-  const railFlat = [], railIdx = new Int32Array(N).fill(-1);
-  for (const r of railProfile) r.pts.forEach((p, k) => { const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell); railFlat.push([p[0], p[1], r.f[k]]); if (i >= 0 && j >= 0 && i < W && j < H) railIdx[j * W + i] = railFlat.length - 1; });
-  if (railFlat.length) {
-    const eF = edt(railIdx, W, H), reach = RAIL_FLAT + 14;
+  const onPad = (x, z) => { const i = Math.round((x - x0) / cell), j = Math.round((z - z0) / cell); return i >= 0 && j >= 0 && i < W && j < H && plat[j * W + i] >= 0; };
+  const routes = routeFormation(lines, net.stations, hAt, onPad);
+  // Roads first, then rail: rail's bed wins where the two meet (a road crossing the rail meets it at the rail's level).
+  for (const kind of ['road', 'rail']) {
+    const flatPts = [], fIdx = new Int32Array(N).fill(-1);
+    for (const r of routes) if (r.kind === kind) r.pts.forEach((p, k) => { const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell); flatPts.push([p[0], p[1], r.f[k], r.flat]); if (i >= 0 && j >= 0 && i < W && j < H) fIdx[j * W + i] = flatPts.length - 1; });
+    if (!flatPts.length) continue;
+    const eF = edt(fIdx, W, H), reach = RAIL_FLAT + 14;
     for (let k = 0; k < N; k++) {
-      if (eF.I[k] < 0 || Math.sqrt(eF.D[k]) * cell > reach + 2) continue;
+      if (eF.I[k] < 0 || Math.sqrt(eF.D[k]) * cell > reach + 2 || (kind === 'road' && plat[k] >= 0)) continue; // a road never regrades a town's or cabin's pad
       const i = k % W, j = (k - i) / W, x = X(i), z = Z(j), o = k * CHANNELS, d = data[o + 1];
-      // the nearest formation point among the rail points near this cell (the grid seed is the nearest node, not point)
-      let f = 0, best = Infinity;
-      for (let q = Math.max(0, eF.I[k] - 3); q <= Math.min(railFlat.length - 1, eF.I[k] + 3); q++) { const r = railFlat[q], dd = Math.hypot(x - r[0], z - r[1]); if (dd < best) { best = dd; f = r[2]; } }
-      const slope = Math.max(0, best - RAIL_FLAT) * 0.5, keep = soft((-d - 1.2) / 2.5);
+      // the nearest formation point among the route points near this cell (the grid seed is the nearest node, not point)
+      let f = 0, flat = RAIL_FLAT, best = Infinity;
+      for (let q = Math.max(0, eF.I[k] - 3); q <= Math.min(flatPts.length - 1, eF.I[k] + 3); q++) { const r = flatPts[q], dd = Math.hypot(x - r[0], z - r[1]); if (dd < best) { best = dd; f = r[2]; flat = r[3]; } }
+      const slope = Math.max(0, best - flat) * 0.5, keep = soft((-d - 0.5) / 1.5);
       data[o] = mix(data[o], clamp(data[o], f - slope, f + slope), keep);
     }
   }
@@ -548,7 +616,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     landC[p] = flip(1 - sampG(occG, x, z) * 0.74); landC[p + 1] = flip(shelf / 2); landC[p + 2] = flip(ford); landC[p + 3] = 255;
   }
   const tTex = Date.now();
-  return { version: GEN_VERSION, x0, z0, x1, z1, cell, W, H, data, rail: railProfile.map(r => ({ id: r.id, f: r.f })), tex, fields, flow: flowTex, landA, landB, landC, timings: { gridMs: tGrid - t0, textureMs: tTex - tGrid, totalMs: tTex - t0 } };
+  return { version: GEN_VERSION, x0, z0, x1, z1, cell, W, H, data, routes: routes.map(r => ({ id: r.id, f: r.f })), tex, fields, flow: flowTex, landA, landB, landC, timings: { gridMs: tGrid - t0, textureMs: tTex - tGrid, totalMs: tTex - t0 } };
 }
 
 // Cache key: everything that shapes the land, and nothing else.
