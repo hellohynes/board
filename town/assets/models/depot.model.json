@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "depot",
+  "model": "depot.glb",
+  "kind": "institution",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    4,
+    2
+  ],
+  "frontageTiles": 4,
+  "state": "idle",
+  "states": {
+    "idle": {
+      "nodes": [
+        "depot"
+      ]
+    },
+    "active": {
+      "nodes": [
+        "depot",
+        "work-light"
+      ],
+      "cueLights": [
+        "work"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": [
+      "depot-boardwalk",
+      "depot-porch-cover",
+      "depot-roof"
+    ]
+  },
+  "family": "depot",
+  "townStage": "railroad-town",
+  "storeys": 1,
+  "facing": "front",
+  "streetSide": "far",
+  "streetAxisWorld": [
+    1,
+    0,
+    0
+  ],
+  "frontNormalWorld": [
+    0,
+    0,
+    1
+  ],
+  "frontFootprintVertexLocalMeters": [
+    6,
+    0,
+    3
+  ],
+  "lotRules": {
+    "districts": [
+      "seat",
+      "rail-siding"
+    ],
+    "townStages": [
+      "railroad-town"
+    ],
+    "institution": "depot"
+  },
+  "porch": {
+    "deckHeightMeters": 0.3,
+    "cover": "porch-roof",
+    "overhangMeters": 0.27,
+    "deckAssembly": "depot-boardwalk"
+  },
+  "clips": {
+    "swinging-doors": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 450,
+          "event": "door-open"
+        },
+        {
+          "atMs": 1620,
+          "event": "threshold"
+        },
+        {
+          "atMs": 2840,
+          "event": "door-shut"
+        }
+      ]
+    }
+  },
+  "attachPoints": {
+    "telegram": {
+      "node": "attach:telegram"
+    },
+    "work": {
+      "node": "attach:work"
+    },
+    "entrance": {
+      "node": "attach:entrance"
+    },
+    "work-spot-0": {
+      "node": "attach:work-spot-0"
+    }
+  }
+}

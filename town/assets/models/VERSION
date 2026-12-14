@@ -1,6 +1,6 @@
 pack 2.0.0
 source town-models-2.0.0.zip sha256 c1deb50587c03159e8fdaf20e1c8c1a18878ae005b83cc5c0a917e562025bcd5
-validator 2.0.0 (themes/town/tools/validate-model.mjs): 25 of 25 manifests pass
+validator 2.0.0 (themes/town/tools/validate-model.mjs): 28 of 28 manifests pass
 synced 2026-12-14 by themes/town/tools/sync-models.mjs
 anvil.model.json a297c30c06f5f1e6
 anvil.glb c4455b6d451944d0
@@ -20,6 +20,10 @@ bank-railroad-town.model.json 381b259112ba4450
 bank-railroad-town.glb e03d6a2836868547
 courthouse.model.json 97f95d255ad1eb11
 courthouse.glb d9bd83fab4ecf090
+depot.model.json e7ffc5fe19e6f84d
+depot.glb fb8cefea0170461c
+depot-platform.model.json feb583467d8c9a90
+depot-platform.glb ff07fad52ca5c412
 douglas-fir-1.model.json 084a0b7c58c61447
 douglas-fir-1.glb a1d6ae0564c1f3c6
 draft-horse.model.json 94c7d5457199a9d0
@@ -48,6 +52,8 @@ telegraph-office-camp.model.json 22a39417ab5c3538
 telegraph-office-camp.glb 2b50a863783b648b
 telegraph-office-city.model.json 6012d5bab34c06af
 telegraph-office-city.glb e064461c410a3d82
+timber-road-bridge.model.json 4f683e7d6bc14ab6
+timber-road-bridge.glb fc78551d3b385874
 town-hall.model.json de8111a02c56dd56
 town-hall.glb bba79718ce7c5a5a
 worker.model.json 596f8fa709334582
