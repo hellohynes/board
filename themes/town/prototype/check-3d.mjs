@@ -2,10 +2,10 @@
 // region, camera angles and limits, telegram size and motion, frame times during pan and zoom, and card clicks.
 // One browser, hard timeout, closed in finally. Usage: node check-3d.mjs [port] [part,...]
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,telegram,frames,clicks,fences,figures').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,frames,clicks,fences,props,figures').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -81,6 +81,21 @@ try {
       await page.close();
     }
   }
+  // The same world as the baseline at the default view (ada, 1440x900): relief and tree cover at least the
+  // baseline's (4.7 m, 11.5%); routes off the tile grid; rail with a gray bed and rails brighter than the ties;
+  // fords that do not read as pale patches; dark bank brows on camera-facing banks.
+  if (parts.includes('world')) {
+    const probe = name => readFileSync(new URL(`./probes/${name}.js`, import.meta.url), 'utf8');
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
+    const w = {};
+    for (const name of ['relief', 'roads', 'rail', 'water', 'banks']) w[name] = await page.evaluate(probe(name));
+    const r1 = w.rail.zoom1;
+    w.pass = { relief: w.relief.reliefP95P5m >= 4.7, trees: w.relief.treeCoverPct >= 11.5, roads: w.roads.axisAlignedShare <= 0.14,
+      rail: r1.bed.sat < 45 && r1.rails.luma > r1.ties.luma, fords: w.water.fords.every(f => f.ratio < 2.2) && w.water.paleShare < 0.02, banks: w.banks.browShare >= 0.3 };
+    out.world = w;
+    await page.close();
+  }
   if (parts.includes('telegram')) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}/town/#r=ada`); await ready(page);
@@ -111,7 +126,31 @@ try {
       await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
       const runs = await page.evaluate(() => window.townReview.fences);
       const bad = runs.filter(f => !(f.closed && f.corners.length > 3 && f.corners[0].join() === f.corners.at(-1).join()) && !(f.ends.length === 2 && f.ends.every(e => ['building', 'gate'].includes(e))));
-      out.fences[r] = { runs: runs.length, closed: runs.filter(f => f.closed).length, withGate: runs.filter(f => f.gate).length, posts: runs.reduce((n, f) => n + f.posts, 0), open: bad.map(f => f.id), pass: bad.length === 0 };
+      // ... and holds something: a corral its horse (a 'corral horse' figure inside the run), a field its crops.
+      const horses = await page.evaluate(() => { const out = []; window.townReview.scene.traverse(o => { if (o.name === 'corral horse') out.push([o.position.x, o.position.z]); }); return out; });
+      const inside = (f, [x, z]) => { const xs = f.corners.map(c => c[0]), zs = f.corners.map(c => c[1]); return x > Math.min(...xs) && x < Math.max(...xs) && z > Math.min(...zs) && z < Math.max(...zs); };
+      const empty = runs.filter(f => !f.holds || (f.holds === 'horse' && !horses.some(h => inside(f, h))));
+      out.fences[r] = { runs: runs.length, closed: runs.filter(f => f.closed).length, withGate: runs.filter(f => f.gate).length, posts: runs.reduce((n, f) => n + f.posts, 0), holds: runs.map(f => f.holds), open: bad.map(f => f.id), empty: empty.map(f => f.id), pass: bad.length === 0 && empty.length === 0 };
+    }
+    await page.close();
+  }
+  // Near-side props are not evenly repeated: at most one freight wagon per town (two in the seat) and no two
+  // neighboring groups of the same kind; the gaps between groups are reported (mean, spread).
+  if (parts.includes('props')) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.props = {};
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      out.props[r] = await page.evaluate(() => {
+        const S = window.townReview.S, byTown = {}; for (const g of S.built.props) (byTown[g.town] ||= []).push(g);
+        let wagonsOver = [], same = 0; const gaps = [];
+        for (const [t, list] of Object.entries(byTown)) {
+          list.sort((a, b) => a.x - b.x);
+          const w = list.filter(g => g.kind === 'freight').length; if (w > (t === 'seat' ? 2 : 1)) wagonsOver.push(t);
+          for (let i = 1; i < list.length; i++) { gaps.push(list[i].x - list[i - 1].x - list[i - 1].w); if (list[i].kind === list[i - 1].kind) same++; }
+        }
+        const mean = gaps.reduce((a, b) => a + b, 0) / (gaps.length || 1), sd = Math.sqrt(gaps.reduce((a, b) => a + (b - mean) ** 2, 0) / (gaps.length || 1));
+        return { groups: S.built.props.length, towns: Object.fromEntries(Object.entries(byTown).map(([t, l]) => [t, l.map(g => g.kind).join(' ')])), wagonsOver, sameKindNeighbors: same, gapMeanM: +mean.toFixed(1), gapSpread: +(sd / (mean || 1)).toFixed(2), pass: !wagonsOver.length && same === 0 };
+      });
     }
     await page.close();
   }
