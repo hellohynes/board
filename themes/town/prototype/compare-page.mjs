@@ -35,7 +35,7 @@ const CAPTIONS = {
   water: [
     'River shape (round 2: one straight channel): rivers bend into whatever side has room (a plat\'s empty margin no longer hems them), widen into two ponds each and narrow at crossings. Windowed sinuosity about 1.27 (river) and 1.39 (creek); the baseline creek\'s is about 1.12 by the same windows of its own path; 1.05 before.',
     'Bank brow (round 2: smooth slope): cut banks carry a dark earth face under the grass lip, wider where the bank is cut; inner bends keep sand bars, as the baseline\'s do.',
-    'Water: fords stay water-colored (ford to open river luma 1.85, 2.7 before) and no open river reads pale.',
+    'Water: fords stay water-colored (ford to open river luma 1.44 to 1.86, about 3.3 before: 183 against 55) and no open river reads pale.',
   ],
 };
 const f1 = v => (v == null ? 'n/a' : typeof v === 'number' ? (Math.abs(v) < 1 ? v.toFixed(3) : v.toFixed(1)) : v);
