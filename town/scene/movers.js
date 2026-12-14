@@ -172,6 +172,7 @@ export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
     walkPhase += dt;
     for (const m of traffic.movers.values()) {
       const mesh = meshes.get(m.id); if (!mesh) continue;
+      mesh.visible = !m.pending && !m.done;
       const y = heightAt(m.x, m.z), bob = m.len < 1 && !reduced() ? Math.abs(Math.sin((walkPhase + m.id) * 7)) * 0.04 : 0;
       mesh.position.set(m.x, y + bob, m.z); mesh.rotation.y = -Math.atan2(m.tz, m.tx);
     }

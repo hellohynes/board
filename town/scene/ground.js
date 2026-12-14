@@ -115,7 +115,7 @@ function addHinterland(group, t, ground, landMaterial) {
 const DB = 'town-terrain', STORE = 'regions';
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function cacheGet(key) { try { const db = await idb(); return await new Promise(ok => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch { return null; } }
-async function cachePut(key, value) { try { const db = await idb(); await new Promise(ok => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = tx.onerror = () => ok(); }); } catch { /* a full or blocked store only costs a regeneration next time */ } }
+async function cachePut(key, value) { try { const db = await idb(); await new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error); }); } catch (err) { console.warn('town: terrain not cached', err?.message || err); /* only costs a regeneration next time */ } }
 export async function clearTerrainCache() { try { const db = await idb(); await new Promise(ok => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => ok(); }); } catch { /* nothing cached */ } }
 
 let worker = null;

@@ -98,7 +98,10 @@ test('site rule: ring order, same data same sites, a new effort never moves a to
     const a = layoutRegion(region, efforts), b = layoutRegion(region, shuffle(efforts, r));
     const sites = L => L.towns.map(t => [t.id, t.site, t.origin.join()].join(':')).sort();
     assert.deepEqual(sites(b), sites(a), `seed ${s}`);
-    const later = { id: 'zz-new', createdAt: iso(99999), state: 'active', supports: [] };
+    // Sites follow creation time, then id: an id that sorts first must not jump the queue.
+    const order = a.towns.slice().sort((x, y) => x.site - y.site).map(t => efforts.find(e => e.id === t.id));
+    for (let k = 1; k < order.length; k++) assert.ok(order[k - 1].createdAt < order[k].createdAt || (order[k - 1].createdAt === order[k].createdAt && order[k - 1].id < order[k].id), `seed ${s}: site order`);
+    const later = { id: 'aa-new', createdAt: iso(99999), state: 'active', supports: [] };
     const c = layoutRegion(region, [...efforts, later]);
     for (const t of a.towns) assert.equal(c.towns.find(x => x.id === t.id).origin.join(), t.origin.join(), `seed ${s}: ${t.id} moved`);
     // Drawn area of a town: plat u 3..21, v 1..20.6 (tents to track); gap to any other town's drawn area.

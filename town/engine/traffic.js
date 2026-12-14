@@ -29,40 +29,47 @@ export function offsetLine(pts, off) {
 
 export function createTraffic() {
   const movers = new Map(); let nextId = 1;
-  const stats = { sharedCells: 0, stuckPasses: 0, minGap: Infinity, waits: 0 };
+  const stats = { sharedCells: 0, minGap: Infinity, waits: 0, maxBlockedS: 0, admitted: 0 };
   const cellsOf = (m, s) => { const lo = Math.floor((s - m.len) / CELL_M), hi = Math.floor(s / CELL_M), out = []; for (let c = Math.max(0, lo); c <= hi; c++) out.push(c); return out; };
+  const free = (lane, cells, m) => cells.every(c => { const by = lane.cells.get(c); return by === undefined || by === m.id; });
   function release(m) { const leg = m.legs[m.leg]; if (!leg) return; for (const c of m.held) if (leg.lane.cells.get(c) === m.id) leg.lane.cells.delete(c); m.held = []; }
+  // Only ever called with cells that are free or already this mover's: a mover never takes a held cell.
   function hold(m, cells) { const lane = m.legs[m.leg].lane; for (const c of cells) lane.cells.set(c, m.id); m.held = cells; }
   // legs: [{ lane, from, to }] arc lengths along each lane (from < to). kind picks speed and footprint.
+  // A new mover waits off stage (pending, not drawn) until the cells at its start are free.
   function add(kind, legs, info = {}) {
-    const m = { id: nextId++, kind, legs, leg: 0, s: legs[0].from, speed: SPEED[kind], len: LENGTH[kind], held: [], blocked: 0, done: false, info, x: 0, z: 0, tx: 1, tz: 0 };
+    const m = { id: nextId++, kind, legs, leg: 0, s: legs[0].from, speed: SPEED[kind], len: LENGTH[kind], held: [], blocked: 0, done: false, pending: true, info, x: 0, z: 0, tx: 1, tz: 0 };
     movers.set(m.id, m); place(m); return m;
   }
   function place(m) { const p = lanePoint(m.legs[m.leg].lane, m.s); m.x = p.x; m.z = p.z; m.tx = p.tx; m.tz = p.tz; }
+  function wait(m, dt) { m.blocked += dt; stats.waits++; stats.maxBlockedS = Math.max(stats.maxBlockedS, m.blocked); }
   function step(dt) {
     for (const m of [...movers.values()].sort((a, b) => a.id - b.id)) {
       if (m.done) continue;
-      let leg = m.legs[m.leg], want = Math.min(leg.to, m.s + m.speed * dt);
-      // Reserve every cell the footprint will cover; stop at the edge of the first one held by another.
-      const lane = leg.lane, need = cellsOf(m, want);
+      const leg = m.legs[m.leg], lane = leg.lane;
+      if (m.pending) { const c = cellsOf(m, m.s); if (free(lane, c, m)) { hold(m, c); m.pending = false; m.blocked = 0; stats.admitted++; } else { wait(m, dt); continue; } }
+      const want = Math.min(leg.to, m.s + m.speed * dt);
+      // Move up to the edge of the first cell ahead that another mover holds.
       let ok = want;
-      for (const c of need) { const by = lane.cells.get(c); if (by !== undefined && by !== m.id) { ok = Math.min(ok, c * CELL_M - 0.001); break; } }
+      for (const c of cellsOf(m, want)) { const by = lane.cells.get(c); if (by !== undefined && by !== m.id) { ok = Math.min(ok, c * CELL_M - 0.001); break; } }
       if (ok < m.s) ok = m.s;
-      if (ok < want - 1e-6) { m.blocked += dt; stats.waits++; } else m.blocked = 0;
-      // Stuck guard: after 5 s blocked, a walker may pass through (counted; target 0 in the sample).
-      if (m.blocked > 5 && m.len < 1) { ok = want; m.blocked = 0; stats.stuckPasses++; }
+      if (ok < want - 1e-6) wait(m, dt); else m.blocked = 0;
       release(m); m.s = ok; hold(m, cellsOf(m, m.s)); place(m);
       if (m.s >= leg.to - 1e-6) {
-        release(m);
-        if (m.leg + 1 < m.legs.length) { m.leg++; m.s = m.legs[m.leg].from; hold(m, cellsOf(m, m.s)); place(m); }
-        else { m.done = true; if (m.info.onDone) m.info.onDone(m); }
+        const next = m.legs[m.leg + 1];
+        if (next) {
+          // Change lanes only when the start of the next one is clear; otherwise wait at the end of this one.
+          const probe = { ...m, s: next.from }, c = cellsOf(probe, next.from);
+          if (!free(next.lane, c, m)) { wait(m, dt); continue; }
+          release(m); m.leg++; m.s = next.from; hold(m, c); place(m);
+        } else { release(m); m.done = true; if (m.info.onDone) m.info.onDone(m); }
       }
     }
     // Measure: no cell held by two movers; closest gap between same-lane movers.
     const byLane = new Map();
-    for (const m of movers.values()) if (!m.done) { const l = m.legs[m.leg].lane; if (!byLane.has(l)) byLane.set(l, []); byLane.get(l).push(m); }
+    for (const m of movers.values()) if (!m.done && !m.pending) { const l = m.legs[m.leg].lane; if (!byLane.has(l)) byLane.set(l, []); byLane.get(l).push(m); }
     for (const list of byLane.values()) { list.sort((a, b) => a.s - b.s); for (let i = 1; i < list.length; i++) { const gap = list[i].s - list[i].len - list[i - 1].s; stats.minGap = Math.min(stats.minGap, gap); if (gap < -1e-6) stats.sharedCells++; } }
   }
-  function remove(m) { release(m); movers.delete(m.id); }
+  function remove(m) { if (!m.pending) release(m); movers.delete(m.id); }
   return { add, step, remove, movers, stats };
 }

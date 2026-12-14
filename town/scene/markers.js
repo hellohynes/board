@@ -106,7 +106,7 @@ export function createTelegram({ scene, camera, layer, effort, point, onOpen }) 
     button.remove();
     for (const root of [body, shadow, ring, wave]) { scene.remove(root); root.traverse(n => { n.geometry?.dispose(); if (n.material) { n.material.map?.dispose?.(); n.material.dispose(); } }); }
   }
-  return { effortId: effort.id, body, button, ring, wave, update, setEffort, dispose, state, width, reduced };
+  return { effortId: effort.id, point: roofPoint, body, button, ring, wave, update, setEffort, dispose, state, width, reduced };
 }
 
 // Cue lights: a stamp held at a fixed CSS-pixel size at a world point (the baseline's signal shader).

@@ -22,7 +22,7 @@ const clock = { value: 0 }, viewport = { value: new T.Vector2(innerWidth, innerH
 addEventListener('resize', () => viewport.value.set(innerWidth, innerHeight));
 const logLines = [];
 function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  ${text}`); logLines.length = Math.min(logLines.length, 60); logEl.textContent = logLines.join('\n'); }
-const cards = createCardAdapter({ live: false, log });
+const cards = createCardAdapter({ live: false, log, beforeLeave: () => S.regionId && writeView() });
 
 const S = { source: null, snap: null, board: null, regionId: null, layout: null, built: null, building: null, terrain: null, picks: [], telegrams: [], cues: [], fps: 0, frameTimes: null };
 window.townReview = { S, cam, scene, renderer, cards, ready: false };
@@ -30,10 +30,8 @@ window.townReview = { S, cam, scene, renderer, cards, ready: false };
 // ---- address: region and camera view live in the hash, so Back from a card returns to the same view
 function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { r: p.get('r'), x: +p.get('x'), z: +p.get('z'), k: +p.get('k') }; }
 let hashTimer = 0;
-function saveView() {
-  clearTimeout(hashTimer);
-  hashTimer = setTimeout(() => history.replaceState(null, '', `#r=${S.regionId}&x=${cam.focus.x.toFixed(1)}&z=${cam.focus.z.toFixed(1)}&k=${cam.camera.zoom.toFixed(3)}`), 250);
-}
+const writeView = () => { clearTimeout(hashTimer); history.replaceState(null, '', `${location.search}#r=${S.regionId}&x=${cam.focus.x.toFixed(1)}&z=${cam.focus.z.toFixed(1)}&k=${cam.camera.zoom.toFixed(3)}`); };
+function saveView() { clearTimeout(hashTimer); hashTimer = setTimeout(writeView, 250); }
 cam.onChange(() => { if (S.regionId) saveView(); drawInsetView(); });
 
 // ---- regions
@@ -265,7 +263,7 @@ function renderStats() {
     `towns ${S.layout.towns.length} · trails ${S.layout.network.trails.length} · roads ${S.layout.network.roads.length} · rails ${S.layout.network.rails.length} · bridges ${S.layout.network.bridges.length}`,
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
     `trees ${d.pines} pine, ${d.aspens} aspen · stones ${d.stones} bank, ${d.submerged} submerged · reed clumps ${d.reeds} · grass chunks ${S.terrain.grass.count}`,
-    c ? `movers ${c.moving} moving, ${c.standing} standing, ${c.folk} townsfolk · shared cells ${tr.sharedCells} · stuck passes ${tr.stuckPasses}` : '',
+    c ? `movers ${c.moving} moving, ${c.standing} standing, ${c.folk} townsfolk · shared cells ${tr.sharedCells} · longest wait ${tr.maxBlockedS.toFixed(1)} s` : '',
     `zoom ${cam.camera.zoom.toFixed(3)} · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)} · water level ${WATER_LEVEL} m`,
   ].join('\n');
 }

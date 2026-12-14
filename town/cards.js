@@ -3,7 +3,7 @@
 // middle click, opens it in a new tab, like a normal link. The main page opens a card from /#card=<id>.
 // With sample data the cards do not exist on the board, so the adapter records the link it would follow
 // and stays on the page, unless the address carries ?follow=1.
-export function createCardAdapter({ live, log }) {
+export function createCardAdapter({ live, log, beforeLeave }) {
   const follow = live || new URLSearchParams(location.search).get('follow') === '1';
   const opened = [];
   function open(effort, ev, which = 'effort') {
@@ -14,7 +14,7 @@ export function createCardAdapter({ live, log }) {
     opened.push({ effortId: effort.id, url, newTab, which });
     log(`${which} card for ${effort.name}: ${url} (${newTab ? 'new tab' : 'same tab'})${follow ? '' : ', sample data: not followed'}`);
     if (!follow) return { url, newTab };
-    if (newTab) window.open(url, '_blank', 'noopener'); else location.assign(url);
+    if (newTab) window.open(url, '_blank', 'noopener'); else { beforeLeave?.(); location.assign(url); }
     return { url, newTab };
   }
   return { open, opened };
