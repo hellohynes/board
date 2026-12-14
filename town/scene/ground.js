@@ -59,6 +59,9 @@ const LAND_COLOR = `{
  rgb=landBlend(rgb,mineral,landSoft((hilltop-2.1)/3.)*(.72+.28*ridgeBand));
  float sand=landSoft((d+bar*1.18+.12*tuft)/.18);rgb=landBlend(rgb,landBlend(vec3(160,137,94),vec3(206,188,133),rough),sand);
  float erode=landSoft((d+.46*cut+.03)/.13)*cut;rgb=landBlend(rgb,vec3(104,85,65),erode);
+ // Banks: the slope face under the grass lip is bare dark earth except on
+ // sand bars, so a bank reads as a brow over the water as the baseline's cut banks do.
+ float brow=landSoft((d+1.6)/.5)*(1.-landSoft((d+.04)/.1))*(1.-landSoft(bar/.45));rgb=landBlend(rgb,landBlend(vec3(80,64,45),vec3(102,83,58),rough),brow*.9);
  float grit=mix(landField(q*vec2(517.,445.)/88.,101u),.5,smoothstep(.1,.3,px)),packed=landField(q*vec2(147.,182.)/88.,15u);
  // The baker's street edge wanders by up to .64+.38 m; a narrow track's by .21 m. Lane says which.
  float wide=clamp(lane/2.48,0.,1.);
@@ -73,9 +76,12 @@ const LAND_COLOR = `{
  vec3 dirt=landBlend(vec3(107,87,64),vec3(157,131,92),.38*grit+.32*packed+.30*grain);
  rgb=landBlend(rgb,dirt,max(apron,trail));
  float wheelOffset=abs(abs(lat-lane)-.71+.09*sin(x*.53+z*.37));
- float rut=(1.-landSoft(wheelOffset/(.15+.07*packed)))*trail*(.58+.37*tuft);
+ // Ruts only on a road's own surface (inside its edge): past it, the lateral distance belongs to whichever road
+ // is nearest, and ruts drawn there crossed the lot aprons as a web of lines. Where two roads meet (the lateral
+ // distance or the lane jumps between texels, which drew jagged lines) no rut is drawn either.
+ float rut=(1.-landSoft(wheelOffset/(.15+.07*packed)))*trail*(.58+.37*tuft)*(1.-landSoft((sgn0+.35)/.7))*(1.-landSoft(fwidth(lane)*6.))*(1.-landSoft((fwidth(lat)/max(px,.02)-1.6)/1.2));
  rgb=landBlend(rgb,vec3(85,69,51),rut*.77);
- if(d>0.){rgb=landBlend(rgb,landBlend(vec3(102,116,100),vec3(150,151,116),rough),landSoft(d/(shelf+.15))*.7);if(ford>.25&&grain>.84)rgb=landBlend(rgb,vec3(174,166,143),ford*.76);}
+ if(d>0.){rgb=landBlend(rgb,landBlend(vec3(102,116,100),vec3(150,151,116),rough),landSoft(d/(shelf+.15))*.7);rgb*=1.-.3*ford;if(ford>.25&&grain>.84)rgb=landBlend(rgb,vec3(128,122,104),ford*.6);}
  float fac=mix(.84+.15*broad+.13*rough+.10*grain,.90+.08*packed+.08*grit+.09*grain,trail);
  rgb=min(vec3(255.),rgb*fac)/255.;landH=rgb.r;
  diffuseColor.rgb*=mix(pow(rgb*.9478673+.0521327,vec3(2.4)),rgb*.0773993808,vec3(lessThanEqual(rgb,vec3(.04045))));

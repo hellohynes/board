@@ -35,7 +35,7 @@ export function makeWater(kit, { hydro, flowTex, sun, clock, waterY, rect, fordS
  float broken=smoothstep(.54,.81,det)*smoothstep(.39,.70,sway);
  float glint=daylight*broken*.34;
  vec3 deep=vec3(.013,.072,.119),shallow=vec3(.100,.252,.240);
- float physicalDepth=f.g*1.3;vec3 c=mix(shallow,deep,smoothstep(.03,.91,physicalDepth));c=mix(c,vec3(.20,.29,.23),f.b*.51);
+ float physicalDepth=f.g*1.3;vec3 c=mix(shallow,deep,max(smoothstep(.03,.91,physicalDepth),.8*f.b*fordStyle));c=mix(c,mix(vec3(.20,.29,.23),vec3(.07,.13,.13),fordStyle),f.b*.51);
  float rippleTone=(.7*bars+.3*wind-.35)*(.25+.75*f.g);
  c+=vec3(.018,.043,.051)*(sway-.5)+vec3(.005,.011,.014)*rippleTone+vec3(.26,.25,.18)*glint;
  vec3 reflectedNormal=normalize(vec3(normal.x*.052*(bars-.5),1.,normal.y*.052*(bars-.5)));
@@ -44,12 +44,13 @@ export function makeWater(kit, { hydro, flowTex, sun, clock, waterY, rect, fordS
  c=mix(c,skyColor,fresnel);float edge=clamp(fwidth(sd),.009,.065);
  float foam=(1.-smoothstep(.025-edge*.5,.025+edge*.5,sd))*step(.34,noise(p*5.+time*.025));
  // Region fords (fordStyle 1; the baseline passes 0): riffle crests across the flow over the stones, a
- // clearer film so the bed shows, and no hard rim where the water thins onto the gravel.
+ // the water kept as opaque as the river's (a clear film over pale gravel read as a pale patch with hard edges).
  float rif=f.b*fordStyle;
  float crest=smoothstep(.62,.98,sin(dot(adv,tangent)*11.+noise(p*2.3)*5.))*smoothstep(.35,.7,noise(p*1.7+vec2(time*.05,0.)));
- c+=vec3(.15,.17,.14)*rif*crest;foam*=1.-rif;
+ c+=vec3(.09,.10,.09)*rif*crest;foam*=1.-rif;
  c=mix(c,vec3(.79,.83,.70),foam*.83);
- gl_FragColor=vec4(c,mix(clamp(.18+physicalDepth*.81-.08*f.b,.15,.96),.94,foam)*mix(1.,.62*smoothstep(0.,.5,sd),rif));
+ float body=clamp(.18+physicalDepth*.81-.08*f.b,.15,.96);body=mix(body,max(body,.86),rif);
+ gl_FragColor=vec4(c,mix(body,.94,foam));
  #include <tonemapping_fragment>
  #include <encodings_fragment>
  #include <fog_fragment>
