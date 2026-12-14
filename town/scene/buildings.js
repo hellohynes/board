@@ -51,7 +51,7 @@ function batcher(group) {
 
 export function buildRegionPieces(group, layout, snap, ground, audit, storefrontKit = {}) {
   const props = []; // near-side prop groups, for the spacing check
-  const B = batcher(group), placements = [], picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [];
+  const B = batcher(group), placements = [], misses = [], picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const effortById = new Map(snap.efforts.map(e => [e.id, e]));
   const runsBy = new Map(); for (const r of snap.runs) if (r.status === 'running') runsBy.set(r.effortId, (runsBy.get(r.effortId) || 0) + 1);
@@ -191,7 +191,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     const y = maxGround(x0, z0, x1, z1), base = minGround(x0, z0, x1, z1);
     if (y - base > 0.01) { box(cx, (base + y) / 2, (z0 + z1) / 2, x1 - x0, y - base, z1 - z0, tint(0x797568, ghost), 'solid', `${id}:foundation`, id); audit.bearing(`${id}:foundation`, base, minGround(x0, z0, x1, z1)); }
     else audit.bearing(`${id}:model`, y, maxGround(x0, z0, x1, z1));
-    placements.push({ town, name: model.name, x: cx, y, z: zc, ghost });
+    placements.push({ id, town, name: model.name, x: cx, y, z: zc, ghost, lot: [W(O, u[0]), Zw(O, v[0]), W(O, u[1]), Zw(O, v[1])], box: [x0, z0, x1, z1] });
     // Clearance: the deck (boardwalk and floor) and the body behind the facade; the porch above the deck stays
     // open for the people, anvils and desks that stand on it.
     const deckY = y + 0.3, facade = zc + A.entrance[2];
@@ -266,6 +266,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
         const e = efforts[0], { look, extra } = lookOf(e), model = storefrontKit[modelName(families.get(un.id), stage)];
         // The gray box (staked lot, scaffold) stands on the footprint of the model the lot will get.
         const v = [un.v[1] - (model ? model.footprint[1] : 2), un.v[1]];
+        if (!model && modelFor(look, e)) misses.push(`${t.id}:${un.id}`);
         if (model && modelFor(look, e)) info = storefront({ id: `${t.id}:${un.id}`, town: t.id, O, u: un.u, v: un.v, model, ghost, extra });
         else info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v, look, stage, storeys: storeysOf(e, stage), ghost, effort: e, extra });
         if (look === 'finished') finished.push({ id: `${t.id}:${un.id}`, info });
@@ -552,6 +553,6 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     picks.push({ id, efforts: [], town: null, digging: name, box: [x - 2, y - 0.5, z - 1.5, x + 2, y + 1.2, z + 1.5], info: { top: { x, y: y + 1, z } } });
   });
   B.flush();
-  const storefronts = drawStorefronts(group, storefrontKit, placements);
+  const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses };
   return { storefronts, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, standers, stations, walks, props };
 }

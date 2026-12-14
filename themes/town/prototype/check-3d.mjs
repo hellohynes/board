@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -120,6 +120,33 @@ try {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const hopFull = await sample(4000);
     out.telegram = { ends, sizeDiffPx: Math.max(Math.abs(ends[0].envelopeW - ends[1].envelopeW), Math.abs(ends[0].envelopeH - ends[1].envelopeH)), hopReducedPx: hopReduced, hopFullMotionPx: hopFull, count: await page.evaluate(() => window.townReview.telegrams.length) };
+    await page.close();
+  }
+  if (parts.includes('models')) {
+    // Built lots show the asset agent's models (round 5 item 1): every lot that should have one has one, none is
+    // scaled, each stands inside its lot (width and depth) with its boardwalk front 0.9 m past the lot front, and
+    // at the default view a storefront's frontage is measured in pixels.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.models = {};
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      out.models[r] = await page.evaluate(() => {
+        const sf = window.townReview.storefronts || { placements: [], misses: [] }, bad = [];
+        const scales = []; window.townReview.scene.traverse(o => { if (o.isInstancedMesh && /^storefront /.test(o.name)) for (let i = 0; i < o.count; i++) { const e = o.instanceMatrix.array.slice(i * 16, i * 16 + 16); scales.push(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])); } });
+        for (const p of sf.placements) {
+          const [lx0, lz0, lx1, lz1] = p.lot, [x0, z0, x1, z1] = p.box;
+          if (x0 < lx0 - 0.01 || x1 > lx1 + 0.01) bad.push(`${p.id}: wider than its lot`);
+          if (z0 < lz0 - 0.01) bad.push(`${p.id}: deeper than its lot`);
+          if (Math.abs(z1 - (lz1 + 0.9)) > 0.01) bad.push(`${p.id}: boardwalk front ${(z1 - lz1).toFixed(2)} m past the lot`);
+        }
+        // Frontage in pixels at the default view: the widest storefront nearest the view center.
+        const cam = window.townReview.cam.camera, w = innerWidth, h = innerHeight, px = (x, y, z) => { const v = new cam.position.constructor(x, y, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+        const widths = sf.placements.map(p => { const a = px(p.box[0], p.y, p.box[3]), b = px(p.box[2], p.y, p.box[3]); return { id: p.id, name: p.name, px: Math.hypot(b[0] - a[0], b[1] - a[1]), m: p.box[2] - p.box[0], on: a[0] > 0 && b[0] < w && a[1] > 0 && a[1] < h }; }).filter(x => x.on);
+        const names = [...new Set(sf.placements.map(p => p.name))];
+        return { models: sf.count, kinds: names.length, names, misses: sf.misses, maxScaleError: Math.max(0, ...scales.map(v => Math.abs(v - 1))), bad, drawCalls: sf.drawCalls, loadMs: sf.ms,
+          frontagePx: widths.length ? { n: widths.length, meanPx: +(widths.reduce((a, x) => a + x.px, 0) / widths.length).toFixed(1), meanM: +(widths.reduce((a, x) => a + x.m, 0) / widths.length).toFixed(2) } : null,
+          pass: sf.count > 0 && !sf.misses.length && !bad.length && Math.max(0, ...scales.map(v => Math.abs(v - 1))) < 1e-6 };
+      });
+    }
     await page.close();
   }
   if (parts.includes('fences')) {
