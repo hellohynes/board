@@ -139,3 +139,9 @@
 - Level bed: engine railFormation gives each line a profile (station tracks flat at mean ground, links smoothed over 15 m, held to 2%, pinned to station levels beside a station track, water bridged bank to bank). generateTerrain grades the ground to it: flat 2.3 m each side, then 1 in 2 slopes (embankment or cut), not within 1.2 m of water. Rivers keep 3 m more off a track line.
 - Old geometry measured: ada minimum radius 4.8 m and a 90 degree turn in 6 m; no stations or depots anywhere.
 - Open for item 4: ada's seat-to-row-1 line crosses the river on its quarter arc, about 32 degrees off perpendicular, running along the bank first. The rail check leaves water banks (within 4 m) and bridge approaches to item 4.
+
+## 2026-12-14: Round 5 item 3 done (commits 39e0638 models, e60ef14 code)
+- check-3d rail (new part), all pass: ada min radius 24 m, max turn 14.2 deg in 6 m, grade 2.17% over 5 m, station tracks flat (0 m), cross slope 2.8%, 3 buffer stops = 3 true ends, 1 switch, 3 depots, 2 lines depot to depot; dialpad and tools radius 60 m, 5.4 deg, grade 2.13 / 1.87%. Old geometry: ada radius 4.8 m, 90 deg in 6 m, no depots.
+- Depots drawn as one instanced set per region (45 to 15 meshes in ada).
+- Other parts pass (load clearance 0/0, world, telegram, reduced, clicks, fences, props, figures, models). Proof 0.027 / 0.004 / 0.003%.
+- Frames not trustworthy this run: machine load average 85 (backup and antivirus scans); 2560 mean 16.6 ms, p95 25.1, 1067 draws before the depot instancing fix. Rerun when the load drops.
