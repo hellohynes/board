@@ -69,3 +69,12 @@
 - Checks: proof 0.033/0.016/0.010%, clearance 0/0, network and fences pass, bundle byte-identical (121 files), terrain 353 to 383 ms, frames mean 8.34 ms p99 9.3 ms.
 - Compare page: node prototype/compare-baseline.mjs 4192 ada, then node prototype/compare-page.mjs; open compare/index.html from disk (gitignored).
 - Next: Part 2 items 1 to 4, 9, 10 (walkers on boardwalks, idles, work stations, horse clips, near trees as full models, stand-in cards from models), cue-color and out-of-view checks.
+
+## 2026-12-14: Part 2 in progress
+- Figures use the asset agent's worker and draft-horse models and clips (copied to town/assets/models, commit 1cc826e). Loader plugin uses TextureLoader so glb textures pass the CSP (no CSP change).
+- Boardwalks on both sides of each street with a plank crossing at the cross street; ambient walkers stay on walks and cross only there; agents walk straight to their lot.
+- Work stations: smith (anvil, hammer, sparks), sweep, telegraph (desk key-down synced), depot hand (load-crate), saloon doors (gray leaf stand-in). Stations sit at the porch edge or the platform's east end so the roofs do not hide them.
+- Gait: walk clip speed = ground speed / clip speed, ratio 0.99 in steady travel; horses switch to idle clips when the coach stops.
+- Figure checks pass in all regions: 0 animated out of view, 0 frozen in view, 0 ambient with a cue color, all agents lit.
+- Asset requests 7 to 10 filed (commit 11da83e): idle clips, run clip, batwing door, spark effect.
+- trees.js (near instanced models, far cards baked from the same models) wired in main.js, not yet committed.
