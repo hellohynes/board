@@ -8,11 +8,22 @@ import * as T from '../vendor/three/three.module.js';
 import { layoutBoard } from '../engine/region.js';
 import { createMovers } from '../scene/movers.js';
 
+// Movers draw people and horses through scene/figures.js, which needs the glb models and a browser. The
+// lanes do not depend on them, so this check passes plain stand-ins with the same play/action surface.
+function stubFigures(group) {
+  const make = ({ x = 0, y = 0, z = 0, yaw = 0, parent = group } = {}) => {
+    const root = new T.Group(); root.position.set(x, y, z); root.rotation.y = yaw; parent.add(root);
+    const action = () => ({ time: 0, timeScale: 1, getClip: () => ({ duration: 1 }), isRunning: () => false });
+    return { root, current: null, inView: false, action, play(name) { this.current = name; return action(); }, clipTime: () => 0, dispose() { root.parent?.remove(root); } };
+  };
+  return { worker: make, horse: make, prop: (kind, o) => make(o), gait: { worker: { metersPerSecond: 1.26 }, horse: { metersPerSecond: 2 } } };
+}
+
 const sample = JSON.parse(readFileSync(new URL('../data/sample.json', import.meta.url)));
 
 function run(region, { workersPerEffort, messages, seconds }) {
   const board = layoutBoard(sample), layout = board.regions.find(r => r.region === region);
-  const logs = [], movers = createMovers(new T.Group(), layout, () => 0, { reduced: () => false, log: t => logs.push(t), townsfolkPerTown: 2 });
+  const logs = [], group = new T.Group(), movers = createMovers(group, layout, () => 0, { reduced: () => false, log: t => logs.push(t), townsfolkPerTown: 2, figures: stubFigures(group) });
   const efforts = layout.towns.flatMap(t => [t.effort, ...t.subs]).filter(e => e && !['closed', 'stale'].includes(e.state));
   const runs = efforts.flatMap(e => Array.from({ length: workersPerEffort }, (_, k) => ({ id: `${e.id}:w${k}`, effortId: e.id, status: 'running' })));
   movers.syncRuns(runs);
