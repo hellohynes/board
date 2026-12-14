@@ -1,20 +1,50 @@
 pack 2.0.0
 source town-models-2.0.0.zip sha256 a0947c9bc568c5e2fd8b89455a86c6165ed7d86a90f5341e9edfad1a81de8e2b
-validator 2.0.0 (themes/town/tools/validate-model.mjs): 8 of 8 manifests pass
+validator 2.0.0 (themes/town/tools/validate-model.mjs): 23 of 23 manifests pass
 synced 2026-12-14 by themes/town/tools/sync-models.mjs
 anvil.model.json a297c30c06f5f1e6
 anvil.glb c4455b6d451944d0
 aspen-1.model.json 471f7a9bbe982789
 aspen-1.glb d8bfbeb845b976ed
+assay-office.model.json 6c0725e25b67ae81
+assay-office.glb f83164549bdd48a6
+assay-office-camp.model.json f34478d7c947d9ad
+assay-office-camp.glb c1cf1e4fe0ed6686
+assay-office-city.model.json d09fc48c8700c6f0
+assay-office-city.glb 0f970d814b550df9
+bank.model.json e9eac6b856249782
+bank.glb 47fc7b156bbaf169
+bank-camp.model.json 103601d54272f59c
+bank-camp.glb b0d46b214cd20ca1
+bank-railroad-town.model.json 262cd05d2ac6533d
+bank-railroad-town.glb 29a51c9cbfbc3869
 douglas-fir-1.model.json 084a0b7c58c61447
 douglas-fir-1.glb a1d6ae0564c1f3c6
 draft-horse.model.json 94c7d5457199a9d0
 draft-horse.glb 0658268c46e0f308
+land-office.model.json 96be2f1c6e77ea9d
+land-office.glb 3daa3ff7e0b24af1
+land-office-camp.model.json 81275862096fab9c
+land-office-camp.glb bee32c561c5ade97
+land-office-city.model.json 85e9049e4acc38b5
+land-office-city.glb ad8c3006a3c251d6
 lodgepole-1.model.json b834e53351ed2c32
 lodgepole-1.glb c37a0aa052b07ee2
 ponderosa-1.model.json dc5662d54e1c1b75
 ponderosa-1.glb 4ea923735bc99807
+post-office.model.json 32e6073c4d3adfa6
+post-office.glb 9512fb7aec1f2735
+post-office-camp.model.json 4a35ccf57c5d1869
+post-office-camp.glb cce958a7b9fd4118
+post-office-city.model.json a09b31924c8cdd56
+post-office-city.glb 3ae7dc7addf9b7f6
 telegraph-desk.model.json e3a90b6cfbd11726
 telegraph-desk.glb f4f150648a4001c7
+telegraph-office.model.json 1242ba64986c6ba7
+telegraph-office.glb c49583c585df4cee
+telegraph-office-camp.model.json 2addf16783b85c0b
+telegraph-office-camp.glb a3381768001cb69d
+telegraph-office-city.model.json c174b9190f663f5d
+telegraph-office-city.glb 081c61536d9b095a
 worker.model.json 596f8fa709334582
 worker.glb ec618acd94984b80

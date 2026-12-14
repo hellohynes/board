@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "post-office",
+  "model": "post-office.glb",
+  "kind": "building",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    2,
+    3
+  ],
+  "frontageTiles": 2,
+  "state": "idle",
+  "states": {
+    "idle": {
+      "nodes": [
+        "post-office"
+      ]
+    },
+    "active": {
+      "nodes": [
+        "post-office",
+        "work-light"
+      ],
+      "cueLights": [
+        "work"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": [
+      "post-office-boardwalk",
+      "post-office-porch-cover",
+      "post-office-roof"
+    ]
+  },
+  "family": "post-office",
+  "townStage": "railroad-town",
+  "storeys": 1,
+  "facing": "front",
+  "streetSide": "far",
+  "streetAxisWorld": [
+    1,
+    0,
+    0
+  ],
+  "frontNormalWorld": [
+    0,
+    0,
+    1
+  ],
+  "frontFootprintVertexLocalMeters": [
+    3,
+    0,
+    4.5
+  ],
+  "lotRules": {
+    "districts": [
+      "town-lot"
+    ],
+    "townStages": [
+      "railroad-town"
+    ]
+  },
+  "porch": {
+    "deckHeightMeters": 0.3,
+    "cover": "porch-roof",
+    "overhangMeters": 0.25,
+    "deckAssembly": "post-office-boardwalk"
+  },
+  "clips": {
+    "swinging-doors": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 450,
+          "event": "door-open"
+        },
+        {
+          "atMs": 1620,
+          "event": "threshold"
+        },
+        {
+          "atMs": 2840,
+          "event": "door-shut"
+        }
+      ]
+    }
+  },
+  "attachPoints": {
+    "telegram": {
+      "node": "attach:telegram"
+    },
+    "work": {
+      "node": "attach:work"
+    },
+    "entrance": {
+      "node": "attach:entrance"
+    },
+    "work-spot-0": {
+      "node": "attach:work-spot-0"
+    }
+  }
+}

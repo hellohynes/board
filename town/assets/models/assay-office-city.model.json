@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "assay-office-city",
+  "model": "assay-office-city.glb",
+  "kind": "building",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    2,
+    3
+  ],
+  "frontageTiles": 2,
+  "state": "idle",
+  "states": {
+    "idle": {
+      "nodes": [
+        "assay-office-city"
+      ]
+    },
+    "active": {
+      "nodes": [
+        "assay-office-city",
+        "work-light"
+      ],
+      "cueLights": [
+        "work"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": [
+      "assay-office-city-boardwalk",
+      "assay-office-city-porch-cover",
+      "assay-office-city-roof"
+    ]
+  },
+  "family": "assay-office",
+  "townStage": "city",
+  "storeys": 2,
+  "facing": "front",
+  "streetSide": "far",
+  "streetAxisWorld": [
+    1,
+    0,
+    0
+  ],
+  "frontNormalWorld": [
+    0,
+    0,
+    1
+  ],
+  "frontFootprintVertexLocalMeters": [
+    3,
+    0,
+    4.5
+  ],
+  "lotRules": {
+    "districts": [
+      "town-lot"
+    ],
+    "townStages": [
+      "city"
+    ]
+  },
+  "porch": {
+    "deckHeightMeters": 0.3,
+    "cover": "porch-roof",
+    "overhangMeters": 1.01,
+    "deckAssembly": "assay-office-city-boardwalk"
+  },
+  "clips": {
+    "swinging-doors": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 450,
+          "event": "door-open"
+        },
+        {
+          "atMs": 1620,
+          "event": "threshold"
+        },
+        {
+          "atMs": 2840,
+          "event": "door-shut"
+        }
+      ]
+    }
+  },
+  "attachPoints": {
+    "telegram": {
+      "node": "attach:telegram"
+    },
+    "work": {
+      "node": "attach:work"
+    },
+    "entrance": {
+      "node": "attach:entrance"
+    },
+    "work-spot-0": {
+      "node": "attach:work-spot-0"
+    }
+  }
+}
