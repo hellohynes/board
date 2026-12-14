@@ -4,3 +4,5 @@ tools/node_modules/
 compare/*.png
 # The asset agent's packaged sample (foundry-valley.zip, 13:04), unpacked for the pixel proof; 69 MB
 baseline-snapshot/
+# Comparison page with images inlined (regenerate: node prototype/compare-page.mjs); about 8 MB
+compare/index.html
