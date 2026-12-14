@@ -41,7 +41,7 @@ function batcher(group) {
 }
 
 export function buildRegionPieces(group, layout, snap, ground, audit) {
-  const B = batcher(group), picks = [], telegraphs = [], cues = [], smoke = [], lamps = [];
+  const B = batcher(group), picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const effortById = new Map(snap.efforts.map(e => [e.id, e]));
   const runsBy = new Map(); for (const r of snap.runs) if (r.status === 'running') runsBy.set(r.effortId, (runsBy.get(r.effortId) || 0) + 1);
@@ -164,7 +164,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     if (extra.weeds) for (let k = 0; k < 9; k++) { const wx = x0 + (k + 0.5) * w / 9, wz = pf + 0.2 + (k % 3) * 0.12, wy = ground(wx, wz); const g = new T.ConeGeometry(0.16, 0.45, 5); g.translate(wx, wy + 0.22, wz); B.add(g, 0x6d7a45); }
     if (extra.gate) { box(cx - w * 0.12, y + DECK + 0.5, pf - 0.05, 1.1, 0.08, 0.06, 0x6f5d44); for (const s of [-1, 1]) box(cx - w * 0.12 + s * 0.55, y + DECK + 0.35, pf - 0.05, 0.07, 0.7, 0.07, 0x6f5d44); box(cx + w * 0.2, y + DECK + 0.25, shellFront + 0.4, 1.2, 0.3, 0.6, 0x7c8579, 'cloth'); }
     if (extra.bunting) { for (let k = 0; k < Math.max(3, Math.round(w / 0.6)); k++) { const g = new T.ConeGeometry(0.12, 0.26, 3); g.rotateX(Math.PI); g.translate(x0 + 0.2 + k * 0.6, y + DECK + 2.55, pf - 0.02); B.add(g, [0xc2b28a, 0x7d8c8a, 0xb7a07a][k % 3], 'cloth'); } rod([cx + w * 0.3, top.y + (stage === 'city' ? 0.8 : 1.4), cz], [cx + w * 0.3, top.y + 3, cz], 0.03, 0x6b6558); box(cx + w * 0.3 + 0.35, top.y + 2.75, cz, 0.7, 0.4, 0.02, 0xbcae8a, 'cloth'); }
-    return { top: { y: y + DECK + h + (stage === 'city' ? 0.8 : 1.0), x: cx, z: cz }, front: pf, chimney: [x1 - 0.6, y + DECK + h + 1.85, zb + 0.9], deckY: y + DECK, entrance: [cx - w * 0.12, pf], workSpot: [cx + w * 0.25, y + DECK, pf - 0.45] };
+    return { top: { y: y + DECK + h + (stage === 'city' ? 0.8 : 1.0), x: cx, z: cz }, front: pf, chimney: [x1 - 0.6, y + DECK + h + 1.85, zb + 0.9], deckY: y + DECK, entrance: [cx - w * 0.12, pf], workSpot: [cx + w * 0.25, y + DECK, pf - 0.45], cx, w, shellFront, doorX: cx - w * 0.12 };
   }
   const storeysOf = (e, stage) => Math.max(1, Math.min(STYLE[stage].max, 1 + Math.floor((e.mergedPrs || 0) / 4)));
   function lookOf(e) {
@@ -202,18 +202,21 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
       pick(t.id, [e.id], info, [W(O, lot.u[0]), Zw(O, lot.v[0]), W(O, lot.u[0] + 2), info.front], t.id);
       continue;
     }
+    const finished = [];
     for (const un of [...t.units, ...t.overflow]) {
       const efforts = un.efforts.map(id => effortById.get(id)).filter(Boolean);
       if (!efforts.length) continue;
       let info;
       if (un.kind === 'block') info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look: 'finished', stage: 'city', storeys: Math.min(4, 2 + Math.floor(efforts.length / 2)), ghost, extra: { wall: 0x96685a } });
       else if (un.kind === 'tent') info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look: 'tent', stage: 'camp', storeys: 1, ghost });
-      else { const e = efforts[0], { look, extra } = lookOf(e); info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look, stage, storeys: storeysOf(e, stage), ghost, effort: e, extra }); }
+      else { const e = efforts[0], { look, extra } = lookOf(e); info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look, stage, storeys: storeysOf(e, stage), ghost, effort: e, extra }); if (look === 'finished') finished.push({ id: `${t.id}:${un.id}`, info }); }
+      if (un.kind === 'block') finished.push({ id: `${t.id}:${un.id}`, info });
       for (const e of efforts) addEffortSignals(e, info, t.id, ghost);
       pick(`${t.id}:${un.id}`, efforts.map(e => e.id), info, [W(O, un.u[0]), Zw(O, un.v[0]), W(O, un.u[1]), info.front], t.id);
     }
     nearSide(t, O, ghost, [...t.units].filter(u => u.row !== 's2').map(u => u.u));
-    if (stage !== 'camp') platform(t, O, ghost);
+    if (stage !== 'camp') { platform(t, O, ghost); boardwalks(t, O, ghost); }
+    if (!ghost) stationsFor(finished);
     if (!ghost) for (const u of [PLAT.u0 + 0.4, PLAT.blocks[1][0] - 1, PLAT.u1 - 0.4]) lamps.push([W(O, u), Zw(O, PLAT.rows[1].road[1]) + 0.3]);
   }
 
@@ -223,24 +226,28 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     const kinds = { 'town-hall': 2, courthouse: 2, 'land-office': 1, 'telegraph-office': 2, 'post-office': 1 };
     const openDecisions = snap.efforts.filter(e => (e.questions || 0) > 0).length, proposed = snap.efforts.filter(e => e.state === 'proposed').length;
     const deadLetters = (snap.deadLetters || []).filter(d => d.region === layout.region);
+    const finished = [];
     for (const inst of t.institutions) {
       const info = building({ id: `seat:${inst.id}`, O, u: inst.u, v: inst.v, look: 'finished', stage, storeys: Math.min(STYLE[stage].max, kinds[inst.id]), ghost: false });
+      finished.push({ id: `seat:${inst.id}`, info, inst: inst.id });
       if (inst.id === 'town-hall') box(info.top.x, info.top.y + 0.6, info.top.z, 1.1, 1.4, 1.1, 0xa29c8c);
-      // Courthouse steps: one waiting figure per open decision (up to 8).
-      if (inst.id === 'courthouse') for (let k = 0; k < Math.min(8, openDecisions); k++) figure(W(O, inst.u[0]) + 0.6 + k * 0.62, info.front + 0.6, 0x5c6a6e, `seat:court-figure:${k}`);
+      // Courthouse porch: one waiting figure per open decision (up to 8).
+      if (inst.id === 'courthouse') for (let k = 0; k < Math.min(8, openDecisions); k++) figure(W(O, inst.u[0]) + 0.6 + k * 0.62, info.front - 0.45, 0x5c6a6e, `seat:court-figure:${k}`, info.deckY);
       if (inst.id === 'land-office') for (let k = 0; k < Math.min(8, proposed); k++) { const g = new T.CylinderGeometry(0.07, 0.07, 0.7, 8); g.rotateZ(Math.PI / 2); g.translate(info.top.x - 1 + (k % 4) * 0.5, info.deckY + 0.08 + 0.14 * Math.floor(k / 4), info.front - 0.4); B.add(g, 0xe2d6b4, 'cloth'); }
       if (inst.id === 'post-office') { for (let k = 0; k < Math.min(8, deadLetters.length); k++) box(info.top.x - 1.1 + (k % 4) * 0.55, info.deckY + 0.22 + 0.36 * Math.floor(k / 4), info.front - 0.45, 0.42, 0.36, 0.42, 0xc9b996, 'cloth'); }
       pick(`seat:${inst.id}`, [], info, [W(O, inst.u[0]), Zw(O, inst.v[0]), W(O, inst.u[1]), info.front], 'seat');
       picks.at(-1).institution = inst.id; picks.at(-1).detail = inst.id === 'post-office' ? deadLetters.map(d => d.title) : inst.id === 'courthouse' ? [`${openDecisions} open decisions`] : inst.id === 'land-office' ? [`${proposed} proposed efforts`] : [];
     }
     nearSide(t, O, false, t.institutions.map(i => i.u));
-    if (stage !== 'camp') platform(t, O, false);
+    if (stage !== 'camp') { platform(t, O, false); boardwalks(t, O, false); }
+    stationsFor(finished);
   }
 
-  function figure(x, z, color, id) {
-    const y = ground(x, z);
-    box(x, y + 0.45, z, 0.32, 0.9, 0.22, 0x46443d, 'solid', id, id); box(x, y + 1.2, z, 0.42, 0.6, 0.26, color, 'solid'); const g = new T.SphereGeometry(0.13, 10, 8); g.translate(x, y + 1.62, z); B.add(g, 0xac8952);
-    audit.bearing(id, y, ground(x, z));
+  // A waiting figure (the asset agent's worker, placed by scene/movers.js); its footprint stays in the audit.
+  function figure(x, z, color, id, deck) {
+    const y = deck ?? ground(x, z);
+    audit.solid(id, id, [x - 0.2, y, z - 0.15], [x + 0.2, y + 1.76, z + 0.15]); audit.bearing(id, y, deck ?? ground(x, z));
+    standers.push({ id, at: [x, y, z], yaw: (hunit(id, layout.seed) - 0.5) * 0.8 });
   }
 
   // Near side of street 1: low pieces only (decision 2), so the street stays in view. Props come in groups
@@ -311,9 +318,57 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     const x0 = W(O, 4), x1 = W(O, 9), z0 = Zw(O, PLAT.platform[0]), z1 = Zw(O, PLAT.platform[1]);
     const y = maxGround(x0, z0, x1, z1), b = minGround(x0, z0, x1, z1);
     box((x0 + x1) / 2, (b + y + 0.45) / 2, (z0 + z1) / 2, x1 - x0, y + 0.45 - b, z1 - z0, tint(0x8f7d62, ghost), 'solid', `${t.id}:platform`, `${t.id}:platform`); audit.bearing(`${t.id}:platform`, b, minGround(x0, z0, x1, z1));
+    // The depot hand works at the platform's open east end, clear of the canopy, facing the platform.
+    if (!ghost) { const hx = x1 + 1.0, hz = (z0 + z1) / 2; stations.push({ kind: 'depot', id: `${t.id}:depot`, at: [hx, ground(hx, hz), hz], yaw: -Math.PI / 2 }); }
     // A low open shelter: canopy on posts, no walls (the near side stays see-through).
     for (const px of [x0 + 0.3, (x0 + x1) / 2, x1 - 0.3]) box(px, y + 0.45 + 1.25, (z0 + z1) / 2, 0.12, 2.5, 0.12, tint(0x6f6656, ghost));
     box((x0 + x1) / 2, y + 0.45 + 2.55, (z0 + z1) / 2, x1 - x0 + 0.6, 0.12, z1 - z0 + 1.2, tint(0x5f6460, ghost));
+  }
+
+  // ---- boardwalks: plank walks along both sides of street 1 (the north one in front of the porches, the
+  // south one short of the near-side props) and one plank crossing over the street at the cross street.
+  // Ambient walkers keep to them and cross only there (scene/movers.js). Planks follow the ground in 3 m sections.
+  function boardwalks(t, O, ghost) {
+    const BOARD = 0.12;
+    const xa = W(O, PLAT.u0), xb = W(O, PLAT.u1), col = tint(0x8d7656, ghost), edge = tint(0x75624a, ghost);
+    const north = [Zw(O, PLAT.rows[1].lots[1]) + 0.9, Zw(O, PLAT.rows[1].lots[1]) + 2.1];
+    const south = [Zw(O, PLAT.rows[1].road[1]) - 2.0, Zw(O, PLAT.rows[1].road[1]) - 0.45];
+    for (const [side, [za, zb]] of [['north', north], ['south', south]]) {
+      const n = Math.ceil((xb - xa) / 3);
+      for (let k = 0; k < n; k++) {
+        const x0 = xa + k * (xb - xa) / n, x1 = xa + (k + 1) * (xb - xa) / n, gy = maxGround(x0, za, x1, zb), gb = minGround(x0, za, x1, zb), id = `${t.id}:walk:${side}:${k}`;
+        box((x0 + x1) / 2, (gb + gy + BOARD) / 2, (za + zb) / 2, x1 - x0 - 0.02, gy + BOARD - gb, zb - za, col, 'solid', id, id);
+        audit.bearing(id, gb, minGround(x0, za, x1, zb));
+      }
+      walks.push({ town: t.id, side, x: [xa, xb], z: [za, zb], top: BOARD });
+    }
+    const cx = W(O, (PLAT.cross[0] + PLAT.cross[1]) / 2), z0 = north[1], z1 = south[0];
+    for (let z = z0 + 0.06; z < z1 - 0.2; z += 0.32) { const g = new T.BoxGeometry(1.6, 0.04, 0.26); g.translate(cx, ground(cx, z + 0.13) + 0.02, z + 0.13); B.add(g, edge); }
+    walks.push({ town: t.id, side: 'crossing', x: [cx - 0.8, cx + 0.8], z: [z0, z1], top: 0.04 });
+  }
+
+  // ---- work stations: one or two people at work at each finished building of a live town (a smith at the
+  // first, then shopkeepers sweeping and customers through the doors; the seat's telegraph office has its
+  // operator), and a hand at each depot platform (added in platform()). Positions only; scene/movers.js
+  // places the asset agent's worker and plays its clips there.
+  function stationsFor(list) {
+    let smith = false;
+    for (const { id, info, inst } of list) {
+      const rnd = seeded(hash32(`${id}:station`, layout.seed) || 1);
+      const first = inst === 'telegraph-office' ? 'telegraph' : !inst && !smith ? (smith = true, 'smith') : rnd() < 0.5 ? 'sweep' : 'doors';
+      const kinds = [first]; if (info.w > 5.5 || rnd() < 0.35) kinds.push(first === 'doors' ? 'sweep' : 'doors');
+      for (const kind of kinds) stations.push(station(kind, id, info, rnd));
+    }
+  }
+  function station(kind, id, info, rnd) {
+    // Near the porch's front edge: the porch roof hides anything more than about a meter deeper from this camera.
+    const y = info.deckY, sx = info.cx + info.w * 0.24, sz = info.front - 0.35;
+    if (kind === 'doors') return { kind, id: `${id}:doors`, door: [info.doorX, y, info.shellFront + 0.06], at: [info.doorX, y, info.shellFront + 2.1], yaw: Math.PI, pause: 3 + rnd() * 5 };
+    if (kind === 'sweep') return { kind, id: `${id}:sweep`, at: [info.w > 4 ? sx : info.cx + 0.6, y, info.front - 0.4], yaw: (rnd() < 0.5 ? 1 : -1) * Math.PI / 2 + (rnd() - 0.5) * 0.6 };
+    // smith and telegraph: the asset agent's anvil or desk on the porch, its worker behind it facing the street
+    const piece = kind === 'smith' ? 'anvil' : 'telegraph-desk', pid = `${id}:${piece}`, half = kind === 'smith' ? [0.45, 1.0, 0.35] : [0.4, 1.1, 0.25];
+    audit.solid(pid, pid, [sx - half[0], y, sz - half[2]], [sx + half[0], y + half[1], sz + half[2]]); audit.bearing(pid, y, y);
+    return { kind, id: `${id}:${kind}`, piece, pieceAt: [sx, y, sz], at: [sx, y, sz - 0.6], yaw: 0 };
   }
 
   // ---- crossings: a bridge for a road or rail, lined up with its own line, with a timber ramp down to the
@@ -415,5 +470,5 @@ export function buildRegionPieces(group, layout, snap, ground, audit) {
     picks.push({ id, efforts: [], town: null, digging: name, box: [x - 2, y - 0.5, z - 1.5, x + 2, y + 1.2, z + 1.5], info: { top: { x, y: y + 1, z } } });
   });
   B.flush();
-  return { picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops };
+  return { picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, standers, stations, walks };
 }

@@ -12,6 +12,7 @@ import { createCountry } from './scene/country.js';
 import { buildRegionPieces } from './scene/buildings.js';
 import { createSmoke } from './scene/dressing.js';
 import { createMovers } from './scene/movers.js';
+import { loadFigureKit, createFigures } from './scene/figures.js';
 import { createTelegram, createCue } from './scene/markers.js';
 import { ClearanceAudit } from './scene/clearance.js';
 import { createCardAdapter } from './cards.js';
@@ -58,7 +59,8 @@ async function openRegion(id, view) {
   stateEl.hidden = false; stateEl.textContent = 'Surveying the region…';
   const t0 = performance.now();
   const key = terrainKey(layout);
-  const { terrain, source, ms } = await loadTerrain(layout, key);
+  const [{ terrain, source, ms }, figureKit] = await Promise.all([loadTerrain(layout, key), loadFigureKit()]);
+  S.figureKit = figureKit;
   if (seq !== buildSeq) return;
   const tTerrain = performance.now() - t0;
   disposeRegion();
@@ -110,16 +112,17 @@ function buildPieces(layout) {
   const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => cards.open(e, ev, 'decision') }));
   const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
   const smoke = createSmoke(group, out.smoke);
-  const movers = createMovers(group, layout, g, { reduced, log, townsfolkPerTown: SETTINGS.townsfolkPerTown });
+  const figures = createFigures(group, S.figureKit, { camera: cam.camera, reduced });
+  const movers = createMovers(group, layout, g, { reduced, log, figures, standers: out.standers, stations: out.stations, walks: out.walks, picks: out.picks, townsfolkPerTown: SETTINGS.townsfolkPerTown });
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
-  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops };
+  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks };
   S.layout = layout;
-  window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers;
+  window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
 }
 function disposePieces() {
   for (const t of S.built.telegrams) t.dispose();
   for (const c of S.built.cues) c.dispose();
-  S.built.movers.dispose();
+  S.built.movers.dispose(); S.built.figures.dispose();
   S.built.group.parent?.remove(S.built.group);
   S.built.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); });
   S.built = null;
@@ -262,7 +265,7 @@ function frame(now) {
   if (S.frameTimes) S.frameTimes.push(dt * 1000);
   if (glide) { glide.t = Math.min(1, glide.t + dt / 0.45); const k = glide.t * glide.t * (3 - 2 * glide.t); cam.centerOn(glide.from[0] + (glide.to[0] - glide.from[0]) * k, glide.from[1] + (glide.to[1] - glide.from[1]) * k, 0); if (glide.t >= 1) glide = null; }
   if (S.built) {
-    S.built.movers.step(dt, clock.value);
+    S.built.movers.step(dt, clock.value); S.built.figures.update(dt);
     const t = now / 1000; for (const tg of S.built.telegrams) tg.update(t);
     S.built.smoke.update(clock.value, reduced());
   }

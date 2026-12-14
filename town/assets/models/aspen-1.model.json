@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "aspen-1",
+  "model": "aspen-1.glb",
+  "kind": "tree",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    1,
+    1.25
+  ],
+  "frontageTiles": null,
+  "state": "default",
+  "states": {
+    "default": {
+      "nodes": [
+        "aspen_0"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": []
+  },
+  "family": "aspen"
+}

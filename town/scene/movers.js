@@ -1,36 +1,32 @@
 // Movers for one region, each standing for a board fact (movement.md): workers for running runs, leads at
 // their effort, a few townsfolk in railroad towns and cities (decision 13), and messages between towns by
-// train on rail, by stagecoach on roads and trails, and by runner inside a town (decision 12).
-// Positions come from engine/traffic.js, so movers queue instead of overlapping.
+// train on rail, by stagecoach on roads and trails, and by runner inside a town (decision 12). People at work
+// at finished buildings and the waiting figures at the courthouse come from buildings.js as positions.
+// Positions come from engine/traffic.js, so movers queue instead of overlapping. People and horses are the
+// asset agent's models (scene/figures.js) playing their own clips; walk and gait clips run at the speed that
+// matches the ground speed, and a figure that stops plays an idle.
 import * as T from '../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../vendor/three/BufferGeometryUtils.js';
 import { createTraffic, makeLane, offsetLine, lanePoint } from '../engine/traffic.js';
 import { TILE_M, PLAT, streetEnds, hash32 } from '../engine/region.js';
 import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
+import { seeded } from './kit/core.js';
 
 function colored(g, color) { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); const c = new T.Color(color).convertSRGBToLinear(), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; }
 const boxG = (x, y, z, w, h, d, c) => { const g = new T.BoxGeometry(w, h, d); g.translate(x, y, z); return colored(g, c); };
-const ballG = (x, y, z, r, c) => { const g = new T.SphereGeometry(r, 10, 8); g.translate(x, y, z); return colored(g, c); };
 const wheelG = (x, y, z, r, c) => { const g = new T.TorusGeometry(r, 0.04, 6, 16); g.translate(x, y, z); return colored(g, c); };
 const MAT = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, envMapIntensity: 0.26 });
-// Models face +X, origin at the path point on the ground. Sizes follow the ruler: figure 1.76 m, draft horse withers 1.75 m.
+MAT.userData.keep = true;
+// Vehicles drawn in code face +X, origin at the path point on the ground. The team is the asset agent's
+// draft horse (withers 1.75 m), harnessed ahead of the coach.
 const MODELS = {};
 function model(kind) {
   if (MODELS[kind]) return MODELS[kind];
   const parts = [];
-  if (['walker', 'townsfolk', 'runner', 'worker', 'lead'].includes(kind)) {
-    const coat = { worker: 0x40545b, lead: 0x5c6a6e, runner: 0x6f5a45, townsfolk: 0x7a7060, walker: 0x5e6454 }[kind];
-    parts.push(boxG(0, 0.42, -0.1, 0.16, 0.84, 0.14, 0x454746), boxG(0, 0.42, 0.1, 0.16, 0.84, 0.14, 0x454746), boxG(0, 1.15, 0, 0.28, 0.62, 0.42, coat), ballG(0, 1.6, 0, 0.13, 0xac8952), boxG(0, 1.73, 0, 0.3, 0.035, 0.31, 0x5c4935), boxG(0, 1.77, 0, 0.2, 0.08, 0.2, 0x6c5640));
-    if (kind === 'runner') parts.push(boxG(-0.2, 1.15, 0, 0.12, 0.3, 0.3, 0xd8c9a2));
-  } else if (kind === 'coach' || kind === 'wagon') {
-    for (const u of [-1.4, -0.2]) for (const v of [-0.7, 0.7]) parts.push(wheelG(u, 0.48, v, 0.44, 0x3a3934));
-    parts.push(boxG(-0.8, 0.85, 0, 2.6, 0.15, 1.3, 0x756045));
-    if (kind === 'coach') parts.push(boxG(-0.85, 1.55, 0, 2.2, 1.25, 1.25, 0x6b4a3a), boxG(-0.85, 2.22, 0, 2.4, 0.1, 1.4, 0x4c4038), boxG(0.55, 1.5, 0, 0.4, 0.5, 1.0, 0x5d4a38));
-    else parts.push(boxG(-0.8, 1.1, 0, 2.6, 0.35, 1.3, 0x8f6a43));
-    // draft horse: body, neck, head, legs; withers at 1.75 m
-    parts.push(boxG(1.65, 1.24, 0, 1.6, 0.8, 0.7, 0x8a6041), boxG(2.45, 1.72, 0, 0.35, 0.65, 0.4, 0x8a6041), boxG(2.72, 1.92, 0, 0.55, 0.3, 0.3, 0x8a6041));
-    for (const u of [1.05, 2.2]) for (const v of [-0.22, 0.22]) parts.push(boxG(u, 0.43, v, 0.16, 0.86, 0.16, 0x77644d));
-    parts.push(boxG(2.1, 1.7, 0, 0.5, 0.1, 0.72, 0x8a6041)); // withers top at 1.75
+  if (kind === 'coach') {
+    for (const u of [-1.4, -0.2]) for (const v of [-0.7, 0.7]) parts.push(wheelG(u - 0.4, 0.48, v, 0.44, 0x3a3934));
+    parts.push(boxG(-1.2, 0.85, 0, 2.6, 0.15, 1.3, 0x756045), boxG(-1.25, 1.55, 0, 2.2, 1.25, 1.25, 0x6b4a3a), boxG(-1.25, 2.22, 0, 2.4, 0.1, 1.4, 0x4c4038), boxG(0.15, 1.5, 0, 0.4, 0.5, 1.0, 0x5d4a38));
+    parts.push(boxG(0.75, 0.95, 0, 1.3, 0.06, 0.06, 0x5d4a38)); // the pole to the team
   } else if (kind === 'train') {
     parts.push(boxG(0, 1.3, 0, 6.5, 1.6, 2.2, 0x3e3f3c), boxG(-2.3, 2.4, 0, 1.9, 1.6, 2.4, 0x494a46), boxG(2.6, 2.6, 0, 0.6, 1.4, 0.6, 0x2f302e), boxG(-0.2, 2.25, 0, 3.0, 1.3, 1.6, 0x4a4b47));
     for (const u of [-2.4, -0.8, 0.8, 2.4]) for (const v of [-0.75, 0.75]) parts.push(wheelG(u, 0.5, v, 0.46, 0x2c2c2a));
@@ -38,23 +34,43 @@ function model(kind) {
   }
   return (MODELS[kind] = mergeBufferGeometries(parts));
 }
+const HORSE_IDLES = ['stand-idle', 'idle-graze', 'idle-stamp', 'idle-ear-flick'];
+const PEOPLE_IDLES = ['wait-blink', 'wait-blink', 'sweep'];
 
-export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
-  const traffic = createTraffic(), meshes = new Map(), statics = [];
+export function createMovers(group, layout, ground, { reduced, log, figures, standers = [], stations = [], walks = [], picks = [], ...opts }) {
+  const traffic = createTraffic(), bodies = new Map(), statics = [], extras = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const townOf = new Map(); // effort id -> town
   for (const t of layout.towns) { townOf.set(t.id, t); for (const s of t.subs) townOf.set(s.id, t); }
   const byTown = new Map(layout.all.map(t => [t.id, t]));
   const lotOf = new Map(); for (const t of layout.towns) for (const u of [...t.units, ...t.overflow]) for (const id of u.efforts) lotOf.set(id, { t, u });
+  const rand = seeded(hash32('movers', layout.seed) || 1);
 
-  // ---- lanes: per town, street 1 boardwalk (walkers) and road (wagons); per network line, both directions.
-  const lanes = new Map();
+  // ---- heights: porch decks and platforms (from the picks), boardwalk tops, bridge decks, else the ground.
+  const decks = picks.map(p => ({ x0: p.box[0], x1: p.box[3], z0: p.box[2], z1: p.box[5], y: p.info?.deckY })).filter(d => Number.isFinite(d.y));
+  const walkTop = (x, z) => { for (const w of walks) if (x >= w.x[0] && x <= w.x[1] && z >= w.z[0] && z <= w.z[1]) return w.top; return 0; };
+  const crossings = regionNetwork(layout).crossings.filter(b => b.deckY);
+  function heightAt(x, z) {
+    for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return d.y;
+    const h = ground(x, z);
+    if (ground(x, z, 1) > -0.8) { const br = crossings.find(b => Math.hypot(x - b.at[0], z - b.at[1]) < b.span / 2 + 2.5); if (br) return Math.max(h, br.deckY); }
+    return h + walkTop(x, z);
+  }
+
+  // ---- lanes: per town, the boardwalks on both sides of street 1 (walkers) and the road (wagons); per
+  // network line, both directions. Walkers change sides only over the plank crossing.
+  const lanes = new Map(), sides = new Map();
   const lane = (id, pts) => { if (!lanes.has(id)) lanes.set(id, makeLane(id, pts)); return lanes.get(id); };
   for (const t of layout.all) {
     const O = t.origin, [w, e] = streetEnds(t), front = Zw(O, PLAT.rows[1].lots[1]) + 1.25;
     const xw = w[0] * TILE_M, xe = e[0] * TILE_M, zr = Zw(O, 13.75);
     lane(`${t.id}:walk+`, [[xw, front], [xe, front]]); lane(`${t.id}:walk-`, [[xe, front + 0.6], [xw, front + 0.6]]);
     lane(`${t.id}:road+`, [[xw, zr + 1.2], [xe, zr + 1.2]]); lane(`${t.id}:road-`, [[xe, zr - 1.2], [xw, zr - 1.2]]);
+    const S = walks.find(x => x.town === t.id && x.side === 'south'), C = walks.find(x => x.town === t.id && x.side === 'crossing');
+    if (S && C) {
+      lane(`${t.id}:walkS+`, [[xw, S.z[0] + 0.45], [xe, S.z[0] + 0.45]]); lane(`${t.id}:walkS-`, [[xe, S.z[1] - 0.45], [xw, S.z[1] - 0.45]]);
+      sides.set(t.id, { N: [`${t.id}:walk+`, `${t.id}:walk-`], S: [`${t.id}:walkS+`, `${t.id}:walkS-`], cx: (C.x[0] + C.x[1]) / 2, xw, xe });
+    }
   }
   const lines = regionLines(layout).filter(l => ['trail', 'road', 'rail'].includes(l.kind));
   const lineEnds = new Map(); for (const n of [...layout.network.trails, ...layout.network.roads, ...layout.network.rails]) lineEnds.set(n.id, n);
@@ -73,25 +89,39 @@ export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
     const legs = []; for (let y = to; prev.get(y); y = prev.get(y).x) { const { x, e } = prev.get(y); const l = e.a === x ? e.fwd : e.back; legs.unshift({ lane: l, from: 0, to: l.length }); }
     return legs;
   }
+  // A one-off lane (a step from where a figure stands onto a lane, or straight to a lot). Only its mover uses it.
+  let adHoc = 0;
+  const path = pts => { const l = makeLane(`step:${adHoc++}`, pts); return { lane: l, from: 0, to: l.length }; };
 
+  // ---- bodies: a figure (people), a group with the coach and its team, or a train mesh
+  const isAgent = role => role === 'worker' || role === 'lead';
+  function body(kind, info) {
+    if (kind === 'walker') {
+      const fig = figures.worker({ agent: isAgent(info.role), clip: 'walk', phase: rand() * 1.1, name: info.role || 'walker' });
+      return { root: fig.root, fig, kind: 'person' };
+    }
+    if (kind === 'coach') {
+      const root = new T.Group(); root.name = 'coach'; group.add(root);
+      const mesh = new T.Mesh(model('coach'), MAT); mesh.castShadow = true; root.add(mesh);
+      const team = [-0.45, 0.45].map((z, i) => figures.horse({ parent: root, x: 2.4, z, clip: 'walk', phase: i * 0.37 }));
+      return { root, team, kind: 'coach' };
+    }
+    const mesh = new T.Mesh(model(kind), MAT); mesh.castShadow = true; group.add(mesh);
+    return { root: mesh, kind };
+  }
   function spawn(kind, legs, info = {}) {
     if (reduced()) { legs = [{ ...legs.at(-1), from: legs.at(-1).to - 0.01 }]; }
     const m = traffic.add(kind, legs, info);
-    const mesh = new T.Mesh(model(kind === 'walker' ? (info.role || 'walker') : kind), MAT); mesh.castShadow = true; group.add(mesh); meshes.set(m.id, mesh);
+    const b = body(kind, info); b.speed = 0; b.still = 0; bodies.set(m.id, b);
     return m;
   }
-  function staticFigure(role, x, z, yaw = Math.PI / 2, y) {
-    const mesh = new T.Mesh(model(role), MAT); mesh.castShadow = true; mesh.position.set(x, y ?? ground(x, z), z); mesh.rotation.y = yaw; group.add(mesh); statics.push(mesh); return mesh;
+  function dropBody(m) { const b = bodies.get(m.id); if (!b) return; bodies.delete(m.id); disposeBody(b); }
+  function disposeBody(b) { b.fig?.dispose(); b.team?.forEach(h => h.dispose()); b.root.parent?.remove(b.root); }
+  function standFigure(role, x, z, yaw, { clip = 'wait-blink', y } = {}) {
+    const fig = figures.worker({ agent: isAgent(role), x, y: y ?? heightAt(x, z), z, yaw, clip, phase: rand() * 3, timeScale: 0.9 + rand() * 0.2, name: role });
+    statics.push(fig); return fig;
   }
-  // Walk from a town's west street end along the boardwalk to x, then call onDone.
-  function walkTo(t, x, role, onDone) {
-    const L = lanes.get(`${t.id}:walk+`); const s = Math.max(0.5, Math.min(L.length, x - L.pts[0][0]));
-    return spawn('walker', [{ lane: L, from: 0, to: s }], { role, onDone });
-  }
-  function walkOut(t, x, role, onDone) {
-    const L = lanes.get(`${t.id}:walk-`); const s0 = Math.max(0, Math.min(L.length - 0.5, L.pts[0][0] - x));
-    return spawn('walker', [{ lane: L, from: s0, to: L.length }], { role, onDone });
-  }
+  const faceYaw = (tx, tz) => Math.atan2(tx, tz); // the worker faces +Z
 
   // ---- facts to movers
   const workers = new Map(); // run id -> { fig, state }
@@ -100,35 +130,120 @@ export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
     const { t, u } = hit, k = (hash32(effortId) % 3) / 3;
     return { t, x: W(t.origin, u.u[0]) + 0.6 + k * Math.max(0.5, (u.u[1] - u.u[0]) * TILE_M - 1.2), z: Zw(t.origin, u.v[1]) + 0.35 };
   }
+  // Along the north boardwalk from the west street end, then straight up to the lot (an agent may cut across).
+  function walkTo(t, spot, role, onDone) {
+    const L = lanes.get(`${t.id}:walk+`), s = Math.max(0.5, Math.min(L.length, spot.x - L.pts[0][0])), p = lanePoint(L, s);
+    return spawn('walker', [{ lane: L, from: 0, to: s }, path([[p.x, p.z], [spot.x, spot.z]])], { role, onDone });
+  }
+  function walkOut(t, spot, role, onDone) {
+    const L = lanes.get(`${t.id}:walk-`), s0 = Math.max(0, Math.min(L.length - 0.5, L.pts[0][0] - spot.x)), p = lanePoint(L, s0);
+    return spawn('walker', [path([[spot.x, spot.z], [p.x, p.z]]), { lane: L, from: s0, to: L.length }], { role, onDone });
+  }
   function syncRuns(runs) {
     for (const r of runs) {
       const have = workers.get(r.id), spot = workSpot(r.effortId); if (!spot) continue;
       if (r.status === 'running' && !have) {
         const w = { status: 'arriving', fig: null };
         workers.set(r.id, w);
-        if (spot.t.kind === 'town' || reduced()) w.walk = walkTo(spot.t, spot.x, 'worker', () => { w.status = 'working'; w.fig = staticFigure('worker', spot.x, spot.z, Math.PI / 2); traffic.remove(w.walk); dropMesh(w.walk); });
-        else { w.status = 'working'; w.fig = staticFigure('worker', spot.x, spot.z, Math.PI / 2); }
+        const atWork = () => { w.status = 'working'; w.fig = standFigure('worker', spot.x, spot.z, 0, { clip: 'hammer' }); };
+        if (spot.t.kind === 'town' && !reduced()) w.walk = walkTo(spot.t, spot, 'worker', m => { traffic.remove(m); dropBody(m); atWork(); });
+        else atWork();
       } else if (have && r.status !== 'running' && have.status !== 'leaving') {
-        have.status = 'leaving'; if (have.fig) { group.remove(have.fig); statics.splice(statics.indexOf(have.fig), 1); }
-        if (r.status === 'blocked') { have.status = 'blocked'; have.fig = staticFigure('worker', spot.x, spot.z, Math.PI / 2, ground(spot.x, spot.z) - 0.45); continue; }
-        if (spot.t.kind === 'town') walkOut(spot.t, spot.x, 'worker', m => { traffic.remove(m); dropMesh(m); });
+        have.status = 'leaving'; if (have.fig) { statics.splice(statics.indexOf(have.fig), 1); have.fig.dispose(); have.fig = null; }
+        if (r.status === 'blocked') { have.status = 'blocked'; have.fig = standFigure('worker', spot.x, spot.z, 0, { y: heightAt(spot.x, spot.z) - 0.45 }); continue; }
+        if (spot.t.kind === 'town') walkOut(spot.t, spot, 'worker', m => { traffic.remove(m); dropBody(m); });
         workers.delete(r.id);
       }
     }
   }
-  function dropMesh(m) { const mesh = meshes.get(m.id); if (mesh) { group.remove(mesh); meshes.delete(m.id); } }
   // Leads stand at their effort's lot, at the left of the front.
   for (const t of layout.towns) for (const e of [t.effort, ...t.subs]) {
     if (!e || !['active', 'needs-you'].includes(e.state) || e.parentId) continue;
     const hit = lotOf.get(e.id); if (!hit) continue;
-    staticFigure('lead', W(t.origin, hit.u.u[0]) + 0.5, Zw(t.origin, hit.u.v[1]) + 0.3, Math.PI / 2 + 0.4);
+    standFigure('lead', W(t.origin, hit.u.u[0]) + 0.5, Zw(t.origin, hit.u.v[1]) + 0.3, 0.4);
   }
-  // A few townsfolk (config townsfolkPerTown) in each live railroad town or city and at the seat, none in camps or ghost towns.
+  // Waiting figures (one per open decision on the courthouse steps).
+  for (const s of standers) standFigure('waiting', s.at[0], s.at[2], s.yaw, { y: s.at[1] });
+
+  // ---- work stations at finished buildings (positions from buildings.js)
+  const sparkGeo = new T.BufferGeometry(); sparkGeo.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(12 * 3), 3));
+  const sparkMat = new T.PointsMaterial({ color: new T.Color('#ff6a1f'), size: 0.07, transparent: true, opacity: 0.95, depthWrite: false }); sparkMat.userData.keep = true;
+  const doorMat = new T.MeshStandardMaterial({ color: new T.Color(0x8b8a84).convertSRGBToLinear(), roughness: 0.8 }); doorMat.userData.keep = true;
+  const doorGeo = new T.BoxGeometry(0.44, 1.05, 0.04).translate(0.22, 0, 0); // a leaf hinged at its outer edge
+  const timers = [];
+  for (const st of stations) {
+    const [x, y, z] = st.at;
+    if (st.kind === 'sweep') standFigure('shopkeeper', x, z, st.yaw, { clip: 'sweep', y });
+    else if (st.kind === 'smith' || st.kind === 'telegraph') {
+      const [px, py, pz] = st.pieceAt, piece = figures.prop(st.piece, { x: px, y: py, z: pz, clip: st.kind === 'telegraph' ? 'key-down' : undefined, phase: 0 });
+      extras.push(piece);
+      const fig = standFigure(st.kind, x, z, st.yaw, { clip: st.kind === 'smith' ? 'hammer' : 'tap-telegraph', y });
+      if (st.kind === 'telegraph') { fig.play('tap-telegraph', { fade: 0 }); piece.play('key-down', { fade: 0 }); fig.onTick = () => { piece.action('key-down').time = fig.clipTime() % piece.action('key-down').getClip().duration; }; }
+      else {
+        // Sparks off the anvil at the clip's hammer-hit event (300 ms into each 1.16 s swing).
+        const sparks = new T.Points(sparkGeo.clone(), sparkMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks); extras.push({ dispose: () => { sparks.parent?.remove(sparks); sparks.geometry.dispose(); } });
+        const top = [px, py + 0.95, pz], vel = Array.from({ length: 12 }, () => [(rand() - 0.5) * 2.2, 1 + rand() * 1.6, (rand() - 0.5) * 2.2]);
+        let last = 0, age = 9;
+        fig.onTick = dt => {
+          const dur = fig.action('hammer').getClip().duration, t = fig.clipTime() % dur;
+          if (last < 0.3 && t >= 0.3) age = 0; last = t; age += dt;
+          sparks.visible = age < 0.35; if (!sparks.visible) return;
+          const a = sparks.geometry.attributes.position; vel.forEach((v, i) => a.setXYZ(i, top[0] + v[0] * age, top[1] + v[1] * age - 4.9 * age * age, top[2] + v[2] * age)); a.needsUpdate = true;
+        };
+      }
+    } else if (st.kind === 'depot') {
+      const fig = standFigure('depot hand', x, z, st.yaw, { clip: 'load-crate', y });
+      fig.play('load-crate', { fade: 0, once: true }); let rest = 0;
+      timers.push(dt => { if (fig.action('load-crate').isRunning()) return; rest += dt; if (rest > 1.4) { rest = 0; fig.current = null; fig.play('load-crate', { fade: 0, once: true }); } });
+    } else if (st.kind === 'doors') {
+      // Batwing doors (a gray stand-in: the asset agent has no door model yet) that swing on the clip's events.
+      const [dx, dy, dz] = st.door, leaves = [-1, 1].map(s => { const m = new T.Mesh(doorGeo, doorMat); m.position.set(dx + s * 0.45, dy + 1.0, dz + 0.03); m.rotation.y = s < 0 ? 0 : Math.PI; m.castShadow = true; group.add(m); extras.push({ dispose: () => m.parent?.remove(m) }); return m; });
+      const fig = standFigure('customer', x, z, st.yaw, { y });
+      const swing = t => t < 0.45 ? 0 : t < 0.75 ? (t - 0.45) / 0.3 : t < 2.84 ? 1 : Math.exp(-(t - 2.84) * 3) * Math.cos((t - 2.84) * 9);
+      let rest = st.pause * rand(), walking = false;
+      fig.root.visible = false;
+      fig.onTick = () => { if (!walking) return; const t = fig.clipTime(), a = 1.15 * swing(t); leaves[0].rotation.y = -a; leaves[1].rotation.y = Math.PI + a; };
+      timers.push(dt => {
+        if (walking) { if (!fig.action('walk-through-doors').isRunning()) { walking = false; fig.root.visible = false; leaves[0].rotation.y = 0; leaves[1].rotation.y = Math.PI; rest = st.pause; } return; }
+        rest -= dt; if (rest > 0 || reduced()) return;
+        walking = true; fig.root.visible = true; fig.current = null; fig.play('walk-through-doors', { fade: 0, once: true });
+      });
+    }
+  }
+
+  // A few townsfolk (config townsfolkPerTown) in each live railroad town or city and at the seat, none in camps
+  // or ghost towns. They walk the boardwalks, stop for an idle, and change sides only over the crossing.
   const folk = [];
   for (const t of layout.all) {
-    if (t.look !== 'live' || t.stage === 'camp' || (t.kind !== 'town' && t.kind !== 'seat')) continue;
-    for (let k = 0; k < (opts.townsfolkPerTown ?? 2); k++) folk.push({ t, k, m: null, wait: k * 6 + (hash32(t.id) % 5) });
+    if (t.look !== 'live' || t.stage === 'camp' || (t.kind !== 'town' && t.kind !== 'seat') || !sides.has(t.id)) continue;
+    const sd = sides.get(t.id);
+    for (let k = 0; k < (opts.townsfolkPerTown ?? 2); k++) {
+      const r = seeded(hash32(`${t.id}:folk:${k}`, layout.seed) || 1), side = k % 2 ? 'S' : 'N', x = sd.xw + 4 + r() * (sd.xe - sd.xw - 8), L = lanes.get(sd[side][0]);
+      const f = { t, k, r, side, dir: r() < 0.5 ? 1 : -1, m: null, wait: 1 + r() * 6, x, z: L.pts[0][1] };
+      f.fig = standFigure('townsfolk', f.x, f.z, f.dir > 0 ? Math.PI / 2 : -Math.PI / 2, { clip: 'wait-blink' });
+      folk.push(f);
+    }
   }
+  function trip(f) {
+    const sd = sides.get(f.t.id), r = f.r;
+    if ((f.dir > 0 && f.x > sd.xe - 6) || (f.dir < 0 && f.x < sd.xw + 6)) f.dir = -f.dir;
+    const along = (side, dir) => lanes.get(sd[side][dir > 0 ? 0 : 1]), sOf = (L, x, dir) => dir > 0 ? x - sd.xw : sd.xe - x;
+    const L1 = along(f.side, f.dir), x1 = f.x + f.dir * 1.0, legs = [path([[f.x, f.z], [x1, L1.pts[0][1]]])];
+    const crossAhead = (sd.cx - x1) * f.dir > 1;
+    if (crossAhead && r() < 0.35) {
+      const other = f.side === 'N' ? 'S' : 'N', L2 = along(other, f.dir), xc = sd.cx - f.dir * 0.5;
+      legs.push({ lane: L1, from: sOf(L1, x1, f.dir), to: sOf(L1, xc, f.dir) });
+      legs.push(path([[xc, L1.pts[0][1]], [sd.cx + f.dir * 0.5, L2.pts[0][1]]]));
+      const xEnd = Math.max(sd.xw + 1, Math.min(sd.xe - 1, sd.cx + f.dir * (3 + r() * 9)));
+      legs.push({ lane: L2, from: sOf(L2, sd.cx + f.dir * 0.5, f.dir), to: Math.max(sOf(L2, sd.cx + f.dir * 0.5, f.dir) + 0.5, sOf(L2, xEnd, f.dir)) });
+      f.side = other;
+    } else {
+      const xEnd = Math.max(sd.xw + 1, Math.min(sd.xe - 1, x1 + f.dir * (6 + r() * 14)));
+      legs.push({ lane: L1, from: sOf(L1, x1, f.dir), to: Math.max(sOf(L1, x1, f.dir) + 0.5, sOf(L1, xEnd, f.dir)) });
+    }
+    return legs;
+  }
+
   // Messages: vehicle between towns, then a runner to the receiving lot.
   const seen = new Set();
   function syncMessages(messages) {
@@ -137,12 +252,12 @@ export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
       const from = msg.from === 'seat' ? byTown.get('seat') : townOf.get(msg.from), to = townOf.get(msg.to);
       if (!from || !to) continue;
       const spot = workSpot(msg.to);
-      const runnerAt = () => { if (to.kind === 'town') walkTo(to, spot ? spot.x : W(to.origin, 6), 'runner', m => { traffic.remove(m); dropMesh(m); log(`runner delivered ${msg.id} at ${msg.to}`); }); else log(`message ${msg.id} delivered at ${msg.to}`); };
+      const runnerAt = () => { if (to.kind === 'town') walkTo(to, spot || { x: W(to.origin, 6), z: Zw(to.origin, PLAT.rows[1].lots[1]) + 1.25 }, 'runner', m => { traffic.remove(m); dropBody(m); log(`runner delivered ${msg.id} at ${msg.to}`); }); else log(`message ${msg.id} delivered at ${msg.to}`); };
       if (from === to) { runnerAt(); continue; }
       const rail = route(from.id, to.id, true), road = rail ? null : route(from.id, to.id, false);
       if (!rail && !road) { log(`message ${msg.id}: no route ${from.id} to ${to.id}`); continue; }
       log(`message ${msg.id}: ${rail ? 'train' : 'stagecoach'} from ${from.id} to ${to.id}`);
-      spawn(rail ? 'train' : 'coach', rail || road, { onDone: m => { traffic.remove(m); dropMesh(m); runnerAt(); } });
+      spawn(rail ? 'train' : 'coach', rail || road, { onDone: m => { traffic.remove(m); dropBody(m); runnerAt(); } });
     }
   }
   function scheduledTrain() {
@@ -150,34 +265,47 @@ export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
     if (!e) { log('refresh: no rail at the seat yet, so no scheduled train'); return; }
     const out = e.a === 'seat' ? e.fwd : e.back, back = e.a === 'seat' ? e.back : e.fwd;
     log('refresh: the scheduled train runs');
-    spawn('train', [{ lane: out, from: 0, to: out.length }, { lane: back, from: 0, to: back.length }], { onDone: m => { traffic.remove(m); dropMesh(m); } });
+    spawn('train', [{ lane: out, from: 0, to: out.length }, { lane: back, from: 0, to: back.length }], { onDone: m => { traffic.remove(m); dropBody(m); } });
   }
 
-  function heightAt(x, z) {
-    const h = ground(x, z);
-    if (ground(x, z, 1) > -0.8) { const br = regionNetwork(layout).crossings.find(b => b.deckY && Math.hypot(x - b.at[0], z - b.at[1]) < b.span / 2 + 2.5); if (br) return Math.max(h, br.deckY); }
-    return h;
+  // Gait: the walk clip runs at ground speed over the clip's own stride; under 0.15 m/s for 0.4 s a figure
+  // or team stops and plays an idle.
+  function gait(b, moved, dt) {
+    const v = dt > 0 ? moved / dt : 0; b.speed += (v - b.speed) * Math.min(1, dt * 6); b.still = b.speed < 0.15 ? b.still + dt : 0;
+    const moving = b.still < 0.4;
+    if (b.fig) {
+      if (moving) b.fig.play('walk', { scale: Math.max(0.1, b.speed / figures.gait.worker.metersPerSecond) });
+      else if (b.fig.current === 'walk') b.fig.play('wait-blink');
+    }
+    if (b.team) b.team.forEach((h, i) => {
+      if (moving) { h.play('walk', { scale: Math.max(0.1, b.speed / figures.gait.horse.metersPerSecond) }); h.idleIn = 2 + i * 1.3; }
+      else if (h.current === 'walk' || (h.idleIn -= dt) <= 0) { h.play(HORSE_IDLES[(hash32(`${h.root.uuid}${Math.floor(performance.now() / 5000)}`) >>> 0) % HORSE_IDLES.length]); h.idleIn = 5 + rand() * 4; }
+    });
   }
-  let walkPhase = 0;
+  let elapsed = 0;
   function step(dt, t) {
-    // townsfolk: walk a stretch of boardwalk, pause, walk back (few, and only in live towns)
+    elapsed += dt;
     for (const f of folk) {
       if (f.m && !f.m.done) continue;
-      if (f.m) { traffic.remove(f.m); dropMesh(f.m); f.m = null; f.wait = 4 + (hash32(f.t.id + t.toFixed(0)) % 6); }
-      f.wait -= dt; if (f.wait > 0) continue;
-      const L = lanes.get(`${f.t.id}:${(f.k + Math.floor(t / 20)) % 2 ? 'walk-' : 'walk+'}`), a = 2 + (hash32(`${f.t.id}${f.k}${Math.floor(t)}`) % 20), b = Math.min(L.length - 1, a + 12 + (hash32(f.t.id + f.k) % 18));
-      f.m = spawn('walker', [{ lane: L, from: a, to: b }], { role: 'townsfolk' });
+      if (f.m) { traffic.remove(f.m); const b = bodies.get(f.m.id); bodies.delete(f.m.id); f.fig = b.fig; statics.push(f.fig); f.x = f.m.x; f.z = f.m.z; f.m = null; f.wait = 3 + f.r() * 6; f.fig.play(PEOPLE_IDLES[Math.floor(f.r() * PEOPLE_IDLES.length)]); }
+      f.wait -= dt; if (f.wait > 0 || reduced()) continue;
+      const legs = trip(f);
+      statics.splice(statics.indexOf(f.fig), 1);
+      f.m = traffic.add('walker', legs, { role: 'townsfolk' });
+      bodies.set(f.m.id, { root: f.fig.root, fig: f.fig, kind: 'person', speed: 0, still: 0 });
     }
+    for (const tick of timers) tick(dt);
     traffic.step(dt);
-    walkPhase += dt;
     for (const m of traffic.movers.values()) {
-      const mesh = meshes.get(m.id); if (!mesh) continue;
-      mesh.visible = !m.pending && !m.done;
-      const y = heightAt(m.x, m.z), bob = m.len < 1 && !reduced() ? Math.abs(Math.sin((walkPhase + m.id) * 7)) * 0.04 : 0;
-      mesh.position.set(m.x, y + bob, m.z); mesh.rotation.y = -Math.atan2(m.tz, m.tx);
+      const b = bodies.get(m.id); if (!b) continue;
+      b.root.visible = !m.pending && !m.done;
+      const px = b.root.position.x, pz = b.root.position.z;
+      b.root.position.set(m.x, heightAt(m.x, m.z), m.z);
+      b.root.rotation.y = b.kind === 'person' ? faceYaw(m.tx, m.tz) : -Math.atan2(m.tz, m.tx);
+      gait(b, b.seen ? Math.hypot(m.x - px, m.z - pz) : 0, dt); b.seen = true;
     }
   }
-  function dispose() { for (const mesh of [...meshes.values(), ...statics]) group.remove(mesh); meshes.clear(); statics.length = 0; }
-  return { step, syncRuns, syncMessages, scheduledTrain, dispose, traffic, lanes, edges, route, counts: () => ({ moving: traffic.movers.size, standing: statics.length, folk: folk.length }) };
+  function dispose() { for (const b of bodies.values()) disposeBody(b); bodies.clear(); for (const f of statics) f.dispose(); statics.length = 0; for (const e of extras) e.dispose(); extras.length = 0; for (const f of folk) f.fig?.dispose(); }
+  return { step, syncRuns, syncMessages, scheduledTrain, dispose, traffic, lanes, edges, route, counts: () => ({ moving: traffic.movers.size, standing: statics.length, folk: folk.length, stations: stations.length }) };
 }
 export { lanePoint };

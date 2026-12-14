@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,telegram,frames,clicks,fences').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,telegram,frames,clicks,fences,figures').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -87,6 +87,41 @@ try {
       const runs = await page.evaluate(() => window.townReview.fences);
       const bad = runs.filter(f => !(f.closed && f.corners.length > 3 && f.corners[0].join() === f.corners.at(-1).join()) && !(f.ends.length === 2 && f.ends.every(e => ['building', 'gate'].includes(e))));
       out.fences[r] = { runs: runs.length, closed: runs.filter(f => f.closed).length, withGate: runs.filter(f => f.gate).length, posts: runs.reduce((n, f) => n + f.posts, 0), open: bad.map(f => f.id), pass: bad.length === 0 };
+    }
+    await page.close();
+  }
+  if (parts.includes('figures')) {
+    // Cue color: no ambient figure carries the agent or work cue color (any material color or lit emissive
+    // within 60 of either, in 0-255 sRGB); every agent has its lit lens.
+    // Out-of-view animation: sample each figure's clip clock twice, 1 s apart, with an independent frustum test;
+    // a figure whose clock moved while out of view fails. Also counts in-view figures that did not move (frozen).
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.figures = {};
+    for (const [r, hash] of [['ada', '#r=ada&x=100&z=40&k=1.12'], ['dialpad', '#r=dialpad'], ['tools', '#r=tools']]) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/${hash}`); await ready(page); await page.waitForTimeout(1500);
+      const sample = () => page.evaluate(async () => {
+        const T = await import('/town/vendor/three/three.module.js'), { figures, cam } = window.townReview, c = cam.camera;
+        const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), v = new T.Vector3();
+        return [...figures.all].map((f, i) => { f.root.getWorldPosition(v); let vis = true; for (let p = f.root; p; p = p.parent) if (!p.visible) vis = false; return { i, kind: f.kind, agent: f.agent, time: f.mixer.time, inView: vis && fr.intersectsSphere(new T.Sphere(v.clone().setY(v.y + 0.9), f.radius)) }; });
+      });
+      const a = await sample(); await page.waitForTimeout(1000); const b = await sample();
+      const moved = b.filter((x, i) => a[i] && x.time !== a[i].time), outMoved = moved.filter((x, i) => !x.inView && !a[x.i]?.inView);
+      const frozen = b.filter(x => x.inView && a[x.i]?.inView && x.time === a[x.i].time);
+      const cue = await page.evaluate(async () => {
+        const T = await import('/town/vendor/three/three.module.js'), cues = ['#12dcce', '#ffcf05'].map(h => new T.Color(h)), hits = [], agentsLit = { agents: 0, lit: 0 };
+        const near = col => { const a = col.clone().convertLinearToSRGB(); return cues.some(q => Math.hypot(a.r - q.r, a.g - q.g, a.b - q.b) * 255 < 60); };
+        for (const f of window.townReview.figures.all) {
+          let lit = false;
+          f.root.traverse(o => { if (!o.isMesh) return; for (const m of [o.material].flat()) {
+            const emissive = m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01 && near(m.emissive);
+            if (m.name === 'agentPresent:lit' && emissive) lit = true;
+            if (!f.agent && ((m.color && near(m.color)) || emissive)) hits.push(`${f.kind}:${f.root.name}:${m.name}`);
+          } });
+          if (f.agent) { agentsLit.agents++; if (lit) agentsLit.lit++; }
+        }
+        return { ambientWithCue: hits.length, hits: hits.slice(0, 5), ...agentsLit };
+      });
+      out.figures[r] = { total: b.length, inView: b.filter(x => x.inView).length, animatedInView: moved.filter(x => x.inView).length, animatedOutOfView: outMoved.length, frozenInView: frozen.length,
+        people: b.filter(x => x.kind === 'worker').length, horses: b.filter(x => x.kind === 'draft-horse').length, ...cue, pass: outMoved.length === 0 && cue.ambientWithCue === 0 && cue.lit === cue.agents && frozen.length === 0 };
     }
     await page.close();
   }

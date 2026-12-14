@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "2.0.0",
+  "id": "worker",
+  "kind": "walker",
+  "model": "worker.glb",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "localOrigin": "path point at grade",
+  "footprintTiles": [
+    0.25,
+    0.25
+  ],
+  "frontageTiles": null,
+  "state": "walk",
+  "states": {
+    "walk": {
+      "nodes": [
+        "worker"
+      ],
+      "clips": [
+        "walk"
+      ],
+      "cueLights": [
+        "agent"
+      ]
+    },
+    "work": {
+      "nodes": [
+        "worker",
+        "hammer"
+      ],
+      "clips": [
+        "hammer"
+      ],
+      "cueLights": [
+        "agent"
+      ]
+    },
+    "wait": {
+      "nodes": [
+        "worker"
+      ],
+      "clips": [
+        "wait-blink"
+      ],
+      "cueLights": [
+        "agent"
+      ]
+    },
+    "stand": {
+      "nodes": [
+        "worker"
+      ]
+    }
+  },
+  "clips": {
+    "walk": {
+      "loop": true
+    },
+    "wait-blink": {
+      "loop": true
+    },
+    "hammer": {
+      "loop": true,
+      "events": [
+        {
+          "atMs": 300,
+          "event": "hammer-hit"
+        }
+      ]
+    },
+    "sweep": {
+      "loop": true
+    },
+    "tap-telegraph": {
+      "loop": true,
+      "events": [
+        {
+          "atMs": 0,
+          "event": "key-down"
+        },
+        {
+          "atMs": 370,
+          "event": "key-down"
+        },
+        {
+          "atMs": 730,
+          "event": "key-down"
+        }
+      ]
+    },
+    "load-crate": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 616,
+          "event": "grip"
+        },
+        {
+          "atMs": 2408,
+          "event": "release"
+        }
+      ]
+    },
+    "walk-through-doors": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 450,
+          "event": "door-open"
+        },
+        {
+          "atMs": 1620,
+          "event": "threshold"
+        },
+        {
+          "atMs": 2840,
+          "event": "door-shut"
+        }
+      ]
+    }
+  },
+  "attachPoints": {
+    "agent": {
+      "node": "attach:agent"
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": []
+  },
+  "support": "deck",
+  "movement": {
+    "tilesPerSecond": 0.42,
+    "advancePerCycleTiles": 0.47,
+    "cycleClip": "walk"
+  },
+  "scaleCheck": {
+    "measure": "figure-height",
+    "meters": 1.76
+  }
+}
