@@ -6,7 +6,7 @@
 // Forest stands are cards, cheap enough to place over the whole region at once.
 import * as T from '../vendor/three/three.module.js';
 import { TILE_M, PLAT, hash32 } from '../engine/region.js';
-import { WATER_LEVEL } from '../engine/terrain-gen.js';
+import { WATER_LEVEL, regionLots } from '../engine/terrain-gen.js';
 import { makeKit, seeded, clamp } from './kit/core.js';
 import { addGrass, GRASS_TRIES_PER_M2 } from './kit/grass.js';
 import { makeMeadowField, hookMeadow, tintGrass, addFlowers } from './kit/meadow.js';
@@ -40,6 +40,9 @@ function groveAt(x, z, seed) {
 export function createCountry(group, layout, ground, { audit, reserve: reserveAny, rect, clear = [] }) {
   const seed = layout.seed, [x0, z0, w, h] = rect, x1 = x0 + w, z1 = z0 + h;
   const inPlat = inPlatTest(layout);
+  // Groves keep off the lots (built or not) and the streets, but may grow behind them, as in the baseline.
+  const lots = regionLots(layout).map(l => l.rect);
+  const inLot = (x, z, pad) => lots.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
   // Clear zones: no tree within 2.5 m of a road's edge, and nothing at a bridge end (its ramps and approach).
   const atBridge = (x, z) => clear.some(c => Math.hypot(x - c.x, z - c.z) < c.r);
   const reserve = (id, x, z, ...rest) => {
@@ -108,16 +111,16 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     const kit = makeKit({ scene: group, parent: chunk, ground, rand, reserve, audit, treeCrowns: crowns, waterY: WATER_LEVEL, grassMaterial });
     // Groves: 0 to 2 centers in this chunk, weighted by the grove field and edge forest.
     const centers = [], groups = [];
-    for (let k = 0; k < 2; k++) {
-      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, p = Math.min(0.85, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.3);
-      if (rand() < p && !inPlat(x, z, 0.5)) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
+    for (let k = 0; k < 3; k++) {
+      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, p = Math.min(0.9, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.45);
+      if (rand() < p && !inLot(x, z, 3) && ground(x, z, 2) > 2.5) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
       const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
-      if (rand() < q && !inPlat(px, pz, 2)) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);
+      if (rand() < q && !inLot(px, pz, 3) && ground(px, pz, 2) > 2.5) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);
     }
     step('plan'); yield; t0 = performance.now();
     const woods = { trees: 0 };
     for (const c of centers) {
-      woods.trees += addWoodlands(kit, { centers: [c], keepClear: (x, z) => inPlat(x, z, 0.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }).trees;
+      woods.trees += addWoodlands(kit, { centers: [c], keepClear: (x, z) => inLot(x, z, 1.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }).trees;
       step('woods'); yield; t0 = performance.now();
     }
     const plants = addPlants(kit, { groups, pineMaterial, timberMaterial, reedMaterial,
@@ -135,6 +138,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
       scatter: { tries: Math.round(PER_M2.rocks * AREA), ...area },
       skerries: { tries: Math.round(PER_M2.skerryTries * AREA), max: 6, ...area } });
     step('rocks'); chunk.visible = true;
+    (stats.centerAt ||= []).push(...centers.map(c => [Math.round(c[0]), Math.round(c[1]), c[2], woods.trees]));
     stats.centers += centers.length; stats.groups += groups.length;
     stats.built++; stats.lastMs = ms; stats.maxMs = Math.max(stats.maxMs, ms);
     stats.woods += woods.trees; stats.pines += plants.pines; stats.stones += rocks.stones; stats.skerries += rocks.skerries;
@@ -154,6 +158,8 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
       const want = [];
       for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) if (inside(i, j) && !live.has(`${i},${j}`)) want.push([Math.hypot((i + 0.5) * CHUNK - fx, (j + 0.5) * CHUNK - fz), i, j]);
       want.sort((a, b) => a[0] - b[0]);
+      // After a jump (many chunks missing at once) fill faster: one slow frame beats seconds of bare ground.
+      if (want.length > 10) budgetMs = Math.max(budgetMs, 12);
       const t0 = performance.now();
       let built = 0, next = 0;
       while (performance.now() - t0 < budgetMs) {

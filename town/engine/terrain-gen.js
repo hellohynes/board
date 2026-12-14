@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-5';
+export const GEN_VERSION = 'terrain-6';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -118,14 +118,14 @@ export function regionNetwork(layout) {
   for (const t of layout.all) {
     const [w, e] = streetEnds(t), O = t.origin;
     if (t.kind === 'town' || t.kind === 'seat') {
-      // The baseline's main street: a slightly wandering center and edge, narrowing at both ends into the
+      // The baseline's main street: a center that wanders gently over tens of meters (no short wobble), narrowing at both ends into the
       // tracks that leave town (half width 4.6 m to 1.75 m, two wheel lanes to one).
       const usesTwo = t.kind === 'seat' || [...t.units].some(u => u.row === 's2');
       const street = (id, v) => {
         const pts = densify(toM([[w[0], v], [e[0], v]]), 1), L = pts.length - 1;
         const fall = pts.map((_, k) => soft(1 - Math.min(k, L - k) / 9));
         return { id, kind: 'street', half: 4.6, halves: fall.map(f => mix(4.6, 1.75, f)), lanes: fall.map(f => mix(2.48, 0.06, f)),
-          pts: pts.map(([x, z], k) => [x, z + (0.27 * Math.sin(x * 0.31) + 0.19 * Math.sin(x * 0.67 + 1.2)) * (1 - fall[k])]) };
+          pts: pts.map(([x, z], k) => [x, z + (0.55 * Math.sin(x * 0.1 + v) + 0.3 * Math.sin(x * 0.043 + 2 * v)) * (1 - fall[k])]) };
       };
       lines.push(street(`street1:${t.id}`, O[1] + 13.75));
       if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + 7.25));

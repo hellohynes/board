@@ -133,11 +133,11 @@ try {
     for (const v of VIEWS) {
       await setBaselineView(A.p, v, false); await A.p.screenshot({ path: `${OUT}${v.id}-baseline.png` });
       await rp.evaluate(({ f, k, t }) => {
-        const { cam, renderer, clock } = window.townReview; cam.setZoom(k); cam.centerOn(f[0], f[2], 0);
+        const { cam, renderer, clock } = window.townReview; cam.setZoom(k); cam.centerOn(f[0], f[2], 0); window.townReview.S.terrain.country.fill(f[0], f[2]);
         window.__pin = t; const base = renderer.render.bind(renderer);
         if (!renderer.__pinned) { renderer.__pinned = true; renderer.render = (s, c) => { if (window.__pin != null) clock.value = window.__pin; base(s, c); }; }
       }, { f: spots[v.id], k: v.zoom, t: T_FIXED });
-      await rp.waitForTimeout(2500); // grass chunks build near the camera over a few frames
+      await rp.waitForTimeout(2500); // country chunks are filled above; this lets the frame settle
       await rp.screenshot({ path: `${OUT}${v.id}-region.png` });
       const r = await diff(dp, `${OUT}${v.id}-baseline.png`, `${OUT}${v.id}-region.png`, `${OUT}${v.id}-diff.png`);
       stats.region.views.push({ id: v.id, zoom: v.zoom, baselineFocus: v.base, regionFocus: spots[v.id], ...r }); console.log('region', v.id, JSON.stringify(r));
