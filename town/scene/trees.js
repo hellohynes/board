@@ -27,6 +27,8 @@ export function loadTreeKit() {
 }
 
 // Bake each species' four turns into one atlas row, through the given camera's orientation and the scene's lights.
+// Measured on one stand at the default view: models 66,95,46, cards untoned 105,133,68 (ground between included).
+const CARD_TONE = [0.5, 0.58, 0.55];
 function bake(kit, renderer, scene, camera) {
   if (kit.cards) return kit.cards;
   const q = camera.getWorldQuaternion(new T.Quaternion()), dir = new T.Vector3(0, 0, -1).applyQuaternion(q);
@@ -53,7 +55,8 @@ function bake(kit, renderer, scene, camera) {
       renderer.render(stage, cam); stage.remove(model);
     }
     rt.scissorTest = false;
-    const material = new T.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.5 }); material.userData.keep = material.userData.townGrade = true;
+    // A card has no shadow from its neighbors, which a stand of models casts on itself: tone it to the models' mean.
+    const material = new T.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.5, color: new T.Color(...CARD_TONE) }); material.userData.keep = material.userData.townGrade = true;
     const geometries = Array.from({ length: TURNS }, (_, v) => { const g = new T.PlaneGeometry(1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (v + uv.getX(i)) / TURNS); return g; });
     cards[species] = { rt, material, geometries, centers, size: 2 * r };
   }
@@ -69,16 +72,19 @@ export function createTrees(group, kit, { renderer, scene, camera, stands }) {
     const k = kit[species]; if (!k) continue;
     list[species] = trees.map((t, i) => ({ ...t, turn: (Math.imul(i + 1, 2654435761) >>> 0) % TURNS, s: t.H / k.height }));
     near[species] = k.parts.map(p => { const m = new T.InstancedMesh(p.geometry, p.material, trees.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.name = `${species} model`; group.add(m); meshes.push(m); return m; });
-    far[species] = cards[species].geometries.map(g => { const m = new T.InstancedMesh(g, cards[species].material, trees.length); m.frustumCulled = false; m.count = 0; m.name = `${species} card`; group.add(m); meshes.push(m); return m; });
+    far[species] = cards[species].geometries.map(g => { const m = new T.InstancedMesh(g, cards[species].material, trees.length); m.castShadow = true; m.frustumCulled = false; m.count = 0; m.name = `${species} card`; group.add(m); meshes.push(m); return m; });
   }
   const tris = Object.fromEntries(Object.entries(kit).filter(([s]) => s !== 'cards').map(([s, k]) => [s, k.parts.reduce((n, p) => n + (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3, 0)]));
   const o = new T.Object3D(), color = new T.Color(), m4 = new T.Matrix4(), qTurn = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
-  let lastX = Infinity, lastZ = Infinity;
-  // Near: the ground the view can reach (the countryside builds chunks over the same reach).
-  const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 * FRAME && t.z > fz - 52 * FRAME && t.z < fz + 36 * FRAME;
+  let lastX = Infinity, lastZ = Infinity, lastK = 0, r = 1;
+  // Near: full models over the baseline's own reach when zoomed in (zoom 2.75 frames what the baseline frames), and
+  // over about the seat's plot at the default zoom, where a tree is some 20 px tall and its card reads the same.
+  // Beyond that, cards. Every model in a FRAME-wide reach cost 1,067 models and 6.1M triangles (p95 25 ms).
+  const reach = () => Math.max(1, FRAME / camera.zoom * 0.45);
+  const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 * r && t.z > fz - 52 * r && t.z < fz + 36 * r;
   function update(fx, fz, force = false) {
-    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * FRAME) return;
-    lastX = fx; lastZ = fz; stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
+    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * r && Math.abs(camera.zoom - lastK) < 0.15 * lastK) return;
+    lastX = fx; lastZ = fz; lastK = camera.zoom; r = reach(); stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
     for (const [species, trees] of Object.entries(list)) {
       const nm = near[species], fm = far[species], card = cards[species];
       let n = 0; const fc = new Array(TURNS).fill(0);

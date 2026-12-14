@@ -103,7 +103,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
 
   // ---- chunks near the view
   const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, stepMs: {}, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
-  let job = null, todo = 0;
+  let job = null, todo = 0, lastF = null;
   const fade = (x, z) => clamp(edge(x, z) / 4.3);
   // A chunk is built in steps so a frame never pays for a whole chunk; it shows when the last step is done.
   function* build(ci, cj) {
@@ -132,13 +132,13 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     step('plants'); yield; t0 = performance.now();
     if (crowns.length) meadow.addTrees(crowns, [cx0 - 6, cz0 - 6, cx0 + CHUNK + 6, cz0 + CHUNK + 6]);
     step('meadow'); yield; t0 = performance.now();
-    for (const z0 of [cz0, cz0 + CHUNK / 2]) {
-      tintGrass(addGrass(kit, { ...area, z0, h: CHUNK / 2, tries: Math.round(GRASS_TRIES_PER_M2 * AREA / 2), boundary: fade }), meadow);
+    for (const z0 of [cz0, cz0 + CHUNK / 4, cz0 + CHUNK / 2, cz0 + CHUNK * 3 / 4]) {
+      tintGrass(addGrass(kit, { ...area, z0, h: CHUNK / 4, tries: Math.round(GRASS_TRIES_PER_M2 * AREA / 4), boundary: fade }), meadow);
       step('grass'); yield; t0 = performance.now();
     }
     addFlowers(chunk, meadow, ground, { seed: hash32(`flowers ${ci},${cj}`, seed), groups: Math.round(PER_M2.flowers * AREA), ...area, material: flowerMaterial });
     step('flowers'); yield; t0 = performance.now();
-    const rocks = addRocks(kit, { fixed: [], material: stoneMaterial,
+    const rocks = addRocks(kit, { fixed: [], material: stoneMaterial, segments: [12, 8], // a country stone is 30 px across at most; 24 x 16 cost 12 ms a chunk
       scatter: { tries: Math.round(PER_M2.rocks * AREA), ...area },
       skerries: { tries: Math.round(PER_M2.skerryTries * AREA), max: 6, ...area } });
     step('rocks'); chunk.visible = true;
@@ -162,8 +162,11 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
       const want = [];
       for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) if (inside(i, j) && !live.has(`${i},${j}`)) want.push([Math.hypot((i + 0.5) * CHUNK - fx, (j + 0.5) * CHUNK - fz), i, j]);
       want.sort((a, b) => a[0] - b[0]); todo = want.length;
-      // After a jump (many chunks missing at once) fill faster: one slow frame beats seconds of bare ground.
-      if (want.length > 10) budgetMs = Math.max(budgetMs, 12);
+      // After a jump (the focus moved a chunk or more since the last frame, or most of the view is missing) fill
+      // faster: one slow frame beats seconds of bare ground. A steady pan at the wide framing uncovers a strip of
+      // 12 to 16 chunks at the view's edge; those fill at the frame budget, nearest first.
+      const jump = !lastF || Math.hypot(fx - lastF[0], fz - lastF[1]) > CHUNK || want.length > 60; lastF = [fx, fz];
+      if (jump && want.length > 10) budgetMs = Math.max(budgetMs, 12);
       const t0 = performance.now();
       let built = 0, next = 0;
       while (performance.now() - t0 < budgetMs) {
