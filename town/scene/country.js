@@ -37,9 +37,15 @@ function groveAt(x, z, seed) {
   return Math.sin(x * 0.045 + seed) + Math.cos(z * 0.052 - seed * 0.3) + 0.6 * Math.sin((x + z) * 0.11);
 }
 
-export function createCountry(group, layout, ground, { audit, reserve, rect }) {
+export function createCountry(group, layout, ground, { audit, reserve: reserveAny, rect, clear = [] }) {
   const seed = layout.seed, [x0, z0, w, h] = rect, x1 = x0 + w, z1 = z0 + h;
   const inPlat = inPlatTest(layout);
+  // Clear zones: no tree within 2.5 m of a road's edge, and nothing at a bridge end (its ramps and approach).
+  const atBridge = (x, z) => clear.some(c => Math.hypot(x - c.x, z - c.z) < c.r);
+  const reserve = (id, x, z, ...rest) => {
+    if (atBridge(x, z) || (/^(pine|deciduous|stand)/.test(id) && ground(x, z, 2) < 2.5)) return false;
+    return reserveAny(id, x, z, ...rest);
+  };
   const edge = (x, z) => Math.min(x - x0, x1 - x, z - z0, z1 - z);
   const forestness = (x, z) => Math.max(0, 1 - edge(x, z) / 70) ** 1.3;
   const grove = (x, z) => Math.max(0, groveAt(x, z, seed % 97) - 1.0);
@@ -99,8 +105,8 @@ export function createCountry(group, layout, ground, { audit, reserve, rect }) {
     // Groves: 0 to 2 centers in this chunk, weighted by the grove field and edge forest.
     const centers = [], groups = [];
     for (let k = 0; k < 2; k++) {
-      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, p = Math.min(0.85, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.08);
-      if (rand() < p && !inPlat(x, z, 2)) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
+      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, p = Math.min(0.85, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.3);
+      if (rand() < p && !inPlat(x, z, 0.5)) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
       const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
       if (rand() < q && !inPlat(px, pz, 2)) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);
     }

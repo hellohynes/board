@@ -106,7 +106,7 @@ export function buildGround(group, t, { sun, clock, kit }) {
   const mat = makeLandMaterial({ map: white, ao: landC, bump: white });
   hookLand(mat, { landA, landB });
   const land = kit.mesh(geo, mat, true, true); land.name = 'Region terrain';
-  const water = makeWater(kit, { hydro: fieldsTex, flowTex, sun, clock, waterY: WATER_LEVEL, rect });
+  const water = makeWater(kit, { hydro: fieldsTex, flowTex, sun, clock, waterY: WATER_LEVEL, rect, fordStyle: 1 });
   water.name = 'Rivers';
   const ground = kit.ground;
   // The far ridges stand on the region's own edge, which is higher than the baseline valley's.

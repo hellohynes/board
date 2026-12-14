@@ -2,12 +2,12 @@
 // layout and seed give the same bytes on every visit, so the page caches the result in IndexedDB.
 // Output follows the baseline's ground.bin channels so its dressing code reads it unchanged:
 //   0 height (m), 1 signed water distance (m, + inside water), 2 road distance (m, 0 on a road),
-//   3 lot distance (m, 0 on a building lot), 4 bar (gentle bank), 5 cut (steep bank), 6 shelf, 7 ford (unused: 0),
+//   3 lot distance (m, 0 on a building lot), 4 bar (gentle bank), 5 cut (steep bank), 6 shelf, 7 ford (bed mask),
 //   8 flow angle (radians, world xz).
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-3';
+export const GEN_VERSION = 'terrain-5';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -52,27 +52,120 @@ function densify(pts, step) {
 }
 const toM = pts => pts.map(([u, v]) => [u * TILE_M, v * TILE_M]);
 
-// Every drawn line in meters: rivers, streets, trails, roads, rails, cabin tracks. Shared with the scene.
-export function regionLines(layout) {
-  const n = layout.network, lines = [];
-  for (const r of n.rivers) lines.push({ id: r.id, kind: 'river', half: r.halfWidth * TILE_M, pts: smoothLine(toM(r.line), 2) });
-  for (const t of n.trails) lines.push({ id: t.id, kind: 'trail', half: 1.15, pts: roundCorners(toM(t.line), 7) });
-  for (const t of n.roads) if (t.kind === 'road') lines.push({ id: t.id, kind: 'road', half: 1.75, pts: roundCorners(toM(t.line), 9) });
-  for (const t of n.rails) lines.push({ id: t.id, kind: 'rail', half: 1.5, pts: roundCorners(toM(t.line), 14) });
+// Every drawn line in meters: rivers, streets, trails, roads, rails, cabin tracks, and the crossings where a
+// road or rail meets a river. Shared with the scene (memoized per layout).
+// The grid sets town positions only: each route keeps its corridor (which towns it joins and between which
+// sites it runs) but is drawn as a wandering track. The wander is a function of position, not of the route,
+// so routes sharing a corridor share one track. It fades out on and near streets (a road through town runs
+// as its street and leaves town as the street's continuation) and partly near rivers (a road meets the water
+// squarely). A road keeps 4.5 m clear of a town's built core and of rail; rail keeps 3 m. Rail does not wander: it takes long curves at its corners.
+export function regionLines(layout) { return regionNetwork(layout).lines; }
+const NETS = new WeakMap();
+// The built core of a town (lots, streets, siding; tiles), which routes keep clear of. Its side margins
+// (u 1.5 to 3 and 21 to 22.5) hold nothing but the street ends and the siding, so a route may pass there.
+export function platRect(t) {
+  return t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + PLAT.u0, t.origin[1] + 1, t.origin[0] + PLAT.u1, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 8.5, t.origin[0] + 8, t.origin[1] + 15.5];
+}
+export function regionNetwork(layout) {
+  let net = NETS.get(layout); if (net) return net;
+  const n = layout.network, seed = layout.seed | 0, lines = [];
+  const rivers = n.rivers.map(r => ({ id: r.id, kind: 'river', half: r.halfWidth * TILE_M, pts: smoothLine(toM(r.line), 2) }));
+  lines.push(...rivers);
+  // Where the wander fades: a town's streets (a road through town runs as its street), a cabin's track ends.
+  const segs = layout.all.flatMap(t => {
+    const [w, e] = streetEnds(t).map(([u, v]) => [u * TILE_M, v * TILE_M]);
+    if (t.kind !== 'town' && t.kind !== 'seat') return [[w, w], [e, e]];
+    return [[w, e], [[w[0], (t.origin[1] + 7.25) * TILE_M], [e[0], (t.origin[1] + 7.25) * TILE_M]]];
+  });
+  const segD = (x, z) => { let d = 1e9; for (const [a, b] of segs) { const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = L2 ? clamp(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / L2) : 0; d = Math.min(d, Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))); } return d; };
+  const rects = layout.all.map(t => platRect(t).map(v => v * TILE_M));
+  const riverD = (x, z) => { let d = 1e9; for (const r of rivers) for (const p of r.pts) { const q = Math.hypot(x - p[0], z - p[1]) - r.half; if (q < d) d = q; } return d; };
+  const ph = [11, 12, 13, 14].map(k => lattice(k, 7, seed) * 6.283);
+  const Mh = (x, z) => 2.1 * Math.sin(x * 0.17 + z * 0.071 + ph[0]) + 1.0 * Math.sin(x * 0.37 + z * 0.13 + ph[1]);
+  const Mv = (x, z) => 2.1 * Math.sin(z * 0.17 + x * 0.067 + ph[2]) + 1.0 * Math.sin(z * 0.37 + x * 0.11 + ph[3]);
+  const railPts = [];
+  function clearOf(x, z, taper, others, room) {
+    let px = 0, pz = 0;
+    for (const r of rects) {
+      const cx = clamp(x, r[0], r[2]), cz = clamp(z, r[1], r[3]), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+      if (d < room && d > 1e-6) { px += dx / d * (room - d); pz += dz / d * (room - d); }
+      else if (d <= 1e-6) { // inside: out through the nearest edge
+        const e = [[x - r[0], -1, 0], [r[2] - x, 1, 0], [z - r[1], 0, -1], [r[3] - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+        px += e[1] * (room + e[0]); pz += e[2] * (room + e[0]);
+      }
+    }
+    for (const q of others) { const dx = x - q[0], dz = z - q[1], d = Math.hypot(dx, dz); if (d < 4.2 && d > 1e-6) { px += dx / d * (4.2 - d); pz += dz / d * (4.2 - d); } }
+    return [px * taper, pz * taper];
+  }
+  function draw(tilePts, { amp, corner, avoid = [], room = 4.5 }) {
+    const pts = roundCorners(toM(tilePts), corner, 1), out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], [x, z] = pts[i];
+      let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      // Beside a rail the road steps 1.6 m away and wanders less, so it never runs pinned against the rail bed.
+      let near = null, dR = 1e9; for (const q of avoid) { const d = Math.hypot(x - q[0], z - q[1]); if (d < dR) { dR = d; near = q; } }
+      const k = near ? 1 - soft((dR - 4.5) / 4.5) : 0, sx = k && dR > 1e-6 ? (x - near[0]) / dR * 1.6 * k : 0, sz = k && dR > 1e-6 ? (z - near[1]) / dR * 1.6 * k : 0;
+      const taper = soft(segD(x, z) / 16), wander = taper * (0.35 + 0.65 * soft((riverD(x, z) - 4) / 14)) * amp * (1 - 0.45 * k);
+      const wx = x + sx * taper + tz * tz * Mv(x, z) * wander, wz = z + sz * taper + tx * tx * Mh(x, z) * wander, [px, pz] = clearOf(wx, wz, taper, avoid, room);
+      out.push([wx + px, wz + pz]);
+    }
+    // A short moving average takes the kinks out of the pushes.
+    return out.map((p, i) => i < 2 || i > out.length - 3 ? p : [0, 1].map(c => (out[i - 2][c] + out[i - 1][c] + p[c] + out[i + 1][c] + out[i + 2][c]) / 5));
+  }
+  for (const t of n.rails) { const pts = draw(t.line, { amp: 0, corner: 30, room: 3 }); railPts.push(...pts.filter((_, i) => i % 2 === 0)); lines.push({ id: t.id, kind: 'rail', half: 1.5, pts }); }
+  for (const t of n.trails) lines.push({ id: t.id, kind: 'trail', half: 1.15, pts: draw(t.line, { amp: 1, corner: 16, avoid: railPts }) });
+  for (const t of n.roads) if (t.kind === 'road') lines.push({ id: t.id, kind: 'road', half: 1.75, pts: draw(t.line, { amp: 1, corner: 18, avoid: railPts }) });
   for (const t of layout.all) {
     const [w, e] = streetEnds(t), O = t.origin;
     if (t.kind === 'town' || t.kind === 'seat') {
+      // The baseline's main street: a slightly wandering center and edge, narrowing at both ends into the
+      // tracks that leave town (half width 4.6 m to 1.75 m, two wheel lanes to one).
       const usesTwo = t.kind === 'seat' || [...t.units].some(u => u.row === 's2');
-      lines.push({ id: `street1:${t.id}`, kind: 'street', half: 0.5 * 4.5 * TILE_M - 0.6, pts: densify(toM([w, e]), 1) });
-      if (usesTwo) lines.push({ id: `street2:${t.id}`, kind: 'street', half: 0.5 * 4.5 * TILE_M - 0.6, pts: densify(toM([[w[0], O[1] + 7.25], [e[0], O[1] + 7.25]]), 1) });
+      const street = (id, v) => {
+        const pts = densify(toM([[w[0], v], [e[0], v]]), 1), L = pts.length - 1;
+        const fall = pts.map((_, k) => soft(1 - Math.min(k, L - k) / 9));
+        return { id, kind: 'street', half: 4.6, halves: fall.map(f => mix(4.6, 1.75, f)), lanes: fall.map(f => mix(2.48, 0.06, f)),
+          pts: pts.map(([x, z], k) => [x, z + (0.27 * Math.sin(x * 0.31) + 0.19 * Math.sin(x * 0.67 + 1.2)) * (1 - fall[k])]) };
+      };
+      lines.push(street(`street1:${t.id}`, O[1] + 13.75));
+      if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + 7.25));
       if (t.stage !== 'camp') lines.push({ id: `siding:${t.id}`, kind: 'rail', half: 1.5, pts: densify(toM([[O[0] - 2, O[1] + PLAT.track], [O[0] + 26, O[1] + PLAT.track]]), 1) });
     } else {
       // A cabin or homestead: a worn track from both trail ends to its door.
-      lines.push({ id: `track:${t.id}`, kind: 'track', half: 0.95, pts: roundCorners(toM([w, [O[0] + 4, O[1] + 13.75], [O[0] + 4, O[1] + 11.5]]), 3) });
-      lines.push({ id: `track2:${t.id}`, kind: 'track', half: 0.95, pts: densify(toM([[O[0] + 4, O[1] + 13.75], e]), 1) });
+      lines.push({ id: `track:${t.id}`, kind: 'track', half: 0.95, pts: draw([w, [O[0] + 4, O[1] + 13.75], [O[0] + 4, O[1] + 11.5]], { amp: 0.5, corner: 3 }) });
+      lines.push({ id: `track2:${t.id}`, kind: 'track', half: 0.95, pts: draw([[O[0] + 4, O[1] + 13.75], e], { amp: 1, corner: 3, avoid: railPts }) });
     }
   }
-  return lines;
+  net = { lines, crossings: findCrossings(lines) };
+  NETS.set(layout, net); return net;
+}
+
+// Where a road, trail or rail meets a river: one crossing per line and river (the first). Roads and rails
+// cross on a bridge; a trail fords, unless a bridge already stands within 14 m on the same river, where the
+// trail uses that bridge (one crossing, the bridge kept). Lines sharing a corridor share one crossing.
+// The crossing direction is the line's own, so a bridge lines up with its road.
+function findCrossings(lines) {
+  const rank = { road: 3, rail: 2, trail: 1, track: 0 }, out = [];
+  const routes = lines.filter(l => l.kind in rank).sort((a, b) => rank[b.kind] - rank[a.kind] || (a.id < b.id ? -1 : 1));
+  for (const L of routes) for (const R of lines.filter(r => r.kind === 'river')) {
+    let hit = null;
+    for (let i = 1; i < L.pts.length && !hit; i++) for (let j = 1; j < R.pts.length && !hit; j++) {
+      const [p, p2] = [L.pts[i - 1], L.pts[i]], [q, q2] = [R.pts[j - 1], R.pts[j]];
+      const r = [p2[0] - p[0], p2[1] - p[1]], s = [q2[0] - q[0], q2[1] - q[1]], den = r[0] * s[1] - r[1] * s[0];
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / den, w = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den;
+      if (t >= 0 && t < 1 && w >= 0 && w < 1) {
+        const a = L.pts[Math.max(0, i - 4)], b = L.pts[Math.min(L.pts.length - 1, i + 3)], dl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        hit = { at: [p[0] + t * r[0], p[1] + t * r[1]], dir: [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl], index: i };
+      }
+    }
+    if (!hit) continue;
+    const rail = L.kind === 'rail';
+    const same = out.find(c => c.river === R.id && (c.kind === 'rail') === rail && Math.hypot(c.at[0] - hit.at[0], c.at[1] - hit.at[1]) < (L.kind === 'trail' ? 14 : 3));
+    if (same) { same.on.push(L.id); continue; }
+    out.push({ id: `crossing:${L.id}:${R.id}`, on: [L.id], line: L.id, river: R.id, kind: rail ? 'rail' : L.kind === 'trail' || L.kind === 'track' ? 'ford' : 'road', at: hit.at, dir: hit.dir, span: 2 * R.half + 2.4 });
+  }
+  return out;
 }
 // Building ground per town: units, tents, seat institutions (meters, [x0, z0, x1, z1]).
 export function regionLots(layout) {
@@ -115,19 +208,27 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   const x0 = layout.bounds.u[0] * TILE_M, x1 = layout.bounds.u[1] * TILE_M, z0 = layout.bounds.v[0] * TILE_M, z1 = layout.bounds.v[1] * TILE_M;
   const W = Math.round((x1 - x0) / cell) + 1, H = Math.round((z1 - z0) / cell) + 1;
   const X = i => x0 + i * cell, Z = j => z0 + j * cell, N = W * H;
-  const lines = regionLines(layout), lots = regionLots(layout);
+  const net = regionNetwork(layout), lines = net.lines, lots = regionLots(layout);
+  // Fords: the trail's own points near each ford crossing, for the bed and the graded banks.
+  const fords = net.crossings.filter(c => c.kind === 'ford').map(c => { const L = lines.find(l => l.id === c.line), R = lines.find(l => l.id === c.river); return { c, half: R.half, pts: L.pts.filter(p => Math.hypot(p[0] - c.at[0], p[1] - c.at[1]) < R.half + 16) }; });
 
   // Feature rasters. Each feature point keeps its own record (line, tangent, curvature) by index.
   const feats = [];
+  // A route through a town runs as the town's street: its points inside a street are left to the street,
+  // so one surface (and one set of wheel ruts) is drawn there.
+  const streetPts = lines.filter(l => l.kind === 'street').flatMap(l => l.pts.map(p => [p[0], p[1], l.half]));
+  const inStreet = p => streetPts.some(q => Math.abs(p[0] - q[0]) < q[2] && Math.hypot(p[0] - q[0], p[1] - q[1]) < q[2] - 0.5);
   function rasterLine(grid, L) {
+    const route = L.kind === 'trail' || L.kind === 'road' || L.kind === 'track';
     for (let k = 0; k < L.pts.length; k++) {
       const p = L.pts[k], q = L.pts[Math.min(k + 1, L.pts.length - 1)], o = L.pts[Math.max(k - 1, 0)];
+      if (route && inStreet(p)) continue;
       const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell);
       if (i < 0 || j < 0 || i >= W || j >= H) continue;
       const tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1;
       const a2 = Math.atan2(q[1] - p[1], q[0] - p[0]), a1 = Math.atan2(p[1] - o[1], p[0] - o[0]);
       let curv = a2 - a1; if (curv > Math.PI) curv -= 2 * Math.PI; if (curv < -Math.PI) curv += 2 * Math.PI;
-      feats.push({ x: p[0], z: p[1], tx: tx / tl, tz: tz / tl, curv, half: L.half, kind: L.kind, lane: LANE[L.kind] ?? 0.06 });
+      feats.push({ x: p[0], z: p[1], tx: tx / tl, tz: tz / tl, curv, half: L.halves?.[k] ?? L.half, kind: L.kind, lane: L.lanes?.[k] ?? LANE[L.kind] ?? 0.06, end: k === 0 ? -1 : k === L.pts.length - 1 ? 1 : 0 });
       grid[j * W + i] = feats.length - 1;
     }
   }
@@ -175,9 +276,19 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     const dryNear = Math.max(h, WATER_LEVEL + 0.95 + 0.25 * fbm(x / 6, z / 6, seed + 9));
     if (d > 0) h = WATER_LEVEL - 0.03 - (0.35 + 1.25 * soft(d / Math.max(0.6, shelf * 2.2)));
     else { const reach = 1.1 + 2.2 * bar - 0.75 * cut; h = mix(WATER_LEVEL - 0.03, mix(dryNear, h, soft((-d - 6) / 10)), soft(-d / Math.max(0.35, reach))); }
-    // Roads ease the ground a little toward its local grade (no carving through rivers: bridges span them).
+    // A ford (the baker's): a shallow gravel bed across the river along the trail, and banks graded down
+    // to it at about 1 in 7 so wheel ruts run from one bank into the water and up the other.
+    let ford = 0;
+    for (const F of fords) {
+      const dc = Math.hypot(x - F.c.at[0], z - F.c.at[1]); if (dc > F.half + 14) continue;
+      let fl = 1e9; for (const q of F.pts) fl = Math.min(fl, Math.hypot(x - q[0], z - q[1]));
+      const bed = (1 - soft((fl - 1.22) / 0.58)) * (1 - soft((dc - (F.half + 3)) / 2.5)), grade = (1 - soft((fl - 1.6) / 2.4)) * (1 - soft((dc - (F.half + 9)) / 4));
+      if (d > 0) h = mix(h, WATER_LEVEL - 0.085 + 0.035 * (fbm(x / 3, z / 3, seed + 31) - 0.5), Math.max(bed, grade * 0.8));
+      else h = mix(h, Math.min(h, WATER_LEVEL - 0.03 + -d * 0.14), grade);
+      ford = Math.max(ford, bed);
+    }
     const o = k * CHANNELS;
-    data[o] = h; data[o + 1] = d; data[o + 2] = rd; data[o + 3] = lotD; data[o + 4] = clamp(bar); data[o + 5] = clamp(cut); data[o + 6] = shelf; data[o + 7] = 0; data[o + 8] = flow;
+    data[o] = h; data[o + 1] = d; data[o + 2] = rd; data[o + 3] = lotD; data[o + 4] = clamp(bar); data[o + 5] = clamp(cut); data[o + 6] = shelf; data[o + 7] = ford; data[o + 8] = flow;
   }
   // Horizon occlusion per grid cell (the baker's: eight directions, three reaches), sampled per pixel below.
   const occG = new Float32Array(N);
@@ -211,9 +322,17 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     const x = x0 + (i + 0.5) / tex * (x1 - x0), z = z0 + (j + 0.5) / tex * (z1 - z0), p = (j * tex + i) * 4;
     const h = samp(x, z, 0), d = samp(x, z, 1), lotD = samp(x, z, 3), bar = samp(x, z, 4), cut = samp(x, z, 5), shelf = samp(x, z, 6), ford = samp(x, z, 7);
     // The nearest road feature, by the grid node nearest this pixel; exact distance from its centerline.
-    const gi = Math.min(W - 1, Math.max(0, Math.round((x - x0) / cell))), gj = Math.min(H - 1, Math.max(0, Math.round((z - z0) / cell))), fi = er.I[gj * W + gi];
-    let lat = 6, signed = 7.9, lane = 0.06;
-    if (fi >= 0) { const f = feats[fi], ax = x - f.x, az = z - f.z, along = ax * f.tx + az * f.tz, perp = -ax * f.tz + az * f.tx; lat = Math.hypot(perp, Math.max(0, Math.abs(along) - 0.5)); signed = lat - f.half; lane = f.lane; }
+    // The nearest road feature among the 3 by 3 grid nodes around this pixel, by its distance from the
+    // line through it (a line's first and last points also end it).
+    const gi = Math.min(W - 1, Math.max(0, Math.round((x - x0) / cell))), gj = Math.min(H - 1, Math.max(0, Math.round((z - z0) / cell)));
+    let lat = 6, signed = 7.9, lane = 0.06, best = Infinity;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = gi + di, jj = gj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue;
+      const fi = er.I[jj * W + ii]; if (fi < 0) continue;
+      const f = feats[fi], ax = x - f.x, az = z - f.z, along = ax * f.tx + az * f.tz, perp = Math.abs(-ax * f.tz + az * f.tx);
+      const dl = f.end && along * f.end > 0 ? Math.hypot(perp, along) : perp, sg = dl - f.half;
+      if (sg < best) { best = sg; lat = dl; signed = sg; lane = f.lane; }
+    }
     fields[p] = flip(0.5 + d / 3.6); fields[p + 1] = flip((WATER_LEVEL - h) / 1.3); fields[p + 2] = flip(ford); fields[p + 3] = 255;
     const th = samp(x, z, 8); flowTex[p] = flip(Math.cos(th) * 0.5 + 0.5); flowTex[p + 1] = flip(Math.sin(th) * 0.5 + 0.5); flowTex[p + 2] = flip(fbm(x / 26, z / 26, seed + 21)); flowTex[p + 3] = 255;
     landA[p] = flip(0.5 + d / 7.2); landA[p + 1] = flip(0.5 + signed / 16); landA[p + 2] = flip(lotD / 8); landA[p + 3] = flip((h + 2) / 32);

@@ -6,7 +6,7 @@ import * as T from '../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../vendor/three/BufferGeometryUtils.js';
 import { createTraffic, makeLane, offsetLine, lanePoint } from '../engine/traffic.js';
 import { TILE_M, PLAT, streetEnds, hash32 } from '../engine/region.js';
-import { regionLines } from '../engine/terrain-gen.js';
+import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
 
 function colored(g, color) { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); const c = new T.Color(color).convertSRGBToLinear(), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; }
 const boxG = (x, y, z, w, h, d, c) => { const g = new T.BoxGeometry(w, h, d); g.translate(x, y, z); return colored(g, c); };
@@ -155,7 +155,7 @@ export function createMovers(group, layout, ground, { reduced, log, ...opts }) {
 
   function heightAt(x, z) {
     const h = ground(x, z);
-    if (ground(x, z, 1) > -0.8) { const br = layout.network.bridges.find(b => Math.hypot(x - b.at[0] * TILE_M, z - b.at[1] * TILE_M) < b.span * TILE_M / 2 + 2.5); if (br && br.deckY) return Math.max(h, br.deckY); }
+    if (ground(x, z, 1) > -0.8) { const br = regionNetwork(layout).crossings.find(b => b.deckY && Math.hypot(x - b.at[0], z - b.at[1]) < b.span / 2 + 2.5); if (br) return Math.max(h, br.deckY); }
     return h;
   }
   let walkPhase = 0;

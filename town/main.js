@@ -4,7 +4,7 @@ import * as T from './vendor/three/three.module.js';
 import { SETTINGS } from './config.js';
 import { createSource, SOURCES } from './data/source.js';
 import { layoutBoard, TILE_M } from './engine/region.js';
-import { terrainKey, WATER_LEVEL } from './engine/terrain-gen.js';
+import { terrainKey, WATER_LEVEL, regionNetwork } from './engine/terrain-gen.js';
 import { createWorld, applyTownGrade } from './scene/world.js';
 import { buildGround, loadTerrain, makeSampler } from './scene/ground.js';
 import { makeKit, seeded } from './scene/kit/core.js';
@@ -69,7 +69,7 @@ async function openRegion(id, view) {
   S.terrain = { key, terrain, ground, source, ms, group };
   buildPieces(layout);
   const audit = S.built.audit;
-  const country = createCountry(group, layout, sampler, { audit, reserve: S.built.reserve, rect: ground.rect });
+  const country = createCountry(group, layout, sampler, { audit, reserve: S.built.reserve, rect: ground.rect, clear: S.built.clear });
   country.hook(ground.land.material);
   S.terrain.country = country;
   // camera: clamp to the occupied sites plus one ring of open country, inset so the edge stays in view
@@ -112,9 +112,9 @@ function buildPieces(layout) {
   const smoke = createSmoke(group, out.smoke);
   const movers = createMovers(group, layout, g, { reduced, log, townsfolkPerTown: SETTINGS.townsfolkPerTown });
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
-  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps };
+  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges };
   S.layout = layout;
-  window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.movers = movers;
+  window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers;
 }
 function disposePieces() {
   for (const t of S.built.telegrams) t.dispose();
@@ -276,7 +276,7 @@ function renderStats() {
   statsEl.textContent = [
     `fps ${S.fps} · draw calls ${info.calls} · triangles ${(info.triangles / 1000).toFixed(0)}k · pixel ratio ${renderer.getPixelRatio().toFixed(2)}`,
     `region ${S.regionId}: terrain from ${S.load?.terrainSource} ${S.load?.terrainMs} ms (generation ${S.load?.genMs?.totalMs} ms) · scene ready ${S.load?.totalMs} ms`,
-    `towns ${S.layout.towns.length} · trails ${S.layout.network.trails.length} · roads ${S.layout.network.roads.length} · rails ${S.layout.network.rails.length} · bridges ${S.layout.network.bridges.length}`,
+    `towns ${S.layout.towns.length} · trails ${S.layout.network.trails.length} · roads ${S.layout.network.roads.length} · rails ${S.layout.network.rails.length} · bridges ${S.built?.bridges.length} · fords ${regionNetwork(S.layout).crossings.filter(c => c.kind === 'ford').length}`,
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
     `stands ${Object.entries(fc).map(([k, v]) => k + ' ' + v).join(', ')} · grove trees ${d.woods} · pines ${d.pines} · stones ${d.stones} · skerries ${d.skerries} · chunks ${S.terrain.country.count} (last ${d.lastMs.toFixed(0)} ms, max ${d.maxMs.toFixed(0)} ms)`,
     c ? `movers ${c.moving} moving, ${c.standing} standing, ${c.folk} townsfolk · shared cells ${tr.sharedCells} · longest wait ${tr.maxBlockedS.toFixed(1)} s` : '',
