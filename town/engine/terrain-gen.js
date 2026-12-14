@@ -7,7 +7,7 @@
 // Plus three RGBA textures over the same rectangle: ground color (AO and contact shade baked in),
 // water fields (r = .5 + d/3.6, g = depth fraction, b = submerged-rock mask), flow (rg = tangent, b = broad noise).
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-1';
+export const GEN_VERSION = 'terrain-2';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 
@@ -164,6 +164,9 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     const pd = ep.I[k] >= 0 ? Math.sqrt(ep.D[k]) * cell : 99;
     let h = base(x, z);
     if (ep.I[k] >= 0) h = mix(gradeOf[ep.I[k]], h, soft(pd / 14));
+    // River valleys: land eases down toward the water instead of standing as a cliff over it, so a river
+    // through the edge hills runs in a valley (smooth min with a cap that rises away from the bank).
+    if (ew.I[k] >= 0) { const away = Math.max(0, -d - 2), cap = WATER_LEVEL + 1.05 + 0.2 * away + 0.004 * away * away, kk = 1.5, hh = clamp(0.5 + 0.5 * (cap - h) / kk); h = mix(cap, h, hh) - kk * hh * (1 - hh); }
     // Banks with real height: dry land stands at least ~0.9 m over the water near a river, so the
     // camera's angle hides the near shallows behind the bank lip.
     const dryNear = Math.max(h, WATER_LEVEL + 0.95 + 0.25 * fbm(x / 6, z / 6, seed + 9));

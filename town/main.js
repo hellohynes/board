@@ -73,7 +73,7 @@ async function openRegion(id, view) {
   S.terrain.clearance = report;
   applyGrade(scene, new Set([ground.water.material]));
   // camera: clamp to the occupied sites plus one ring of open country, inset so the edge stays in view
-  const b = layout.bounds, pad = 30;
+  const b = layout.bounds, pad = footprintRadius() + 4;
   cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] });
   if (view && Number.isFinite(view.x) && view.x) { cam.setZoom(view.k || 1); cam.centerOn(view.x, view.z, 0); }
   else { cam.setZoom(1); cam.centerOn(13 * TILE_M, 13 * TILE_M, 0); }
@@ -147,6 +147,17 @@ function warnMoves(a, b) {
   for (const [k, v] of A) if (B.has(k) && B.get(k) !== v && !B.get(k).endsWith(':block')) { moved++; console.warn('town: moved', k, v, '->', B.get(k)); }
   if (moved) log(`warning: ${moved} buildings moved`);
 }
+
+// The farthest ground point the screen can show from the focus, at the widest zoom: the camera keeps its
+// focus this far inside the region, so the generated ground's edge never comes into view.
+function footprintRadius() {
+  const k = cam.camera.zoom; cam.camera.zoom = 0.91; cam.camera.updateProjectionMatrix();
+  const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -cam.focus.y), p = new T.Vector3(); let r = 0;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ray.setFromCamera({ x: sx, y: sy }, cam.camera); if (ray.ray.intersectPlane(plane, p)) r = Math.max(r, Math.abs(p.x - cam.focus.x), Math.abs(p.z - cam.focus.z)); }
+  cam.camera.zoom = k; cam.camera.updateProjectionMatrix();
+  return r;
+}
+addEventListener('resize', () => { if (S.layout) { const b = S.layout.bounds, pad = footprintRadius() + 4; cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] }); } });
 
 // ---- inset map: the region's ground, one dot per town, the camera's footprint; click to go there
 const inset = $('#inset-map'), ictx = inset.getContext('2d'); let insetBase = null;
