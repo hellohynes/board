@@ -102,3 +102,12 @@
 - Lighting: BUILT_FILL 0.5, BUILT_SUN 1.3 on built pieces; eave and porch contact bands. Walls away/sun 0.943 to 0.718 (ada), 0.83 to 0.623 (dialpad). Asset requests 11 to 13.
 - Checks: new parts plotfit, world (relief, trees, roads, rail, fords, banks, rivers, walls), fences, props.
 - Left: compare page per-view numbers, proof, frames/clicks/figures/network, asset sync script, reduced-motion rules, report-round-3.md.
+
+## 2026-12-14: Round 3 done (report-round-3.md, commit de9190b)
+- Rivers bend into the open side (terrain-10): plat margins no longer hem them; only lots, streets, sidings and routes do. Sinuosity 1.27 / 1.39 (baseline about 1.12).
+- Rock follows relief ratio 0.55 (terrain-11): 2.4% of land (baseline 3%). Hill forest thinned: tree cover 14.1% (rule 11.5 to 16).
+- Frames: tree models over a zoom-tied reach, toned cards beyond; country fill fast only after a jump; grass quarter steps; 12 x 8 stones. Mean 10.5 to 12.8 ms, p95 17 to 18.5.
+- Probes: water pale = light and near gray; banks draw land and water only, cut banks counted apart from sand bars. New parts: reduced (fade in/out, trips not drawn).
+- tools/sync-models.mjs <version> syncs the pack, validates, writes town/assets/models/VERSION (pack 2.0.0 synced; worker.glb changed).
+- Open: brow in the water view (0 of 14), scale at the plot framing, relief 2x baseline.
+- Ambient buildings: proposal only (ambient-buildings-proposal.md), not built.
