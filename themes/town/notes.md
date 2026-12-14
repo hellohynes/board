@@ -145,3 +145,12 @@
 - Depots drawn as one instanced set per region (45 to 15 meshes in ada).
 - Other parts pass (load clearance 0/0, world, telegram, reduced, clicks, fences, props, figures, models). Proof 0.027 / 0.004 / 0.003%.
 - Frames not trustworthy this run: machine load average 85 (backup and antivirus scans); 2560 mean 16.6 ms, p95 25.1, 1067 draws before the depot instancing fix. Rerun when the load drops.
+
+## 2026-12-14: Round 5 item 4 done, item 5 grading done (commit f0464c7)
+- Bridges: rivers turn square to each road and rail bridge (squareRiver: straight through the crossing for the half width + 4 m, easing back over 14 m; close crossings share the turn). Decks follow the line from dry bank to dry bank (3 m from water, 3.7 for rail), level at the higher bank (flush with road ground or rail bed top), bents every 3 m or less, cribs at the ends, road ramps 1 in 10 where needed. Two roads side by side share one wider bridge.
+- check-3d bridges (rays down the drawn surface): off square 0 to 6 deg (was up to 38), deck spread 0 to 0.03 m, deck at or above bank (was up to 2.43 m under), dip toward water 0 to 0.04 m. A valley (both sides climbing away) is fine and reported as valleyTrough.
+- Grading: routeFormation for rail (2%) and roads (8%): smoothed, water bridged level, hollows within 24 m of a crossing filled, pinned to stations, pads, shared roads and rail crossings; ground graded flat over the formation then 1 in 2; roads first, then rail (rail wins); roads never regrade a pad. Cabin pads start at v 6.5 (lots began above the old pad).
+- Boardwalks only over the built Main Street frontage, a step at each end; back street only with a lot on it; a street end no route meets is cut to its last lot.
+- check-3d grading: building rise 0 m everywhere (first run: cabins 0.92 m, town lots 0.3 m); road grade max 9.5% (formation 8%, pins where roads meet), cross slope max 3.6% on straight stretches away from junctions (first run 21%); 28 of 28 walk ends at steps (before: walks ran the full plat width into grass); street ends 0 open (first run 7).
+- All other parts pass; proof 0.033 / 0.005 / 0.002%.
+- Not used: timber-road-bridge (4.6 m humped span, deck 1.5 m up on short steep ramps; our spans are 10 to 14 m and models are never scaled). Ask the asset agent for a modular level deck section, bent and abutment.
