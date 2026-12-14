@@ -1,0 +1,20 @@
+pack 2.0.0
+source town-models-2.0.0.zip sha256 a0947c9bc568c5e2fd8b89455a86c6165ed7d86a90f5341e9edfad1a81de8e2b
+validator 2.0.0 (themes/town/tools/validate-model.mjs): 8 of 8 manifests pass
+synced 2026-12-14 by themes/town/tools/sync-models.mjs
+anvil.model.json a297c30c06f5f1e6
+anvil.glb c4455b6d451944d0
+aspen-1.model.json 471f7a9bbe982789
+aspen-1.glb d8bfbeb845b976ed
+douglas-fir-1.model.json 084a0b7c58c61447
+douglas-fir-1.glb a1d6ae0564c1f3c6
+draft-horse.model.json 94c7d5457199a9d0
+draft-horse.glb 0658268c46e0f308
+lodgepole-1.model.json b834e53351ed2c32
+lodgepole-1.glb c37a0aa052b07ee2
+ponderosa-1.model.json dc5662d54e1c1b75
+ponderosa-1.glb 4ea923735bc99807
+telegraph-desk.model.json e3a90b6cfbd11726
+telegraph-desk.glb f4f150648a4001c7
+worker.model.json 596f8fa709334582
+worker.glb ec618acd94984b80
