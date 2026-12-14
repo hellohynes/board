@@ -122,5 +122,88 @@
   "errors": {
     "baseline": [],
     "region": []
+  },
+  "pinnedClockS": 12,
+  "proof": {
+    "packed": {
+      "forest": {
+        "counts": {
+          "ponderosa": 52,
+          "lodgepole": 75,
+          "douglas-fir": 66,
+          "aspen": 69
+        },
+        "farCards": 234
+      },
+      "draws": 41,
+      "triangles": 413888
+    },
+    "split": {
+      "forest": {
+        "counts": {
+          "ponderosa": 52,
+          "lodgepole": 75,
+          "douglas-fir": 66,
+          "aspen": 69
+        },
+        "farCards": 234
+      },
+      "draws": 41,
+      "triangles": 413888
+    },
+    "errors": {
+      "packed": [],
+      "split": []
+    },
+    "views": [
+      {
+        "id": "wide",
+        "meanAbs": 0.085,
+        "meanAbsPct": 0.033,
+        "over32Pct": 0.092,
+        "meanBaseline": [
+          127,
+          136.6,
+          75.5
+        ],
+        "meanOther": [
+          126.9,
+          136.6,
+          75.5
+        ]
+      },
+      {
+        "id": "town",
+        "meanAbs": 0.018,
+        "meanAbsPct": 0.007,
+        "over32Pct": 0.025,
+        "meanBaseline": [
+          135.4,
+          137.8,
+          76.9
+        ],
+        "meanOther": [
+          135.4,
+          137.8,
+          76.9
+        ]
+      },
+      {
+        "id": "water",
+        "meanAbs": 0.01,
+        "meanAbsPct": 0.004,
+        "over32Pct": 0.016,
+        "meanBaseline": [
+          142.9,
+          153.1,
+          81.6
+        ],
+        "meanOther": [
+          142.9,
+          153.1,
+          81.6
+        ]
+      }
+    ]
   }
 }
