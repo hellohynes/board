@@ -2,7 +2,7 @@
 // centers and the keep-clear test are options. Baseline: its 15 centers, and no trees within 12 m either
 // side of the camera's line through the review focus, more than 8 m in front of it.
 import * as T from '../../vendor/three/three.module.js';
-import { mix } from './core.mjs';
+import { mix } from './core.js';
 
 const BASELINE_CENTERS = [[-14, -10, 6, 5], [-3, -14, 9, 6], [8, -9, 7, 5], [-23, -3, 7, 5], [13, 6, 5, 4],
   [-16, 10, 4, 4], [4, 12, 4, 4], [-22, -15, 10, 7], [-31, -3, 12, 8], [16, -20, 14, 8],

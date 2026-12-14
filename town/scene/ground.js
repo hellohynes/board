@@ -1,8 +1,8 @@
-// Terrain mesh, water and the distant ridges, from a generated terrain (engine/terrain-gen.js).
-// The water shader and hinterland are the baseline's, mapped onto the region's rectangle; the water is
-// stronger (deeper color, more opaque, clearer flow bars) per the scene notes.
+// Terrain mesh, water and the distant ridges, from a generated terrain (engine/terrain-gen.js), drawn with
+// the baseline's own modules (scene/kit): its land material, water shader and hinterland.
 import * as T from '../vendor/three/three.module.js';
-import { mergeVertices } from '../vendor/three/BufferGeometryUtils.js';
+import { makeWater } from './kit/water.js';
+import { makeLandMaterial, addHinterland } from './kit/land.js';
 import { CHANNELS, WATER_LEVEL } from '../engine/terrain-gen.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -24,91 +24,96 @@ export function makeSampler(t) {
   return ground;
 }
 
-function dataTex(bytes, size, color) {
+function dataTex(bytes, size) {
   const t = new T.DataTexture(bytes, size, size, T.RGBAFormat); t.needsUpdate = true; t.flipY = false;
   t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
-  if (color) t.encoding = T.sRGBEncoding; return t;
+  return t;
 }
 
-export function buildGround(group, t, { sun, clock }) {
-  const sizeX = t.x1 - t.x0, sizeZ = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2;
-  const colorTex = dataTex(t.color, t.tex, true), fieldsTex = dataTex(t.fields, t.tex), flowTex = dataTex(t.flow, t.tex);
+// The baseline baker's ground color (work/modern/ground.mjs), run per pixel from the generator's inputs
+// instead of baked into a 2048 image: the region is 432 m wide, so a baked map would be 42 cm per pixel
+// where the baseline's is 4.3 cm. Same noise fields (the lattice hash of ground-fields.mjs at the same
+// frequencies per meter), same colors and weights. Generalized only where the baker named its one street:
+// distances come from the nearest road of any kind, and every road keeps wheel ruts at its own lane.
+// Bump reads the gamma-encoded red as the baseline's bumpMap did; contact shade reads the lot distance.
+const LAND_PARS = `
+uniform sampler2D landA;uniform sampler2D landB;varying vec3 vLandW;float landH;float landContact;
+float landLattice(ivec2 c,uint seed){uint a=(uint(c.x)+97u)*1597334677u^(uint(c.y)+31u)*3812015801u^seed*2798796415u;a=(a^(a>>15u))*2246822507u;return float(a^(a>>13u))/4294967296.;}
+float landField(vec2 p,uint seed){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);ivec2 c=ivec2(i);
+ return mix(mix(landLattice(c,seed),landLattice(c+ivec2(1,0),seed),f.x),mix(landLattice(c+ivec2(0,1),seed),landLattice(c+ivec2(1,1),seed),f.x),f.y);}
+float landSoft(float t){t=clamp(t,0.,1.);return t*t*(3.-2.*t);}
+vec3 landBlend(vec3 a,vec3 b,float t){return mix(a,b,clamp(t,0.,1.));}
+`;
+const LAND_COLOR = `{
+ vec2 q=vLandW.xz+1000.,fw=fwidth(vLandW.xz);float px=max(fw.x,fw.y);float x=vLandW.x,z=vLandW.z;
+ vec4 A=texture2D(landA,vUv),Bt=texture2D(landB,vUv),Ct=texture2D(aoMap,vUv);
+ float d=(A.r-.5)*7.2,sgn0=(A.g-.5)*16.,lot=A.b*8.,hilltop=A.a*32.-2.;
+ float lat=Bt.r*6.,lane=Bt.g*9.,bar=Bt.b,cut=Bt.a,shelf=Ct.g*2.,ford=Ct.b;
+ // 4.3 cm grain and 17 cm grit fade to their mean once a pixel covers them, as the baked map's mipmaps did.
+ float broad=landField(q*vec2(11.,9.)/88.,7u),tuft=landField(q*vec2(51.,39.)/88.,14u),rough=landField(q*vec2(109.,98.)/88.,22u),meadowN=landField(q*vec2(4.,6.)/88.,71u);
+ float grain=mix(landLattice(ivec2(floor(q*2048./88.)),11u),.5,smoothstep(.03,.09,px));
+ vec3 rgb=landBlend(vec3(51,78,38),vec3(146,144,72),landSoft(.41*broad+.59*meadowN));rgb=landBlend(rgb,vec3(69,106,50),tuft*.36);
+ rgb=landBlend(rgb,vec3(143,128,74),landSoft((tuft*.55+meadowN*.45-.62)*4.)*.7);
+ float ridgeBand=.5+.5*sin(x*1.4+z*.58+hilltop*3.7+rough*.9);
+ vec3 mineral=landBlend(vec3(84,92,88),vec3(139,137,117),.48*rough+.34*broad+.18*ridgeBand);
+ rgb=landBlend(rgb,mineral,landSoft((hilltop-2.1)/3.)*(.72+.28*ridgeBand));
+ float sand=landSoft((d+bar*1.18+.12*tuft)/.18);rgb=landBlend(rgb,landBlend(vec3(160,137,94),vec3(206,188,133),rough),sand);
+ float erode=landSoft((d+.46*cut+.03)/.13)*cut;rgb=landBlend(rgb,vec3(104,85,65),erode);
+ float grit=mix(landField(q*vec2(517.,445.)/88.,101u),.5,smoothstep(.1,.3,px)),packed=landField(q*vec2(147.,182.)/88.,15u);
+ // The baker's street edge wanders by up to .64+.38 m; a narrow track's by .21 m. Lane says which.
+ float wide=clamp(lane/2.48,0.,1.);
+ float wob=mix(.21*sin(x*.42+z*.31),.64*sin(x*.52+z*.33+.8)+.38*sin(x*.97+.4*z),wide);
+ float sgn=sgn0-wob,rd=max(0.,sgn0-.21*wob);
+ float scatter=(tuft-.5)*1.04+(packed-.5)*.60+(grit-.5)*.24;
+ float shoulderWear=1.-landSoft((sgn+1.09+scatter)/1.93);
+ float narrowTrack=1.-landSoft((rd-.02-.22*rough)/.95);
+ float verge=max(0.,1.-abs(sgn+.9)/3.1);
+ float trail=max(shoulderWear*(1.-.70*verge*landSoft((tuft*.57+.43*packed-.40)/.43)),narrowTrack*.70);
+ float apron=(1.-landSoft((lot+.15-.92*tuft)/.93))*(.57+.43*rough);
+ vec3 dirt=landBlend(vec3(107,87,64),vec3(157,131,92),.38*grit+.32*packed+.30*grain);
+ rgb=landBlend(rgb,dirt,max(apron,trail));
+ float wheelOffset=abs(abs(lat-lane)-.71+.09*sin(x*.53+z*.37));
+ float rut=(1.-landSoft(wheelOffset/(.15+.07*packed)))*trail*(.58+.37*tuft);
+ rgb=landBlend(rgb,vec3(85,69,51),rut*.77);
+ if(d>0.){rgb=landBlend(rgb,landBlend(vec3(102,116,100),vec3(150,151,116),rough),landSoft(d/(shelf+.15))*.7);if(ford>.25&&grain>.84)rgb=landBlend(rgb,vec3(174,166,143),ford*.76);}
+ float fac=mix(.84+.15*broad+.13*rough+.10*grain,.90+.08*packed+.08*grit+.09*grain,trail);
+ rgb=min(vec3(255.),rgb*fac)/255.;landH=rgb.r;
+ diffuseColor.rgb*=mix(pow(rgb*.9478673+.0521327,vec3(2.4)),rgb*.0773993808,vec3(lessThanEqual(rgb,vec3(.04045))));
+ landContact=.53*exp(-lot*3.6);
+}
+`;
+function hookLand(material, textures) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.landA = { value: textures.landA }; shader.uniforms.landB = { value: textures.landB };
+    shader.vertexShader = 'varying vec3 vLandW;\n' + shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader = LAND_PARS + shader.fragmentShader
+      .replace('#include <bumpmap_pars_fragment>', shaderChunk('bumpmap_pars_fragment').replace('vec2 dHdxy_fwd() {', 'vec2 dHdxy_fwd() {\n\t\treturn bumpScale*vec2(dFdx(landH),dFdy(landH));'))
+      .replace('#include <map_fragment>', LAND_COLOR + '#include <map_fragment>')
+      .replace('#include <aomap_fragment>', shaderChunk('aomap_fragment').replace('texture2D( aoMap, vUv2 ).r', 'max(0.,texture2D( aoMap, vUv2 ).r-landContact*.88)'));
+  };
+  material.customProgramCacheKey = () => 'town-land-1';
+}
+const shaderChunk = name => T.ShaderChunk[name];
+
+export function buildGround(group, t, { sun, clock, kit }) {
+  const sizeX = t.x1 - t.x0, sizeZ = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, rect = [t.x0, t.z0, sizeX, sizeZ];
+  const fieldsTex = dataTex(t.fields, t.tex), flowTex = dataTex(t.flow, t.tex), landA = dataTex(t.landA, t.tex), landB = dataTex(t.landB, t.tex), landC = dataTex(t.landC, t.tex);
+  const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T.RGBAFormat); white.needsUpdate = true;
   const geo = new T.PlaneGeometry(sizeX, sizeZ, t.W - 1, t.H - 1); geo.rotateX(-Math.PI / 2); geo.translate(cx, 0, cz);
   const v = geo.attributes.position, uv = geo.attributes.uv;
   for (let k = 0; k < v.count; k++) { const i = k % t.W, j = Math.floor(k / t.W); v.setY(k, t.data[(j * t.W + i) * CHANNELS]); uv.setXY(k, (v.getX(k) - t.x0) / sizeX, (v.getZ(k) - t.z0) / sizeZ); }
-  geo.computeVertexNormals();
-  // Fine detail in the shader: a world-space grain over the 0.4 m texture, so close ground is not soft.
-  const mat = new T.MeshStandardMaterial({ map: colorTex, envMapIntensity: 0.17, roughness: 0.96, metalness: 0 });
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying vec3 vWorldGrain;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldGrain=(modelMatrix*vec4(transformed,1.)).xyz;');
-    sh.fragmentShader = 'varying vec3 vWorldGrain;float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+1.),f.x),f.y);}\n' +
-      sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat grain=.62*gn(vWorldGrain.xz*3.1)+.38*gn(vWorldGrain.xz*9.7);diffuseColor.rgb*=.9+.2*grain;');
-  };
-  const land = new T.Mesh(geo, mat); land.receiveShadow = true; land.castShadow = true; land.name = 'Region terrain'; group.add(land);
-
-  const wmat = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), sunDirection: { value: sun.position.clone().sub(sun.target.position).normalize() }, fields: { value: fieldsTex }, flowTex: { value: flowTex }, time: clock, rect: { value: new T.Vector4(t.x0, t.z0, sizeX, sizeZ) } },
-    vertexShader: `varying vec2 vXZ;
- #include <fog_pars_vertex>
- void main(){vXZ=(modelMatrix*vec4(position,1.)).xz;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
- #include <fog_vertex>
- }`,
-    fragmentShader: `
- #include <fog_pars_fragment>
- varying vec2 vXZ;uniform sampler2D fields;uniform sampler2D flowTex;uniform vec3 sunDirection;uniform float time;uniform vec4 rect;
- float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
- float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
- void main(){vec2 st=(vXZ-rect.xy)/rect.zw;vec3 f=texture2D(fields,st).rgb;float sd=(f.r-.5)*3.6;if(sd<.002)discard;
- vec2 p=vXZ;vec3 fd=texture2D(flowTex,st).rgb;vec2 tangent=normalize(fd.rg*2.-1.);
- float sway=noise(p*.77+vec2(time*.045,0.));float det=noise(p*3.+vec2(0.,time*.077));
- vec2 normal=vec2(-tangent.y,tangent.x),adv=p-time*.14*tangent;
- float bars=.42*noise(adv*5.)+.32*noise((adv+.15*tangent)*5.)+.26*noise((adv-.15*tangent)*5.);
- float wind=sin(dot(p,vec2(7.,-13.))+2.8*sway+1.9*noise(p*1.8)+time*.78);
- float shortWave=sin(dot(adv,vec2(19.,9.))+noise(p*2.6)*5.+time*1.12);
- vec2 slope=.26*normal*wind+.2*vec2(.74,.67)*shortWave+.22*(vec2(det,sway)-.5);
- slope+=.13*normalize(sunDirection.xz)*sin(dot(p,vec2(9.,-6.))+det*3.+time*.58);
- vec3 waveNormal=normalize(vec3(slope.x,1.,slope.y));
- vec3 v=normalize(cameraPosition-vec3(p.x,${WATER_LEVEL.toFixed(3)},p.y)),halfLight=normalize(v+sunDirection);
- float spec=max(0.,dot(waveNormal,halfLight));
- float glint=pow(spec,180.)*smoothstep(.52,.76,det)*smoothstep(.42,.65,sway);
- vec3 deep=vec3(.008,.055,.098),shallow=vec3(.085,.226,.222);
- vec3 c=mix(shallow,deep,smoothstep(.03,.8,f.g));
- c=mix(c,vec3(.16,.2,.17),f.b*.55*(1.-f.g*.5));
- float rippleTone=(.7*bars+.3*wind-.35)*(.3+.7*f.g);
- c+=vec3(.022,.05,.06)*(sway-.5)+vec3(.012,.03,.034)*rippleTone+vec3(.28,.27,.2)*glint;
- float foam=(1.-smoothstep(.014,.06,sd))*smoothstep(.44,.84,noise(p*6.));c=mix(c,vec3(.36,.48,.46),foam*.24);
- gl_FragColor=vec4(c,clamp(.7+.32*f.g-.22*f.b,0.,.97));
- #include <tonemapping_fragment>
- #include <encodings_fragment>
- #include <fog_fragment>
- }` });
-  const wgeo = new T.PlaneGeometry(sizeX, sizeZ); wgeo.rotateX(-Math.PI / 2); wgeo.translate(cx, WATER_LEVEL + 0.03, cz);
-  const water = new T.Mesh(wgeo, wmat); water.renderOrder = 1; water.name = 'Rivers'; group.add(water);
-  const ground = makeSampler(t);
-  const ridges = addHinterland(group, t, ground, mat);
-  return { land, water, ridges, ground, textures: [colorTex, fieldsTex, flowTex] };
-}
-
-// The baseline's outer landscape, joined to the region's edge along its actual height.
-function addHinterland(group, t, ground, landMaterial) {
-  const positions = [], colors = [], steps = 160;
-  const X = [t.x0, t.x1], Z = [t.z0, t.z1], cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2;
-  for (let side = 0; side < 4; side++) {
-    const edgePoint = s => [[mix(X[0], X[1], s), Z[0]], [X[1], mix(Z[0], Z[1], s)], [mix(X[1], X[0], s), Z[1]], [X[0], mix(Z[1], Z[0], s)]][side];
-    const point = (k, n) => {
-      const [x, z] = edgePoint(k / steps), f = 1 + n * 0.06, Xp = cx + (x - cx) * f, Zp = cz + (z - cz) * f;
-      const spine = 14 + 6 * Math.sin(Xp * 0.031 + Zp * 0.021) + 4 * Math.cos(Zp * 0.06 - Xp * 0.025) + 2 * Math.sin(Xp * 0.15 + Zp * 0.11);
-      return [Xp, mix(ground(clamp(x, X[0], X[1]), clamp(z, Z[0], Z[1])), spine + n * 1.2, clamp(n / 5)), Zp];
-    };
-    for (let i = 0; i < steps; i++) for (let n = 0; n < 14; n++) {
-      const q = [point(i, n), point(i + 1, n), point(i + 1, n + 1), point(i, n + 1)];
-      for (const k of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = q[k]; positions.push(x, y, z); const c = new T.Color(0x536e56).lerp(new T.Color(0x868d87), clamp((y - 9) / 14)).convertSRGBToLinear(); colors.push(c.r, c.g, c.b); }
-    }
-  }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(positions, 3)); g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  const smooth = mergeVertices(g, 0.001); smooth.computeVertexNormals();
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.15, side: T.DoubleSide });
-  const m = new T.Mesh(smooth, mat); m.receiveShadow = true; m.name = 'Distant ridges'; group.add(m); return m;
+  geo.setAttribute('uv2', uv.clone()); geo.computeVertexNormals();
+  const mat = makeLandMaterial({ map: white, ao: landC, bump: white });
+  hookLand(mat, { landA, landB });
+  const land = kit.mesh(geo, mat, true, true); land.name = 'Region terrain';
+  const water = makeWater(kit, { hydro: fieldsTex, flowTex, sun, clock, waterY: WATER_LEVEL, rect });
+  water.name = 'Rivers';
+  const ground = kit.ground;
+  // The far ridges stand on the region's own edge, which is higher than the baseline valley's.
+  let edge = 0, n = 0; for (let i = 0; i < t.W; i++) for (const j of [0, t.H - 1]) { edge += t.data[(j * t.W + i) * CHANNELS]; n++; }
+  const ridges = addHinterland(kit, mat, { rect, lift: Math.max(0, edge / n - 4) });
+  hookLand(ridges.material, { landA, landB }); // a material clone does not carry onBeforeCompile
+  return { land, water, ridges, ground, rect, textures: [fieldsTex, flowTex, landA, landB, landC, white] };
 }
 
 // ---- loading: IndexedDB cache first, else generate in a background worker, then store.

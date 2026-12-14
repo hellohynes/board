@@ -3,7 +3,7 @@
 // fixed stones, the scatter area and the skerry area are options, and a region may ask for fewer segments.
 import * as T from '../../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js';
-import { mix } from './core.mjs';
+import { mix } from './core.js';
 
 export function stoneFinish() {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, envMapIntensity: .24 });

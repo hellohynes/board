@@ -3,7 +3,7 @@
 // lift raises the far ridges for a region whose own edge stands higher than the baseline valley's.
 import * as T from '../../vendor/three/three.module.js';
 import { mergeVertices } from '../../vendor/three/BufferGeometryUtils.js';
-import { clamp, mix } from './core.mjs';
+import { clamp, mix } from './core.js';
 
 export function makeLandMaterial({ map, ao, bump = map }) {
   return new T.MeshStandardMaterial({ map, envMapIntensity: .17, roughness: .96, metalness: 0, aoMap: ao, aoMapIntensity: 1.30, bumpMap: bump, bumpScale: .034 });

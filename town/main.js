@@ -5,10 +5,12 @@ import { SETTINGS } from './config.js';
 import { createSource, SOURCES } from './data/source.js';
 import { layoutBoard, TILE_M } from './engine/region.js';
 import { terrainKey, WATER_LEVEL } from './engine/terrain-gen.js';
-import { createWorld, applyGrade } from './scene/world.js';
-import { buildGround, loadTerrain } from './scene/ground.js';
+import { createWorld, applyTownGrade } from './scene/world.js';
+import { buildGround, loadTerrain, makeSampler } from './scene/ground.js';
+import { makeKit, seeded } from './scene/kit/core.js';
+import { createCountry } from './scene/country.js';
 import { buildRegionPieces } from './scene/buildings.js';
-import { buildDressing, createGrass, createSmoke } from './scene/dressing.js';
+import { createSmoke } from './scene/dressing.js';
 import { createMovers } from './scene/movers.js';
 import { createTelegram, createCue } from './scene/markers.js';
 import { ClearanceAudit } from './scene/clearance.js';
@@ -61,32 +63,34 @@ async function openRegion(id, view) {
   const tTerrain = performance.now() - t0;
   disposeRegion();
   const group = new T.Group(); group.name = 'region:' + id; scene.add(group);
-  const ground = buildGround(group, terrain, { sun, clock });
+  const sampler = makeSampler(terrain);
+  const kit = makeKit({ scene, parent: group, ground: sampler, rand: seeded(layout.seed >>> 0 || 1), waterY: WATER_LEVEL });
+  const ground = buildGround(group, terrain, { sun, clock, kit });
   S.terrain = { key, terrain, ground, source, ms, group };
   buildPieces(layout);
   const audit = S.built.audit;
-  const dressGroup = new T.Group(); group.add(dressGroup);
-  const dress = buildDressing(dressGroup, layout, ground.ground, audit, S.built.reserve);
-  const grass = createGrass(group, layout, ground.ground, layout.seed);
-  S.terrain.dress = dress; S.terrain.grass = grass;
-  let report = null; try { report = audit.finish(); } catch (err) { report = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
-  S.terrain.clearance = report;
-  applyGrade(scene, new Set([ground.water.material]));
+  const country = createCountry(group, layout, sampler, { audit, reserve: S.built.reserve, rect: ground.rect });
+  country.hook(ground.land.material);
+  S.terrain.country = country;
   // camera: clamp to the occupied sites plus one ring of open country, inset so the edge stays in view
   const b = layout.bounds, pad = footprintRadius() + 4;
   cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] });
   if (view && Number.isFinite(view.x) && view.x) { cam.setZoom(view.k || 1); cam.centerOn(view.x, view.z, 0); }
   else { cam.setZoom(1); cam.centerOn(13 * TILE_M, 13 * TILE_M, 0); }
+  const tCountry = performance.now(); country.fill(cam.focus.x, cam.focus.z); const countryMs = performance.now() - tCountry;
+  let report = null; try { report = audit.finish(); } catch (err) { report = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
+  S.terrain.clearance = report;
+  applyTownGrade(scene, ground.water);
   drawInsetMap(); renderRegionButtons();
   const total = performance.now() - t0;
-  S.load = { region: id, terrainSource: source, terrainMs: Math.round(ms), terrainStepMs: Math.round(tTerrain), totalMs: Math.round(total), genMs: terrain.timings };
+  S.load = { region: id, countryMs: Math.round(countryMs), countryChunks: country.count, terrainSource: source, terrainMs: Math.round(ms), terrainStepMs: Math.round(tTerrain), totalMs: Math.round(total), genMs: terrain.timings };
   log(`region ${id}: terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${Math.round(total)} ms`);
   stateEl.hidden = true;
   window.townReview.ready = true; window.townReview.load = S.load;
 }
 function disposeRegion() {
   if (S.built) disposePieces();
-  if (S.terrain) { S.terrain.grass?.dispose(); scene.remove(S.terrain.group); S.terrain.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); }); S.terrain.ground.textures.forEach(t => t.dispose()); S.terrain = null; }
+  if (S.terrain) { S.terrain.country?.dispose(); scene.remove(S.terrain.group); S.terrain.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); }); S.terrain.ground.textures.forEach(t => t.dispose()); S.terrain = null; }
 }
 // Pieces (buildings, markers, movers) rebuild on every data change without touching the terrain.
 function buildPieces(layout) {
@@ -130,7 +134,7 @@ async function applySnapshot(snap, step) {
   if (prevLayout) warnMoves(prevLayout, layout);
   if (terrainKey(layout) !== S.terrain.key) { const v = { x: cam.focus.x, z: cam.focus.z, k: cam.camera.zoom }; await openRegion(S.regionId, v); }
   else {
-    const runs = S.built.movers; disposePieces(); buildPieces(layout); applyGrade(scene);
+    const runs = S.built.movers; disposePieces(); buildPieces(layout); applyTownGrade(scene, S.terrain.ground.water);
     void runs;
   }
   // A refresh sends the scheduled train, at most once per scheduledTrainGapS (decision M2).
@@ -169,7 +173,8 @@ function drawInsetMap() {
   for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) {
     const [wx, wz] = [t.x0 + (i + 0.5) / 200 * (t.x1 - t.x0), t.z0 + (j + 0.5) / 200 * (t.z1 - t.z0)];
     const ti = Math.min(t.tex - 1, Math.floor((wx - t.x0) / (t.x1 - t.x0) * t.tex)), tj = Math.min(t.tex - 1, Math.floor((wz - t.z0) / (t.z1 - t.z0) * t.tex)), p = (tj * t.tex + ti) * 4, q = (j * 200 + i) * 4;
-    const wet = t.fields[p] > 128 + 2; img.data[q] = wet ? 40 : t.color[p]; img.data[q + 1] = wet ? 82 : t.color[p + 1]; img.data[q + 2] = wet ? 98 : t.color[p + 2]; img.data[q + 3] = 255;
+    const wet = t.fields[p] > 128 + 2, road = t.landA[p + 1] < 128 + 8, hill = t.landA[p + 3] / 255 * 32 - 2, k = Math.max(0, Math.min(1, (hill - 2) / 8));
+    const c = wet ? [40, 82, 98] : road ? [150, 128, 92] : [92 + 40 * k, 112 + 20 * k, 66 + 50 * k]; img.data[q] = c[0]; img.data[q + 1] = c[1]; img.data[q + 2] = c[2]; img.data[q + 3] = 255;
   }
   x.putImageData(img, 0, 0);
   for (const tw of S.layout.all) {
@@ -261,19 +266,19 @@ function frame(now) {
     const t = now / 1000; for (const tg of S.built.telegrams) tg.update(t);
     S.built.smoke.update(clock.value, reduced());
   }
-  if (S.terrain?.grass) S.terrain.grass.update(cam.focus.x, cam.focus.z);
+  if (S.terrain?.country) S.terrain.country.update(cam.focus.x, cam.focus.z, 1);
   renderer.render(scene, cam.camera);
   frames++; if (now - fpsAt > 1000) { S.fps = frames; frames = 0; fpsAt = now; renderStats(); }
 }
 function renderStats() {
   if ($('#debug').hidden || !S.terrain) return;
-  const info = renderer.info.render, d = S.terrain.dress?.stats || {}, tr = S.built?.movers.traffic.stats, c = S.built?.movers.counts();
+  const info = renderer.info.render, d = S.terrain.country.stats, fc = S.terrain.country.forest.counts, tr = S.built?.movers.traffic.stats, c = S.built?.movers.counts();
   statsEl.textContent = [
     `fps ${S.fps} · draw calls ${info.calls} · triangles ${(info.triangles / 1000).toFixed(0)}k · pixel ratio ${renderer.getPixelRatio().toFixed(2)}`,
     `region ${S.regionId}: terrain from ${S.load?.terrainSource} ${S.load?.terrainMs} ms (generation ${S.load?.genMs?.totalMs} ms) · scene ready ${S.load?.totalMs} ms`,
     `towns ${S.layout.towns.length} · trails ${S.layout.network.trails.length} · roads ${S.layout.network.roads.length} · rails ${S.layout.network.rails.length} · bridges ${S.layout.network.bridges.length}`,
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
-    `trees ${d.pines} pine, ${d.aspens} aspen · stones ${d.stones} bank, ${d.submerged} submerged · reed clumps ${d.reeds} · grass chunks ${S.terrain.grass.count}`,
+    `stands ${Object.entries(fc).map(([k, v]) => k + ' ' + v).join(', ')} · grove trees ${d.woods} · pines ${d.pines} · stones ${d.stones} · skerries ${d.skerries} · chunks ${S.terrain.country.count} (last ${d.lastMs.toFixed(0)} ms, max ${d.maxMs.toFixed(0)} ms)`,
     c ? `movers ${c.moving} moving, ${c.standing} standing, ${c.folk} townsfolk · shared cells ${tr.sharedCells} · longest wait ${tr.maxBlockedS.toFixed(1)} s` : '',
     `zoom ${cam.camera.zoom.toFixed(3)} · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)} · water level ${WATER_LEVEL} m`,
   ].join('\n');

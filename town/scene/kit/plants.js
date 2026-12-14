@@ -1,7 +1,7 @@
 // Frond pines and reeds (scene/baseline/scene.mjs pineTexture, addPlants), unchanged except that the pine
 // groups and the reed area are options. Baseline defaults are its own valley's.
 import * as T from '../../vendor/three/three.module.js';
-import { mix } from './core.mjs';
+import { mix } from './core.js';
 
 export function pineTexture(rand) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 192; const ctx = c.getContext('2d');

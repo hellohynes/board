@@ -1,7 +1,7 @@
 // Static grass (scene/baseline/scene.mjs addGrass), unchanged except that its rectangle, try count and outer
 // fade are options. Baseline: x in [-28, 21], z in [-23, 20], 92000 tries (about 44 tries per square meter).
 import * as T from '../../vendor/three/three.module.js';
-import { clamp } from './core.mjs';
+import { clamp } from './core.js';
 
 export const GRASS_TRIES_PER_M2 = 92000 / (49 * 43);
 const baselineBoundary = (x, z) => clamp(Math.min(x + 28, 21 - x, z + 23, 20 - z) / 4.3);

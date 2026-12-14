@@ -1,0 +1,148 @@
+// The region's countryside, drawn with the baseline's own modules (scene/kit) at the baseline's densities:
+// forest stands, broadleaf groves and underbrush, frond pines, reeds, bedded stones and skerries, static
+// grass, the meadow field (tree shade, dry patches, wear) and wildflowers.
+// A region is 24 times the baseline valley, so the dense pieces are built in 24 m chunks around the view and
+// dropped when far away. Each chunk has its own seeded random, so a place looks the same on every visit.
+// Forest stands are cards, cheap enough to place over the whole region at once.
+import * as T from '../vendor/three/three.module.js';
+import { TILE_M, PLAT, hash32 } from '../engine/region.js';
+import { WATER_LEVEL } from '../engine/terrain-gen.js';
+import { makeKit, seeded, clamp } from './kit/core.js';
+import { addGrass, GRASS_TRIES_PER_M2 } from './kit/grass.js';
+import { makeMeadowField, hookMeadow, tintGrass, addFlowers } from './kit/meadow.js';
+import { addPlants, pineTexture } from './kit/plants.js';
+import { addWoodlands, leafTexture } from './kit/woodlands.js';
+import { addForestStands, speciesArt } from './kit/forest.js';
+import { addRocks, stoneFinish } from './kit/rocks.js';
+
+export const CHUNK = 24;
+const AREA = CHUNK * CHUNK;
+// Baseline counts per square meter (scene/baseline/scene.mjs and meadow.mjs).
+const PER_M2 = {
+  flowers: 270 / (51 * 44), rocks: 780 / (42 * 43), skerryTries: 13000 / (36 * 15), reeds: 6300 / (28 * 28),
+};
+const SPECIES = ['ponderosa', 'lodgepole', 'douglas-fir', 'aspen'];
+
+export function inPlatTest(layout) {
+  return (x, z, pad = 0) => layout.all.some(t => {
+    const u = x / TILE_M - t.origin[0], v = z / TILE_M - t.origin[1];
+    return t.kind === 'town' || t.kind === 'seat'
+      ? u > PLAT.u0 - 1.5 - pad && u < PLAT.u1 + 1.5 + pad && v > PLAT.overflow.v[0] - 0.8 - pad && v < PLAT.track + 1.2 + pad
+      : u > 1.5 - pad && u < (t.kind === 'homestead' ? 9.6 : 6.5) + pad && v > (t.kind === 'homestead' ? 3.4 : 8.5) - pad && v < 15 + pad;
+  });
+}
+
+// Woodland and pine planting follows broad groves; forests thicken toward the region's edges.
+function groveAt(x, z, seed) {
+  return Math.sin(x * 0.045 + seed) + Math.cos(z * 0.052 - seed * 0.3) + 0.6 * Math.sin((x + z) * 0.11);
+}
+
+export function createCountry(group, layout, ground, { audit, reserve, rect }) {
+  const seed = layout.seed, [x0, z0, w, h] = rect, x1 = x0 + w, z1 = z0 + h;
+  const inPlat = inPlatTest(layout);
+  const edge = (x, z) => Math.min(x - x0, x1 - x, z - z0, z1 - z);
+  const forestness = (x, z) => Math.max(0, 1 - edge(x, z) / 70) ** 1.3;
+  const grove = (x, z) => Math.max(0, groveAt(x, z, seed % 97) - 1.0);
+
+  // Shared materials and textures: one set per region, as the baseline makes one set per scene.
+  const artRand = seeded(seed ^ 0x51ed);
+  const pineMaterial = new T.MeshLambertMaterial({ map: pineTexture(artRand), vertexColors: true, alphaTest: .24, side: T.DoubleSide });
+  const leafMap = leafTexture(artRand);
+  const leafMaterial = new T.MeshLambertMaterial({ map: leafMap, vertexColors: true, alphaTest: .36, side: T.DoubleSide });
+  const woodMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, envMapIntensity: .18 });
+  const timberMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+  const reedMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
+  const grassMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const flowerMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const stoneMaterial = stoneFinish();
+  const art = Object.fromEntries(SPECIES.map(s => [s, speciesArt(T, s, artRand)]));
+  const shared = [pineMaterial, leafMaterial, woodMaterial, timberMaterial, reedMaterial, grassMaterial, flowerMaterial, stoneMaterial];
+  for (const m of shared) m.userData.keep = true;
+
+  // ---- forest stands over the whole region: a jittered 22 m grid, kept by edge forest and groves.
+  const standRand = seeded(hash32('stands', seed)), stands = [];
+  for (let x = x0 + 11; x < x1; x += 22) for (let z = z0 + 11; z < z1; z += 22) {
+    const cx = x + (standRand() - 0.5) * 14, cz = z + (standRand() - 0.5) * 14;
+    const p = Math.min(0.9, forestness(cx, cz) * 1.1 + grove(cx, cz) * 0.35);
+    if (standRand() > p || inPlat(cx, cz, 2) || ground(cx, cz, 1) > -3 || ground(cx, cz, 2) < 4) continue;
+    const high = ground(cx, cz) > 4, wet = ground(cx, cz, 1) > -12;
+    const species = wet && standRand() < 0.6 ? 'aspen' : high ? (standRand() < 0.6 ? 'lodgepole' : 'douglas-fir') : SPECIES[Math.floor(standRand() * 4)];
+    stands.push([species, cx, cz, 7 + standRand() * 7, 7 + standRand() * 6]);
+  }
+  const standCrowns = [];
+  let standId = 0;
+  const forest = addForestStands({ T, scene: group, ground, treeCrowns: standCrowns, obstacles: [] }, {
+    stands, seed: hash32('forest', seed), art, parent: group,
+    outside: (x, z) => edge(x, z) < 1 || inPlat(x, z, 1),
+    detail: () => true,
+    blocked: (x, z) => { const y = ground(x, z); return !reserve(`stand-${standId++}`, x, z, 0.3, 0.3, y, y + 3, true); },
+  });
+  // three 0.139 culls an InstancedMesh by its geometry's sphere at the origin: bound the instances instead.
+  for (const im of forest.meshes) {
+    const box = new T.Box3(), m = new T.Matrix4(), p = new T.Vector3();
+    for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); box.expandByPoint(p); }
+    box.expandByScalar(8); im.geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
+  }
+
+  // ---- the meadow field over the whole region (0.5 m cells); chunks add their trees' shade as they build.
+  const nx = Math.round(w / 0.5), nz = Math.round(h / 0.5);
+  const meadow = makeMeadowField({ trees: standCrowns, ground, rect, nx, nz });
+
+  // ---- chunks near the view
+  const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
+  const fade = (x, z) => clamp(edge(x, z) / 4.3);
+  function build(ci, cj) {
+    const t0 = performance.now(), cx0 = ci * CHUNK, cz0 = cj * CHUNK, area = { x0: cx0, w: CHUNK, z0: cz0, h: CHUNK };
+    const chunk = new T.Group(); chunk.name = `country ${ci},${cj}`; group.add(chunk);
+    const rand = seeded(hash32(`${ci},${cj}`, seed)), crowns = [];
+    const kit = makeKit({ scene: group, parent: chunk, ground, rand, reserve, audit, treeCrowns: crowns, waterY: WATER_LEVEL, grassMaterial });
+    // Groves: 0 to 2 centers in this chunk, weighted by the grove field and edge forest.
+    const centers = [], groups = [];
+    for (let k = 0; k < 2; k++) {
+      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, p = Math.min(0.85, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.08);
+      if (rand() < p && !inPlat(x, z, 2)) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
+      const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
+      if (rand() < q && !inPlat(px, pz, 2)) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);
+    }
+    const woods = centers.length ? addWoodlands(kit, { centers, keepClear: (x, z) => inPlat(x, z, 0.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }) : { trees: 0 };
+    const plants = addPlants(kit, { groups, pineMaterial, timberMaterial, reedMaterial,
+      reeds: { tries: Math.round(PER_M2.reeds * AREA), ...area, where: (x, z) => ground(x, z, 4) > .48 } });
+    if (crowns.length) meadow.addTrees(crowns, [cx0 - 6, cz0 - 6, cx0 + CHUNK + 6, cz0 + CHUNK + 6]);
+    const grass = addGrass(kit, { ...area, tries: Math.round(GRASS_TRIES_PER_M2 * AREA), boundary: fade });
+    tintGrass(grass, meadow);
+    addFlowers(chunk, meadow, ground, { seed: hash32(`flowers ${ci},${cj}`, seed), groups: Math.round(PER_M2.flowers * AREA), ...area, material: flowerMaterial });
+    const rocks = addRocks(kit, { fixed: [], material: stoneMaterial,
+      scatter: { tries: Math.round(PER_M2.rocks * AREA), ...area },
+      skerries: { tries: Math.round(PER_M2.skerryTries * AREA), max: 6, ...area } });
+    const ms = performance.now() - t0;
+    stats.centers += centers.length; stats.groups += groups.length;
+    stats.built++; stats.lastMs = ms; stats.maxMs = Math.max(stats.maxMs, ms);
+    stats.woods += woods.trees; stats.pines += plants.pines; stats.stones += rocks.stones; stats.skerries += rocks.skerries;
+    return chunk;
+  }
+  function drop(chunk) {
+    group.remove(chunk);
+    chunk.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData.keep) o.material.dispose(); });
+  }
+  const inside = (i, j) => (i + 1) * CHUNK > x0 && i * CHUNK < x1 && (j + 1) * CHUNK > z0 && j * CHUNK < z1;
+  return {
+    meadow, forest, stands, stats,
+    hook(landMaterial) { hookMeadow(landMaterial, meadow); },
+    // Build at most `budget` missing chunks in view this frame (nearest first); drop chunks well out of view.
+    update(fx, fz, budget = 1) {
+      const ci0 = Math.floor((fx - 70) / CHUNK), ci1 = Math.floor((fx + 70) / CHUNK), cj0 = Math.floor((fz - 60) / CHUNK), cj1 = Math.floor((fz + 40) / CHUNK);
+      const want = [];
+      for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) if (inside(i, j) && !live.has(`${i},${j}`)) want.push([Math.hypot((i + 0.5) * CHUNK - fx, (j + 0.5) * CHUNK - fz), i, j]);
+      want.sort((a, b) => a[0] - b[0]);
+      let built = 0;
+      for (const [, i, j] of want.slice(0, budget)) { live.set(`${i},${j}`, build(i, j)); built++; }
+      for (const [k, c] of live) { const [i, j] = k.split(',').map(Number); if (i < ci0 - 2 || i > ci1 + 2 || j < cj0 - 2 || j > cj1 + 2) { drop(c); live.delete(k); } }
+      return built;
+    },
+    // Build every chunk in view now (load, and the checks).
+    fill(fx, fz) { let n = 0; while (this.update(fx, fz, 64)) n++; return n; },
+    get count() { return live.size; },
+    get pending() { return false; },
+    dispose() { for (const c of live.values()) drop(c); live.clear(); for (const m of shared) m.dispose(); meadow.fieldMap.dispose(); Object.values(art).forEach(t => t.dispose()); },
+  };
+}

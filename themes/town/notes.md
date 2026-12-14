@@ -51,3 +51,12 @@
 - Helper docs done: `docs/asset-agent-requests.md`, `docs/supports-proposal.md`, town-plan-2 R1-R8 edits.
 - Server: `node prototype/serve-town.mjs 4191`. First headless boot: page loads, ada terrain generated in ~410 ms; clearance flags overlapping bridges, a fence pair, a tree pair and 3 submerged rocks; one NaN bounding sphere.
 - Done 2026-12-14: steps 1-6 built, 6 local commits on `town-view` (516f096..a74f919), nothing pushed. All plan checks pass with numbers; report at `report-build-3d.md`. Not done: baseline split pixel proof, glTF loading from manifests. Asks for Joshua: L2 closedAt set-once, supports proposal, forward asset requests. Server 4191 stopped.
+
+## 2026-12-14: Round 2 (brief-round-2.md) in progress
+- Answer for Joshua: the merge plan's pixel proof had not happened. The region scene was new modules that reused some baseline code.
+- Baseline copy refreshed to the revision packed in the page (784e13e): forest-stands, town-motion, road-sample were missing. GLTFLoader vendored.
+- Board-skin files moved to themes/town (d5a9017); old notes folder has a one-line README. Compare PNGs and baseline-snapshot/ are gitignored.
+- Baseline split into town/scene/kit/*.mjs (9474381). Proof against the pinned foundry-valley.zip (13:04): mean diff wide 0.033%, town 0.007%, water 0.004%; same draw calls, triangles, forest counts, 92 meshes. Pinned because the asset agent keeps rebuilding scene.html (13:32 build adds GLB buildings).
+- Old region vs baseline: mean diff 21.4 / 20.3 / 17.1%.
+- Pale water blotches: the region water shader mixes fields.b toward pale gray-green, and the generator filled b with a random rock mask. Baseline b is the ford mask.
+- Next: generator emits baseline water fields plus landA/B/C inputs (terrain-3); ground shader runs the baker recipe; region rewired to the kit.

@@ -25,7 +25,7 @@ try {
       const row = { region: r };
       for (const pass of ['cold', 'warm']) {
         await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
-        const s = await page.evaluate(() => ({ load: window.townReview.load, clearance: window.townReview.S.terrain.clearance, towns: window.townReview.S.layout.towns.length, dress: window.townReview.S.terrain.dress.stats }));
+        const s = await page.evaluate(() => ({ load: window.townReview.load, clearance: window.townReview.S.terrain.clearance, towns: window.townReview.S.layout.towns.length, dress: { ...window.townReview.S.terrain.country.stats, stands: window.townReview.S.terrain.country.forest.counts } }));
         row[pass] = { source: s.load.terrainSource, terrainMs: s.load.terrainMs, sceneMs: s.load.totalMs, genMs: s.load.genMs?.totalMs };
         if (pass === 'cold') await page.waitForTimeout(3000); // let the cache write finish
         if (pass === 'cold') { row.clearance = s.clearance; row.towns = s.towns; row.dress = s.dress; }

@@ -10,26 +10,38 @@ export function makeMeadowField({ trees, ground, rect = [-44, -44, 88, 88], nx =
   const [x0, z0, w, h] = rect, mask = new Uint8Array(nx * nz * 4), shade = new Float32Array(nx * nz);
   const cellX = v => ((v - x0) / w) * nx - .5, cellZ = v => ((v - z0) / h) * nz - .5;
   const coordX = i => (i + .5) / nx * w + x0, coordZ = j => (j + .5) / nz * h + z0;
-  for (const [cx, cz, r] of trees) {
-    const rad = r * 1.42;
-    for (let j = Math.max(0, Math.floor(cellZ(cz - rad))); j <= Math.min(nz - 1, Math.ceil(cellZ(cz + rad))); j++)
-      for (let i = Math.max(0, Math.floor(cellX(cx - rad))); i <= Math.min(nx - 1, Math.ceil(cellX(cx + rad))); i++) {
-        const dx = (coordX(i) - cx) / rad, dz = (coordZ(j) - cz) / rad, q = clamp(1 - dx * dx - dz * dz);
-        shade[j * nx + i] = Math.max(shade[j * nx + i], q * q * (3 - 2 * q));
-      }
+  // Shade from tree crowns (kept as the maximum), then the mask, over cells i0..i1, j0..j1.
+  function shadeTrees(list) {
+    for (const [cx, cz, r] of list) {
+      const rad = r * 1.42;
+      for (let j = Math.max(0, Math.floor(cellZ(cz - rad))); j <= Math.min(nz - 1, Math.ceil(cellZ(cz + rad))); j++)
+        for (let i = Math.max(0, Math.floor(cellX(cx - rad))); i <= Math.min(nx - 1, Math.ceil(cellX(cx + rad))); i++) {
+          const dx = (coordX(i) - cx) / rad, dz = (coordZ(j) - cz) / rad, q = clamp(1 - dx * dx - dz * dz);
+          shade[j * nx + i] = Math.max(shade[j * nx + i], q * q * (3 - 2 * q));
+        }
+    }
   }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = coordX(i), z = coordZ(j), id = j * nx + i, k = id * 4;
-    const water = ground(x, z, 1), road = ground(x, z, 2), lot = ground(x, z, 3);
-    const grassMask = clamp((road - .12) / .77) * clamp((lot - .15) / .77) * clamp((-water - .36) / .65);
-    const field = Math.sin(x * .48 + z * .25 + 1.9 * Math.sin(z * .21)) + Math.cos(z * .52 - x * .21 + .82 * Math.sin(x * .38)) + .34 * Math.sin(x * 1.28 + z * .93);
-    const dry = clamp((field - .35) / 1.25) * (1 - shade[id]) * .88;
-    const wear = clamp(1 - Math.min(road / 2.0, lot / 1.45)) * (.68 + .26 * Math.sin(x * 1.5 - z * 1.2));
-    mask[k] = 255 * shade[id] * grassMask; mask[k + 1] = 255 * dry * grassMask; mask[k + 2] = 255 * wear * grassMask; mask[k + 3] = 255;
+  function paint(i0, i1, j0, j1) {
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = coordX(i), z = coordZ(j), id = j * nx + i, k = id * 4;
+      const water = ground(x, z, 1), road = ground(x, z, 2), lot = ground(x, z, 3);
+      const grassMask = clamp((road - .12) / .77) * clamp((lot - .15) / .77) * clamp((-water - .36) / .65);
+      const field = Math.sin(x * .48 + z * .25 + 1.9 * Math.sin(z * .21)) + Math.cos(z * .52 - x * .21 + .82 * Math.sin(x * .38)) + .34 * Math.sin(x * 1.28 + z * .93);
+      const dry = clamp((field - .35) / 1.25) * (1 - shade[id]) * .88;
+      const wear = clamp(1 - Math.min(road / 2.0, lot / 1.45)) * (.68 + .26 * Math.sin(x * 1.5 - z * 1.2));
+      mask[k] = 255 * shade[id] * grassMask; mask[k + 1] = 255 * dry * grassMask; mask[k + 2] = 255 * wear * grassMask; mask[k + 3] = 255;
+    }
   }
+  shadeTrees(trees); paint(0, nx - 1, 0, nz - 1);
   const fieldMap = new T.DataTexture(mask, nx, nz, T.RGBAFormat); fieldMap.minFilter = fieldMap.magFilter = T.LinearFilter; fieldMap.needsUpdate = true;
   function sample(x, z) { return 4 * (Math.round(clamp(cellZ(z) / (nz - 1)) * (nz - 1)) * nx + Math.round(clamp(cellX(x) / (nx - 1)) * (nx - 1))); }
-  return { mask, fieldMap, sample, rect };
+  // A region adds trees as it builds country near the view: shade them and repaint [x0, z0, x1, z1].
+  function addTrees(list, [ax, az, bx, bz]) {
+    shadeTrees(list);
+    paint(Math.max(0, Math.floor(cellX(ax))), Math.min(nx - 1, Math.ceil(cellX(bx))), Math.max(0, Math.floor(cellZ(az))), Math.min(nz - 1, Math.ceil(cellZ(bz))));
+    fieldMap.needsUpdate = true;
+  }
+  return { mask, fieldMap, sample, rect, addTrees };
 }
 
 // The ground reads the field at its own uv (the field and the ground cover the same rectangle).

@@ -4,12 +4,15 @@
 //   0 height (m), 1 signed water distance (m, + inside water), 2 road distance (m, 0 on a road),
 //   3 lot distance (m, 0 on a building lot), 4 bar (gentle bank), 5 cut (steep bank), 6 shelf, 7 ford (unused: 0),
 //   8 flow angle (radians, world xz).
-// Plus three RGBA textures over the same rectangle: ground color (AO and contact shade baked in),
-// water fields (r = .5 + d/3.6, g = depth fraction, b = submerged-rock mask), flow (rg = tangent, b = broad noise).
+// Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
+// inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-2';
+export const GEN_VERSION = 'terrain-3';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
+// Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
+// (2.48 m each side); a road, trail or track one pair; rail none (its lane sits outside the bed).
+const LANE = { street: 2.48, road: 0.06, trail: 0.06, track: 0.06, rail: 9 };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const soft = t => (t = clamp(t), t * t * (3 - 2 * t));
@@ -124,7 +127,7 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
       const tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1;
       const a2 = Math.atan2(q[1] - p[1], q[0] - p[0]), a1 = Math.atan2(p[1] - o[1], p[0] - o[0]);
       let curv = a2 - a1; if (curv > Math.PI) curv -= 2 * Math.PI; if (curv < -Math.PI) curv += 2 * Math.PI;
-      feats.push({ x: p[0], z: p[1], tx: tx / tl, tz: tz / tl, curv, half: L.half, kind: L.kind });
+      feats.push({ x: p[0], z: p[1], tx: tx / tl, tz: tz / tl, curv, half: L.half, kind: L.kind, lane: LANE[L.kind] ?? 0.06 });
       grid[j * W + i] = feats.length - 1;
     }
   }
@@ -176,56 +179,49 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     const o = k * CHANNELS;
     data[o] = h; data[o + 1] = d; data[o + 2] = rd; data[o + 3] = lotD; data[o + 4] = clamp(bar); data[o + 5] = clamp(cut); data[o + 6] = shelf; data[o + 7] = 0; data[o + 8] = flow;
   }
-  // Horizon occlusion per grid cell (four directions, three reaches), sampled by the texture pass.
+  // Horizon occlusion per grid cell (the baker's: eight directions, three reaches), sampled per pixel below.
   const occG = new Float32Array(N);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const h0 = data[(j * W + i) * CHANNELS]; let occ = 0;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let hz = 0; for (const r of [1, 3, 7]) { const ii = Math.min(W - 1, Math.max(0, i + di * r)), jj = Math.min(H - 1, Math.max(0, j + dj * r)); hz = Math.max(hz, (data[(jj * W + ii) * CHANNELS] - h0) / (r * cell)); } occ += Math.atan(hz) / 6; }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { let hz = 0; for (const r of [1, 2, 5]) { const ii = Math.min(W - 1, Math.max(0, i + di * r)), jj = Math.min(H - 1, Math.max(0, j + dj * r)); hz = Math.max(hz, (data[(jj * W + ii) * CHANNELS] - h0) / (r * cell * Math.hypot(di, dj))); } occ += Math.atan(hz) / 10; }
     occG[j * W + i] = occ;
   }
   const tGrid = Date.now();
 
-  // Textures: sample the grid bilinearly per pixel.
+  // Textures over the same rectangle, sampled from the grid bilinearly per pixel. The ground's color is the
+  // baseline baker's recipe (work/modern/ground.mjs), run in the ground shader from these inputs, so close
+  // ground keeps the baked valley's 4 cm detail over a whole region.
+  //  fields (water, the baseline's own encoding): r = .5 + d/3.6, g = depth/1.3 m, b = ford.
+  //  flow: rg = channel tangent (world xz), b = broad noise.
+  //  landA: r = .5 + d/7.2 (water distance), g = .5 + s/16 (signed distance outside the nearest road's edge),
+  //         b = lot distance/8, a = (height + 2)/32.
+  //  landB: r = distance from the nearest road's centerline/6, g = its wheel lane/9, b = bar, a = cut.
+  //  landC: r = horizon occlusion (1 - occ*.74, the baker's), g = shelf/2, b = ford, a = 1.
   const samp = (x, z, c) => {
     const a = clamp((x - x0) / cell, 0, W - 1.001), b = clamp((z - z0) / cell, 0, H - 1.001), i = Math.floor(a), j = Math.floor(b), fa = a - i, fb = b - j, p = (j * W + i) * CHANNELS + c;
     return mix(mix(data[p], data[p + CHANNELS], fa), mix(data[p + W * CHANNELS], data[p + (W + 1) * CHANNELS], fa), fb);
   };
-  const color = new Uint8Array(tex * tex * 4), fields = new Uint8Array(tex * tex * 4), flowTex = new Uint8Array(tex * tex * 4);
+  const sampG = (arr, x, z) => {
+    const a = clamp((x - x0) / cell, 0, W - 1.001), b = clamp((z - z0) / cell, 0, H - 1.001), i = Math.floor(a), j = Math.floor(b), fa = a - i, fb = b - j, p = j * W + i;
+    return mix(mix(arr[p], arr[p + 1], fa), mix(arr[p + W], arr[p + W + 1], fa), fb);
+  };
+  const fields = new Uint8Array(tex * tex * 4), flowTex = new Uint8Array(tex * tex * 4), landA = new Uint8Array(tex * tex * 4), landB = new Uint8Array(tex * tex * 4), landC = new Uint8Array(tex * tex * 4);
   const flip = t => Math.round(255 * clamp(t));
-  const blend = (a, b, t) => [mix(a[0], b[0], clamp(t)), mix(a[1], b[1], clamp(t)), mix(a[2], b[2], clamp(t))];
   for (let j = 0; j < tex; j++) for (let i = 0; i < tex; i++) {
     const x = x0 + (i + 0.5) / tex * (x1 - x0), z = z0 + (j + 0.5) / tex * (z1 - z0), p = (j * tex + i) * 4;
-    const h = samp(x, z, 0), d = samp(x, z, 1), rd = samp(x, z, 2), lotD = samp(x, z, 3), bar = samp(x, z, 4), cut = samp(x, z, 5), shelf = samp(x, z, 6);
-    const broad = fbm(x / 26, z / 26, seed + 21), tuft = noise(x / 3.1, z / 3.1, seed + 22), rough = noise(x / 1.3, z / 1.3, seed + 23), meadow = fbm(x / 55, z / 55, seed + 24, 3), grain = lattice(i, j, seed + 25);
-    let rgb = blend([51, 78, 38], [146, 144, 72], soft(0.41 * broad + 0.59 * meadow));
-    rgb = blend(rgb, [69, 106, 50], tuft * 0.36);
-    rgb = blend(rgb, [143, 128, 74], soft((tuft * 0.55 + meadow * 0.45 - 0.62) * 4) * 0.7);
-    const ridgeBand = 0.5 + 0.5 * Math.sin(x * 0.47 + z * 0.19 + h * 3.7 + rough * 0.9);
-    rgb = blend(rgb, blend([84, 92, 88], [139, 137, 117], 0.48 * rough + 0.34 * broad + 0.18 * ridgeBand), soft((h - 5.5) / 6) * (0.72 + 0.28 * ridgeBand));
-    // Shore: sand on bars, eroded earth on cuts, gradual into grass.
-    const sand = soft((d + bar * 1.6 + 0.4 * tuft) / 1.1);
-    rgb = blend(rgb, blend([160, 137, 94], [206, 188, 133], rough), sand * (0.4 + 0.6 * bar));
-    rgb = blend(rgb, [104, 85, 65], soft((d + 0.9) / 0.9) * cut * 0.9);
-    // Dirt: roads, lot aprons, worn edges. Gradual grass edges: a wide, noisy falloff, never a hard line.
-    const scatter = (tuft - 0.5) * 1.0 + (rough - 0.5) * 0.5;
-    const trail = 1 - soft((rd + 0.15 + scatter * 0.9) / 1.6);
-    const apron = (1 - soft((lotD + 0.2 - 0.9 * tuft) / 1.9)) * (0.6 + 0.4 * rough);
-    const dirt = blend([107, 87, 64], [157, 131, 92], 0.38 * grain + 0.32 * rough + 0.30 * tuft);
-    rgb = blend(rgb, dirt, Math.max(apron, trail));
-    // Wheel ruts on roads, a darker pair of lines.
-    if (rd < 0.4) rgb = blend(rgb, [85, 69, 51], (0.25 + 0.35 * tuft) * 0.4 * (1 - rd / 0.4));
-    if (d > 0) rgb = blend(rgb, blend([102, 116, 100], [150, 151, 116], rough), soft(d / (shelf + 0.4)) * 0.7);
-    // Ambient occlusion: horizon to the four sides plus contact shade at buildings.
-    const occ = occG[Math.min(H - 1, Math.round((z - z0) / cell)) * W + Math.min(W - 1, Math.round((x - x0) / cell))];
-    const contact = 0.5 * Math.exp(-lotD * 2.6) * (lotD > 0.02 ? 1 : 0.25);
-    const fac = (0.84 + 0.15 * broad + 0.13 * rough + 0.10 * grain) * (1 - occ * 0.74) * (1 - contact * 0.6);
-    color[p] = Math.min(255, rgb[0] * fac); color[p + 1] = Math.min(255, rgb[1] * fac); color[p + 2] = Math.min(255, rgb[2] * fac); color[p + 3] = 255;
-    // Water fields; b marks submerged rocks (the scene places stones where b is high).
-    fields[p] = flip(0.5 + d / 3.6); fields[p + 1] = flip(d / (shelf * 2.2 + 0.4)); fields[p + 2] = flip(d > 0.5 ? soft((noise(x / 1.7, z / 1.7, seed + 31) - 0.72) * 6) : 0); fields[p + 3] = 255;
-    const th = samp(x, z, 8); flowTex[p] = flip(Math.cos(th) * 0.5 + 0.5); flowTex[p + 1] = flip(Math.sin(th) * 0.5 + 0.5); flowTex[p + 2] = flip(broad); flowTex[p + 3] = 255;
+    const h = samp(x, z, 0), d = samp(x, z, 1), lotD = samp(x, z, 3), bar = samp(x, z, 4), cut = samp(x, z, 5), shelf = samp(x, z, 6), ford = samp(x, z, 7);
+    // The nearest road feature, by the grid node nearest this pixel; exact distance from its centerline.
+    const gi = Math.min(W - 1, Math.max(0, Math.round((x - x0) / cell))), gj = Math.min(H - 1, Math.max(0, Math.round((z - z0) / cell))), fi = er.I[gj * W + gi];
+    let lat = 6, signed = 7.9, lane = 0.06;
+    if (fi >= 0) { const f = feats[fi], ax = x - f.x, az = z - f.z, along = ax * f.tx + az * f.tz, perp = -ax * f.tz + az * f.tx; lat = Math.hypot(perp, Math.max(0, Math.abs(along) - 0.5)); signed = lat - f.half; lane = f.lane; }
+    fields[p] = flip(0.5 + d / 3.6); fields[p + 1] = flip((WATER_LEVEL - h) / 1.3); fields[p + 2] = flip(ford); fields[p + 3] = 255;
+    const th = samp(x, z, 8); flowTex[p] = flip(Math.cos(th) * 0.5 + 0.5); flowTex[p + 1] = flip(Math.sin(th) * 0.5 + 0.5); flowTex[p + 2] = flip(fbm(x / 26, z / 26, seed + 21)); flowTex[p + 3] = 255;
+    landA[p] = flip(0.5 + d / 7.2); landA[p + 1] = flip(0.5 + signed / 16); landA[p + 2] = flip(lotD / 8); landA[p + 3] = flip((h + 2) / 32);
+    landB[p] = flip(lat / 6); landB[p + 1] = flip(lane / 9); landB[p + 2] = flip(bar); landB[p + 3] = flip(cut);
+    landC[p] = flip(1 - sampG(occG, x, z) * 0.74); landC[p + 1] = flip(shelf / 2); landC[p + 2] = flip(ford); landC[p + 3] = 255;
   }
   const tTex = Date.now();
-  return { version: GEN_VERSION, x0, z0, x1, z1, cell, W, H, data, tex, color, fields, flow: flowTex, timings: { gridMs: tGrid - t0, textureMs: tTex - tGrid, totalMs: tTex - t0 } };
+  return { version: GEN_VERSION, x0, z0, x1, z1, cell, W, H, data, tex, fields, flow: flowTex, landA, landB, landC, timings: { gridMs: tGrid - t0, textureMs: tTex - tGrid, totalMs: tTex - t0 } };
 }
 
 // Cache key: everything that shapes the land, and nothing else.
