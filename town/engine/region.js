@@ -161,7 +161,7 @@ export function layoutRegion(region, efforts) {
   });
   const seatStage = towns.reduce((s, t) => STAGE_RANK[t.stage] > STAGE_RANK[s] ? t.stage : s, 'camp');
   const seat = { id: 'seat', site: 0, i: 0, j: 0, origin: [0, 0], offset: [0, 0], stage: seatStage, kind: 'seat', look: 'live',
-    institutions: ['town-hall', 'courthouse', 'land-office', 'telegraph-office', 'post-office'].map((id, k) => ({ id, ...LOTS[k] })) };
+    institutions: ['town-hall', 'courthouse', 'land-office', 'telegraph-office', 'post-office'].map((id, k) => ({ ...LOTS[k], lot: LOTS[k].id, id })) };
   const all = [seat, ...towns];
 
   // Bounds: occupied sites plus one ring of open country.
@@ -227,9 +227,9 @@ function buildNetwork(region, all, byId, seed, bounds) {
   const rails = [];
   for (const tr of trails) {
     const a = townById.get(tr.a), b = townById.get(tr.b);
-    if (a.stage !== 'camp' && b.stage !== 'camp') rails.push({ id: `rail:${tr.id}`, kind: 'rail', a: a.id, b: b.id, line: tr.line.map(([u, v]) => [u, v + 5.45]) });
+    if (a.stage !== 'camp' && b.stage !== 'camp') rails.push({ id: `rail:${tr.id}`, kind: 'rail', a: a.id, b: b.id, line: railLine(tr.line) });
   }
-  for (const r of roads) if (r.kind === 'rail') rails.push({ id: `rail:${r.id}`, kind: 'rail', a: r.a, b: r.b, line: r.line.map(([u, v]) => [u, v + 5.45]) });
+  for (const r of roads) if (r.kind === 'rail') rails.push({ id: `rail:${r.id}`, kind: 'rail', a: r.a, b: r.b, line: railLine(r.line) });
   const keptTrails = trails.filter(tr => !roads.some(r => r.pair === [tr.a, tr.b].sort().join('|')));
 
   // Rivers run in the gaps between rows of sites, meandering, so they never cross a plat; roads cross them
@@ -249,10 +249,28 @@ function buildNetwork(region, all, byId, seed, bounds) {
   riverRow(bounds.j[0] + 1, 0.8, 'creek');    // the far gap of the occupied rows
   const lines = [...keptTrails, ...roads.filter(r => r.kind === 'road'), ...rails];
   const bridges = [];
-  for (const l of [...keptTrails, ...roads, ...rails]) for (const r of rivers) for (const x of crossings(l.line, r.line)) bridges.push({ id: `bridge:${l.id}:${r.id}:${bridges.length}`, on: l.id, kind: l.kind, river: r.id, at: x.p, dir: x.dir, span: 2 * r.halfWidth + 1.4 });
+  // Routes share corridors, so several can cross a river at one spot: they share one bridge (the widest kind).
+  // Rail keeps its own bridge beside the road one.
+  const rank = { road: 2, trail: 1, rail: 0 };
+  for (const l of [...roads.filter(r => r.kind === 'road'), ...keptTrails, ...rails]) for (const r of rivers) for (const x of crossings(l.line, r.line)) {
+    const same = bridges.find(b => b.river === r.id && (b.kind === 'rail') === (l.kind === 'rail') && Math.hypot(b.at[0] - x.p[0], b.at[1] - x.p[1]) < 1);
+    if (same) { same.on.push(l.id); if (rank[l.kind] > rank[same.kind]) same.kind = l.kind; continue; }
+    bridges.push({ id: `bridge:${l.id}:${r.id}`, on: [l.id], kind: l.kind, river: r.id, at: x.p, dir: x.dir, span: 2 * r.halfWidth + 1.4 });
+  }
 
   // Diggings: one per orphaned branch, on the outer ring of open country, by name order (decision 8).
   return { trails: keptTrails, roads, rails, rivers, bridges, lines };
+}
+
+// Rail runs beside its road: on legs along a street (horizontal) it sits on the town's track line, 5.45 tiles
+// toward the camera from the street; on legs between sites (vertical) it sits 1.5 tiles east of the road.
+function railLine(line) {
+  return line.map((p, i) => {
+    const near = [line[i - 1], line[i + 1]].filter(Boolean);
+    const horiz = near.some(q => Math.abs(q[1] - p[1]) < 1e-9 && Math.abs(q[0] - p[0]) > 1e-9);
+    const vert = near.some(q => Math.abs(q[0] - p[0]) < 1e-9 && Math.abs(q[1] - p[1]) > 1e-9);
+    return [p[0] + (vert ? 1.5 : 0), p[1] + (horiz ? 5.45 : 0)];
+  });
 }
 
 function crossings(a, b) {

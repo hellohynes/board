@@ -7,17 +7,21 @@
 <link rel="stylesheet" href="./town.css">
 </head>
 <body>
-<canvas id="screen" aria-label="Town view"></canvas>
-<header class="bar">
-  <button id="back" hidden>← World map</button>
-  <span id="where">World map</span>
-  <label>Data <select id="source"></select></label>
-  <button id="replay" title="Reset to the sample's starting state and play its 16 scripted changes">Play sample script</button>
-  <span class="hint">Drag, arrow keys or scroll to pan · Esc for the map · D for debug</span>
-</header>
-<div id="pins"></div>
+<canvas id="screen" tabindex="0" aria-label="The region: a fixed view of its towns. Drag or use the arrow keys to pan; scroll to zoom a little."></canvas>
+<div id="markers"></div>
+<nav id="regions" aria-label="Regions"></nav>
+<figure id="inset" aria-label="Map of this region">
+  <canvas id="inset-map" width="200" height="200"></canvas>
+  <figcaption>Click a town to go there</figcaption>
+</figure>
+<div id="state" role="status">Surveying the region…</div>
 <div id="tip" hidden></div>
-<aside id="debug">
+<footer class="bar">
+  <label>Data <select id="source"></select></label>
+  <button id="replay" type="button" title="Reset to the sample's starting state and play its scripted changes">Play sample script</button>
+  <span class="hint">Drag or arrow keys to pan · scroll to zoom · D for details</span>
+</footer>
+<aside id="debug" hidden>
   <pre id="stats"></pre>
   <pre id="log"></pre>
 </aside>

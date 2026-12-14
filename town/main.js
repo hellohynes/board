@@ -1,159 +1,278 @@
-// The town view page: world map, one town at a time, pan-only camera, sample data with a script.
+// The town page: one region at a time in 3D, a region switcher and an inset map (decision 6), sample data
+// with a script, clicks that open the effort's card (decision 3). Loads only under /town.
+import * as T from './vendor/three/three.module.js';
 import { SETTINGS } from './config.js';
 import { createSource, SOURCES } from './data/source.js';
-import { createWorld, countsClosed } from './engine/sim.js';
-import { createCamera, scaleFor } from './engine/camera.js';
-import { toScreen } from './engine/iso.js';
-import { drawTown, drawWorldMap, worldBounds, loadFoundry, pick, setTerrain } from './engine/render.js';
-import { makeSnapper, snapRamps, GRAY_RAMPS } from './engine/terrain.js';
-import { U0 } from './engine/plat.js';
+import { layoutBoard, TILE_M } from './engine/region.js';
+import { terrainKey, WATER_LEVEL } from './engine/terrain-gen.js';
+import { createWorld, applyGrade } from './scene/world.js';
+import { buildGround, loadTerrain } from './scene/ground.js';
+import { buildRegionPieces } from './scene/buildings.js';
+import { buildDressing, createGrass, createSmoke } from './scene/dressing.js';
+import { createMovers } from './scene/movers.js';
+import { createTelegram, createCue } from './scene/markers.js';
+import { ClearanceAudit } from './scene/clearance.js';
+import { createCardAdapter } from './cards.js';
 
 const $ = s => document.querySelector(s);
-const screen = $('#screen'), ctx = screen.getContext('2d');
-const buf = document.createElement('canvas'), g = buf.getContext('2d');
-const tip = $('#tip'), log = $('#log'), stats = $('#stats'), pins = $('#pins');
-const state = { view: 'map', town: null, cams: new Map(), hover: null, mouse: null, source: null, foundry: null, snap: null, log: [], fps: 0 };
+const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
+const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)'), reduced = () => reducedQuery.matches;
+const { renderer, scene, sun, cam } = createWorld(canvas);
+const clock = { value: 0 }, viewport = { value: new T.Vector2(innerWidth, innerHeight) };
+addEventListener('resize', () => viewport.value.set(innerWidth, innerHeight));
+const logLines = [];
+function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  ${text}`); logLines.length = Math.min(logLines.length, 60); logEl.textContent = logLines.join('\n'); }
+const cards = createCardAdapter({ live: false, log });
 
-let dpr = 1, scale = 1, viewW = 0, viewH = 0;
-function sizeUp() {
-  dpr = window.devicePixelRatio || 1;
-  const devW = Math.round(innerWidth * dpr), devH = Math.round(innerHeight * dpr);
-  scale = scaleFor(devH); // fixed for the session's window height: no zoom
-  viewW = Math.ceil(devW / scale); viewH = Math.ceil(devH / scale);
-  screen.width = devW; screen.height = devH; screen.style.width = innerWidth + 'px'; screen.style.height = innerHeight + 'px';
-  buf.width = viewW; buf.height = viewH;
-  for (const cam of state.cams.values()) cam.resize(viewW, viewH);
-  placePins();
+const S = { source: null, snap: null, board: null, regionId: null, layout: null, built: null, building: null, terrain: null, picks: [], telegrams: [], cues: [], fps: 0, frameTimes: null };
+window.townReview = { S, cam, scene, renderer, cards, ready: false };
+
+// ---- address: region and camera view live in the hash, so Back from a card returns to the same view
+function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { r: p.get('r'), x: +p.get('x'), z: +p.get('z'), k: +p.get('k') }; }
+let hashTimer = 0;
+function saveView() {
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => history.replaceState(null, '', `#r=${S.regionId}&x=${cam.focus.x.toFixed(1)}&z=${cam.focus.z.toFixed(1)}&k=${cam.camera.zoom.toFixed(3)}`), 250);
 }
+cam.onChange(() => { if (S.regionId) saveView(); drawInsetView(); });
 
-const world = createWorld({ settings: SETTINGS, onBeat: (town, name) => addLog(`${town}: ${name}`) });
-world.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function addLog(text) { state.log.unshift(`${world.t.toFixed(1).padStart(6)}s  ${text}`); state.log.length = Math.min(state.log.length, 40); log.textContent = state.log.join('\n'); }
-
-function camFor(T) {
-  if (!state.cams.has(T.id)) {
-    const cam = createCamera({ bounds: worldBounds(T), viewW, viewH, scale });
-    const [x, y] = toScreen(U0 + 6, 13); cam.centerOn(x, y - 40);
-    state.cams.set(T.id, cam);
+// ---- regions
+function needsYou(regionLayout) { return regionLayout.towns.reduce((n, t) => n + [t.effort, ...t.subs].filter(e => (e.questions || 0) > 0 || e.state === 'needs-you').length, 0); }
+function renderRegionButtons() {
+  const nav = $('#regions'); nav.replaceChildren();
+  for (const L of S.board.regions) {
+    const r = S.snap.regions.find(x => x.id === L.region), n = needsYou(L), b = document.createElement('button');
+    b.type = 'button'; b.dataset.region = L.region; b.setAttribute('aria-current', String(L.region === S.regionId));
+    b.innerHTML = `<span>${r.name}</span><span class="count"${n ? '' : ' data-zero'} aria-label="${n} need you">${n}</span>`;
+    b.onclick = () => openRegion(L.region);
+    nav.append(b);
   }
-  const cam = state.cams.get(T.id);
-  const b = worldBounds(T); if (b.x1 !== cam.bounds.x1) cam.setBounds(b); // the town grew
-  return cam;
 }
 
-// ---- world map
-const PIN_AT = { dialpad: [0.24, 0.5], tools: [0.5, 0.6], ada: [0.76, 0.46] };
-function townSummaries() {
-  return world.snap.towns.map(t => {
-    const T = world.towns.get(t.id), es = T.layout.efforts;
-    return { id: t.id, name: t.name, stage: T.layout.stage, closed: es.filter(countsClosed).length, efforts: es.length,
-      needsYou: es.some(e => e.state === 'needs-you'), running: world.snap.runs.some(r => r.status === 'running' && T.layout.byId.has(r.effortId)),
-      pin: (PIN_AT[t.id] || [0.5, 0.5]).map((f, i) => Math.round(f * (i ? viewH : viewW))) };
-  });
+// ---- build a region: terrain (cache or worker), ground, pieces, dressing, movers, markers
+let buildSeq = 0;
+async function openRegion(id, view) {
+  const seq = ++buildSeq;
+  S.regionId = id; renderRegionButtons();
+  const layout = S.board.regions.find(r => r.region === id);
+  stateEl.hidden = false; stateEl.textContent = 'Surveying the region…';
+  const t0 = performance.now();
+  const key = terrainKey(layout);
+  const { terrain, source, ms } = await loadTerrain(layout, key);
+  if (seq !== buildSeq) return;
+  const tTerrain = performance.now() - t0;
+  disposeRegion();
+  const group = new T.Group(); group.name = 'region:' + id; scene.add(group);
+  const ground = buildGround(group, terrain, { sun, clock });
+  S.terrain = { key, terrain, ground, source, ms, group };
+  buildPieces(layout);
+  const audit = S.built.audit;
+  const dressGroup = new T.Group(); group.add(dressGroup);
+  const dress = buildDressing(dressGroup, layout, ground.ground, audit, S.built.reserve);
+  const grass = createGrass(group, layout, ground.ground, layout.seed);
+  S.terrain.dress = dress; S.terrain.grass = grass;
+  let report = null; try { report = audit.finish(); } catch (err) { report = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
+  S.terrain.clearance = report;
+  applyGrade(scene, new Set([ground.water.material]));
+  // camera: clamp to the occupied sites plus one ring of open country, inset so the edge stays in view
+  const b = layout.bounds, pad = 30;
+  cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] });
+  if (view && Number.isFinite(view.x) && view.x) { cam.setZoom(view.k || 1); cam.centerOn(view.x, view.z, 0); }
+  else { cam.setZoom(1); cam.centerOn(13 * TILE_M, 13 * TILE_M, 0); }
+  drawInsetMap(); renderRegionButtons();
+  const total = performance.now() - t0;
+  S.load = { region: id, terrainSource: source, terrainMs: Math.round(ms), terrainStepMs: Math.round(tTerrain), totalMs: Math.round(total), genMs: terrain.timings };
+  log(`region ${id}: terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${Math.round(total)} ms`);
+  stateEl.hidden = true;
+  window.townReview.ready = true; window.townReview.load = S.load;
 }
-function placePins() {
-  if (!world.snap) return;
-  pins.innerHTML = '';
-  for (const s of townSummaries()) {
-    const b = document.createElement('button');
-    b.className = 'pin'; b.dataset.town = s.id;
-    b.style.left = (s.pin[0] * scale) / dpr + 'px'; b.style.top = ((s.pin[1] + 8) * scale) / dpr + 'px';
-    b.innerHTML = `<strong>${s.name}</strong><span>${s.stage.replace('-', ' ')} · ${s.closed} closed · ${s.efforts} efforts${s.needsYou ? ' · <em>needs you</em>' : ''}</span>`;
-    b.onclick = () => openTown(s.id);
-    pins.appendChild(b);
+function disposeRegion() {
+  if (S.built) disposePieces();
+  if (S.terrain) { S.terrain.grass?.dispose(); scene.remove(S.terrain.group); S.terrain.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); }); S.terrain.ground.textures.forEach(t => t.dispose()); S.terrain = null; }
+}
+// Pieces (buildings, markers, movers) rebuild on every data change without touching the terrain.
+function buildPieces(layout) {
+  const audit = new ClearanceAudit(), cells = new Map(), C = 4;
+  // Reservations for optional dressing: a coarse grid of boxes, so a tree or stone never lands in another solid.
+  const reserve = (id, x, z, rx, rz, bottom, top, optional = false) => {
+    const min = [x - rx, bottom, z - rz], max = [x + rx, top, z + rz], keys = [];
+    for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`);
+    if (optional && keys.some(k => (cells.get(k) || []).some(p => min.every((v, n) => p.max[n] > v - 0.002 && max[n] > p.min[n] - 0.002)))) return false;
+    for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); }
+    audit.solid(id, id, min, max); return true;
+  };
+  const group = new T.Group(); group.name = 'pieces'; S.terrain.group.add(group);
+  const g = S.terrain.ground.ground;
+  const out = buildRegionPieces(group, layout, S.snap, g, { solid(id, asm, min, max) { audit.solid(id, asm, min, max); const keys = []; for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`); for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); } }, bearing: (...a) => audit.bearing(...a) });
+  const layer = $('#markers');
+  const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => cards.open(e, ev, 'decision') }));
+  const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
+  const smoke = createSmoke(group, out.smoke);
+  const movers = createMovers(group, layout, g, { reduced, log });
+  movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
+  S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps };
+  S.layout = layout;
+  window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.movers = movers;
+}
+function disposePieces() {
+  for (const t of S.built.telegrams) t.dispose();
+  for (const c of S.built.cues) c.dispose();
+  S.built.movers.dispose();
+  S.built.group.parent?.remove(S.built.group);
+  S.built.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); });
+  S.built = null;
+}
+// A data change: rebuild pieces; the terrain only when its shape changed (new lots, new roads).
+async function applySnapshot(snap, step) {
+  const prevLayout = S.layout;
+  S.snap = snap; S.board = layoutBoard(snap);
+  renderRegionButtons();
+  if (!S.terrain) return;
+  const layout = S.board.regions.find(r => r.region === S.regionId);
+  if (prevLayout) warnMoves(prevLayout, layout);
+  if (terrainKey(layout) !== S.terrain.key) { const v = { x: cam.focus.x, z: cam.focus.z, k: cam.camera.zoom }; await openRegion(S.regionId, v); }
+  else {
+    const runs = S.built.movers; disposePieces(); buildPieces(layout); applyGrade(scene);
+    void runs;
   }
-  pins.hidden = state.view !== 'map';
+  if (step && step.set && step.set.some(s => s[0] === 'refresh')) S.built.movers.scheduledTrain();
+  drawInsetMap();
 }
-function openTown(id) { state.view = 'town'; state.town = id; pins.hidden = true; $('#back').hidden = false; $('#where').textContent = world.snap.towns.find(t => t.id === id).name; }
-function openMap() { state.view = 'map'; state.town = null; $('#back').hidden = true; $('#where').textContent = 'World map'; placePins(); }
+// The lot rule promises no building moves; warn in the console if a refresh would move one.
+function warnMoves(a, b) {
+  const where = L => { const m = new Map(); for (const t of L.towns) { m.set(t.id, t.origin.join()); for (const u of [...t.units, ...t.overflow]) for (const id of u.efforts) m.set(id + '@', `${t.origin.join()}:${u.kind === 'block' ? 'block' : u.u.join()}`); } return m; };
+  const A = where(a), B = where(b); let moved = 0;
+  for (const [k, v] of A) if (B.has(k) && B.get(k) !== v && !B.get(k).endsWith(':block')) { moved++; console.warn('town: moved', k, v, '->', B.get(k)); }
+  if (moved) log(`warning: ${moved} buildings moved`);
+}
 
-// ---- input: drag, arrows and wheel pan; a pinch (ctrl+wheel) does nothing
-let drag = null;
-screen.addEventListener('pointerdown', e => { if (state.view !== 'town') return; drag = { x: e.clientX, y: e.clientY }; screen.setPointerCapture(e.pointerId); });
-screen.addEventListener('pointermove', e => {
-  state.mouse = { x: e.clientX, y: e.clientY };
-  if (!drag || state.view !== 'town') return;
-  const cam = camFor(world.towns.get(state.town));
-  cam.panBy(-(e.clientX - drag.x) * dpr / scale, -(e.clientY - drag.y) * dpr / scale);
-  drag = { x: e.clientX, y: e.clientY };
+// ---- inset map: the region's ground, one dot per town, the camera's footprint; click to go there
+const inset = $('#inset-map'), ictx = inset.getContext('2d'); let insetBase = null;
+function insetXY(x, z) { const L = S.layout, b = L.bounds, sx = (b.u[1] - b.u[0]) * TILE_M, sz = (b.v[1] - b.v[0]) * TILE_M, s = Math.min(200 / sx, 200 / sz); return [(x - b.u[0] * TILE_M) * s + (200 - sx * s) / 2, (z - b.v[0] * TILE_M) * s + (200 - sz * s) / 2, s]; }
+function drawInsetMap() {
+  if (!S.terrain || !S.layout) return;
+  const t = S.terrain.terrain, c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d');
+  const img = x.createImageData(200, 200);
+  for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) {
+    const [wx, wz] = [t.x0 + (i + 0.5) / 200 * (t.x1 - t.x0), t.z0 + (j + 0.5) / 200 * (t.z1 - t.z0)];
+    const ti = Math.min(t.tex - 1, Math.floor((wx - t.x0) / (t.x1 - t.x0) * t.tex)), tj = Math.min(t.tex - 1, Math.floor((wz - t.z0) / (t.z1 - t.z0) * t.tex)), p = (tj * t.tex + ti) * 4, q = (j * 200 + i) * 4;
+    const wet = t.fields[p] > 128 + 2; img.data[q] = wet ? 40 : t.color[p]; img.data[q + 1] = wet ? 82 : t.color[p + 1]; img.data[q + 2] = wet ? 98 : t.color[p + 2]; img.data[q + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  for (const tw of S.layout.all) {
+    const [px, pz] = insetXY((tw.origin[0] + 12) * TILE_M, (tw.origin[1] + 12) * TILE_M);
+    const efforts = tw.kind === 'seat' ? [] : [tw.effort, ...tw.subs], need = efforts.some(e => (e.questions || 0) > 0);
+    x.beginPath(); x.arc(px, pz, tw.kind === 'seat' ? 5 : tw.kind === 'town' ? 4.2 : 3, 0, 6.283);
+    x.fillStyle = need ? '#fa4b15' : tw.look === 'ghost' ? '#9a978d' : tw.kind === 'seat' ? '#332f23' : '#f4f1e2'; x.fill(); x.lineWidth = 1; x.strokeStyle = '#332f23'; x.stroke();
+  }
+  insetBase = c; drawInsetView();
+}
+function drawInsetView() {
+  if (!insetBase) return;
+  ictx.drawImage(insetBase, 0, 0);
+  // The ground footprint of the screen: four corners cast onto the plane y = 0.
+  const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), p = new T.Vector3();
+  ictx.beginPath();
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy], k) => { ray.setFromCamera({ x: sx, y: sy }, cam.camera); if (!ray.ray.intersectPlane(plane, p)) p.copy(cam.focus); const [ix, iz] = insetXY(p.x, p.z); k ? ictx.lineTo(ix, iz) : ictx.moveTo(ix, iz); });
+  ictx.closePath(); ictx.strokeStyle = '#332f23'; ictx.lineWidth = 1.5; ictx.stroke();
+}
+inset.addEventListener('click', e => {
+  if (!S.layout) return;
+  const r = inset.getBoundingClientRect(), mx = (e.clientX - r.left) * 200 / r.width, my = (e.clientY - r.top) * 200 / r.height;
+  let best = null;
+  for (const tw of S.layout.all) { const cx = (tw.origin[0] + 12) * TILE_M, cz = (tw.origin[1] + 12) * TILE_M, [px, pz] = insetXY(cx, cz), d = Math.hypot(px - mx, pz - my); if (!best || d < best.d) best = { d, cx, cz }; }
+  const [, , s] = insetXY(0, 0), b = S.layout.bounds;
+  const target = best && best.d < 10 ? [best.cx, best.cz] : [b.u[0] * TILE_M + (mx - (200 - (b.u[1] - b.u[0]) * TILE_M * s) / 2) / s, b.v[0] * TILE_M + (my - (200 - (b.v[1] - b.v[0]) * TILE_M * s) / 2) / s];
+  glideTo(target[0], target[1]);
 });
-screen.addEventListener('pointerup', () => { drag = null; });
-screen.addEventListener('pointerleave', () => { state.mouse = null; });
-screen.addEventListener('wheel', e => { e.preventDefault(); if (state.view === 'town') camFor(world.towns.get(state.town)).wheel({ deltaX: e.deltaX * dpr, deltaY: e.deltaY * dpr, ctrlKey: e.ctrlKey }); }, { passive: false });
+let glide = null;
+function glideTo(x, z) { if (reduced()) { cam.centerOn(x, z, 0); return; } glide = { from: [cam.focus.x, cam.focus.z], to: [x, z], t: 0 }; }
+
+// ---- picking: a ray against each lot's box
+const ray = new T.Raycaster();
+function pickAt(cx, cy) {
+  if (!S.built) return null;
+  ray.setFromCamera({ x: cx / innerWidth * 2 - 1, y: -(cy / innerHeight) * 2 + 1 }, cam.camera);
+  let best = null; const box = new T.Box3(), hit = new T.Vector3();
+  for (const p of S.built.picks) { box.min.set(p.box[0], p.box[1], p.box[2]); box.max.set(p.box[3], p.box[4], p.box[5]); if (ray.ray.intersectBox(box, hit)) { const d = hit.distanceTo(ray.ray.origin); if (!best || d < best.d) best = { d, p }; } }
+  return best && best.p;
+}
+const effortById = id => S.snap.efforts.find(e => e.id === id);
+function describe(p) {
+  if (p.digging) return `<strong>Unregistered digging</strong><br>branch ${p.digging} has no effort`;
+  if (p.institution) return `<strong>${p.institution.replace('-', ' ')}</strong>${p.detail.length ? '<br>' + p.detail.slice(0, 6).join('<br>') : ''}`;
+  const es = p.efforts.map(effortById).filter(Boolean); if (!es.length) return null;
+  if (es.length > 1) return `<strong>Brick block</strong><br>${es.map(e => e.name).join('<br>')}`;
+  const e = es[0], town = S.layout.towns.find(t => t.id === p.town);
+  return `<strong>${e.name}</strong><br>${e.state}${e.state === 'closed' ? (e.everShipped ? ', shipped' : ', not shipped') : ''} · ${e.mergedPrs || 0} merged PRs${e.parentId ? `<br>part of ${town?.effort.name}` : town ? `<br>${town.kind}${town.kind === 'town' ? ', ' + town.stage.replace('-', ' ') : ''}` : ''}`;
+}
+let down = null;
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); glide = null; });
+canvas.addEventListener('pointermove', e => {
+  if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved += Math.abs(dx) + Math.abs(dy); cam.pan(dx, dy); down.x = e.clientX; down.y = e.clientY; tip.hidden = true; return; }
+  const p = pickAt(e.clientX, e.clientY), html = p && describe(p);
+  canvas.classList.toggle('over-target', !!(p && p.efforts.length));
+  tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px'; }
+});
+function clickAt(x, y, ev) {
+  const p = pickAt(x, y); if (!p || !p.efforts.length) return null;
+  const e = effortById(p.efforts[0]); return e ? cards.open(e, ev, 'effort') : null;
+}
+canvas.addEventListener('pointerup', e => { const d = down; down = null; if (d && d.moved < 6 && e.button === 0) clickAt(e.clientX, e.clientY, e); });
+canvas.addEventListener('auxclick', e => { if (e.button === 1) clickAt(e.clientX, e.clientY, e); });
+canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoomBy(Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * 0.0014)); }, { passive: false });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && state.view === 'town') return openMap();
-  if (e.key === 'd' && !e.metaKey && !e.ctrlKey) { $('#debug').hidden = !$('#debug').hidden; return; }
-  if (state.view !== 'town') return;
-  const step = { ArrowLeft: [-32, 0], ArrowRight: [32, 0], ArrowUp: [0, -32], ArrowDown: [0, 32] }[e.key];
-  if (step) { e.preventDefault(); camFor(world.towns.get(state.town)).panBy(...step); }
+  if (e.key === 'd' && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement?.tagName !== 'SELECT') { $('#debug').hidden = !$('#debug').hidden; return; }
+  const off = { ArrowLeft: [36, 0], ArrowRight: [-36, 0], ArrowUp: [0, 36], ArrowDown: [0, -36] }[e.key];
+  if (off && (document.activeElement === canvas || document.activeElement === document.body)) { e.preventDefault(); cam.pan(...off); }
 });
-addEventListener('resize', sizeUp);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) world.settle(); });
-$('#back').onclick = openMap;
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
-// ---- data source switch: sample only in this phase
+// ---- data source: sample only in this phase
 const sel = $('#source');
 for (const s of SOURCES) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.label; o.disabled = !s.enabled; sel.appendChild(o); }
 sel.value = SETTINGS.dataSource;
-sel.onchange = () => start(sel.value).catch(err => { addLog(`source ${sel.value}: ${err.message}`); sel.value = 'sample'; });
-$('#replay').onclick = () => { if (state.source && state.source.kind === 'sample') { world.t = 0; state.log = []; addLog('script started'); state.source.replay(); } };
+$('#replay').onclick = () => { if (S.source?.kind === 'sample') { log('script started'); S.source.replay(); } };
 
-async function start(kind) {
-  const src = createSource(kind);
-  const snap = await src.load();
-  if (state.unsub) state.unsub();
-  state.source = src;
-  world.apply(snap, { initial: true });
-  state.unsub = src.subscribe((s, step) => {
-    if (step && step.reset) { world.apply(s, { initial: true }); return; }
-    world.apply(s); if (step && step.note) addLog(`▸ ${step.note}`);
-    if (state.view === 'map') placePins();
-  });
-  if (state.view === 'map') openMap();
-}
-
-function hoverText() {
-  if (!state.mouse || state.view !== 'town') return null;
-  const T = world.towns.get(state.town), cam = camFor(T);
-  const wx = cam.x + Math.floor(state.mouse.x * dpr / scale), wy = cam.y + Math.floor(state.mouse.y * dpr / scale);
-  const hit = pick(T, world, wx, wy);
-  state.hover = hit && hit.kind === 'effort' ? hit.e.id : null;
-  if (!hit) return null;
-  if (hit.kind === 'effort') { const e = hit.e; return `<strong>${e.name}</strong><br>${e.state}${e.state === 'closed' ? (e.everShipped ? ', shipped' : ', not shipped') : ''} · ${world.delivered(T, e)} merged PRs${e.parentId ? '<br>part of ' + (T.layout.byId.get(e.parentId)?.name || e.parentId) : ''}`; }
-  if (hit.kind === 'institution') return `<strong>${hit.i.id.replace('-', ' ')}</strong>`;
-  const m = hit.m, a = world.snap.agents.find(x => x.id === m.id);
-  return `<strong>${a ? a.name : m.role}</strong><br>${m.role}${m.anim === 'stuck' ? ' · stuck' : m.anim === 'waiting' ? ' · waiting on you' : ''}`;
-}
-
+// ---- frame loop
 let last = performance.now(), frames = 0, fpsAt = last;
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  world.step(dt);
-  g.imageSmoothingEnabled = false;
-  if (state.view === 'map') drawWorldMap(g, viewW, viewH, townSummaries(), world.t);
-  else { const T = world.towns.get(state.town); drawTown(g, T, world, camFor(T), state.foundry, { hover: state.hover }); }
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(buf, 0, 0, viewW * scale, viewH * scale);
-  const html = hoverText();
-  tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = state.mouse.x + 14 + 'px'; tip.style.top = state.mouse.y + 14 + 'px'; }
-  frames++; if (now - fpsAt > 1000) { state.fps = frames; frames = 0; fpsAt = now; renderStats(); }
   requestAnimationFrame(frame);
+  if (document.hidden) return;
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; clock.value += dt;
+  if (S.frameTimes) S.frameTimes.push(dt * 1000);
+  if (glide) { glide.t = Math.min(1, glide.t + dt / 0.45); const k = glide.t * glide.t * (3 - 2 * glide.t); cam.centerOn(glide.from[0] + (glide.to[0] - glide.from[0]) * k, glide.from[1] + (glide.to[1] - glide.from[1]) * k, 0); if (glide.t >= 1) glide = null; }
+  if (S.built) {
+    S.built.movers.step(dt, clock.value);
+    const t = now / 1000; for (const tg of S.built.telegrams) tg.update(t);
+    S.built.smoke.update(clock.value, reduced());
+  }
+  if (S.terrain?.grass) S.terrain.grass.update(cam.focus.x, cam.focus.z);
+  renderer.render(scene, cam.camera);
+  frames++; if (now - fpsAt > 1000) { S.fps = frames; frames = 0; fpsAt = now; renderStats(); }
 }
 function renderStats() {
-  const rows = [`fps ${state.fps} · scale ${scale}x · view ${viewW}x${viewH} art px`, `ambient people ${SETTINGS.ambientPeople ? 'on' : 'off'} (M1 held)`];
-  for (const T of world.towns.values()) rows.push(`${T.id}: ${T.layout.stage}, ${T.layout.closed} closed, ${T.movers.size} movers${T.train ? ', train' : ''}${T.terrainStats ? `, terrain ${T.terrainStats.painted} px` : ''}`);
-  const s = world.stats; rows.push(`trains ${s.trainsRun} · wagons ${s.wagonsRun} · beats ${s.beats} · stuck passes ${s.stuckPasses} · moved lots ${s.moved}`);
-  stats.textContent = rows.join('\n');
+  if ($('#debug').hidden || !S.terrain) return;
+  const info = renderer.info.render, d = S.terrain.dress?.stats || {}, tr = S.built?.movers.traffic.stats, c = S.built?.movers.counts();
+  statsEl.textContent = [
+    `fps ${S.fps} · draw calls ${info.calls} · triangles ${(info.triangles / 1000).toFixed(0)}k · pixel ratio ${renderer.getPixelRatio().toFixed(2)}`,
+    `region ${S.regionId}: terrain from ${S.load?.terrainSource} ${S.load?.terrainMs} ms (generation ${S.load?.genMs?.totalMs} ms) · scene ready ${S.load?.totalMs} ms`,
+    `towns ${S.layout.towns.length} · trails ${S.layout.network.trails.length} · roads ${S.layout.network.roads.length} · rails ${S.layout.network.rails.length} · bridges ${S.layout.network.bridges.length}`,
+    `clearance ${JSON.stringify(S.terrain.clearance)}`,
+    `trees ${d.pines} pine, ${d.aspens} aspen · stones ${d.stones} bank, ${d.submerged} submerged · reed clumps ${d.reeds} · grass chunks ${S.terrain.grass.count}`,
+    c ? `movers ${c.moving} moving, ${c.standing} standing, ${c.folk} townsfolk · shared cells ${tr.sharedCells} · stuck passes ${tr.stuckPasses}` : '',
+    `zoom ${cam.camera.zoom.toFixed(3)} · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)} · water level ${WATER_LEVEL} m`,
+  ].join('\n');
 }
 
 (async () => {
-  sizeUp();
-  const palette = await fetch('./assets/foundry/palette.json').then(r => r.json());
-  state.snap = makeSnapper(palette.colors || palette);
-  const rampFile = await fetch('./assets/terrain/ramps.json').then(r => r.json()).catch(() => null);
-  setTerrain({ ramps: snapRamps(rampFile ? rampFile.ramps : GRAY_RAMPS, state.snap) });
-  state.foundry = await loadFoundry().catch(err => { addLog(`foundry art: ${err.message}`); return null; });
-  await start(SETTINGS.dataSource);
-  openMap();
-  requestAnimationFrame(frame);
+  try {
+    const src = createSource(SETTINGS.dataSource);
+    S.source = src; S.snap = await src.load(); S.board = layoutBoard(S.snap);
+    src.subscribe((snap, step) => { applySnapshot(snap, step && step.reset ? null : step).catch(err => log('update failed: ' + err.message)); if (step?.note) log('▸ ' + step.note); });
+    const h = readHash(), first = S.board.regions.find(r => r.region === h.r) ? h.r : S.board.regions[0].region;
+    await openRegion(first, h.r === first ? h : null);
+    requestAnimationFrame(frame);
+  } catch (err) { stateEl.hidden = false; stateEl.textContent = 'The town could not start: ' + err.message; console.error(err); }
 })();

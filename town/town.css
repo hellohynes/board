@@ -1,15 +1,24 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1e4043; font: 13px/1.35 ui-monospace, Menlo, monospace; color: #f8e5bc; }
-#screen { display: block; image-rendering: pixelated; cursor: grab; touch-action: none; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #a9b8ac; color: #332f23; font: 14px/1.45 system-ui, sans-serif; }
+#screen { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
 #screen:active { cursor: grabbing; }
-.bar { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 12px; align-items: center; padding: 6px 10px; background: rgba(34, 30, 52, 0.85); }
-.bar button, .bar select { font: inherit; background: #443858; color: #f8e5bc; border: 1px solid #776b88; padding: 3px 8px; cursor: pointer; }
-.bar button:focus-visible, .pin:focus-visible { outline: 2px solid #12dcce; }
-#where { font-weight: bold; }
-.hint { margin-left: auto; opacity: 0.7; }
-#pins { position: fixed; inset: 0; pointer-events: none; }
-.pin { position: absolute; transform: translateX(-50%); pointer-events: auto; font: inherit; text-align: center; background: rgba(34, 30, 52, 0.85); color: #f8e5bc; border: 1px solid #bd964f; padding: 4px 8px; cursor: pointer; }
-.pin strong { display: block; }
-.pin em { color: #fa4b15; font-style: normal; }
-#tip { position: fixed; pointer-events: none; background: rgba(34, 30, 52, 0.92); border: 1px solid #776b88; padding: 4px 8px; max-width: 280px; }
-#debug { position: fixed; right: 0; bottom: 0; width: 460px; max-height: 45vh; overflow: auto; background: rgba(34, 30, 52, 0.85); padding: 6px 10px; }
-#debug pre { margin: 0 0 6px; white-space: pre-wrap; }
+#screen.over-target { cursor: pointer; }
+#markers { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.telegram-target { position: absolute; left: 0; top: 0; width: 76px; height: 72px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; pointer-events: auto; }
+.telegram-target:focus-visible { outline: 2px solid #fa4b15; outline-offset: 2px; }
+#regions { position: fixed; top: 14px; left: 14px; display: flex; gap: 6px; }
+#regions button { font: inherit; border: 0; padding: 6px 12px; border-radius: 6px; background: #f4f1e2eb; color: inherit; cursor: pointer; box-shadow: 0 1px 3px #0003; display: flex; gap: 8px; align-items: center; min-height: 36px; }
+#regions button[aria-current="true"] { background: #332f23; color: #f4f1e2; }
+#regions .count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #fa4b15; color: #fff; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+#regions .count[data-zero] { background: transparent; color: inherit; opacity: 0.45; font-weight: 400; }
+#inset { position: fixed; right: 14px; bottom: 14px; margin: 0; padding: 6px 6px 4px; background: #f4f1e2eb; border-radius: 6px; box-shadow: 0 1px 3px #0003; }
+#inset canvas { display: block; width: 200px; height: 200px; cursor: pointer; border-radius: 3px; }
+#inset figcaption { font-size: 11px; opacity: 0.7; text-align: center; padding-top: 2px; }
+#state { position: fixed; top: 44%; left: 0; right: 0; text-align: center; font-size: 15px; pointer-events: none; }
+#state[hidden] { display: none; }
+#tip { position: fixed; z-index: 3; pointer-events: none; background: #f4f1e2f2; border-radius: 4px; padding: 6px 9px; box-shadow: 0 1px 3px #0004; max-width: 280px; font-size: 13px; }
+.bar { position: fixed; bottom: 14px; left: 14px; display: flex; gap: 12px; align-items: center; background: #f4f1e2eb; border-radius: 6px; padding: 6px 10px; box-shadow: 0 1px 3px #0003; }
+.bar button, .bar select { font: inherit; }
+.bar .hint { opacity: 0.7; font-size: 12px; }
+#debug { position: fixed; top: 60px; left: 14px; width: 440px; max-height: 70vh; overflow: auto; background: #1f1d18e6; color: #e8e2cc; border-radius: 6px; padding: 8px 10px; font: 11px/1.4 ui-monospace, monospace; }
+#debug pre { margin: 0 0 8px; white-space: pre-wrap; }
