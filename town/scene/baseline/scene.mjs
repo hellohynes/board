@@ -17,7 +17,7 @@ function sampleGrid(x,z,k=0){
  return mix(mix(data[p],data[p+9],a-i),mix(data[p+M*9],data[p+(M+1)*9],a-i),b-j);
 }
 // Match the rendered terrain triangle, including its diagonal, for contact queries.
-const resolution=266,sceneAudit=new ClearanceAudit(), fixtures=new ClearanceAudit(), obstacles=[];
+const resolution=320,sceneAudit=new ClearanceAudit(), fixtures=new ClearanceAudit(), obstacles=[];
 function ground(x,z,k=0){
  if(k)return sampleGrid(x,z,k);
  const a=clamp(x/worldSize+.5)*resolution,b=clamp(z/worldSize+.5)*resolution;
@@ -26,6 +26,9 @@ function ground(x,z,k=0){
  return u+v<1?at(i,j)*(1-u-v)+at(i+1,j)*u+at(i,j+1)*v:at(i+1,j+1)*(u+v-1)+at(i+1,j)*(1-v)+at(i,j+1)*(1-u);
 }
 function reserve(id,x,z,rx,rz,bottom,top,optional=false){
+ if(optional&&network.crossings.some(c=>{const dx=x-c.center.x,dz=z-c.center.z;
+   return Math.abs(dx*c.center.tx+dz*c.center.tz)<(c.end-c.start)/2+2.0+rx&&Math.abs(-dx*c.center.tz+dz*c.center.tx)<2.18+rz;
+ }))return false;
  const min=[x-rx,bottom,z-rz],max=[x+rx,top,z+rz];
  if(optional&&obstacles.some(p=>min.every((v,i)=>p.max[i]>v+.002&&max[i]>p.min[i]+.002)))return false;
  obstacles.push({min,max});sceneAudit.solid(id,id,min,max);return true;
@@ -40,7 +43,7 @@ function snapToMesh(g,id){
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.88;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
-const start=new T.Vector3(-5.6,.82,4.8),focus=start.clone();
+const start=new T.Vector3(-4.5,.82,5.55),focus=start.clone();
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.3,240);
 const elevation=50*Math.PI/180,azimuth=32*Math.PI/180;
 const forward=new T.Vector3(Math.sin(azimuth),0,Math.cos(azimuth));
@@ -103,15 +106,18 @@ async function main(){
  vec3 waveNormal=normalize(vec3(slope.x,1.,slope.y));
  vec3 v=normalize(cameraPosition-vec3(p.x,waterY,p.y)),halfLight=normalize(v+sunDirection);
  float spec=max(0.,dot(waveNormal,halfLight));
- float glint=pow(spec,180.)*smoothstep(.52,.76,det)*smoothstep(.42,.65,sway);
+ float daylight=pow(spec,132.);
+ float broken=smoothstep(.54,.81,det)*smoothstep(.39,.70,sway);
+ float glint=daylight*broken*.34;
  vec3 deep=vec3(.013,.072,.119),shallow=vec3(.100,.252,.240);
- float physicalDepth=f.a*1.3;vec3 c=mix(shallow,deep,smoothstep(.03,.91,physicalDepth));c=mix(c,vec3(.20,.29,.23),f.b*.51);
+ float physicalDepth=f.g*1.3;vec3 c=mix(shallow,deep,smoothstep(.03,.91,physicalDepth));c=mix(c,vec3(.20,.29,.23),f.b*.51);
  float rippleTone=(.7*bars+.3*wind-.35)*(.25+.75*f.g);
- c+=vec3(.018,.043,.051)*(sway-.5)+vec3(.006,.019,.023)*rippleTone+vec3(.26,.25,.18)*glint;
- float fresnel=.065+.78*pow(1.-clamp(dot(waveNormal,v),0.,1.),3.);
- vec3 reflected=reflect(-v,waveNormal);vec3 skyColor=mix(vec3(.69,.72,.63),vec3(.19,.39,.54),smoothstep(.04,.92,reflected.y));
- c=mix(c,skyColor,fresnel);float edge=fwidth(sd);
- float foam=(1.-smoothstep(.046-edge*.5,.046+edge*.5,sd))*step(.34,noise(p*5.+time*.025));
+ c+=vec3(.018,.043,.051)*(sway-.5)+vec3(.005,.011,.014)*rippleTone+vec3(.26,.25,.18)*glint;
+ vec3 reflectedNormal=normalize(vec3(normal.x*.052*(bars-.5),1.,normal.y*.052*(bars-.5)));
+ float fresnel=.045+.82*pow(1.-clamp(dot(reflectedNormal,v),0.,1.),3.);
+ vec3 reflected=reflect(-v,reflectedNormal);vec3 skyColor=mix(vec3(.69,.72,.63),vec3(.19,.39,.54),smoothstep(.04,.92,reflected.y));
+ c=mix(c,skyColor,fresnel);float edge=clamp(fwidth(sd),.009,.065);
+ float foam=(1.-smoothstep(.025-edge*.5,.025+edge*.5,sd))*step(.34,noise(p*5.+time*.025));
  c=mix(c,vec3(.79,.83,.70),foam*.83);
  gl_FragColor=vec4(c,mix(clamp(.18+physicalDepth*.81-.08*f.b,.15,.96),.94,foam));
  #include <tonemapping_fragment>
@@ -119,7 +125,7 @@ async function main(){
  #include <fog_fragment>
  }`});const water=mesh(waterGeo,wmat,false,false);water.position.y=waterY;water.renderOrder=1;
  addStreet();addStreetLife();addGrass();addPlants();addWoodlands();const forest=addForestStands({T,scene,ground,treeCrowns,obstacles});addRocks();addSmoke();addSignals();
- traffic=makeTraffic({T,scene,actors,network,ground,freezeShadows:()=>renderer.shadowMap.needsUpdate=true});
+ traffic=makeTraffic({T,scene,actors,network,ground});
  const buildButton=document.querySelector('#start-effort');
  buildButton.onclick=()=>{const ok=traffic.start({id:'review-build',buildingId:'survey-middle',state:'active'});
   if(ok){buildButton.disabled=true;buildButton.textContent='Crew dispatched'}};
@@ -161,8 +167,13 @@ async function main(){
  }
  setEfforts(efforts);
  window.addEventListener('update-efforts',event=>setEfforts(event.detail.efforts));
+ scene.traverse(obj=>{
+  const m=obj.material;if(obj.isMesh&&obj.castShadow&&m?.map&&m.alphaTest>0){
+   obj.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide});
+  }
+ });
  const geometryReport={streetWidthMeters:streetWidth,scene:sceneAudit.finish(),shopDetails:fixtures.finish()};
- window.sceneReview={scene,camera,renderer,model:modelScene,traffic,forest,actors,clock,water,land,signals,telegrams,setEfforts,geometryReport,ready:true};state.hidden=true;render();
+ window.sceneReview={scene,camera,renderer,model:modelScene,traffic,network,forest,actors,clock,water,land,signals,telegrams,setEfforts,geometryReport,ready:true};state.hidden=true;render();
 }
 function addGrass(){
  const p=[],col=[];
@@ -170,7 +181,8 @@ function addGrass(){
  for(let i=0;i<92000;i++){
   const x=49*rand()-28,z=43*rand()-23,d=ground(x,z,1),road=ground(x,z,2),lot=ground(x,z,3);
   if(d>=-.03||lot<.03)continue;
-  const edge=clamp((d*-1-.15-ground(x,z,4)*.66)/.80)*clamp(lot/1.4);
+  const boundary=clamp(Math.min(x+28,21-x,z+23,20-z)/4.3);
+  const edge=clamp((d*-1-.15-ground(x,z,4)*.66)/.80)*clamp(lot/1.4)*boundary;
   const fringe=clamp((road+.05)/1.65);
   const cluster=.5+.24*Math.sin(x*2.3+Math.sin(z*1.2))+.22*Math.sin(z*2.9+x*.7);
   if(rand()>(.012+.988*fringe*fringe*(3-2*fringe))*edge*(cluster*.63+.21))continue;
@@ -265,9 +277,20 @@ function addRocks(){
   sceneAudit.bearing('embedded stone center '+id,(bb.min.y+bb.max.y)*.5,bed);
   append('rock',g,color);
   if(wet&&bb.min.y<waterY&&bb.max.y>waterY+.015){
-   const a=bb.getSize(new T.Vector3()),cross=Math.sqrt(Math.max(0,1-((waterY-bed)/(a.y*.5))**2));
-   const ring=new T.RingGeometry(.91,1,32);ring.rotateX(-Math.PI/2);ring.scale(a.x*.52*cross,1,a.z*.52*cross);ring.translate(x,waterY+.014,z);
-   append('stone-foam',ring,0xc6d7cb);
+   // Intersect the actual rounded stone with the horizontal water plane.
+   const vp=g.attributes.position,idx=g.index,pos=[];
+   for(let j=0;j<idx.count;j+=3){const crossings=[];
+    for(let k=0;k<3;k++){const a=idx.getX(j+k),b=idx.getX(j+((k+1)%3)),ay=vp.getY(a),by=vp.getY(b);
+     if((ay>waterY)===(by>waterY))continue;
+     const t=(waterY-ay)/(by-ay);crossings.push([mix(vp.getX(a),vp.getX(b),t),mix(vp.getZ(a),vp.getZ(b),t)]);
+    }
+    if(crossings.length!==2)continue;
+    const outside=([X,Z])=>{const l=Math.hypot(X-x,Z-z)||1;return [X+.032*(X-x)/l,Z+.032*(Z-z)/l]};
+    const [a,b]=crossings,A=outside(a),B=outside(b);
+    for(const [X,Z] of [a,b,B,a,B,A])pos.push(X,waterY+.009,Z);
+   }
+   if(pos.length){const ring=new T.BufferGeometry();ring.setAttribute('position',new T.Float32BufferAttribute(pos,3));ring.computeVertexNormals();append('stone-foam',ring,0xc6d7cb);}
+
   }
  }
  function fromG(gx,gy){return [(gx+gy)/64*3-15,(gy-gx)/64*3-15+15.8]}
@@ -277,13 +300,14 @@ function addRocks(){
  for(let i=0;i<780;i++){const x=rand()*42-25,z=rand()*43-12,d=ground(x,z,1);if(ground(x,z,3)<.6||ground(x,z,2)<.48&&ground(x,z,7)<.4)continue;
   if(Math.abs(d)>.45&&rand()>.03)continue;const r=.036+rand()**3*.19;add(x,z,r,r*.47,rand()>.47?0x968a73:0x7c8073);}
  // Place partly submerged skerries on the shallow shelf, selected by bed depth.
- let inWater=0;
+ const initialRings=batch.get('stone-foam')?.length||0;let inWater=0;
  for(let j=0;j<13000&&inWater<14;j++){
   const x=-17+rand()*36,z=13+rand()*15,d=ground(x,z,1),depth=waterY-ground(x,z);
   if(d<.045||depth<.065||depth>.25||ground(x,z,2)<1.5)continue;
-  const before=id;add(x,z,.38+rand()*.29,(depth+.12)*1.7,0x7d8078);if(id>before)inWater++;
+  add(x,z,.38+rand()*.29,(depth+.12)*1.7,0x7d8078);
+  inWater=(batch.get('stone-foam')?.length||0)-initialRings;
  }
- flush('rock',stoneFinish());const foamMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.7,depthWrite:false});
+ flush('rock',stoneFinish());const foamMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.83,depthWrite:false,side:T.DoubleSide});
  const foamParts=batch.get('stone-foam');if(foamParts?.length){const r=mesh(mergeBufferGeometries(foamParts),foamMat,false,false);r.renderOrder=2;batch.delete('stone-foam')}
 }
 const smoke=[];

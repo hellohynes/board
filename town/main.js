@@ -25,7 +25,7 @@ function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  $
 const cards = createCardAdapter({ live: false, log, beforeLeave: () => S.regionId && writeView() });
 
 const S = { source: null, snap: null, board: null, regionId: null, layout: null, built: null, building: null, terrain: null, picks: [], telegrams: [], cues: [], fps: 0, frameTimes: null };
-window.townReview = { S, cam, scene, renderer, cards, ready: false };
+window.townReview = { S, cam, scene, renderer, cards, clock, ready: false };
 
 // ---- address: region and camera view live in the hash, so Back from a card returns to the same view
 function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { r: p.get('r'), x: +p.get('x'), z: +p.get('z'), k: +p.get('k') }; }
