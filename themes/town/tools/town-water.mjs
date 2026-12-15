@@ -23,6 +23,8 @@ export function crossingPoint(A, B) {
 // grid: { x0, z0, res, nx, nz, label: Uint8Array }; river: [[x, z], ...]; spec: { cross: { at, lineDir }, core, ease, half, creek: { pts, half } }
 export function reviseWater(grid, river, spec) {
   const { x0, z0, res, nx, nz, label } = grid, at = (x, z) => { const i = Math.round((x - x0) / res), j = Math.round((z - z0) / res); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : label[j * nx + i]; };
+  const creek0 = dense(spec.creek.pts, 1), creekOnly = (x, z) => { for (let k = 1; k < creek0.length; k++) if (segD(x, z, creek0[k - 1], creek0[k]).d <= spec.creek.half) return true; return false; };
+  if (!spec.cross) { const water = (x, z) => (creekOnly(x, z) ? 3 : at(x, z) === 1 ? 1 : 0); return { water, wet: (x, z) => water(x, z) > 0, window: [], square: null, box: null }; }
   const C = dense(river, 0.5);
   // the crossing: the river point nearest the line crossing, the square direction (normal to the line, along the flow)
   let iC = 0; C.forEach((p, i) => { if (Math.hypot(p.x - spec.cross.at[0], p.z - spec.cross.at[1]) < Math.hypot(C[iC].x - spec.cross.at[0], C[iC].z - spec.cross.at[1])) iC = i; });
@@ -75,6 +77,13 @@ export function bridgeCheck(linePts, wet, center, { maxWet = 5, maxErr = 0.25, m
   }
   const ok = runs.length === 1 && wetM <= maxWet + 1e-9 && errM <= maxErr && offDeg <= maxDeg && worstBank === Infinity;
   return { ok, wetRuns: runs.length, wetM: wetM && +wetM.toFixed(2), centerErrM: errM && +errM.toFixed(2), offSquareDeg: +offDeg.toFixed(2), bankBreachWithinM: worstBank === Infinity ? null : worstBank, bankBreachAt: worstAt };
+}
+
+// a line with no bridge: wet runs on it and the nearest water within `bank` m of any point
+export function clearOfWater(linePts, wet, bank = 3, step = 0.25) {
+  const P = dense(linePts, step); let runs = 0, inRun = false, worst = Infinity;
+  for (const p of P) { const w = wet(p.x, p.z); if (w && !inRun) runs++; inRun = w; for (let a = 0; a < 16; a++) for (const r of [bank * 0.5, bank]) if (r < worst && wet(p.x + Math.cos(a * Math.PI / 8) * r, p.z + Math.sin(a * Math.PI / 8) * r)) worst = r; }
+  return { wetRuns: runs, bankBreachWithinM: worst === Infinity ? null : worst };
 }
 
 // The formation along a line (the trunk work's rule): bridge spans lifted to the higher bank, smoothed over 40 m, the
