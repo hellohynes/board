@@ -7,6 +7,7 @@ export const COLS = [
   { id: 'waiting', title: 'Waiting on you', kind: 'waiting', color: 'var(--dt-color-surface-warning-strong)' },
   { id: 'blocked', title: 'Blocked', kind: 'blocked', color: 'var(--dt-color-surface-critical-strong, var(--dt-color-surface-warning-strong))' },
   { id: 'chief', title: 'With chief', kind: 'responding', color: 'var(--dt-color-magenta-300)' },
+  { id: 'local-review', title: 'Local review', kind: 'review', color: 'var(--dt-color-surface-brand-strong)' },
   { id: 'review', title: 'In review', kind: 'review', color: 'var(--dt-color-surface-brand-strong)' },
   { id: 'needs', title: 'Needs changes', kind: 'needs', color: 'var(--dt-color-surface-critical-strong, var(--dt-color-surface-warning-strong))' },
   { id: 'ready', title: 'Ready to merge', kind: 'ready', color: 'var(--dt-color-surface-positive-strong)' },
@@ -53,6 +54,7 @@ export const BADGE = {
   'Blocked': { type: 'critical' },
   'Awaiting you': { type: 'warning' },
   'Awaiting review': { type: 'bulletin' },
+  'Local, not pushed': { type: 'bulletin' }, // not in COL_STATUS: the column says Local review, the chip adds that nothing is pushed yet
   'Mergeable': { type: 'positive' },
   'Approved, checks running': { type: 'info' },
   'Approved, checks failing': { type: 'critical' },

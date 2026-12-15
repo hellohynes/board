@@ -333,6 +333,14 @@ export async function startBoard(opts = {}) {
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
     // The reconcile fetches the PRs behind the queue's rows first (see createDeriver).
+    // Terminals that registered through start_effort (a worktree-reporting worker or a lead) get a card whatever their name is; the chiefs do not.
+    getRegisteredTerminals: () => {
+      if (!useDb()) return new Map();
+      const m = new Map();
+      for (const r of db.prepare("SELECT address, substr(role, 6) AS effort FROM agents WHERE status = 'active' AND role LIKE 'lead:%' AND COALESCE(note, '') <> 'seeded'").all()) m.set(r.address, r.effort);
+      for (const r of db.prepare('SELECT terminal, effort_id FROM effort_worktrees WHERE terminal IS NOT NULL ORDER BY created_at').all()) m.set(r.terminal, r.effort_id);
+      return m;
+    },
     getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: allCards() }); } catch (e) { return []; } },
     loadFinalPrs: () => (useDb() ? db.prepare('SELECT key, state, value FROM pr_final').all().map(r => ({ key: r.key, state: r.state, value: (() => { try { return JSON.parse(r.value || '{}'); } catch { return {}; } })() })) : []),
     // A PR reaching merged for the first time is the rule engine's trigger. The branch name is kept from the earlier record when the new one has none.

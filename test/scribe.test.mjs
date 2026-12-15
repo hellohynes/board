@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { appendEvent, makeEvent } from '../lib/events.mjs';
 import { applyFields, tick, gatherContext, cardInputs, parseModelText, validateModelOutput, canCall, buildPrompt, loadStyle } from '../lib/scribe.mjs';
 import { loadState, saveState, scribeStatus, loadConfig } from '../lib/scribestate.mjs';
-import { planSeed, applySeed, prCardId } from '../lib/seed.mjs';
+import { planSeed, applySeed, prCardId, legacyPrCardId, discoverRepos, listMyPrs } from '../lib/seed.mjs';
 import { loadCardFiles } from '../lib/cardfiles.mjs';
 
 const HERE = new URL('..', import.meta.url).pathname;
@@ -100,7 +100,7 @@ test('seeding: open PRs with no card get one (existing cards dedupe by PR), acti
   const streams = [{ id: 'skills', name: 'Skills', status: 'active', stand: 'PR 1584 is open', next: 'x' }, { id: 'dm', name: 'Data model', status: 'active', next: 'Do round 3b', stand: '', tickets: '' }, { id: 'p', name: 'Paused', status: 'paused' }];
   const plan = planSeed({ prs, boardCards, fileCards: [], streams });
   assert.deepEqual(plan.items.map(i => i.card.id), [prCardId('dialpad/firespotter', 86801), prCardId('dialpad/dialtone', 1584), 'stream-dm']);
-  assert.deepEqual(plan.skipped.map(s => s[0]), ['pr-design-433']);
+  assert.deepEqual(plan.skipped.map(s => s[0]), ['pr-dialpad-design-433']);
   const fs = plan.items[0]; assert.equal(fs.card.ref, 'DP-217941'); assert.equal(fs.card.prs[0].n, 86801); assert.match(fs.event.facts, /1 failing/); assert.equal(plan.items[1].card.stream, 'skills', 'stream found by the stream file naming the PR');
   assert.equal(applySeed(dir, plan.items), 3); assert.equal(applySeed(dir, plan.items), 0, 'existing files are never overwritten');
   assert.equal(loadCardFiles(join(dir, 'cards')).cards.size, 3); assert.equal(readFileSync(join(dir, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).length, 3);
@@ -227,4 +227,45 @@ test('an event with no card never makes the scribe write a card called null', as
   assert.equal(isCardFileId(undefined), false);
   assert.equal(isCardFileId('a-card'), true);
   assert.deepEqual(candidateIds({ files: new Map([['x', {}]]), events: [{ card: null }, { card: undefined }, { card: 'y' }] }), ['x', 'y']);
+});
+
+test('the PR scan finds every repo with an open PR of yours, plus the fixed list, and reads only', async () => {
+  const calls = [];
+  const runner = async (cmd, args) => {
+    calls.push([cmd, ...args]);
+    if (args[0] === 'search') return { ok: true, stdout: JSON.stringify([{ repository: { nameWithOwner: 'dialpad/some-new-repo' } }, { repository: { nameWithOwner: 'dialpad/design' } }, { repository: { nameWithOwner: 'bad name' } }]) };
+    return { ok: true, stdout: '[]' };
+  };
+  const d = await discoverRepos(runner);
+  assert.ok(d.repos.includes('dialpad/some-new-repo'), 'a repo no list names is found');
+  assert.ok(d.repos.includes('AdaSupport/monorepo'), 'the Ada repo stays');
+  assert.equal(d.repos.filter(r => r === 'dialpad/design').length, 1);
+  assert.ok(!d.repos.includes('bad name'));
+  const out = await listMyPrs(runner);
+  assert.deepEqual(out.errors, []);
+  assert.ok(calls.every(([cmd, sub, verb]) => cmd === 'gh' && ['search', 'pr'].includes(sub) && ['prs', 'list'].includes(verb)), 'only gh search prs and gh pr list');
+  assert.ok(calls.some(c => c.includes('dialpad/some-new-repo') && c.includes('--author')), 'the new repo is listed for its PRs');
+  // a failed search falls back to the fixed list and says so
+  const down = await discoverRepos(async () => ({ ok: false, error: 'no network' }));
+  assert.ok(down.repos.includes('AdaSupport/monorepo')); assert.match(down.errors[0], /search dialpad: no network/);
+});
+
+test('the PR scan gives one card per PR, never a second for a PR a hand or agent card already links, and ids never collide', () => {
+  const pr = (repo, number, extra = {}) => ({ repo, number, title: `t ${number}`, headRefName: `b${number}`, reviewDecision: '', isDraft: false, updatedAt: '2026-12-14T09:00:00Z', checks: { pass: 1, fail: 0, pending: 0 }, ...extra });
+  assert.equal(prCardId('dialpad/design', 553), 'pr-dialpad-design-553');
+  assert.equal(prCardId('AdaSupport/monorepo', 17140), 'pr-adasupport-monorepo-17140');
+  assert.notEqual(prCardId('dialpad/design', 5), prCardId('other/design', 5));
+  const prs = [pr('dialpad/design', 553), pr('dialpad/firespotter', 553), pr('AdaSupport/monorepo', 17140), pr('dialpad/dialtone', 1800), pr('dialpad/uikits', 7, { isDraft: true }), pr('dialpad/dialtone', 1801, { title: 'fix(DLT-9): x' })];
+  const boardCards = [
+    { id: 'hand-17140', col: 'review', stream: 'ada', prs: [{ n: 17140, repo: 'AdaSupport/monorepo', state: 'open' }] }, // a hand card with the PR
+    { id: 'agent-card', col: 'building', stream: 'skills', prs: [{ n: 1800, repo: 'dialpad/dialtone', state: 'open' }] },
+    { id: 'pr-uikits-7', col: 'review', stream: 'other', prs: [] }, // made before the owner joined the id
+    { id: 'dlt-9', col: 'building', stream: 'skills', ref: 'DLT-9', prs: [] },
+  ];
+  const plan = planSeed({ prs, boardCards, fileCards: [], streams: [{ id: 'skills', name: 'Skills', status: 'active' }, { id: 'ada', name: 'Ada', status: 'active' }], streamCards: false });
+  assert.deepEqual(plan.items.filter(i => i.card).map(i => i.card.id).sort(), ['pr-dialpad-design-553', 'pr-dialpad-firespotter-553'], 'two repos, same number: two cards');
+  assert.deepEqual(plan.skipped.map(s => s[0]).sort(), [prCardId('AdaSupport/monorepo', 17140), prCardId('dialpad/dialtone', 1800), prCardId('dialpad/uikits', 7)].sort());
+  const link = plan.items.find(i => i.link || i.attach);
+  assert.equal((link.link || link.attach).cardId, 'dlt-9', 'a PR whose branch names the ticket joins that effort card instead of getting its own');
+  assert.equal(legacyPrCardId('dialpad/uikits', 7), 'pr-uikits-7');
 });

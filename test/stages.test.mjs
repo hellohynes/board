@@ -41,8 +41,8 @@ test('a stage rename keeps its id, a new stage gets a slug from its name, and th
   const t = await storeBoard();
   try {
     const before = (await t.state()).stages;
-    assert.equal(before.length, 10);
-    assert.deepEqual(before.map(s => s.id), ['responding', 'building', 'waiting', 'blocked', 'chief', 'review', 'needs', 'ready', 'idle', 'done']);
+    assert.equal(before.length, 11);
+    assert.deepEqual(before.map(s => s.id), ['responding', 'building', 'waiting', 'blocked', 'chief', 'local-review', 'review', 'needs', 'ready', 'idle', 'done']);
 
     const renamed = await t.post({ id: 'review', name: 'Code review', kind: 'review', sort: 60 });
     assert.equal(renamed.status, 200); assert.equal(renamed.stage.id, 'review'); assert.equal(renamed.stage.name, 'Code review');
@@ -52,7 +52,7 @@ test('a stage rename keeps its id, a new stage gets a slug from its name, and th
 
     const after = (await t.state()).stages;
     assert.equal(after.find(s => s.id === 'review').name, 'Code review', 'the id still carries the new name');
-    assert.deepEqual(after.map(s => s.id), ['responding', 'building', 'waiting', 'blocked', 'chief', 'review', 'needs', 'ready', 'idle', 'done', 'qa-queue'], 'ordered by sort');
+    assert.deepEqual(after.map(s => s.id), ['responding', 'building', 'waiting', 'blocked', 'chief', 'local-review', 'review', 'needs', 'ready', 'idle', 'done', 'qa-queue'], 'ordered by sort');
     assert.equal(after.find(s => s.id === 'review').builtin, true);
     assert.equal(after.find(s => s.id === 'qa-queue').builtin, false);
 
@@ -75,7 +75,7 @@ test('a stage with cards cannot be removed: 409 says how many keep it; an unused
     assert.equal(removed.status, 200);
     const ids = (await t.state()).stages.map(s => s.id);
     assert.ok(!ids.includes('needs'));
-    assert.deepEqual(ids, ['responding', 'building', 'waiting', 'blocked', 'chief', 'review', 'ready', 'idle', 'done']);
+    assert.deepEqual(ids, ['responding', 'building', 'waiting', 'blocked', 'chief', 'local-review', 'review', 'ready', 'idle', 'done']);
   } finally { await t.board.close(); }
 });
 
@@ -85,7 +85,7 @@ test('without the store the stage API refuses with a clear 409 and the default s
   const base = `http://127.0.0.1:${board.port}`, H = { origin: base, 'x-board-request': '1', 'content-type': 'application/json' };
   try {
     const st = await fetch(base + '/api/state').then(r => r.json());
-    assert.equal(st.stages.length, 10);
+    assert.equal(st.stages.length, 11);
     assert.equal(st.stages.find(s => s.id === 'done').kind, 'done');
     const r = await fetch(base + '/api/stages', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Nope', kind: 'review' }) });
     assert.equal(r.status, 409);
@@ -93,4 +93,26 @@ test('without the store the stage API refuses with a clear 409 and the default s
     const d = await fetch(base + '/api/stages/needs', { method: 'DELETE', headers: H });
     assert.equal(d.status, 409);
   } finally { await board.close(); }
+});
+
+test('Local review reaches an existing board once, just before its In review stage, and keeps renamed and reordered stages', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'board-localreview-')), file = join(dir, 'board.db');
+  // A board made before Local review existed: the ten old stages, one renamed and one moved, no migration marker.
+  let db = openDb(file);
+  db.exec("DELETE FROM stages WHERE id = 'local-review'; DELETE FROM meta WHERE key = 'stage_local_review';");
+  db.exec("UPDATE stages SET name = 'Code review', sort = 25 WHERE id = 'review'; UPDATE stages SET sort = 61 WHERE id = 'needs';");
+  db.close();
+  db = openDb(file);
+  const rows = () => db.prepare('SELECT id, name, kind, sort, builtin FROM stages ORDER BY sort, id').all();
+  const ids = rows().map(r => r.id);
+  assert.equal(ids.indexOf('local-review') + 1, ids.indexOf('review'), 'it sits right before In review, wherever that stage is now');
+  assert.equal(rows().find(r => r.id === 'review').name, 'Code review', 'the rename stays');
+  assert.equal(rows().find(r => r.id === 'local-review').kind, 'review');
+  assert.equal(rows().find(r => r.id === 'local-review').builtin, 1);
+  // A stage the user removed stays removed: the migration does not run twice.
+  db.exec("DELETE FROM stages WHERE id = 'local-review'");
+  db.close();
+  db = openDb(file);
+  assert.ok(!rows().some(r => r.id === 'local-review'));
+  db.close();
 });

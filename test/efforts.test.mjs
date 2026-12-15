@@ -275,3 +275,19 @@ test('last activity is the newest of the card edits, answers, comments and outsi
   assert.equal(lastActivity(card, '2026-12-04T00:00:00Z', ['2026-12-06T00:00:00Z', undefined]), '2026-12-06T00:00:00.000Z');
   assert.equal(lastActivity({}, null, []), null);
 });
+
+test('a card the board now draws in Done shows as Done in its effort, not in the stage it was filed in', () => {
+  const db = openDb(':memory:');
+  db.prepare('INSERT INTO streams (id, name, status) VALUES (?, ?, ?)').run('a', 'Alpha', 'active');
+  const insT = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
+  insT.run('merged-pr', 'a', 'review', 'Merged PR', 'Awaiting review', '2026-12-06T10:00:00.000Z'); // filed In review, its PR has since merged
+  insT.run('still-open', 'a', 'review', 'Open PR', 'Awaiting review', '2026-12-06T09:00:00.000Z');
+  insT.run('paused-card', 'a', 'building', 'Paused', 'Working', '2026-12-06T08:00:00.000Z');
+  const up = db.prepare('INSERT INTO card_cols (task_id, col, since) VALUES (?, ?, ?)');
+  up.run('merged-pr', 'done', '2026-12-07T09:00:00.000Z'); up.run('still-open', 'review', '2026-12-06T09:00:00.000Z'); up.run('paused-card', 'paused', '2026-12-07T09:00:00.000Z');
+  const tasks = Object.fromEntries(buildEfforts(db, { now: new Date('2026-12-07T12:00:00.000Z') })[0].tasks.map(t => [t.id, t]));
+  assert.equal(tasks['merged-pr'].stage, 'Done'); assert.equal(tasks['merged-pr'].done, true);
+  assert.equal(tasks['still-open'].stage, 'In review');
+  assert.equal(tasks['paused-card'].stage, 'Building', 'a column that is not a stage (paused) falls back to the filed stage');
+  db.close();
+});
