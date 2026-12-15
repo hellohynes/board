@@ -37,3 +37,23 @@ for (const k of ['A', 'B', 'C']) {
     assert.equal(o.roadBridges.notOk, R.baseline.roadBridges.filter(b => !b.ok).length);   // the same streets D3 leaves unbridged
   });
 }
+
+// Option A with a footbridge over the railway (round 10): a walk-only crossing, the road bridge's rule scaled down.
+test('the footbridge on option A is walk-only, spans 40 m or less over track, within 10 degrees of square, and cuts the longest walk', () => {
+  const a = R.options.A, f = R.options['A+'], way = f.streets.find(w => w.id === f.footbridge.id);
+  assert.equal(way.kind, 'walk');
+  assert.ok(f.footbridge.spanM <= 40 && f.footbridge.offSquareDeg <= 10 && f.footbridge.tracks >= 1, JSON.stringify(f.footbridge));
+  assert.equal(f.footbridge.deckM, 3);
+  assert.ok(f.nearBankWalk.longestWalkM < a.nearBankWalk.longestWalkM - 100, `${f.nearBankWalk.longestWalkM} against ${a.nearBankWalk.longestWalkM}`);
+  assert.equal(f.nearBankWalk.failing, 0);
+  assert.equal(f.access.failing, 0);
+  assert.deepEqual({ ...f.blocks }, { ...a.blocks });
+  assert.equal(f.junctions.total, a.junctions.total);
+});
+
+test('a cut that meets a reserved building, or crosses the track more than 10 degrees off square, is no place for a footbridge', () => {
+  const bad = R.options['A+'].footbridgeCandidates.filter(c => !c.ok);
+  assert.ok(bad.some(c => c.also.includes('reserved')), 'the cut across the station head');
+  assert.ok(bad.some(c => c.offSquareDeg > 10), 'the cut where the east line leaves at an angle');
+  for (const c of R.options['A+'].footbridgeCandidates.filter(c => c.ok)) assert.ok(c.spanM <= 40 && c.offSquareDeg <= 10 && !c.also.length);
+});

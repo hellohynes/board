@@ -242,3 +242,27 @@ export function buildDenver(ctx, opts = {}) {
   adjacency(slots);
   return { ways: [...ways, ...lanes], slots, wedges, rejected, roadBridges: bridges, farLaneX: farX, farBlockX, eastBank, seam: denver ? { z: bz, crossStreetZ: seamZ, x1: bx, halfWidth: R.boulevardHalf } : null, grid2: denver ? { angleDeg: +(theta / D2R).toFixed(1), origin: opts.origin ?? [0, 0] } : null, square: square ?? ctx.civic ?? null };
 }
+
+// ---- a footbridge over the railway (round 10): a walk-only crossing where an east-west street is cut by track and nothing else.
+// The road bridge's rule scaled down: the deck is 3 m wide (a street is 10), it crosses every track within 10 degrees of
+// square, its span is the street's own cut (4 m clear of the outer rails each side, 40 m at most, as for a road bridge), and
+// it leaves 5.5 m of clearance over the rail. A cut that also meets water, a reserved building or the map edge is no place for one.
+export const FOOT = { deckM: 3, clearanceM: 5.5, maxSpanM: 40, maxDeg: 10 };
+export function footbridgeCandidates(ctx, ways) {
+  const Q = probes(ctx), byZ = new Map();
+  for (const w of ways) if (w.kind === 'street' && w.pts.length === 2 && Math.abs(w.pts[0][1] - w.pts[1][1]) < 1e-9 && /cross street/.test(w.id)) { const z = w.pts[0][1]; if (!byZ.has(z)) byZ.set(z, []); byZ.get(z).push(w); }
+  const out = [];
+  for (const [z, pieces] of [...byZ].sort((p, q) => q[0] - p[0])) {
+    pieces.sort((p, q) => p.pts[0][0] - q.pts[0][0]);
+    for (let k = 1; k < pieces.length; k++) {
+      const x0 = pieces[k - 1].pts[1][0], x1 = pieces[k].pts[0][0]; if (x1 - x0 < 1e-6) continue;
+      const hits = ctx.trackSegs.filter(([a, b]) => (a[1] - z) * (b[1] - z) <= 0 && a[1] !== b[1]).map(([a, b]) => { const t = (z - a[1]) / (b[1] - a[1]), x = a[0] + t * (b[0] - a[0]); return { x, deg: Math.atan2(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 180 / Math.PI }; }).filter(h => h.x >= x0 && h.x <= x1);
+      if (!hits.length) continue;
+      const why = new Set(); for (let x = x0; x <= x1 + 1e-9; x += 0.5) { const w = Q.pointWhy(x, z, RULE.streetHalf); if (w && w !== 'track') why.add(w); }
+      const c = { id: `footbridge z ${z}`, z, from: [x0, z], to: [x1, z], spanM: +(x1 - x0).toFixed(1), tracks: hits.length, offSquareDeg: +Math.max(...hits.map(h => h.deg)).toFixed(1), also: [...why] };
+      c.ok = !why.size && c.spanM <= FOOT.maxSpanM && c.offSquareDeg <= FOOT.maxDeg; out.push(c);
+    }
+  }
+  return out;
+}
+export const footbridgeWay = c => ({ id: c.id, kind: 'walk', footbridge: true, half: FOOT.deckM / 2, pts: [c.from, c.to], grid: 'G1' });

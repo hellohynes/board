@@ -13,8 +13,36 @@
 ## What I need from you
 
 1. **Which option.** Recommended: **A.** It keeps the most blocks (12 of D3's 13), and its near bank alone (144 lots) still covers the worst case of every building a skyscraper (138). B and C cover it only with the far bank open. C puts the square nearest the depot (129 m, A is 180 m) and has the shortest walk, if reaching the square matters more than lots.
-2. **A footbridge over the railway north of Main Street?** Recommended: **not yet.** It is the one fix that would pull the longest walk back toward D3's (about 440 m). It is a new crossing the rail rules do not cover, so it needs your word.
+2. **A footbridge over the railway north of Main Street?** Answered in round 10: yes, one, on option A at z -64. See the round 10 section.
 3. **Seams on the fourth and fifth cross streets (z -18, -64) are not drawn.** Recommended: leave them out. The side street beside the station is cut at the turntable from z -39 to -17, which cuts the turned grid off at z -18, and z -64 leaves room for one turned block.
+
+## Round 10: option A with a footbridge
+
+Joshua chose A and asked for a footbridge over the railway north of Main Street. Drawing: `town-structure-denver-a-bridge.png`. Numbers beside A without it:
+
+| | A | A with the footbridge |
+|---|---|---|
+| Near-bank blocks / lots | 12 / 144 | 12 / 144 |
+| Longest walk to the square | 638 m | **407 m** (D3: 439 m) |
+| Median walk | 274 m | 274 m |
+| Mean walk | 314 m | 260 m |
+| Junctions (sharpest) | 36 (45 degrees) | 36 (45 degrees) |
+| Lots failing walk or delivery | 0 | 0 |
+
+- **The rule I chose (a road bridge's rule scaled down):** walk-only deck, 3 m wide (a street is 10) and 5.5 m over the rail. It continues a cross street that the railway cuts, so its span is that cut: 4 m clear of the outer rails each side, 40 m at most (the road bridge's limit). Every track under it crosses within 10 degrees of square. A cut that also meets water, a reserved building or the map edge is out.
+- **Positions scanned:** every cross street the railway cuts, five of them. Three fit.
+
+  | Position (cross street z) | Span | Tracks | Off square | Longest walk | Median |
+  |---|---|---|---|---|---|
+  | **-64 (picked)** | 27 m | 4 | 7.1 deg | 407 m | 274 m |
+  | 74 | 39 m | 9 | 6.6 deg | 450 m | 274 m |
+  | -156 | 18.5 m | 1 | 0 deg | 638 m | 274 m |
+  | 120 (out) | 46 m | 8 | | meets the station head's reserved ground, and is over 40 m | |
+  | -110 (out) | 32.5 m | 3 | 22.5 deg | the east line leaves at an angle | |
+
+  z 28 and z -18 have no crossing street to continue: z 28 is the seam, and the turntable and loco shed cut z -18 on the west.
+- **The median does not move, and no bridge could move it.** The median lot is a west-side lot, and the bridge only helps the east side's lots (about a third). The mean falls 54 m.
+- **Where it goes:** the pick at z -64 is a cross street that is also a road bridge over the river, so the east side gets a way over both the rail and the river on one street.
 
 ## The three options
 
@@ -52,7 +80,7 @@ Capacity: today's 37 buildings fit on the near bank in all three. The worst case
 
 ## Files
 
-- `town-structure-denver.png`, `town-structure-denver-b.png`, `town-structure-denver-c.png`: the drawings.
+- `town-structure-denver.png`, `town-structure-denver-b.png`, `town-structure-denver-c.png`, `town-structure-denver-a-bridge.png`: the drawings.
 - `town-plan-5-results.json`: every number above, with each block's corners, lots and clearances, and the streets.
 - `tools/town-denver.mjs`: draws and measures (`node tools/town-denver.mjs <dir> [--baseline] [--no-draw] [--scan]`).
-- `tools/denver.test.mjs`: runs the real layout against the rules (10 tests).
+- `tools/denver.test.mjs`: runs the real layout against the rules (12 tests).

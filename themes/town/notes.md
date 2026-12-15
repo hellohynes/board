@@ -294,3 +294,7 @@
 - The planner now carries the crossing window (core 10 m, ease 35 m, 2.3 m a side, square to the east line) and the moved creek (joins the east bank at z -98, south of the east line). Today's river is unchanged outside the window; the old NW creek line is gone (its dry valley in the land base stays).
 - East rail bridge: 1 wet run of 4.6 m, 0 degrees, passes. The page overlay lists no open failures. Road bridges at z -18, -64, -156 pass on the generated ground (the third only because the window narrows the river there).
 - No generator change: GEN_VERSION stays terrain-56, default-page terrain hashes equal (frontier f84a1703529ca09c). The Denver tool now fits blocks on the planner's own water; its results are unchanged against proposal 5.
+
+## Footbridge on option A, 2026-12-15 (round 10)
+
+- Joshua chose A and a footbridge. Rule in `denver.js` (`FOOT`): walk-only, 3 m deck, 5.5 m clearance, continues a cross street the railway cuts, span 40 m or less, tracks within 10 degrees of square, cut meets nothing but track. Five cuts scanned, three fit; z -64 is best (longest walk 638 to 407 m, median unchanged at 274 m, mean 314 to 260 m). Drawing: `town-structure-denver-a-bridge.png`.
