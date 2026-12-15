@@ -275,3 +275,9 @@
 - Correction recorded: the crossing window is a planner edit (FRONTIER_VERSION); GEN_VERSION bumps for the north-south station (terrain-gen.js:268 pins station track along x only).
 - Found: riverOf squares the river to RAIL_Z and STREET.z, so the square stretch must be pinned at z -64 and -20 when D3 moves them; the frontier page has no region switch; D3 does not place ambient businesses, homes, church, school or yard.
 - Load at 13:27: 19.0 / 19.5 / 21.8 (14 cores).
+
+## Slice A part 1, 2026-12-15
+
+- Three local commits (878145a, ff29360, 7f57c51): D3 modules moved into `town/engine/frontier`, stations along any axis (terrain-56), D3 rail, terminal and graybox station on the frontier page behind `#layout=d3` (`frontier-d3-1`). Default page terrain hashes unchanged.
+- The `joins` pin did not bump GEN_VERSION: it only touches ends that meet a graded line, and the four hashes are equal.
+- Open: 3 bridge failures on D3 (the third is east line x today's creek, 65 deg); no through route from the east line to P2. Report: `~/notes/sessions/2026-12-15/town/report-builder-slice-a-part-1.md`. f11 not run.
