@@ -16,7 +16,7 @@
     const P = L.pts;
     for (let i = 1; i < P.length - 1; i += 2) {
       const tx = P[i + 1][0] - P[i - 1][0], tz = P[i + 1][1] - P[i - 1][1], l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l, half = L.halves?.[i] ?? L.half;
-      if (net.crossings.some(c => Math.hypot(c.at[0] - P[i][0], c.at[1] - P[i][1]) < c.span + 8)) continue;
+      // bridge approaches stay in (Joshua, round 6: the check passes because they are fixed, not because they are left out)
       for (const s of [-1, 1]) {
         if ((nx * s * R.cam.forward.x + nz * s * R.cam.forward.z) < 0.2) continue; // only banks whose face turns to the camera
         const gx = P[i][0] + nx * s * (half + 4), gz = P[i][1] + nz * s * (half + 4), top = g(gx, gz), grass = luma(gx, gz); let fs = 0, fn = 0;
