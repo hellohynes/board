@@ -17,6 +17,7 @@ import DecisionQuick from './DecisionQuick.vue';
 import WaitingBody from './WaitingBody.vue';
 import OtherBody from './OtherBody.vue';
 import CommentsSection from './CommentsSection.vue';
+import DocumentsList from './DocumentsList.vue';
 import CardCode from './CardCode.vue';
 import RuleNotes from './RuleNotes.vue';
 import Markdown from './Markdown.vue';
@@ -76,5 +77,6 @@ onMounted(() => {
   <rule-notes :card="c" />
   <p v-if="c.scribed" class="muted scribe-note"><hl :text="`Card text written automatically ${stamp(c.scribed.at)} from the recorded facts.`" /></p>
   <component :is="body" :card="c" />
+  <documents-list :card="c" />
   <comments-section :card="c" />
 </template>

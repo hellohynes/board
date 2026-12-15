@@ -50,6 +50,7 @@ import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaus
 import { applyHold } from './lib/hold.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
+import { listDocuments, getDocument } from './lib/documents.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
@@ -1594,6 +1595,15 @@ export async function startBoard(opts = {}) {
       { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
+      // Documents (lib/documents.mjs): GET /api/documents?card=<id or code>[&kind&day&stream&limit] lists current versions without bodies; GET /api/documents/<id> is one with its body.
+      if (req.method === 'GET' && url.pathname === '/api/documents') {
+        if (!useDb()) return json(res, 200, { documents: [] });
+        const q = k => url.searchParams.get(k) || null, ref = q('card') ? resolveCardRef(db, q('card')) : {};
+        if (ref.error) return json(res, 404, { ok: false, error: ref.error });
+        return json(res, 200, { documents: listDocuments(db, { kind: q('kind'), day: q('day'), stream: q('stream'), card: ref.id || null, limit: Number(q('limit')) || 50 }) });
+      }
+      { const m = req.method === 'GET' && /^\/api\/documents\/(\d+)$/.exec(url.pathname);
+        if (m) { const d = useDb() ? getDocument(db, m[1]) : null; return d ? json(res, 200, { document: d }) : json(res, 404, { ok: false, error: 'no document ' + m[1] }); } }
       if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
       if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
