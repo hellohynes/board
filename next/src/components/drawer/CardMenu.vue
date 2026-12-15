@@ -8,7 +8,8 @@ import { DtIconMoreHorizontal } from '@dialpad/dialtone-icons/vue';
 import { allTags, effortOfCard, mergeCardTargets, mergeTargets, relatedTargets, moveTargets, runOp } from '../../lib/model.js';
 import { toast } from '../../lib/drawer.js';
 
-const props = defineProps({ card: { type: Object, required: true } });
+// effortOnly: the menu of an effort card, which has no item of its own (so no merge or move of an item).
+const props = defineProps({ card: { type: Object, required: true }, effortOnly: { type: Boolean, default: false } });
 const emit = defineEmits(['history']);
 const effort = computed(() => effortOfCard(props.card));
 const step = ref('menu'); // menu | merge-item | move | merge-effort | related | tag | untag | park | archive | confirm
@@ -62,12 +63,15 @@ const open = (next) => { go(next); focusInput(); };
     <template #list="{ close }">
       <div class="card-menu">
         <template v-if="step === 'menu'">
-          <dt-text as="span" variant="label-sm" tone="secondary" class="card-menu__head">This card</dt-text>
-          <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="merge-item" @click="open('merge-item')">Merge into…</dt-list-item>
-          <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="move" @click="open('move')">Move to effort…</dt-list-item>
-          <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="history" @click="history(close)">History</dt-list-item>
+          <template v-if="!effortOnly">
+            <dt-text as="span" variant="label-sm" tone="secondary" class="card-menu__head">This card</dt-text>
+            <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="merge-item" @click="open('merge-item')">Merge into…</dt-list-item>
+            <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="move" @click="open('move')">Move to effort…</dt-list-item>
+            <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="history" @click="history(close)">History</dt-list-item>
+          </template>
           <template v-if="effort">
-            <dt-dropdown-separator />
+            <dt-dropdown-separator v-if="!effortOnly" />
+            <dt-list-item v-if="effortOnly" role="menuitem" navigation-type="arrow-keys" data-menu-item="history" @click="history(close)">Items and History</dt-list-item>
             <dt-text as="span" variant="label-sm" tone="secondary" class="card-menu__head" :title="effort.title">Effort: {{ effort.title }}</dt-text>
             <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="add-tag" @click="open('tag')">Add tag…</dt-list-item>
             <dt-list-item v-if="effort.tags.length" role="menuitem" navigation-type="arrow-keys" data-menu-item="remove-tag" @click="open('untag')">Remove tag…</dt-list-item>

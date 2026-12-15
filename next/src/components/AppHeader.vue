@@ -3,7 +3,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
 import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { activeCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
+import { laneCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
@@ -16,7 +16,7 @@ const raw = ref('');
 const onSearch = v => { raw.value = v; ui.q = String(v).trim().toLowerCase(); };
 
 const shown = computed(() => {
-  const all = activeCards.value.length;
+  const all = laneCards.value.length;
   return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 

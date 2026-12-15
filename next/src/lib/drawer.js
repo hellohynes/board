@@ -1,8 +1,9 @@
 // The drawer's state machine: which view is open, where focus goes on open and close, the #card= address, toasts, archive and restore.
 // Ported from app/src/board.js (openView, closeDrawer, syncHash, openFromHash, toast, setArchived).
 import { computed, nextTick, ref } from 'vue';
-import { cardById, postJson, reloadState, ui } from '../store.js';
+import { cardById, effortCards, postJson, reloadState, ui } from '../store.js';
 import { findCard, format, parse } from './hash.js';
+import { isEffortId } from './effortcard.js';
 import { resolveCard } from './effortcards.js';
 
 // Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at
@@ -48,14 +49,14 @@ export function hideToast() { clearTimeout(toastTimer); ui.toast = null; }
 // ---------- open and close ----------
 // The address bar names the open card so it can be copied. replaceState: no history entry and no hashchange.
 function syncHash() {
-  const cur = ui.view && ui.view.type === 'card' ? ui.view.id : '';
+  const cur = ui.view && (ui.view.type === 'card' || ui.view.type === 'effortcard') ? ui.view.id : '';
   if (parse(location.hash) === cur) return;
   try { history.replaceState(null, '', location.pathname + location.search + (cur ? format(cur) : '')); } catch { /* sandboxed frame */ }
 }
 const focusEl = (el, opts) => { if (el && el.focus) el.focus({ preventScroll: true, ...opts }); };
 
 export async function openView(view, from) {
-  ui.view = view; ui.sel = view.type === 'card' ? view.id : null;
+  ui.view = view; ui.sel = view.type === 'card' || view.type === 'effortcard' ? view.id : null;
   returnEl = from || null;
   syncHash();
   await nextTick();
@@ -63,7 +64,10 @@ export async function openView(view, from) {
   focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
 }
 // An older round that was folded into its effort opens the effort's card, with that round named so its History group opens.
-export const openCard = id => { const r = resolveCard(cardById.value, id); return openView({ type: 'card', id: r.id, round: r.round }, null); };
+export const openCard = id => {
+  if (isEffortId(id)) return openView({ type: 'effortcard', id }, null); // an effort card: its items are in its drawer
+  const r = resolveCard(cardById.value, id); return openView({ type: 'card', id: r.id, round: r.round }, null);
+};
 
 export async function closeDrawer() {
   if (!ui.view) return;
@@ -79,6 +83,8 @@ export async function closeDrawer() {
 // setPage is passed in by App (it owns the page switch).
 export function openFromHash(setPage) {
   const ref = parse(location.hash); if (!ref || !ui.loaded) return;
+  const ec = effortCards.value.find(e => 'effort:' + e.id === ref || (e.code && e.code.toLowerCase() === ref.toLowerCase())); // an effort card, by its id or its short code
+  if (ec) { if (ui.page !== 'board') setPage('board'); if (!(ui.view && ui.view.type === 'effortcard' && ui.view.id === 'effort:' + ec.id)) openCard('effort:' + ec.id); return; }
   const c = findCard(Object.values(cardById.value), ref); // the link may carry a short code (#card=C-4F2A)
   if (!c) { toast('No card with this id or code: ' + ref); return; }
   const r = resolveCard(cardById.value, c.id), shownCard = cardById.value[r.id] || c;

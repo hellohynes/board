@@ -10,6 +10,7 @@ import { installAttachmentListeners } from './lib/attachments.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
 import './styles/cardmenu.css';
+import './styles/effortcard.css';
 import AppHeader from './components/AppHeader.vue';
 import BoardView from './components/BoardView.vue';
 import NowPanel from './components/NowPanel.vue';
@@ -89,7 +90,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
       </div>
       <drawer-shell v-if="ui.view" :chat="ui.view.type === 'chat'">
         <card-drawer v-if="card" :key="card.id" :card="card" />
-        <component :is="other" v-else-if="other" />
+        <component :is="other" v-else-if="other" :id="ui.view.type === 'effortcard' ? ui.view.id : undefined" />
       </drawer-shell>
       <div class="corner-host">
         <notice-host />

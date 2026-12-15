@@ -1,0 +1,35 @@
+@layer board {
+  /* an effort as a card: the count of its items by state, then the item that put it in this column */
+  .effort__area { text-transform: capitalize; }
+  .effort__code { font-family: var(--dt-font-family-mono); }
+  .effort__counts { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-200); margin: 0; padding: 0; list-style: none; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
+  .effort__count strong { font-variant-numeric: tabular-nums; color: var(--dt-color-foreground-primary); }
+  .effort__count[data-count="waiting"] strong { color: var(--dt-color-foreground-warning); }
+  .effort__count--none { color: var(--dt-color-foreground-tertiary); }
+  .effort__driver { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); }
+
+  /* the effort's drawer */
+  .effort-drawer__code { display: flex; align-items: center; gap: var(--dt-spacing-100); margin-block-start: var(--dt-spacing-100); }
+  .effort-drawer__state { display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+  .effort-drawer__line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-100); color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-200); }
+  .effort-drawer__buttons { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-100); }
+  .effort-drawer__form, .effort-drawer__confirm { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding: var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
+  .effort-drawer__confirm p { margin: 0; }
+  .effort-drawer__group, .effort-drawer__section { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .effort-drawer__h { margin: 0; display: flex; align-items: baseline; gap: var(--dt-spacing-100); font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-bold); }
+  .effort-drawer__n, .effort-drawer__sub { font-weight: var(--dt-font-weight-normal); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); font-variant-numeric: tabular-nums; }
+  .effort-drawer__fold { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; display: inline-flex; gap: var(--dt-spacing-100); align-items: baseline; }
+  .effort-drawer__items { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; }
+  .effort-drawer__item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
+  .effort-drawer__open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .effort-drawer__open:hover { text-decoration: underline; }
+  .effort-drawer__col { color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); white-space: nowrap; }
+  .effort-drawer__none, .effort-drawer__hidden { margin: 0; }
+
+  /* New effort: matches that already exist */
+  .effort__matches { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding: var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-warning, var(--dt-color-border-default)); border-radius: var(--board-radius); }
+  .effort__matches-title { margin: 0; font-weight: var(--dt-font-weight-bold); }
+  .effort__matches-list { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; }
+  .effort__match { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-100); }
+  .effort__match small { color: var(--dt-color-foreground-tertiary); margin-inline-start: var(--dt-spacing-100); }
+}

@@ -3,9 +3,9 @@
 // No history and no list of chats: the view is empty each time it opens. A send that is delivered closes the panel and opens the card the server made for it
 // (the chief's replies land on that card). A send that is still going out or failed stays here with its state and Retry; the draft is held as in chat.
 // Sends go through the shared send path (lib/forms.js: queue): POST /api/chat { clientId, text, uploads, to, effort: true }.
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { DtButton, DtInput, DtSelectMenu } from '@dialpad/dialtone-vue';
-import { cardById, inboxAll, reloadState } from '../../store.js';
+import { cardById, effortCardById, inboxAll, reloadState } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
 import { queue, uid } from '../../lib/forms.js';
 import { chatDrafts, draftLine, flushDrafts } from '../../lib/draftsSync.js';
@@ -28,6 +28,36 @@ const line = draftLine(computed(() => !!text.value.trim()), status, warn);
 watch(text, () => { status.value = ''; warn.value = false; });
 const area = ref(null);
 const zone = 'effort';
+
+// Search before create: while you write, the board looks for an effort or item that already matches (same ticket or PR named in the text, or a similar title).
+// It only warns. Sending is always allowed.
+const matches = ref([]);
+let findTimer = null, findSeq = 0;
+const HOW = { pr: 'same PR', ticket: 'same ticket', branch: 'same branch', folder: 'same decision', terminal: 'same terminal', run: 'same run', effort: 'same effort', id: 'same effort', title: 'similar title', code: 'same code' };
+async function find(line) {
+  const seq = ++findSeq;
+  const q = new URLSearchParams({ title: line });
+  const tickets = line.match(/\b[A-Z][A-Z0-9]+-\d+\b/g);
+  if (tickets) q.set('ticket', tickets[0]);
+  const j = await fetch('/api/find?' + q).then(r => r.json()).catch(() => null);
+  if (seq !== findSeq || !j || !j.matches) return;
+  const seen = new Set();
+  matches.value = [...j.matches.exact, ...j.matches.similar].filter(h => !seen.has(h.type + ':' + h.id) && seen.add(h.type + ':' + h.id)).slice(0, 4);
+}
+watch(text, v => {
+  clearTimeout(findTimer);
+  const line = String(v || '').split('\n')[0].trim().slice(0, 120);
+  if (line.length < 8) { findSeq += 1; matches.value = []; return; }
+  findTimer = setTimeout(() => find(line), 400);
+}, { immediate: true }); // a draft that comes back from storage is checked too
+onBeforeUnmount(() => clearTimeout(findTimer));
+const matchLabel = h => `${h.title}${h.type === 'item' && h.effortTitle ? ' (on ' + h.effortTitle + ')' : ''}`;
+const matchHow = h => [...(h.how || []).map(x => HOW[x] || x), ...(h.state && h.state !== 'open' ? [h.state] : [])].join(', ');
+// Open the effort's card when it has one; an item opens its own card.
+function openMatch(h) {
+  const id = h.type === 'effort' ? (effortCardById.value[h.id] ? 'effort:' + h.id : null) : h.id;
+  if (id) openCard(id); else toast(`${h.title} is ${h.state}: it has no card on the board. Search finds it.`);
+}
 
 const sentIds = ref([]);
 const mine = computed(() => sentSinceOpen(inboxAll('chat'), sentIds.value));
@@ -65,6 +95,16 @@ function key(e) {
     </template>
   </drawer-head>
   <div id="effort-view" class="effort">
+    <section v-if="matches.length" id="effort-matches" class="effort__matches" aria-label="Matches that already exist" aria-live="polite">
+      <p class="effort__matches-title">Does this match what you already have?</p>
+      <ul class="effort__matches-list">
+        <li v-for="h in matches" :key="h.type + h.id" class="effort__match" :data-match="h.id">
+          <span>{{ matchLabel(h) }}<small>{{ matchHow(h) }}</small></span>
+          <dt-button size="200" importance="outlined" kind="muted" type="button" @click="openMatch(h)">Open</dt-button>
+        </li>
+      </ul>
+      <p class="effort__matches-note">You can still send: a new effort is always allowed.</p>
+    </section>
     <form id="effort-form" class="chat__composer effort__composer" :class="{ 'is-drop': dropKey === zone }" :data-att-zone="zone" novalidate @submit.prevent="submit">
       <dt-input id="effort-text" ref="area" v-model="text" type="textarea" rows="6" label="What is the effort?" :show-label="false" placeholder="What do you want to start? (Enter sends, Shift+Enter for a new line)" @keydown="key" />
       <attach-extras :zone-key="zone" />

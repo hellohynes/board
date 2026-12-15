@@ -7,6 +7,7 @@ import { stamp, span } from './lib/clock.js';
 import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 import { isNoteOnly } from './lib/rounds.js';
 import { sameEffort } from './lib/efforts.js';
+import { asLaneCard, effortMatchText } from './lib/effortcard.js';
 
 export const HDR = { 'x-board-request': '1' };
 
@@ -21,7 +22,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], model: { efforts: [], tags: [] }, effortAliases: {}, look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], effortCards: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], model: { efforts: [], tags: [] }, effortAliases: {}, look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -71,6 +72,12 @@ export const cardById = computed(() => Object.fromEntries(board.value.cards.map(
 // Umbrella cards (one card for a whole effort) are hidden from the board too: the Efforts tab lists them.
 // An older round folded into its effort's card (collapsedInto) is in none of them either: the head shows its questions and answers on its History.
 export const activeCards = computed(() => board.value.cards.filter(c => !c.archived && !c.umbrella && !c.collapsedInto));
+// One card per effort (the server rolls it up from its items), then the items that sit on no effort. An item that belongs to an effort with a card is drawn
+// in that card's drawer, not as a card of its own. Without effort cards (an older server, or no efforts) every item is a card, as before.
+export const effortCards = computed(() => server.value.effortCards || []);
+export const effortCardById = computed(() => Object.fromEntries(effortCards.value.map(e => [e.id, e])));
+const carded = computed(() => new Set(effortCards.value.flatMap(e => [e.id, ...(e.sections || []).map(s => s.id)])));
+export const laneCards = computed(() => [...activeCards.value.filter(c => !c.effortId || !carded.value.has(c.effortId)), ...effortCards.value.map(asLaneCard)]);
 // The Now panel's rows, and the one queue number the Now tab badge, the header count and
 // "N more need you" + 1 all read.
 export const nowItems = computed(() => server.value.items || []);
@@ -83,8 +90,8 @@ export const nowQueueCount = computed(() => queueCount(nowQueue.value));
 export const PAUSED_COL = { id: 'paused', title: 'Paused', kind: 'paused', color: 'var(--dt-color-surface-bold)', closedByDefault: true };
 // A held card (set aside until a time) sits in On hold right after Paused, closed by default, with the same exclusions.
 export const HOLD_COL = { id: 'hold', title: 'On hold', kind: 'hold', color: 'var(--dt-color-surface-bold)', closedByDefault: true };
-export const holdCount = computed(() => activeCards.value.filter(c => c.col === 'hold').length);
-export const pausedCount = computed(() => activeCards.value.filter(c => c.col === 'paused').length);
+export const holdCount = computed(() => laneCards.value.filter(c => c.col === 'hold').length);
+export const pausedCount = computed(() => laneCards.value.filter(c => c.col === 'paused').length);
 
 // ---------- live data ----------
 export const agentOf = c => (c.terminal && live.value.agents ? live.value.agents[c.terminal] : null);
@@ -172,7 +179,15 @@ export function matchKind(c) { // 'card', 'detail' or ''
 export const sameStream = (a, b) => sameEffort(server.value.effortAliases, a, b);
 const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || keys.some(k => sameStream(k, c.stream)); };
 const tagOk = c => { const keys = Object.keys(ui.tags); return !keys.length || keys.some(k => (c.effortTags || []).includes(k)); };
-export const visible = c => streamOk(c) && tagOk(c) && matchKind(c) !== '';
+// An effort card matches when its own text does, or any item inside it does (a stream filter keeps it when one of its items is in that stream).
+function effortVisible(c) {
+  const mine = board.value.cards.filter(x => (c.itemIds || []).includes(x.id));
+  const ts = terms.value;
+  const textOk = !ts.length || hasAll(effortMatchText(c) + ' \n ' + mine.map(x => cardText(x)).join(' \n '), ts);
+  const streamsOn = Object.keys(ui.streams).length > 0;
+  return textOk && tagOk(c) && (!streamsOn || mine.some(streamOk));
+}
+export const visible = c => (c.isEffort ? effortVisible(c) : streamOk(c) && tagOk(c) && matchKind(c) !== '');
 export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0 || Object.keys(ui.tags).length > 0);
 
 // text split into plain and matched parts, for the highlight
@@ -184,7 +199,7 @@ export function highlightParts(text) {
 }
 
 // ---------- columns ----------
-const totals = computed(() => { const n = {}; stages.value.forEach(c => { n[c.id] = 0; }); activeCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
+const totals = computed(() => { const n = {}; stages.value.forEach(c => { n[c.id] = 0; }); laneCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
 export const colTotal = id => totals.value[id];
 export const colOpen = col => { const o = ui.cols[col.id]; return typeof o === 'boolean' ? o : !col.closedByDefault && colTotal(col.id) > 0; };
 export function toggleCol(col) { ui.cols[col.id] = !colOpen(col); persist(); }
@@ -204,7 +219,7 @@ function openArrivals() {
   if (changed) persist();
 }
 // cards that match the search and the stream filter, whether or not their column is open
-export const shownCount = computed(() => { const ids = new Set(stages.value.map(c => c.id)); return activeCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
+export const shownCount = computed(() => { const ids = new Set(stages.value.map(c => c.id)); return laneCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
 // There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
 
 // ---------- applying the server's state ----------
@@ -231,6 +246,7 @@ export function applyState(p) {
     stages: p.stages === undefined ? cur.stages : p.stages,
     items: p.items === undefined ? cur.items : p.items,
     efforts: p.efforts === undefined ? cur.efforts : p.efforts,
+    effortCards: p.effortCards === undefined ? cur.effortCards : p.effortCards,
     cardQueue: p.cardQueue === undefined ? cur.cardQueue : p.cardQueue,
     reviewSession: p.reviewSession === undefined ? cur.reviewSession : p.reviewSession,
     queue: p.queue === undefined ? cur.queue : p.queue,

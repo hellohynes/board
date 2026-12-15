@@ -61,3 +61,13 @@ test('effort_cols keeps since while the column holds and moves it when the colum
   const row = db.prepare("SELECT col, since, driver_item_id FROM effort_cols WHERE effort_id = 'e'").get();
   assert.deepEqual({ ...row }, { col: 'waiting', since: '2026-12-04T10:00:00.000Z', driver_item_id: 't' });
 });
+
+test('a finished worker item leaves the drawer a day after its terminal closed, and still counts', () => {
+  const now = Date.parse('2026-12-15T12:00:00Z');
+  const hours = h => new Date(now - h * 3600e3).toISOString();
+  const worker = (id, endedAt) => ({ id, effortId: 'e', col: 'done', kind: 'worker', endedAt });
+  const [card] = rollupCards([open], [worker('old', hours(25)), worker('fresh', hours(23)), worker('live', null), { id: 'pr', effortId: 'e', col: 'review', kind: 'pr', endedAt: hours(48) }], { now });
+  assert.deepEqual(card.itemIds, ['fresh', 'live', 'pr'], 'only a worker whose terminal closed over a day ago is hidden');
+  assert.equal(card.hiddenItems, 1);
+  assert.equal(card.counts.done, 3, 'a hidden item is still counted');
+});

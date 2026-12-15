@@ -53,3 +53,11 @@ test('archiving an item is a person only, and undo restores it', () => {
   assert.equal(db.prepare("SELECT archived_at FROM tasks WHERE id = 'work'").get().archived_at, null, 'undo restores it');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM archive WHERE task_id = 'work'").get().n, 0);
 });
+
+test('removing the item others were merged into shows them again instead of failing the scan', async () => {
+  const { deleteTask } = await import('../lib/storewrites.mjs');
+  const db = seed();
+  assert.equal(runOp(db, { op: 'merge_items', args: { item: 'board-skin-phase1', into: 'decision:2026-12-13/board-skin-phase1', confirm: true }, actorKind: 'human' }).ok, true);
+  assert.equal(deleteTask(db, 'decision:2026-12-13/board-skin-phase1'), 1, 'a folder that left the disk can still be removed');
+  assert.equal(db.prepare("SELECT merged_into FROM tasks WHERE id = 'board-skin-phase1'").get().merged_into, null);
+});
