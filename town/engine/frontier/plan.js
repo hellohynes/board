@@ -33,7 +33,7 @@ const densify = (pts, step = 1) => { const out = [pts[0]]; for (let k = 1; k < p
 // The land drains south (0.6 m per 100 m), walls rise either side, and seeded relief rolls over it all.
 // A creek valley comes in from the north-west. The river is then found, not drawn: the lowest ground across each
 // row of the valley (drainage), smoothed, then squared to its two crossings as the regions square theirs.
-function landOf(seed) {
+export function landOf(seed) {
   const sgn = unit('bend-n', seed) < 0.5 ? -1 : 1, aN = 14 + 10 * unit('amp-n', seed), aS = 34 + 8 * unit('amp-s', seed), ph = 6.283 * unit('phase', seed);
   const troughX = z => {
     const north = soft((-105 - z) / 45) * sgn * aN * Math.sin((-105 - z) / 70 * Math.PI);
@@ -54,7 +54,7 @@ function landOf(seed) {
 }
 // The river: per 2 m row of the valley, the x where the land is lowest within 30 m of the valley's line (drainage),
 // smoothed over 15 rows; then squared, run straight for 40 m either side of each crossing (rail, Main Street).
-function riverOf(land, crossZ) {
+export function riverOf(land, crossZ) {
   const raw = [];
   for (let z = SITE.z0 - 6; z <= SITE.z1 + 6; z += 2) { const c = land.troughX(z); let bx = c, bh = Infinity; for (let x = c - 30; x <= c + 30; x += 0.5) { const h = land.base(x, z); if (h < bh) { bh = h; bx = x; } } raw.push([bx, z]); }
   const sm = raw.map((p, k) => { let s = 0, n = 0; for (let q = Math.max(0, k - 7); q <= Math.min(raw.length - 1, k + 7); q++) { s += raw[q][0]; n++; } return [s / n, p[1]]; });
@@ -327,6 +327,7 @@ export function frontierLayout(plan) {
     all: [], towns: [], seat: null, network: { rivers: [], trails: [], roads: [], rails: [] },
     net: { lines: plan.lines, crossings: findCrossings(plan.lines), stations: [plan.station] },
     lotRects, padRects: plan.padRects, padLevels: plan.padLevels, islands: plan.islands, baseLand: plan.baseLand,
+    grayboxes: plan.buildings.filter(b => b.kind === 'graybox'), // plain stand-in boxes (layout D3), drawn by buildRegionPieces
     keepOff: (x, z, pad = 0) => keep.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad),
   };
 }

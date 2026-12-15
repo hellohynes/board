@@ -269,6 +269,9 @@ export function routeFormation(lines, stations, hAt, onPad = () => false) {
       // a station with `tracks` (polylines, any direction) pins every point within 2.5 m of one of them; without, the old
       // east-west rule: beside the track at z, inside the span
       for (const st of stations) if (level.has(st.town)) P.forEach((p, k) => { if (st.tracks ? st.tracks.some(T => polyDist(p, T) < 2.5) : (Math.abs(p[1] - st.z) < 2.5 && p[0] > st.span[0] - 2.5 && p[0] < st.span[1] + 2.5)) pin.set(k, level.get(st.town)); });
+      // a line flagged `joins` starts or ends on a line already graded (a turnout's start, a reverse pair's landing): that
+      // end takes the formation height there, so the two rails meet level. The line it joins comes earlier in `lines`.
+      if (L.joins) for (const k of [0, n - 1]) if (!pin.has(k)) { const v = surfaceNear(P[k][0], P[k][1], 1.5); if (v !== undefined) pin.set(k, v - RAIL_TOP); }
     }
     const fixed = [...pin];
     for (const [a, b] of runs) {

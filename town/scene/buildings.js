@@ -714,7 +714,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       if (b.dir) { // a stop on a track of any direction (the terminal's): the beam lies across the track
         const { posts, beam } = bufferStopParts(b);
         posts.forEach(([px, pz], i) => box(px, g + 0.45, pz, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', `${id}:post${i ? '+' : '-'}0.72`, id));
-        box(x, g + 0.78, z, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id, beam.rotY);
+        box(beam.at[0], g + 0.78, beam.at[1], 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id, beam.rotY);
       } else {
         for (const sd of [-0.72, 0.72]) box(x, g + 0.45, z + sd, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', `${id}:post${sd}`, id);
         box(x, g + 0.78, z, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id);
@@ -723,7 +723,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       bufferStops.push({ id, at: [x, z], station: st.town, side: b.side, dir: b.dir });
     }
     for (const w of st.switches) {
-      const id = `switch:${st.town}:${w.line}`, x = w.x, z = w.z - 2.0, y = ground(x, z);
+      const id = `switch:${st.town}:${w.line}`, [ox, oz] = w.off ?? [0, -2.0], x = w.x + ox, z = w.z + oz, y = ground(x, z); // a stand beside the points, off the track
       box(x, y + 0.5, z, 0.14, 1.0, 0.14, 0x3d3a35, 'solid', id, id);
       box(x, y + 1.05, z, 0.42, 0.3, 0.06, 0xd2c3a0);
       audit.bearing(id, y, ground(x, z));
@@ -742,9 +742,20 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     stake(x + 1.9, z + 0.4, `${id}:stake`); stake(x - 1.9, z - 0.3, `${id}:stake2`);
     picks.push({ id, efforts: [], town: null, digging: name, box: [x - 2, y - 0.5, z - 1.5, x + 2, y + 1.2, z + 1.5], info: { top: { x, y: y + 1, z } } });
   });
+  // ---- graybox stand-ins (layout D3): the buildings the asset agent has not delivered, as plain boxes in the ghost tint,
+  // each on a foundation where the ground is uneven. They are named in the diagnostic overlay until the models arrive.
+  const grayboxes = [];
+  const GRAY = { head: 0xb4b0a8, concourse: 0xaaa59a, platform: 0xbdb8aa, shed: 0xa8aaa6, turntable: 0x8f918e };
+  for (const gb of layout.grayboxes || []) {
+    const [x0, z0, x1, z1] = gb.rect, top = maxGround(x0, z0, x1, z1), base = minGround(x0, z0, x1, z1), key = gb.id.replace('graybox:', '').split('-')[0], color = tint(GRAY[key] ?? 0xa8a8a8, true);
+    if (gb.shape !== 'disc' && top - base > 0.01) box((x0 + x1) / 2, (base + top) / 2, (z0 + z1) / 2, x1 - x0, top - base, z1 - z0, tint(0x797568, true), 'solid', `${gb.id}:foundation`, gb.id);
+    if (gb.shape === 'disc') { const g = new T.CylinderGeometry(gb.size[0] / 2, gb.size[0] / 2, gb.h, 28); g.translate(gb.x, top + gb.h / 2, gb.z); g.computeBoundingBox(); B.add(g, color, 'solid'); audit.solid(gb.id, gb.id, g.boundingBox.min.toArray(), g.boundingBox.max.toArray()); }
+    else box(gb.x, top + gb.h / 2, gb.z, gb.size[0], gb.h, gb.size[1], color, 'solid', gb.id, gb.id, gb.rot);
+    grayboxes.push({ id: gb.id, standsFor: gb.standsFor, rect: gb.rect, top: +top.toFixed(3), height: gb.h });
+  }
   B.flush();
   const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses, standIns };
   const rail = { network: net, lines: lines.filter(l => l.kind === 'rail'), stations: net.stations, depots: placements.filter(p => p.kind === 'depot') };
   rail.railY = (x, z) => railBase(x, z).y;
-  return { storefronts, rail, steps, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, levels, bufferStops, switches, standers, stations, walks, props };
+  return { storefronts, rail, steps, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, levels, bufferStops, switches, grayboxes, standers, stations, walks, props };
 }

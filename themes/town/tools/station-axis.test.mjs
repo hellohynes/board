@@ -36,5 +36,6 @@ test('a buffer stop given a direction of [0, 1] has its beam across the track, a
   // three's rotateY(a) turns the beam's long axis (0, 1) to (sin a, cos a)
   const axis = [Math.sin(beam.rotY), Math.cos(beam.rotY)];
   assert.ok(Math.abs(Math.abs(axis[0]) - 1) < 1e-9 && Math.abs(axis[1]) < 1e-9, `beam long axis is ${axis.map(v => v.toFixed(2))}`);
-  assert.deepEqual(posts.map(p => p[1]), [153, 153], 'both posts stand across the track, at the stop\'s z');
+  assert.ok(posts.every(p => p[1] < 153 && p[1] > 152.8), 'both posts stand across the track, on its side of the stop point');
+  assert.ok(beam.at[1] < 153 && beam.at[1] > 152.8 && Math.abs(beam.at[0]) < 1e-9, 'the beam is centered on the track');
 });

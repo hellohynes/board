@@ -18,6 +18,9 @@ export function foulingPoint(main, div, points, foul) {
   return null;
 }
 
+// where the engine turntable sits: 6.5 m beyond the loco siding's end, on its line
+export const turntableAt = loco => { const e = loco.pts.at(-1), b = loco.pts.at(-3), L = Math.hypot(e.x - b.x, e.z - b.z); return [e.x + (e.x - b.x) / L * 6.5, e.z + (e.z - b.z) / L * 6.5]; };
+
 // shed walls: two side walls `half` m either side of the spur's last straight and a back wall, from the spur's end
 // back `depth` m; returns wall segments and the shed's outline
 export function shedWalls(spur, half, depth) {
@@ -44,7 +47,7 @@ export function releasePlan(geo, P, cons, opt = {}) {
   const { train, engine, stock } = cons, Lt = len(train), Le = len(engine), runOut = opt.runOut ?? 3, clear = opt.clear ?? 0.5, foul = opt.foul ?? 3.5;
   const R = id => geo.routes.find(r => r.id === id).pts, loco = geo.sheds.find(s => s.id === 'loco shed');
   const walls = shedWalls(loco, opt.shedHalf ?? 4, opt.shedDepth ?? 27);
-  const tableAt = (() => { const e = loco.pts.at(-1), b = loco.pts.at(-3), L = Math.hypot(e.x - b.x, e.z - b.z); return [e.x + (e.x - b.x) / L * 6.5, e.z + (e.z - b.z) / L * 6.5]; })();
+  const tableAt = turntableAt(loco);
   const routes = { Sd: loco.pts, P1: R('P1:north'), P2: R('P2:north'), P3: R('P3:north'), B: R('P3:east'), G: R('G:east') };
   const at = (k, xz) => sAt(routes[k], ...xz), M = geo.marks, X = P.X, zb = P.zb;
   const J1 = [X, zb - M.joins.find(j => j.id === 'P1').run], JG = [X + 4.5, zb - M.joins.find(j => j.id === 'G').run], XB = [X + 4.5, zb - M.u0];

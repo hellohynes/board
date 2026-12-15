@@ -8,7 +8,8 @@
 // buffer, pixel ratio, GPU, mode and whether it is the first (cold) run in the page. Draws and triangles come in two
 // series: the main pass (what earlier runs reported) and all passes including the shadow pass. Hidden headless
 // shell, one browser, hard timeout.
-// usage: node check-f11.mjs <port> [out.json] [label]      env: F11_WARMUP_S (default 10), F11_MODE (default day)
+// usage: node check-f11.mjs <port> [out.json] [label]      env: F11_WARMUP_S (default 10), F11_MODE (default day),
+//   F11_LAYOUT (frontier, today's town, the default; or d3: the terminal layout, #layout=d3 with its own camera script)
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
@@ -19,19 +20,19 @@ const port = process.argv[2] || '4192', OUT = process.argv[3] || new URL('./chec
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const kill = setTimeout(() => { console.log('hard timeout'); browser.close().finally(() => process.exit(2)); }, 300000);
-const WARMUP_S = Number(process.env.F11_WARMUP_S || 10), MODE = process.env.F11_MODE || 'day'; // the page has no night mode yet: the mode is the harness's setting
+const WARMUP_S = Number(process.env.F11_WARMUP_S || 10), MODE = process.env.F11_MODE || 'day', LAYOUT = process.env.F11_LAYOUT === 'd3' ? 'd3' : 'frontier'; // the page has no night mode yet: the mode is the harness's setting
 const load = [];
 const sampler = setInterval(() => load.push(+loadavg()[0].toFixed(2)), 5000);
 try {
   const ctx = await browser.newContext({ viewport: { width: 2560, height: 1600 } }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', x => errors.push(x.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`http://127.0.0.1:${port}/town/frontier.html#reset-ledger=1`);
+  await page.goto(`http://127.0.0.1:${port}/town/frontier.html#reset-ledger=1${LAYOUT === 'd3' ? '&layout=d3' : ''}`);
   await page.waitForFunction(() => window.townReview?.ready, null, { timeout: 120000 });
   let settled = true;
   await page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: 60000 }).catch(() => { settled = false; });
   await page.evaluate(`window.__f11InstallPassCounter = ${installPassCounter.toString()}`);
   const loadStart = loadavg().map(v => +v.toFixed(2));
-  const result = await page.evaluate(async ({ WARMUP_S }) => {
+  const result = await page.evaluate(async ({ WARMUP_S, LAYOUT }) => {
     const R = window.townReview, { S, cam, renderer, scene, layout, pieces } = R;
     const T = await import('/town/vendor/three/three.module.js');
     const { loadStorefronts } = await import('/town/scene/storefronts.js');
@@ -41,18 +42,25 @@ try {
     const kit = await loadStorefronts([...new Set(consist.map(c => c.file))], PACK);
 
     // ---- the path: rail:east from its far end back to the station, then the station track to the platform
+    let D3 = null;
     const g = S.terrain.ground.ground, line = id => layout.net.lines.find(l => l.id === id), route = id => (g.routes || []).find(r => r.id === id);
     const deck = (x, z) => { for (const b of pieces.bridges) if (b.kind === 'rail') { const y = b.surface(x, z); if (y !== null) return y; } return null; };
     const head = (x, z, f) => { const d = deck(x, z); return d !== null ? d + 0.25 : (f ?? g(x, z)) + 0.53; }; // rail head: formation + 0.53, deck + 0.25
-    const east = line('rail:east'), ef = route('rail:east')?.f, st = line('station:frontier');
     const pts = [];
+    if (LAYOUT === 'd3') { // in along rail:east, the crossover, then P2 to its buffer stop (engine/frontier/path.js)
+      const { trainPathD3 } = await import('/town/engine/frontier/path.js'), P = trainPathD3(layout.net.lines);
+      for (const p of P.pts) pts.push([p.x, head(p.x, p.z, route(p.line)?.f?.[p.k]), p.z]);
+      D3 = P;
+    } else {
+    const east = line('rail:east'), ef = route('rail:east')?.f, st = line('station:frontier');
     for (let k = east.pts.length - 1; k >= 0; k--) pts.push([east.pts[k][0], head(east.pts[k][0], east.pts[k][1], ef?.[k]), east.pts[k][1]]);
     for (let k = st.pts.length - 2; k >= 0; k--) pts.push([st.pts[k][0], head(st.pts[k][0], st.pts[k][1]), st.pts[k][1]]);
+    }
     const sAt = [0]; for (let k = 1; k < pts.length; k++) sAt.push(sAt[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]));
     const at = s => { let lo = 0, hi = pts.length - 1; s = Math.max(0, Math.min(sAt[hi], s)); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sAt[m] <= s) lo = m; else hi = m; } const t = (s - sAt[lo]) / ((sAt[hi] - sAt[lo]) || 1), a = pts[lo], b = pts[hi]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
     const sOfX = x => { for (let k = 1; k < pts.length; k++) if ((pts[k - 1][0] - x) * (pts[k][0] - x) <= 0 && Math.abs(pts[k][2] + 64) < 30) return sAt[k - 1] + (sAt[k] - sAt[k - 1]) * (pts[k - 1][0] - x) / ((pts[k - 1][0] - pts[k][0]) || 1); return null; };
-    // the head starts past the east edge (x 180) and stops 3 m inside the platform's west end
-    const s0 = sOfX(180), s1 = sOfX(R.plan.station.platform[0] + 3), D = s1 - s0, V = 15, A = 1.0, dDec = V * V / 2 / A, tCruise = Math.max(0, (D - dDec) / V), tArr = tCruise + V / A;
+    // the head starts past the east edge (x 180) and stops 3 m inside the platform's west end (D3: 3 m short of P2's buffer stop)
+    const s0 = D3 ? D3.s0 : sOfX(180), s1 = D3 ? D3.s1 : sOfX(R.plan.station.platform[0] + 3), D = s1 - s0, V = 15, A = 1.0, dDec = V * V / 2 / A, tCruise = Math.max(0, (D - dDec) / V), tArr = tCruise + V / A;
     const sTrain = t => (t <= 0 ? s0 : t < tCruise ? s0 + V * t : t < tArr ? s0 + V * tCruise + V * (t - tCruise) - A * (t - tCruise) ** 2 / 2 : s1);
 
     // ---- the train: one group per car, its parts drawn as plain meshes (no new materials)
@@ -87,14 +95,15 @@ try {
     let longTasks = 0; const obs = new PerformanceObserver(l => { longTasks += l.getEntries().length; }); try { obs.observe({ entryTypes: ['longtask'] }); } catch { /* not offered */ }
 
     // ---- the camera script (seconds into the run)
-    const DEF = [-62, -34], STN = [-40, -58], TRAIN = 20; // the train sets off 20 s into the run
+    const DEF = LAYOUT === 'd3' ? [-11, 100] : [-62, -34], STN = LAYOUT === 'd3' ? [-11, 112] : [-40, -58], TRAIN = 20; // the train sets off 20 s into the run
+    const MID = LAYOUT === 'd3' ? [-11, -10] : [0, -24], BRIDGE = LAYOUT === 'd3' ? [100, -140] : [60, -60]; // D3: the throat, then the river crossing
     const ease = u => u * u * (3 - 2 * u), lerp = (a, b, u) => a + (b - a) * u;
     const camAt = (t, trainS) => {
       if (t < 5) return [DEF[0], DEF[1], 1];
-      if (t < 14) { const u = ease((t - 5) / 9); return [lerp(DEF[0], 0, u), lerp(DEF[1], -24, u), 1]; } // pan east along Main Street
-      if (t < 17) return [0, -24, 1];
-      if (t < TRAIN) { const u = ease((t - 17) / 3); return [lerp(0, 60, u), lerp(-24, -60, u), 1]; } // to the bridge
-      if (t < TRAIN + tArr) { const hx = at(trainS)[0]; return [Math.max(STN[0], Math.min(60, hx - 10)), -60, 1]; } // follow the train in
+      if (t < 14) { const u = ease((t - 5) / 9); return [lerp(DEF[0], MID[0], u), lerp(DEF[1], MID[1], u), 1]; } // pan east along Main Street (D3: north to the throat)
+      if (t < 17) return [MID[0], MID[1], 1];
+      if (t < TRAIN) { const u = ease((t - 17) / 3); return [lerp(MID[0], BRIDGE[0], u), lerp(MID[1], BRIDGE[1], u), 1]; } // to the bridge
+      if (t < TRAIN + tArr) { const h = at(trainS); return LAYOUT === 'd3' ? [h[0], h[2], 1] : [Math.max(STN[0], Math.min(60, h[0] - 10)), -60, 1]; } // follow the train in
       const t2 = t - TRAIN - tArr;
       if (t2 < 5) return [STN[0], STN[1], 1]; // hold on the stopped train
       if (t2 < 9) { const u = ease((t2 - 5) / 4); return [STN[0], STN[1], lerp(1, 1.6, u)]; } // zoom in
@@ -153,7 +162,7 @@ try {
       longTasks, train: { cars: consist.map(c => c.id), meters: +D.toFixed(1), arrivalS: +tArr.toFixed(1), startsAt: TRAIN },
       memory: renderer.info.memory, programs: renderer.info.programs?.length,
     };
-  }, { WARMUP_S });
+  }, { WARMUP_S, LAYOUT });
   const verdict = f11Verdict({ settled, errors, phasesSeen: result.phases.map(p => p.phase), expectedPhases: PHASES, intervals: { n: result.intervals.n, within: result.intervals.within, over33: result.intervals.over33 }, gpu: { missing: result.gpuMs.missing, disjoint: result.gpuMs.disjoint } });
   const out = { label, at: new Date().toISOString(), viewport: '2560x1600', settled, loadAvgStart: loadStart, loadAvgDuring: load, loadAvgEnd: loadavg().map(v => +v.toFixed(2)), errors, ...result, mode: MODE };
   out.meta.mode = MODE;

@@ -7,6 +7,7 @@ import * as T from '../../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js';
 import { terrainKey, WATER_LEVEL } from '../../engine/terrain-gen.js';
 import { planFrontier, frontierLayout, FRONTIER_VERSION } from '../../engine/frontier/plan.js';
+import { planD3, D3_VERSION } from '../../engine/frontier/plan-d3.js';
 import { createWorld, applyTownGrade, ZOOM } from '../world.js';
 import { buildGround, loadTerrain, makeSampler } from '../ground.js';
 import { makeKit, seeded } from '../kit/core.js';
@@ -26,6 +27,10 @@ function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  $
 const S = { plan: null, layout: null, terrain: null, built: null, frameTimes: null, fps: 0 };
 window.townReview = { S, cam, scene, renderer, clock, ready: false, frontier: true };
 const hashOpts = () => new URLSearchParams(location.hash.slice(1));
+// #layout=d3 shows the terminal layout (station 80 m south, graybox stand-ins); without it the page is today's frontier town
+const LAYOUT = hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier';
+// the view links keep the layout, so a click in D3 does not drop back to today's town
+if (LAYOUT === 'd3') for (const a of document.querySelectorAll('#views a')) a.setAttribute('href', `#layout=d3${a.hash.slice(1) ? '&' + a.hash.slice(1) : ''}`);
 
 // ---- f9: a building's stage is recorded once, when it first appears, and kept across reloads and reopenings. The
 // ledger lives in this browser's storage; #reset-ledger=1 clears it (the checks use it to start clean).
@@ -51,18 +56,18 @@ async function start() {
   const [snap, capFile] = await Promise.all([fetch('./data/sample.json').then(r => r.json()), fetch(`${PACK}asset-capabilities.json`).then(r => r.json())]);
   const caps = capFile.assets, ledger = readLedger(), recorded = Object.fromEntries(Object.entries(ledger).map(([k, v]) => [k, v.stage]));
   const planArgs = { snap, caps, recorded };
-  const plan = planFrontier(planArgs), layout = frontierLayout(plan);
+  const plan = LAYOUT === 'd3' ? planD3(planArgs) : planFrontier(planArgs), layout = frontierLayout(plan);
   const added = recordStages(ledger, plan);
   S.plan = plan; S.layout = layout; S.pack = { version: active.version, sha256: active.sha256 }; S.ledger = ledger;
   log(`plan ${plan.version}: ${plan.buildings.length} buildings, ${plan.empty.length} surveyed lots; ledger ${Object.keys(ledger).length} (${added} new)`);
 
   // terrain: generated in a worker that plans the sample again (the plan's built ground cannot be posted)
-  const key = `${terrainKey(layout)}:${FRONTIER_VERSION}`;
-  const models = [...new Set(plan.buildings.map(b => b.model)
+  const key = `${terrainKey(layout)}:${LAYOUT === 'd3' ? D3_VERSION : FRONTIER_VERSION}`;
+  const models = [...new Set(plan.buildings.filter(b => b.model).map(b => b.model)
     .concat(plan.walks.modules.map(m => m.model), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
   const tModels = performance.now();
   const [{ terrain, source, ms }, treeKit, kitModels] = await Promise.all([
-    loadTerrain(layout, key, { workerUrl: new URL('./worker.js', import.meta.url).href, message: { plan: { snap, caps, recorded } } }),
+    loadTerrain(layout, key, { workerUrl: new URL('./worker.js', import.meta.url).href, message: { plan: { snap, caps, recorded }, layout: LAYOUT } }),
     loadTreeKit(),
     loadStorefronts(models.map(m => fileOf(caps, m)), PACK).then(k => (S.modelsMs = Math.round(performance.now() - tModels), k)),
   ]);
@@ -78,6 +83,7 @@ async function start() {
   const g = ground.ground; g.routes = terrain.routes;
   const out = buildRegionPieces(pieces, layout, { ...snap, efforts: [], runs: [], agents: [], branches: [] }, g, audit, {});
   const placed = placeModels(group, plan, caps, kitModels, g, audit);
+  for (const b of plan.buildings) if (b.kind === 'graybox') placed.boxes.push(b.rect);   // dressing keeps off the stand-ins too
   S.built = { out, placed, audit };
   // Reservations for optional dressing on a coarse grid (as on /town): a tree or stone never lands in another solid.
   const cells = new Map(), C = 4;
@@ -98,7 +104,7 @@ async function start() {
   // camera: today's distance (f6); the default view frames Main Street and the depot
   const site = plan.site, pad = footprintRadius() + 4;
   cam.setBounds({ x: [site.x0 + pad, site.x1 - pad], z: [site.z0 + pad, site.z1 - pad] });
-  cam.setZoom(1); cam.centerOn(-62, -34, 0);
+  cam.setZoom(1); if (LAYOUT === 'd3') cam.centerOn(-11, 110, 0); else cam.centerOn(-62, -34, 0);
   S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
   country.fill(cam.focus.x, cam.focus.z, 900);
   try { S.terrain.clearance = audit.finish(); } catch (err) { S.terrain.clearance = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
@@ -108,7 +114,7 @@ async function start() {
   S.load = { terrainSource: source, terrainMs: Math.round(ms), modelsMs: S.modelsMs, totalMs: Math.round(performance.now() - t0), genMs: terrain.timings, pack: S.pack };
   log(`terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${S.load.totalMs} ms; package ${active.version}`);
   stateEl.hidden = true;
-  Object.assign(window.townReview, { ready: true, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
+  Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
 }
 
 // ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
@@ -126,18 +132,18 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
     if (rect) { boxes.push(rect); audit.solid(`${id}:model`, id, [rect[0], y, rect[1]], [rect[2], y + m.box.max.y, rect[3]]); }
     return { y, m };
   };
-  for (const b of plan.buildings) put(b.id, b.model, b.x, b.z, b.rot, b.rect, b.kind);
+  for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.x, b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces
   for (const w of plan.walks.modules) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
   for (const e of plan.empty) { // a surveyed lot: tripods at its two front corners
     const [x0, z0, x1, z1] = e.rect, zf = e.side === 'N' ? z1 - 0.6 : z0 + 0.6;
     put(`${e.id}:tripod:w`, 'survey-tripod', x0 + 0.6, zf, e.rot); put(`${e.id}:tripod:e`, 'survey-tripod', x1 - 0.6, zf, e.rot + 0.6);
   }
-  // hitching rails at the street edge in front of every third Main Street lot (f5)
+  // hitching rails at the street edge in front of every third Main Street lot (f5); layout D3 has no Main Street yet
   const street = plan.numbers.street, edgeN = street.z - street.clear / 2 + 0.6, edgeS = street.z + street.clear / 2 - 0.6;
   plan.buildings.filter(b => b.district === 'main').forEach((b, k) => { if (k % 3 === 0) put(`hitch:${b.id}`, 'hitch-trough', b.x, b.side === 'N' ? edgeN : edgeS, b.side === 'N' ? 0 : Math.PI); });
   // f5 still: two wagons passing on Main Street, each behind a pair of draft horses (forward +X), and people on the walks
   const wagons = [];
-  for (const [x, dir] of [[-58, 1], [-50, -1]]) {
+  for (const [x, dir] of plan.d3 ? [] : [[-58, 1], [-50, -1]]) {
     const z = street.z + (dir > 0 ? 2.6 : -2.6), rot = dir > 0 ? 0 : Math.PI;
     for (const off of [-0.75, 0.75]) put(`team:${x}:${off}`, 'draft-horse', x, z + off, rot);
     // the bed's front 0.6 m behind the horses' rumps (1.5 m behind their centers), its tongue running up between them
@@ -146,7 +152,7 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
   // people on the walks: each on the straight walk module nearest the x it asks for
   const onWalk = (x, side) => plan.walks.modules.filter(m => !m.end && m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
   [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -40, 'N', -2.2]]
-    .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });
+    .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });   // no walks, no people, in D3
   // foundations and the fallback wagons (no standalone wagon export yet: a code-built box wagon)
   const geo = [];
   for (const [r, base, y] of found) { const q = new T.BoxGeometry(r[2] - r[0], y - base, r[3] - r[1]); q.translate((r[0] + r[2]) / 2, (base + y) / 2, (r[1] + r[3]) / 2); geo.push(q); }
@@ -204,7 +210,7 @@ function applyView() {
   } else overview = null;
   window.townReview.view = over ? 'overview' : diag ? 'diag' : 'town';
 }
-addEventListener('hashchange', applyView);
+addEventListener('hashchange', () => { if ((hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier') !== LAYOUT) location.reload(); else applyView(); });
 addEventListener('resize', () => { if (overview) applyView(); });
 
 // ---- hover: what a building is, its model and recorded stage
@@ -226,7 +232,7 @@ canvas.addEventListener('pointermove', e => {
   const b = pickAt(e.clientX, e.clientY);
   tip.hidden = !b; if (b) {
     const rec = b.effort && S.ledger[b.effort];
-    tip.innerHTML = `<strong>${b.effort || b.id}</strong><br>${b.model}${b.stageAtBuild ? ` · built at ${b.stageAtBuild}` : b.id.startsWith('lot:') ? ' · surveyed lot, not built' : ''}${rec ? `<br>stage recorded ${rec.recordedAt.slice(0, 10)}` : ''}`;
+    tip.innerHTML = b.kind === 'graybox' ? `<strong>${b.id}</strong><br>graybox, stands in for ${b.standsFor}` : `<strong>${b.effort || b.id}</strong><br>${b.model}${b.stageAtBuild ? ` · built at ${b.stageAtBuild}` : b.id.startsWith('lot:') ? ' · surveyed lot, not built' : ''}${rec ? `<br>stage recorded ${rec.recordedAt.slice(0, 10)}` : ''}`;
     tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px';
   }
 });
@@ -260,6 +266,7 @@ function renderStats() {
     `plan ${S.plan.version} · package ${S.pack.version} · terrain from ${S.load.terrainSource} ${S.load.terrainMs} ms · ready ${S.load.totalMs} ms`,
     `models placed ${p.count} (${p.drawCalls} draws) · missing ${p.misses.length ? p.misses.join(', ') : 'none'}`,
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
+    ...(S.plan.d3 ? [`layout D3 ${S.plan.version}`, ...S.plan.openFailures.map(f => `open: ${f.text}`), `graybox: ${S.plan.buildings.filter(b => b.kind === 'graybox').map(b => b.id.replace('graybox:', '')).join(', ')}`] : []),
     `zoom ${cam.k.toFixed(3)} (${cam.distance.toFixed(1)} m) · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)}`,
   ].join('\n');
 }
