@@ -183,7 +183,12 @@ Each effort gets its own block, and claims are permanent. An effort that outgrow
 ## What is not done
 
 - **Nothing is built:** the generator edits (crossing window, moved creek), the station, the sheds, the turntable, the streets and the bridges are drawings and checks only.
-- **The f11 run:** see the report. It runs once, headless, when the machine load is under 10.
+- **The f11 run: ran once, failed, not valid.** It ran headless at 17:23Z, starting when the 1-minute load was 9.8. Load climbed to 66 during the run, so the run measured a busy machine, not the scene.
+  - **This run:** 64.5% of intervals at or under 16.7 ms (the bar is 99.5%), and 181 over 33 ms. Mean frame 16.2 ms, mean GPU time 16.3 ms.
+  - **Saved baseline (after-3):** 100% under 16.7 ms, 0 over 33 ms, mean frame 8.3 ms.
+  - **Draw calls:** 424 per frame in the main pass, with no draw change from round 4. Rounds 3 and 4 did not touch the scene: they are drawings and checks only.
+  - **The baseline file:** `prototype/check-f11-results.json` is not overwritten. The failed run is kept at `/private/tmp/claude-501/s/876270010760/scratchpad/f11-r4.json`.
+  - **Recommended:** run it again when the machine is idle for the whole 70 s, not just at the start.
 
 ## Files
 

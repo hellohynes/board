@@ -267,3 +267,4 @@
 - Forced: the civic square moves beside the depot (south of Main Street is off the map), and a 6 m goods lane past the forecourt, since only Main Street crosses the railway now. Without it all 10 west blocks fail delivery.
 - Center's bank 17 to 13 blocks: ada 13 of 13, tools 10 of 13, dialpad 13 of 14 (dp-tests short; recommended: open the far bank for dialpad, answer 3's trigger).
 - Asset request 9 (12 m turntable). Review page: trunk-view/structure-4.html.
+- f11 ran once at 17:23Z (load 9.8 at start, 66 during): 64.5% under 16.7 ms, 181 over 33 ms, invalid; baseline not overwritten.
