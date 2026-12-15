@@ -52,7 +52,7 @@ export function reviseWater(grid, river, spec) {
     if (inBox(x, z)) { if (channel(x, z)) return 1; if (l === 1 && repl(x, z)) return 0; }
     return l === 1 ? 1 : 0;
   };
-  return { water, wet: (x, z) => water(x, z) > 0, window: win.map(p => ({ s: +(p.s - sC).toFixed(1), x: +p.x.toFixed(2), z: +p.z.toFixed(2), half: +p.half.toFixed(2), w: +p.w.toFixed(2) })), square: sq, box: bb };
+  return { water, wet: (x, z) => water(x, z) > 0, window: win.map(p => ({ s: +(p.s - sC).toFixed(1), x: +p.x.toFixed(2), z: +p.z.toFixed(2), half: +p.half.toFixed(2), w: +p.w.toFixed(2), ox: +p.ox.toFixed(2), oz: +p.oz.toFixed(2) })), square: sq, box: bb };
 }
 
 // The east rail bridge against the rules: one wet run on the line, at most `maxWet` m, its middle within `maxErr` of

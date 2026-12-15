@@ -6,7 +6,9 @@
 // and the terrain generator is not changed (town-water.mjs models the two water edits).
 // Track geometry, the sweeps, the release moves, water, streets, claims and access run in Node; the page samples the
 // generator's ground and water, and draws. Writes town-structure-D2.png and town-plan-3-results.json.
-// Usage: node town-plan-2.mjs <port> <out dir> [region ...]   (the drawing uses the first region)
+// Round 4 (Addendum 13): layout D3, the station 80 m south (option B), the east line's crossing window in the map, the
+// civic square beside the depot, far-bank blocks held. Writes town-structure-D3.png and town-plan-4-results.json.
+// Usage: node town-plan-2.mjs <port> <out dir> [D2|D3] [region ...]   (default D3; the drawing uses the first region)
 import { createRequire } from 'node:module';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { buildTerminal, reversed } from './terminal-geom.mjs';
@@ -15,11 +17,13 @@ import { consistFrom, sweep, placeTrain } from './trunk-geom.mjs';
 import { reviseWater, bridgeCheck, clearOfWater, crossingPoint, formation, rectToWater, rectToLines } from './town-water.mjs';
 import { accessCheck } from './town-streets.mjs';
 import { claimBlocks, lotRect } from './town-claims.mjs';
-import { D2, STRAIGHT } from './town-d2.mjs';
+import { D2, D3, STRAIGHT, civicFor, creekFor, goodsLane } from './town-d2.mjs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
 const [port = '4192', outDir = '.', ...regionArgs] = process.argv.slice(2);
+const LAYOUT = /^D[23]$/.test(regionArgs[0] || '') ? regionArgs.shift() : 'D3', HOLD_FAR = LAYOUT === 'D3';   // Addendum 13 answer 3: far-bank blocks held
 const regions = regionArgs.length ? regionArgs : ['ada', 'dialpad', 'tools'];
+const OUT = LAYOUT === 'D3' ? { png: 'town-structure-D3.png', json: 'town-plan-4-results.json' } : { png: 'town-structure-D2.png', json: 'town-plan-3-results.json' };
 const TOWN = new URL('../../../town/', import.meta.url);
 const snap = JSON.parse(readFileSync(new URL('data/sample.json', TOWN)));
 const active = JSON.parse(readFileSync(new URL('assets/packs/active.json', TOWN)));
@@ -32,17 +36,18 @@ const RULE = { train: TRAIN, platform: 45, runOut: 3, after: D2.after, straight:
 const SITE = { x0: -168, x1: 168, z0: -186, z1: 186 };
 
 // ---- the terminal (terminal-geom.mjs): buffer stops at z ZB on x X, the throat north of the platforms
-const P = D2, X = P.X, ZB = P.zb, MAIN = ZB + 28, COL = X + 2.25;
+const P = LAYOUT === 'D3' ? D3 : D2, X = P.X, ZB = P.zb, MAIN = ZB + 28, COL = X + 2.25, CIVIC = civicFor(P);
 const geo = buildTerminal(P), M = geo.marks;
 const release = releasePlan(geo, P, { train: consist, engine, stock });
 const shedBox = s => shedWalls(s, 4, Math.min(26, s.len + 8)).outline;
 const D = {
-  title: `D2. Terminal (head station), round 3: ${STRAIGHT} m straight, station 30 m south, sheds on sidings beside the straight, engine release by a second engine, streets and road bridges, expandable blocks`,
+  title: LAYOUT === 'D3' ? `D3. Terminal (head station), round 4: ${STRAIGHT} m straight, station 80 m south (option B), east line over the river in the crossing window, civic square beside the depot, turntable, road bridges, far-bank blocks held`
+    : `D2. Terminal (head station), round 3: ${STRAIGHT} m straight, station 30 m south, sheds on sidings beside the straight, engine release by a second engine, streets and road bridges, expandable blocks`,
   platforms: [{ id: 'island (P1, P2)', rect: [X - 5.5, ZB - 45, X - 2.5, ZB] }, { id: 'side (P3)', rect: [X + 7, ZB - 45, X + 10, ZB] }],
   concourse: [X - 12, ZB, X + 16, ZB + 6], depot: [X - 16, ZB + 6, X + 20, ZB + 21],
   goods: [X + 16, ZB - 44, X + 24, ZB - 12],
   sheds: geo.sheds.map(s => ({ id: s.id, first: !!s.first, outline: shedBox(s) })),
-  center: [COL, MAIN + 25], civic: [COL - 23, MAIN + 7, COL + 23, MAIN + 43],
+  center: CIVIC.center, civic: CIVIC.rect,
 };
 const bbox = pts => [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
 D.turntable = release.turntable;
@@ -108,17 +113,28 @@ try {
   const cross0 = crossingPoint(eastLine, river), crossIn = cross0 && inMap(...cross0.at), cross = crossIn ? cross0 : null;
   // the moved creek (Joshua: it joins from the east bank): from the east edge to the river's east bank where today's
   // creek meets it, north of every far-bank block row
-  const rj = riverX(-130), creek = [[SITE.x1 + 6, -156], [rj + 40, -148], [rj + 18, -138], [rj + 4, -131]];
+  const creek = creekFor(P, riverX);   // town-d2.mjs: round 4 brings it in south of the east line, beyond the window
   const W = reviseWater(grid, river, { cross, ...RULE.window, creek: { pts: creek, half: RULE.creekHalf } });   // no window when the east line meets the river off the map
   const wet = new Uint8Array(grid.nx * grid.nz); for (let j = 0; j < grid.nz; j++) for (let i = 0; i < grid.nx; i++) wet[j * grid.nx + i] = W.water(SITE.x0 + i, SITE.z0 + j);
   const isWet = q => wet[q] > 0;
   const todayWet = (x, z) => { const i = Math.round(x - SITE.x0), j = Math.round(z - SITE.z0); return i >= 0 && j >= 0 && i < grid.nx && j < grid.nz && grid.label[j * grid.nx + i] > 0; };
+  // the window's own shape: how far it moves the channel off today's centerline, and its tightest bend (three points 5 m apart)
+  function windowShape(win) {
+    if (!win.length) return {};
+    let shift = 0, rMin = Infinity;
+    for (const p of win) shift = Math.max(shift, Math.hypot(p.x - p.ox, p.z - p.oz));
+    for (let i = 10; i < win.length - 10; i++) { const a = win[i - 10], b = win[i], c = win[i + 10], ab = Math.hypot(b.x - a.x, b.z - a.z), bc = Math.hypot(c.x - b.x, c.z - b.z), ca = Math.hypot(a.x - c.x, a.z - c.z), cr = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)); if (cr > 1e-9) rMin = Math.min(rMin, ab * bc * ca / (2 * cr)); }
+    return { maxShiftM: +shift.toFixed(1), minBendRadiusM: rMin === Infinity ? null : +rMin.toFixed(1), lengthM: +(win.at(-1).s - win[0].s).toFixed(1) };
+  }
   const water = {
     bridge: cross ? bridgeCheck(eastLine.filter(p => inMap(...p)), W.wet, cross.at, RULE.bridge) : { offMap: true, ...clearOfWater(eastLine.filter(p => inMap(...p)), W.wet, RULE.bridge.bank) },
     crossing: cross0 ? { at: cross0.at.map(v => +v.toFixed(1)), inMap: !!crossIn, beyondNorthEdgeM: +(SITE.z0 - cross0.at[1]).toFixed(1) } : null,
+    // the same rule on today's water (no window): what the generator gives at the crossing before the edit
+    bridgeToday: cross ? bridgeCheck(eastLine.filter(p => inMap(...p)), (x, z) => { const i = Math.round(x - SITE.x0), j = Math.round(z - SITE.z0); return i >= 0 && j >= 0 && i < grid.nx && j < grid.nz && grid.label[j * grid.nx + i] === 1; }, cross.at, RULE.bridge) : null,
+    creekMouthToCrossingM: cross ? +Math.hypot(creek.at(-1)[0] - cross.at[0], creek.at(-1)[1] - cross.at[1]).toFixed(1) : null, windowReachM: RULE.window.core + RULE.window.ease,
     otherLines: legLines.filter(l => l.id !== 'east line').map(l => { const pts = mapPts(l.pts).map(p => [p.x, p.z]), r = clearOfWater(pts, W.wet, RULE.bridge.bank); return { line: l.id, ...r, wetRunsToday: clearOfWater(pts, todayWet, RULE.bridge.bank).wetRuns }; }),
     formation: legLines.map((l, k) => { const pts = mapPts(l.pts); return { line: l.id, ...formation(sample.heights[k], pts.map(p => p.s), pts.map(p => W.wet(p.x, p.z)), RULE.formationGrade) }; }),
-    window: { core: RULE.window.core, ease: RULE.window.ease, halfWidthM: RULE.window.half },
+    window: { core: RULE.window.core, ease: RULE.window.ease, halfWidthM: RULE.window.half, ...windowShape(W.window) },
   };
 
   // ---- 3. streets before lots: the lattice along Main Street, clipped where a street would come within 3 m of water,
@@ -163,10 +179,13 @@ try {
   // forecourt: the stretch of Main Street in front of the depot is its own way, flagged; freight may not use it
   { const [a, b] = mainSpan; ways.splice(0, 1, { id: 'Main Street', kind: 'street', half: RULE.mainHalf, pts: [a, [D.forecourt[0], MAIN]] }, { id: 'Main Street (forecourt)', kind: 'street', half: RULE.mainHalf, forecourt: true, pts: [[D.forecourt[0], MAIN], [D.forecourt[2], MAIN]] }, { id: 'Main Street', kind: 'street', half: RULE.mainHalf, pts: [[D.forecourt[2], MAIN], b] }); }
   for (let j = 0; j < 8; j++) for (const [side, z] of [['S', MAIN + RULE.mainHalf + 1 + bd + RULE.street / 2 + j * pitch], ['N', MAIN - RULE.mainHalf - 1 - bd - RULE.street / 2 - j * pitch]]) for (const [i, pc] of clip([SITE.x0, z], [SITE.x1, z], RULE.streetHalf, null, `${side} cross street ${j + 1}`).entries()) ways.push({ id: `${side} cross street ${j + 1}${i ? `.${i}` : ''}`, kind: 'street', half: RULE.streetHalf, pts: pc, bridges: pc.bridges });
+  { const gl = goodsLane(P, D.forecourt, RULE.mainHalf); if (gl) ways.push(gl); }   // town-d2.mjs: round 4 only
   const goodsDoor = [D.goods[2], (D.goods[1] + D.goods[3]) / 2], eastSide = anchor + pitchA - RULE.street / 2;
   ways.push({ id: 'freight road', kind: 'freight', half: 3, pts: [goodsDoor, [eastSide, goodsDoor[1]]] });
   const sq = D.center;
-  ways.push({ id: 'square walks', kind: 'walk', pts: [[sq[0], MAIN], sq, [sq[0], MAIN + RULE.mainHalf + 1 + bd + RULE.street / 2]] }, { id: 'square walks', kind: 'walk', pts: [[anchor - RULE.street / 2, sq[1]], sq, [anchor + pitchA - RULE.street / 2, sq[1]]] });
+  // the square's walks: from Main Street through the square to the cross street behind it, and side street to side street
+  const cv = D.civic, behind = CIVIC.north ? cv[1] - RULE.street / 2 : cv[3] + RULE.street / 2;
+  ways.push({ id: 'square walks', kind: 'walk', pts: [[sq[0], MAIN], sq, [sq[0], behind]] }, { id: 'square walks', kind: 'walk', pts: [[cv[0] - RULE.street / 2, sq[1]], sq, [cv[2] + RULE.street / 2, sq[1]]] });
 
   // ---- 4. blocks: the lattice slots; a slot is usable when its rectangle (exactly, not on grid cells) keeps 12 m from
   // every track, 8 m from the revised water, 6 m from the map edge, off reserved ground and the square, and both its
@@ -214,7 +233,8 @@ try {
   let png = null;
   for (const [ri, region] of regions.entries()) {
     const near = claimBlocks({ efforts: snap.efforts, region, slots, prior: [] });                      // round 3 rule: near bank only
-    const c = claimBlocks({ efforts: snap.efforts, region, slots, prior: [], opts: { allowFarBank: true } });   // Addendum 12: may grow across the river
+    const open = claimBlocks({ efforts: snap.efforts, region, slots, prior: [], opts: { allowFarBank: true } });   // Addendum 12: may grow across the river
+    const c = HOLD_FAR ? near : open;                                                                          // Addendum 13: far-bank blocks held
     const slotOf = new Map(slots.map(s => [s.key, s]));
     const lotFace = (s, lot) => { const r = lotRect(s, lot); return lot < 6 ? [(r[0] + r[2]) / 2, s.r[1]] : [(r[0] + r[2]) / 2, s.r[3]]; };
     const acc = accessCheck(allWays, { entrances: c.buildings.map(b => ({ id: b.id, at: lotFace(slotOf.get(b.slot), b.lot) })), square: sq, freight: goodsDoor });
@@ -224,7 +244,7 @@ try {
       region, efforts: tops.length, buildings: c.buildings.length + c.shortages.reduce((t, s) => t + s.buildingIds.length, 0), placedEfforts: efforts.filter(e => e.parts.length).length,
       blocksClaimed: new Set(c.claims.map(k => k.slot)).size, lotsUsed: c.buildings.length, lotsReservedFree: c.claims.length * 12 - c.buildings.length,
       slotsNearBank: slots.filter(s => s.bank === 'near').length, slotsFarBank: slots.filter(s => s.bank === 'far').length, spareNearBank: slots.filter(s => s.bank === 'near' && !c.claims.some(k => k.slot === s.key)).length,
-      shortages: c.shortages, orphans: c.orphans, nearBankOnly: { placedEfforts: tops.filter(e => near.claims.some(k => k.effortId === e.id)).length, blocksClaimed: new Set(near.claims.map(k => k.slot)).size, shortages: near.shortages.map(x => ({ effortId: x.effortId, buildings: x.buildingIds.length })) }, farBankBlocksUsed: [...new Set(c.claims.map(k => k.slot))].filter(k => slotOf.get(k).bank === 'far').length, accessFailing: acc.failing, walkMaxM: Math.max(...acc.rows.map(r => r.walkM ?? 0)), deliveryMaxM: Math.max(...acc.rows.map(r => r.deliveryM ?? 0)),
+      shortages: c.shortages, orphans: c.orphans, nearBankOnly: { placedEfforts: tops.filter(e => near.claims.some(k => k.effortId === e.id)).length, blocksClaimed: new Set(near.claims.map(k => k.slot)).size, shortages: near.shortages.map(x => ({ effortId: x.effortId, buildings: x.buildingIds.length })) }, farBankBlocksUsed: [...new Set(c.claims.map(k => k.slot))].filter(k => slotOf.get(k).bank === 'far').length, farBankHeld: HOLD_FAR, ifFarBankOpened: { blocksClaimed: new Set(open.claims.map(k => k.slot)).size, farBlocks: [...new Set(open.claims.map(k => k.slot))].filter(k => slotOf.get(k).bank === 'far').length, shortages: open.shortages.length }, accessFailing: acc.failing, walkMaxM: Math.max(...acc.rows.map(r => r.walkM ?? 0)), deliveryMaxM: Math.max(...acc.rows.map(r => r.deliveryM ?? 0)),
       farthestBlockM: Math.max(0, ...c.claims.map(k => slotOf.get(k.slot).distM)), deadEnds: acc.deadEnds, efforts: efforts,
     };
     results.regions[region] = { ...m, claims: c.claims };
@@ -240,8 +260,9 @@ try {
   }
   results.water = water; results.streets = streetsOut; results.roadBridges = { candidates: bridges, farLaneX: farX, farBlockX, eastBank };
   results.slots = slots.map(s => ({ key: s.key, bank: s.bank, distM: s.distM, adj: s.adj }));
-  writeFileSync(`${outDir}/town-structure-D2.png`, Buffer.from(png.split(',')[1], 'base64'));
-  writeFileSync(`${outDir}/town-plan-3-results.json`, JSON.stringify(results, null, 1) + '\n');
+  results.layout = LAYOUT; results.civic = { rect: D.civic, center: D.center }; results.riverCenterline = river;
+  writeFileSync(`${outDir}/${OUT.png}`, Buffer.from(png.split(',')[1], 'base64'));
+  writeFileSync(`${outDir}/${OUT.json}`, JSON.stringify(results, null, 1) + '\n');
   console.log(JSON.stringify({ marks: M, water: { ...water, formation: undefined }, slots: slots.length, rejected: streetsOut.rejected.length, beside, platformGap, worst: sweeps.reduce((w, s) => ({ off: w.off + s.in.offTrack + s.out.offTrack, oh: Math.max(w.oh, s.in.overhang, s.out.overhang) }), { off: 0, oh: 0 }) }));
 
   // ---- the drawing (page canvas): ground and revised water, streets, blocks with their claims, track, sheds, inset
@@ -288,7 +309,7 @@ try {
         for (const p of claimed) { rect(p.r, tint(p.state), '#5a3a20', p.state === 'proposed' ? [4, 3] : []); if (!inset) { const [a, b] = TT(p.r[0], p.r[1]); c.font = '11px sans-serif'; c.fillStyle = '#111'; c.fillText(p.label, a + 3, b + 12); c.fillText(`${p.lots.length} of 12 lots`, a + 3, b + 25); } }
         rect(D.goods, 'rgba(120,100,80,0.35)', '#4a3828', [5, 4]);
         for (const s of sheds) shape(s.outline, s.first ? 'rgba(90,70,50,0.6)' : 'rgba(120,100,80,0.3)', '#4a3828', s.first ? [] : [5, 4]);
-        for (const l of lines) poly(l.pts.filter(p => Math.abs(p[0]) < SITE.x1 + off + 40 && Math.abs(p[1]) < SITE.z1 + off + 40), '#c0392b', inset ? 2 : 2.6);
+        for (const l of lines) poly(l.pts.filter(p => p[0] > xw && p[0] < xe && p[1] > zn && p[1] < zs), '#c0392b', inset ? 2 : 2.6);
         for (const p of D.platforms) rect(p.rect, '#f5e6c8', '#333');
         rect(D.concourse, '#d9cfb8', '#333'); rect(D.depot, '#4a3828', '#000');
         for (const l of lines.filter(l => /^(P1|P2|P3|G):north$|^(P3|G):east$/.test(l.id))) { const [a, b] = TT(l.pts[0][0], l.pts[0][1]); c.fillStyle = '#000'; c.fillRect(a - 4, b - 1, 8, 3); }
@@ -320,7 +341,7 @@ try {
       const ly = Math.max(Hm, Math.round((iz1 - iz0) * is) + 20) + 24; c.font = '13px sans-serif'; c.fillStyle = '#111';
       [D.title,
         'Red: track. Circles: turnout points (1:8 frogs). Black bars: buffer stops. Cream: platforms. Dark: depot and a 39 m train standing at P2. Brown: loco shed and turntable, carriage shed, goods shed (all first build).',
-        'Brown: streets (Main Street 12 m, side and cross streets 10 m); pale: rear lanes (4 m); darker brown: the freight road from the goods shed; yellow: the depot forecourt (no freight); round ends: turnarounds; dark-edged: road bridges; white dashes: square walks.',
+        `Brown: streets (Main Street 12 m, side and cross streets 10 m); pale: rear lanes (4 m); darker brown: the freight road from the goods shed${ZB > 100 ? ' and the goods lane past the forecourt' : ''}; yellow: the depot forecourt (no freight); round ends: turnarounds; dark-edged: road bridges; white dashes: square walks.`,
         'Orange: claimed blocks (46 x 36 m, 12 lots, a 4 m rear lane); an effort that outgrows its block takes the next block (part 2/2) and keeps the rest for growth. Dashed outlines: every block that passes the rules.',
         cross ? "Blue: the revised water (today's river, the creek moved to join from the east bank, the squared crossing window at the east bridge). Dashed blue: today's centerlines." : "Blue: the revised water (today's river; the creek moved to join from the east bank). Dashed blue: today's centerlines. The lines leave the map north before they reach the river: no rail bridge in the map.",
         `Region ${region}: ${efforts} efforts. North is up. 1 px = ${(1 / px).toFixed(2)} m, all to scale.`,

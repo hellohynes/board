@@ -260,3 +260,10 @@
 - 153 m plus 30 m south puts the west and east lines out the north edge, so no rail bridge in the map; the square river stretch would need buffer stops at z 177. Recorded as question 1 with A (as drawn) recommended.
 - Streets come before blocks; every lot walks to the square and takes deliveries off the forecourt. Three road bridges pass (31 to 32.5 m, under 6 degrees off square); far bank gives 3 blocks on a 4 m lane. Fit: ada 13 of 20, dialpad 14 of 20, tools 10 of 20.
 - Review page: trunk-view/structure-3.html. f11 gate still needs a calm-machine run.
+
+## 2026-12-15 town structure round 4 (Addendum 13)
+- Joshua took option B: station 80 m south (buffer stops z 140), turntable, the three passing road bridges, far-bank blocks held. Layout D3 = D2 moved 50 m south; all 28 release moves and every clearance re-measure the same.
+- East rail bridge back in the map at (111, -146): today's river fails (14.9 m wet, 4.8 deg); the crossing window passes (4.5 m, 0 deg). Round 3's creek crossed the D3 line (2 wet runs), so the creek now joins at z -98, outside the window.
+- Forced: the civic square moves beside the depot (south of Main Street is off the map), and a 6 m goods lane past the forecourt, since only Main Street crosses the railway now. Without it all 10 west blocks fail delivery.
+- Center's bank 17 to 13 blocks: ada 13 of 13, tools 10 of 13, dialpad 13 of 14 (dp-tests short; recommended: open the far bank for dialpad, answer 3's trigger).
+- Asset request 9 (12 m turntable). Review page: trunk-view/structure-4.html.
