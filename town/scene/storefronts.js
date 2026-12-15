@@ -16,7 +16,7 @@ export function modelName(family, stage) {
   if (family === 'bank') return stage === 'camp' ? 'bank-camp' : stage === 'city' ? 'bank' : 'bank-railroad-town';
   return stage === 'camp' ? `${family}-camp` : stage === 'city' ? `${family}-city` : family;
 }
-export const modelsForStages = stages => ['depot', 'depot-platform', ...[...new Set(stages)].flatMap(s => [...FAMILIES.map(f => modelName(f, s)), ...(s === 'city' ? ['town-hall', 'courthouse'] : [])])];
+export const modelsForStages = stages => ['depot', 'depot-platform', 'town-hall', 'courthouse', ...[...new Set(stages)].flatMap(s => FAMILIES.map(f => modelName(f, s)))];
 
 // A lot's family, from its effort id: no bank on a 3-deep lot, and never the family of the lot to its left.
 export function familyFor(effortId, depthTiles, left) {

@@ -4,7 +4,7 @@
 // intersections and floating props at 1 mm.
 import * as T from '../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../vendor/three/BufferGeometryUtils.js';
-import { TILE_M, PLAT, M, modelTiles, hash32, unit as hunit, isFinished } from '../engine/region.js';
+import { TILE_M, LOT_W, PLAT, M, modelTiles, hash32, unit as hunit, isFinished } from '../engine/region.js';
 import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
 import { seeded } from './kit/core.js';
 import { WATER_LEVEL } from '../engine/terrain-gen.js';
@@ -51,7 +51,7 @@ function batcher(group) {
 
 export function buildRegionPieces(group, layout, snap, ground, audit, storefrontKit = {}) {
   const props = []; // near-side prop groups, for the spacing check
-  const B = batcher(group), placements = [], misses = [], picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [], steps = [];
+  const B = batcher(group), placements = [], misses = [], standIns = [], picks = [], telegraphs = [], cues = [], smoke = [], lamps = [], standers = [], stations = [], walks = [], steps = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const net = regionNetwork(layout), stationBy = new Map(net.stations.map(s => [s.town, s]));
   const effortById = new Map(snap.efforts.map(e => [e.id, e]));
@@ -140,6 +140,8 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       audit.solid(`${id}:tent`, `${id}:tent`, [x0 + 0.1, ty, zb + 0.2], [x1 - 0.1, ty + 1.5, zf - 0.2]); audit.bearing(`${id}:tent`, ty, ground(cx, (zb + zf) / 2));
       return { top: { y: ty + 1.9, x: cx, z: (zb + zf) / 2 }, front: zf };
     }
+    // Every finished gray box is recorded where it is drawn, whatever path got here, so the models check sees it.
+    if (look === 'finished') standIns.push(id);
     // Foundation from the lowest ground to deck height, so nothing floats on a slope.
     box(cx, (base + y + DECK) / 2, (zb + zf) / 2, w, y + DECK - base, zf - zb, tint(0x797568, ghost), 'solid', `${id}:foundation`, id);
     audit.bearing(`${id}:foundation`, base, minGround(x0, zb, x1, zf));
@@ -253,18 +255,38 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     }
     const finished = [], families = new Map();
     // Storefront family per lot: from its effort, never a bank on a 3-deep lot, never the family to its left.
-    for (const un of t.units.filter(x => x.kind === 'building').sort((a, b) => a.row.localeCompare(b.row) || a.u[0] - b.u[0])) {
+    // A block is one storefront per LOT_W (two efforts each), so it gets a family per storefront; the lot to its
+    // right checks against the last one.
+    for (const un of t.units.filter(x => x.kind === 'building' || x.kind === 'block').sort((a, b) => a.row.localeCompare(b.row) || a.u[0] - b.u[0])) {
       const left = [...families.entries()].find(([k]) => { const o = t.units.find(x => x.id === k); return o.row === un.row && o.u[1] === un.u[0]; });
-      families.set(un.id, familyFor(un.efforts[0], (un.v[1] - un.v[0]) * TILE_M / 3, left?.[1])); // depth in the models' 3 m tiles
+      const depth = (un.v[1] - un.v[0]) * TILE_M / 3; // in the models' 3 m tiles
+      let prev = left?.[1].at(-1);
+      const list = un.kind === 'block' ? Array.from({ length: Math.round((un.u[1] - un.u[0]) / LOT_W) }, (_, i) => (prev = familyFor(un.efforts[2 * i] || un.efforts[0], depth, prev))) : [familyFor(un.efforts[0], depth, prev)];
+      families.set(un.id, list);
     }
     for (const un of [...t.units, ...t.overflow]) {
       const efforts = un.efforts.map(id => effortById.get(id)).filter(Boolean);
       if (!efforts.length) continue;
       let info;
-      if (un.kind === 'block') info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look: 'finished', stage: 'city', storeys: Math.min(4, 2 + Math.floor(efforts.length / 2)), ghost, extra: { wall: 0x96685a } });
-      else if (un.kind === 'tent') info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look: 'tent', stage: 'camp', storeys: 1, ghost });
+      if (un.kind === 'block') {
+        // One storefront model per LOT_W, two efforts each, side by side across the block's frontage.
+        const parts = families.get(un.id).map((fam, i) => {
+          const pair = efforts.slice(2 * i, 2 * i + 2), id = `${t.id}:${un.id}:${i}`, u = [un.u[0] + i * LOT_W, un.u[0] + (i + 1) * LOT_W];
+          const model = storefrontKit[modelName(fam, stage)], { extra } = lookOf(pair[0] || efforts[0]);
+          if (!model) misses.push(id);
+          const part = model ? storefront({ id, town: t.id, O, u, v: un.v, model, ghost, extra })
+            : building({ id, O, u, v: [un.v[1] - modelTiles(2), un.v[1]], look: 'finished', stage, storeys: 2, ghost, extra });
+          for (const e of pair) addEffortSignals(e, part, t.id, ghost);
+          finished.push({ id, info: part });
+          return part;
+        });
+        info = { ...parts[0], front: Math.max(...parts.map(p => p.front)), top: { ...parts[0].top, y: Math.max(...parts.map(p => p.top.y)) } };
+        pick(`${t.id}:${un.id}`, efforts.map(e => e.id), info, [W(O, un.u[0]), Zw(O, un.v[0]), W(O, un.u[1]), info.front], t.id);
+        continue;
+      }
+      if (un.kind === 'tent') info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v: un.v, look: 'tent', stage: 'camp', storeys: 1, ghost });
       else {
-        const e = efforts[0], { look, extra } = lookOf(e), model = storefrontKit[modelName(families.get(un.id), stage)];
+        const e = efforts[0], { look, extra } = lookOf(e), model = storefrontKit[modelName(families.get(un.id)[0], stage)];
         // The gray box (staked lot, scaffold) stands on the footprint of the model the lot will get.
         const v = [un.v[1] - modelTiles(model ? model.footprint[1] : 2), un.v[1]];
         if (!model && modelFor(look, e)) misses.push(`${t.id}:${un.id}`);
@@ -272,7 +294,6 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
         else info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v, look, stage, storeys: storeysOf(e, stage), ghost, effort: e, extra });
         if (look === 'finished') finished.push({ id: `${t.id}:${un.id}`, info });
       }
-      if (un.kind === 'block') finished.push({ id: `${t.id}:${un.id}`, info });
       for (const e of efforts) addEffortSignals(e, info, t.id, ghost);
       pick(`${t.id}:${un.id}`, efforts.map(e => e.id), info, [W(O, un.u[0]), Zw(O, un.v[0]), W(O, un.u[1]), info.front], t.id);
     }
@@ -290,7 +311,9 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     const deadLetters = (snap.deadLetters || []).filter(d => d.region === layout.region);
     const finished = [];
     for (const inst of t.institutions) {
-      const model = storefrontKit[inst.id === 'town-hall' || inst.id === 'courthouse' ? (stage === 'city' ? inst.id : '') : modelName(inst.id, stage)];
+      // The town hall and courthouse come in one version, used at every stage.
+      const model = storefrontKit[inst.id === 'town-hall' || inst.id === 'courthouse' ? inst.id : modelName(inst.id, stage)];
+      if (!model) misses.push(`seat:${inst.id}`);
       const info = model ? storefront({ id: `seat:${inst.id}`, town: 'seat', O, u: inst.u, v: inst.v, model, ghost: false })
         : building({ id: `seat:${inst.id}`, O, u: inst.u, v: [inst.v[1] - modelTiles(3), inst.v[1]], look: 'finished', stage, storeys: Math.min(STYLE[stage].max, kinds[inst.id]), ghost: false });
       finished.push({ id: `seat:${inst.id}`, info, inst: inst.id });
@@ -611,7 +634,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     picks.push({ id, efforts: [], town: null, digging: name, box: [x - 2, y - 0.5, z - 1.5, x + 2, y + 1.2, z + 1.5], info: { top: { x, y: y + 1, z } } });
   });
   B.flush();
-  const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses };
+  const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses, standIns };
   const rail = { network: net, lines: lines.filter(l => l.kind === 'rail'), stations: net.stations, depots: placements.filter(p => p.kind === 'depot') };
   return { storefronts, rail, steps, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, switches, standers, stations, walks, props };
 }

@@ -143,9 +143,15 @@ try {
         const cam = window.townReview.cam.camera, w = innerWidth, h = innerHeight, px = (x, y, z) => { const v = new cam.position.constructor(x, y, z).project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
         const widths = sf.placements.filter(p => p.box).map(p => { const a = px(p.box[0], p.y, p.box[3]), b = px(p.box[2], p.y, p.box[3]); return { id: p.id, name: p.name, px: Math.hypot(b[0] - a[0], b[1] - a[1]), m: p.box[2] - p.box[0], on: a[0] > 0 && b[0] < w && a[1] > 0 && a[1] < h }; }).filter(x => x.on);
         const names = [...new Set(sf.placements.map(p => p.name))];
-        return { models: sf.count, kinds: names.length, names, misses: sf.misses, maxScaleError: Math.max(0, ...scales.map(v => Math.abs(v - 1))), bad, drawCalls: sf.drawCalls, loadMs: sf.ms,
+        // Gray boxes drawn as finished buildings, recorded where they are drawn (blocks and the seat included);
+        // cabins and homesteads have no model in the kit yet, so they are listed apart.
+        const standIns = (sf.standIns || []).filter(id => !/:cabin$/.test(id)), cabins = (sf.standIns || []).length - standIns.length;
+        // Independent of that list: every merged block and every seat institution is always built, so its pick
+        // must carry a model (round 5 drew blocks, and the town hall and courthouse below city, as gray boxes).
+        const bareBuilt = (window.townReview.picks || []).filter(p => (/:m\d+$/.test(p.id) || p.institution) && !p.info?.model).map(p => p.id);
+        return { models: sf.count, kinds: names.length, names, misses: sf.misses, standIns, bareBuilt, cabins, maxScaleError: Math.max(0, ...scales.map(v => Math.abs(v - 1))), bad, drawCalls: sf.drawCalls, loadMs: sf.ms,
           frontagePx: widths.length ? { n: widths.length, meanPx: +(widths.reduce((a, x) => a + x.px, 0) / widths.length).toFixed(1), meanM: +(widths.reduce((a, x) => a + x.m, 0) / widths.length).toFixed(2) } : null,
-          pass: sf.count > 0 && !sf.misses.length && !bad.length && Math.max(0, ...scales.map(v => Math.abs(v - 1))) < 1e-6 };
+          pass: sf.count > 0 && !sf.misses.length && !standIns.length && !bareBuilt.length && !bad.length && Math.max(0, ...scales.map(v => Math.abs(v - 1))) < 1e-6 };
       });
     }
     await page.close();
