@@ -11,6 +11,7 @@ import { createTraffic, makeLane, offsetLine, lanePoint } from '../engine/traffi
 import { TILE_M, PLAT, streetEnds, hash32 } from '../engine/region.js';
 import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
 import { seeded } from './kit/core.js';
+import { tripsToStart } from './deliveries.js';
 
 function colored(g, color) { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); const c = new T.Color(color).convertSRGBToLinear(), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; }
 const boxG = (x, y, z, w, h, d, c) => { const g = new T.BoxGeometry(w, h, d); g.translate(x, y, z); return colored(g, c); };
@@ -292,12 +293,11 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
   // Messages: vehicle between towns, then a runner to the receiving lot.
   const seen = new Set();
   function syncMessages(messages) {
-    for (const msg of messages || []) {
-      if (seen.has(msg.id)) continue; seen.add(msg.id);
+    for (const msg of tripsToStart(messages, seen, opts.deliveries)) {
       const from = msg.from === 'seat' ? byTown.get('seat') : townOf.get(msg.from), to = townOf.get(msg.to);
       if (!from || !to) continue;
       const spot = workSpot(msg.to);
-      const runnerAt = viaRail => { if (to.kind === 'town') walkTo(to, spot || { x: W(to.origin, 6), z: Zw(to.origin, PLAT.rows[1].lots[1]) + 1.25 }, 'runner', m => { vanish(m); log(`runner delivered ${msg.id} at ${msg.to}`); }, viaRail); else log(`message ${msg.id} delivered at ${msg.to}`); };
+      const runnerAt = viaRail => { if (to.kind === 'town') walkTo(to, spot || { x: W(to.origin, 6), z: Zw(to.origin, PLAT.rows[1].lots[1]) + 1.25 }, 'runner', m => { vanish(m); opts.deliveries?.done.add(msg.id); log(`runner delivered ${msg.id} at ${msg.to}`); }, viaRail); else { opts.deliveries?.done.add(msg.id); log(`message ${msg.id} delivered at ${msg.to}`); } };
       if (from === to) { runnerAt(); continue; }
       const rail = route(from.id, to.id, true), road = rail ? null : route(from.id, to.id, false);
       if (!rail && !road) { log(`message ${msg.id}: no route ${from.id} to ${to.id}`); continue; }

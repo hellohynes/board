@@ -12,6 +12,8 @@ import { createCountry } from './scene/country.js';
 import { buildRegionPieces } from './scene/buildings.js';
 import { createSmoke } from './scene/dressing.js';
 import { createMovers } from './scene/movers.js';
+import { createDeliveries, enterRegion } from './scene/deliveries.js';
+import { describeSnapshot, applyUpdate, reuseLive, moverKey } from './scene/snapshot-update.js';
 import { loadFigureKit, createFigures } from './scene/figures.js';
 import { loadTreeKit, createTrees } from './scene/trees.js';
 import { loadStorefronts, modelsForStages } from './scene/storefronts.js';
@@ -32,7 +34,7 @@ function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  $
 const cards = createCardAdapter({ live: false, log, beforeLeave: () => S.regionId && writeView() });
 const panel = createPanel({ snap: () => S.snap, cards, onClose: () => canvas.focus({ preventScroll: true }) });
 
-const S = { source: null, snap: null, board: null, regionId: null, layout: null, built: null, building: null, terrain: null, picks: [], telegrams: [], cues: [], fps: 0, frameTimes: null };
+const S = { source: null, snap: null, board: null, regionId: null, layout: null, built: null, live: null, update: null, deliveries: createDeliveries(), building: null, terrain: null, picks: [], telegrams: [], cues: [], fps: 0, frameTimes: null };
 window.townReview = { S, cam, scene, renderer, cards, panel, clock, ready: false };
 
 // ---- address: region and camera view live in the hash, so Back from a card returns to the same view
@@ -59,6 +61,7 @@ function renderRegionButtons() {
 let buildSeq = 0;
 async function openRegion(id, view) {
   const seq = ++buildSeq; panel.close();
+  enterRegion(S.deliveries, id);
   S.regionId = id; renderRegionButtons();
   const layout = S.board.regions.find(r => r.region === id);
   stateEl.hidden = false; stateEl.textContent = 'Surveying the region…';
@@ -105,6 +108,7 @@ async function openRegion(id, view) {
 }
 function disposeRegion() {
   if (S.built) disposePieces();
+  disposeLive();
   if (S.terrain) { S.terrain.country?.dispose(); S.terrain.trees?.dispose(); scene.remove(S.terrain.group); S.terrain.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); }); S.terrain.ground.textures.forEach(t => t.dispose()); S.terrain = null; }
 }
 // Pieces (buildings, markers, movers) rebuild on every data change without touching the terrain.
@@ -125,22 +129,37 @@ function buildPieces(layout) {
   const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => openTarget(e, ev, { question: true }) }));
   const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
   const smoke = createSmoke(group, out.smoke);
-  const figures = createFigures(group, S.figureKit, { camera: cam.camera, reduced });
-  const movers = createMovers(group, layout, g, { reduced, log, figures, standers: out.standers, stations: out.stations, walks: out.walks, steps: out.steps, depots: out.rail?.depots, picks: out.picks, townsfolkPerTown: SETTINGS.townsfolkPerTown });
+  // Figures and movers outlive a pieces rebuild while what they read from the pieces is unchanged, so a message's trip
+  // in flight is not cancelled and started again by an unrelated snapshot.
+  const { movers, figures, group: liveGroup } = ensureLive(layout, out, g);
+  group.add(liveGroup);
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
   S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks, props: out.props };
-  S.layout = layout;
+  S.layout = layout; S.update = describeSnapshot(layout, S.snap, S.terrain.key);
   window.townReview.storefronts = out.storefronts && { count: out.storefronts.count, drawCalls: out.storefronts.drawCalls, ms: S.storefrontsMs, placements: out.storefronts.placements, misses: out.storefronts.misses, standIns: out.storefronts.standIns }; window.townReview.walks = { walks: out.walks, steps: out.steps, picks: out.picks }; window.townReview.rail = { ...out.rail, levels: out.levels, bufferStops: out.bufferStops, switches: out.switches, bridges: out.bridges, ground: g }; window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
 }
+function ensureLive(layout, out, g) {
+  return (S.live = reuseLive(S.live, moverKey(layout, out), sig => makeLive(sig, layout, out, g), l => destroyLive(l)));
+}
+function makeLive(sig, layout, out, g) {
+  const group = new T.Group(); group.name = 'live'; // hangs under the pieces group while they stand, so it is drawn and measured as before
+  const figures = createFigures(group, S.figureKit, { camera: cam.camera, reduced });
+  const movers = createMovers(group, layout, g, { reduced, log, figures, deliveries: S.deliveries, standers: out.standers, stations: out.stations, walks: out.walks, steps: out.steps, depots: out.rail?.depots, picks: out.picks, townsfolkPerTown: SETTINGS.townsfolkPerTown });
+  return { sig, group, figures, movers };
+}
+function destroyLive(l) { l.movers.dispose(); l.figures.dispose(); l.group.parent?.remove(l.group); }
+function disposeLive() { if (S.live) destroyLive(S.live); S.live = null; }
 function disposePieces() {
   for (const t of S.built.telegrams) t.dispose();
   for (const c of S.built.cues) c.dispose();
-  S.built.movers.dispose(); S.built.figures.dispose();
+  S.live?.group.removeFromParent(); // the movers' group is not the pieces' to dispose
   S.built.group.parent?.remove(S.built.group);
   S.built.group.traverse(o => { o.geometry?.dispose(); if (o.material && !o.material.userData?.keep) [o.material].flat().forEach(m => m.dispose()); });
   S.built = null;
 }
-// A data change: rebuild pieces; the terrain only when its shape changed (new lots, new roads).
+// A data change (planUpdate): rebuild the region only when the terrain's shape changed (new lots, new roads), the
+// pieces when something they read changed, and only update the markers when just question counts moved. An explicit
+// replay (step.reset) clears the delivered-message ledger; nothing else does.
 async function applySnapshot(snap, step) {
   const prevLayout = S.layout;
   S.snap = snap; S.board = layoutBoard(snap);
@@ -148,12 +167,13 @@ async function applySnapshot(snap, step) {
   if (!S.terrain) return;
   const layout = S.board.regions.find(r => r.region === S.regionId);
   if (prevLayout) warnMoves(prevLayout, layout);
-  if (terrainKey(layout) !== S.terrain.key) { const v = { x: cam.focus.x, z: cam.focus.z, k: cam.k }; await openRegion(S.regionId, v); }
-  else {
-    S.storefrontKit = await loadStorefronts(storefrontNames(layout)); // cached; loads only a stage new to this region
-    const runs = S.built.movers; disposePieces(); buildPieces(layout); applyTownGrade(scene, S.terrain.ground.water);
-    void runs;
-  }
+  await applyUpdate({ prev: S.update, next: describeSnapshot(layout, snap, terrainKey(layout)), step, deliveries: S.deliveries, regionId: S.regionId }, {
+    resetLive: disposeLive,
+    openRegion: () => openRegion(S.regionId, { x: cam.focus.x, z: cam.focus.z, k: cam.k }),
+    async rebuildPieces() { S.storefrontKit = await loadStorefronts(storefrontNames(layout)); disposePieces(); buildPieces(layout); applyTownGrade(scene, S.terrain.ground.water); }, // storefronts: cached; loads only a stage new to this region
+    updateMarkers() { const byId = new Map(snap.efforts.map(e => [e.id, e])); for (const t of S.built.telegrams) { const e = byId.get(t.effortId); if (e) t.setEffort(e); } S.layout = S.built.layout = layout; },
+    sync() { S.built.movers.syncRuns(snap.runs); S.built.movers.syncMessages(snap.messages); }, // each message starts one trip, however often a snapshot arrives
+  });
   // A refresh sends the scheduled train, at most once per scheduledTrainGapS (decision M2).
   if (step && step.set && step.set.some(s => s[0] === 'refresh')) {
     if (S.lastTrainAt == null || clock.value - S.lastTrainAt >= SETTINGS.scheduledTrainGapS) { S.lastTrainAt = clock.value; S.built.movers.scheduledTrain(); }
@@ -351,7 +371,7 @@ function renderStats() {
   try {
     const src = createSource(SETTINGS.dataSource);
     S.source = src; S.snap = await src.load(); S.board = layoutBoard(S.snap);
-    src.subscribe((snap, step) => { applySnapshot(snap, step && step.reset ? null : step).catch(err => log('update failed: ' + err.message)); if (step?.note) log('▸ ' + step.note); });
+    src.subscribe((snap, step) => { applySnapshot(snap, step).catch(err => log('update failed: ' + err.message)); if (step?.note) log('▸ ' + step.note); });
     const h = readHash(), first = S.board.regions.find(r => r.region === h.r) ? h.r : S.board.regions[0].region;
     await openRegion(first, h.r === first ? h : null);
     requestAnimationFrame(frame);
