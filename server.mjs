@@ -179,16 +179,20 @@ export async function startBoard(opts = {}) {
   const agentsApi = createAgentsApi({ getDb: () => regDb, heldRoles: () => S.inbox.filter(isHeld).map(r => r.delivery.role || r.role).filter(Boolean), releaseHeld: () => releaseHeld() });
 
   // ---- MCP over Streamable HTTP at /mcp: the board's tools and skills, with the SDK's localhost Host/Origin checks in front.
-  // In store mode the board's connection is reused; otherwise the store is opened (when it exists) just for MCP.
+  // Reads (board_query included) always use their own read-only connection, as stdio MCP does: the query tool's word check alone lets
+  // "WITH ... DELETE" through. In store mode the board's connection is the writer (call log, write tools); otherwise the store is opened just for MCP.
   let skills = null;
   try { skills = await loadSkills(join(HERE, 'skills'), { onWarning: w => log('skills:', w.path, w.message) }); }
   catch (e) { log('skills not loaded:', e.message); }
-  let mcpDb = db, mcpRw = db;
+  let mcpDb = null, mcpRw = db;
   const mcpOwn = [];
-  if (!mcpDb && existsSync(DB_FILE)) {
-    try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
-    catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
+  if (existsSync(DB_FILE)) {
+    try {
+      mcpDb = openReadOnly(DB_FILE); mcpOwn.push(mcpDb);
+      if (!mcpRw) { mcpRw = openDb(DB_FILE); mcpOwn.push(mcpRw); }
+    } catch (e) { log('MCP store cannot be read:', e.message); for (const c of mcpOwn.splice(0)) { try { c.close(); } catch (e2) { /* already closed */ } } mcpDb = null; mcpRw = db; }
   }
+  if (!mcpDb) mcpRw = null; // no readable store: MCP says so instead of answering from a writer
   // Board-started agents (lib/spawn.mjs): headless claude workers the board launches, watches and wakes. opts.spawn replaces its parts in tests (home, herdrRoot, env, pollMs, killAfterMs).
   const spawner = createSpawner({ getDb: () => (useDb() ? db : null), dir: DIR, sessions: SESSIONS, log, mcpUrl: () => (boundPort ? `http://127.0.0.1:${boundPort}/mcp` : null), onChange: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } }, ...(opts.spawn || {}) });
   const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, spawner, log, onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
