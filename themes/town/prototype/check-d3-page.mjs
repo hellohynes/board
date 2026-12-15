@@ -31,7 +31,7 @@ try {
       const y = P.pts.map(p => { const d = deck(p.x, p.z); return d !== null ? d + 0.25 : (route(p.line)?.f?.[p.k] ?? g(p.x, p.z)) + 0.53; });
       return { points: P.pts.length, lengthM: +P.sAt.at(-1).toFixed(1), maxStepY: +Math.max(...y.slice(1).map((v, k) => Math.abs(v - y[k]))).toFixed(3), allFinite: y.every(Number.isFinite) };
     });
-    if (!r.path.allFinite || r.path.maxStepY > 0.5) fail(`the f11 path heights jump (max step ${r.path.maxStepY} m)`);
+    if (!r.path.allFinite || r.path.maxStepY > 0.05) fail(`the f11 path heights jump (max step ${r.path.maxStepY} m)`);
     await page.keyboard.press('d'); await page.waitForTimeout(1500);
     r.overlay = await page.evaluate(() => document.querySelector('#stats').textContent);
     out.d3 = { ...r, errors };
