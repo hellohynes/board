@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { supersededCards, supersededTaskIds } from '../lib/supersede.mjs';
-import { collapsedMap } from '../lib/collapse.mjs';
+import { collapsedMap, collapsedTaskIds } from '../lib/collapse.mjs';
 import { foldedTaskIds } from '../lib/effortlink.mjs';
 import { deriveItems, listItems } from '../lib/items.mjs';
 import { startBoard } from '../server.mjs';
@@ -25,6 +25,14 @@ const headsOf = rows => ({
 test('round 1 edited after round 2: both rules and every reader keep round 2 as the head', () => {
   const rows = [row(R1, '2026-12-09T18:00:00Z'), row(R2, '2026-12-09T09:00:00Z')];
   assert.deepEqual(headsOf(rows), { supersede: { [R1]: R2 }, collapse: { [R1]: R2 }, tasks: { [R1]: R2 }, folded: [R1] });
+});
+
+test('round 1 stored before its stream existed (stream_id null, card names the stream): every reader still groups it with round 2', () => {
+  const r1 = { ...row(R1, '2026-12-09T09:00:00Z'), stream_id: null, data: JSON.stringify({ id: R1, stream: 's', decision: { updatedAt: '2026-12-09T09:00:00Z' } }) };
+  const r2 = { ...row(R2, '2026-12-09T18:00:00Z'), data: JSON.stringify({ id: R2, stream: 's', decision: { updatedAt: '2026-12-09T18:00:00Z' } }) };
+  assert.deepEqual(Object.fromEntries(supersededTaskIds([r1, r2])), { [R1]: R2 }, 'the raw rows, as items and waiting read them');
+  assert.deepEqual(Object.fromEntries(collapsedTaskIds([r1, r2])), { [R1]: R2 });
+  assert.deepEqual([...foldedTaskIds([r1, r2])], [R1]);
 });
 
 test('equal times and the same round number: the same head whatever order the cards arrive in', () => {
