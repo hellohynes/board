@@ -246,7 +246,7 @@ export function routeFormation(lines, stations, hAt, onPad = () => false) {
   // by its lead road, so a road sharing it or joining near its end takes that level), then the rest.
   const wetRoad = L => L.kind === 'road' && L.pts.some(p => hAt(p[0], p[1], 1) > -3), rank = L => (L.kind === 'rail' ? 0 : wetRoad(L) ? 1 : 2);
   for (const L of lines.filter(l => (l.kind === 'rail' && !l.station) || l.kind === 'road').sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? (a.id < b.id ? -1 : 1) : 0))) {
-    const rail = L.kind === 'rail', G = rail ? RAIL_GRADE : ROAD_GRADE, win = rail ? 15 : 8;
+    const rail = L.kind === 'rail', G = L.maxGrade ?? (rail ? RAIL_GRADE : ROAD_GRADE), win = rail ? 15 : 8; // a planned line may hold a lower grade
     const P = L.pts, n = P.length, raw = P.map(p => hAt(p[0], p[1])), wet = P.map(p => hAt(p[0], p[1], 1) > -3);
     const s = [0]; for (let k = 1; k < n; k++) s.push(s[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
     const runs = [];

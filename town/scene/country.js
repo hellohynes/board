@@ -43,7 +43,8 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   const inPlat = layout.keepOff ?? inPlatTest(layout); // a planned layout (the frontier sample) names its own built ground
   // Groves keep off the lots (built or not) and the streets, but may grow behind them, as in the baseline.
   const lots = regionLots(layout).map(l => l.rect);
-  const inLot = (x, z, pad) => lots.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
+  // On a planned layout the town ground was cleared: groves keep off its pads and areas too.
+  const inLot = (x, z, pad) => lots.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad) || (layout.keepOff?.(x, z, pad) ?? false);
   // Clear zones: no tree within 2.5 m of a road's edge, and nothing at a bridge end (its ramps and approach).
   const atBridge = (x, z) => clear.some(c => Math.hypot(x - c.x, z - c.z) < c.r);
   const reserve = (id, x, z, ...rest) => {

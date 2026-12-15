@@ -30,12 +30,14 @@ export function familyFor(effortId, depthTiles, left) {
 }
 
 const cache = new Map();
-export function loadStorefronts(names) {
-  return Promise.all(names.map(n => { if (!cache.has(n)) cache.set(n, load(n)); return cache.get(n); }))
+// base: the folder the models come from (default the committed town/assets/models; the frontier sample passes its
+// verified package cache).
+export function loadStorefronts(names, base = BASE) {
+  return Promise.all(names.map(n => { const k = `${base}|${n}`; if (!cache.has(k)) cache.set(k, load(n, base)); return cache.get(k); }))
     .then(list => Object.fromEntries(list.map(m => [m.name, m])));
 }
-async function load(name) {
-  const [g, contract] = await Promise.all([townLoader().loadAsync(`${BASE}${name}.glb`), fetch(`${BASE}${name}.model.json`).then(r => r.json())]);
+async function load(name, base) {
+  const [g, contract] = await Promise.all([townLoader().loadAsync(`${base}${name}.glb`), fetch(`${base}${name}.model.json`).then(r => r.json())]);
   // Nodes shown only in another state (the work light, the telegraph office's dispatch seal) stay out: the scene
   // draws its own work cue at the model's work attach point.
   const shown = new Set(contract.states[contract.state].nodes);
@@ -48,6 +50,7 @@ async function load(name) {
     if (/^attach:?/.test(o.name)) attach[o.name.replace(/^attach:?/, '')] = o.getWorldPosition(new T.Vector3()).toArray();
     if (o.isMesh) {
       const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld), m = o.material;
+      geometry.deleteAttribute('skinIndex'); geometry.deleteAttribute('skinWeight'); // a figure drawn here stands still, in its rest pose
       geometry.computeBoundingBox(); box.union(geometry.boundingBox);
       m.userData.keep = true; m.envMapIntensity = 0.35;
       if (m.userData.cue) { m.emissiveIntensity = 0; } // a cue whose condition is false shows no light
@@ -85,7 +88,7 @@ async function load(name) {
   return { name, contract, parts, box, attach, footprint: [fw, fd], family: contract.family, stage: contract.townStage };
 }
 
-// Draw placements [{ town, name, x, y, z, ghost }] into group, instanced per town, model and part.
+// Draw placements [{ town, name, x, y, z, rot, ghost }] (rot: yaw in radians, optional) into group, instanced per town, model and part.
 export function drawStorefronts(group, kit, placements) {
   const ghostMats = new Map();
   const ghostOf = m => { if (!ghostMats.has(m)) { const c = m.clone(); c.color = m.color.clone().lerp(new T.Color(GHOST), 0.55); c.userData = { ...m.userData, keep: false }; ghostMats.set(m, c); } return ghostMats.get(m); };
@@ -97,7 +100,8 @@ export function drawStorefronts(group, kit, placements) {
     const model = kit[list[0].name], ghost = list[0].ghost;
     // One bounding sphere for the set (the model's box at every placement), so the town is culled as a whole.
     const extent = new T.Box3();
-    for (const p of list) extent.union(model.box.clone().translate(new T.Vector3(p.x, p.y, p.z)));
+    const r = Math.hypot(Math.max(-model.box.min.x, model.box.max.x), Math.max(-model.box.min.z, model.box.max.z)); // covers any yaw
+    for (const p of list) extent.union(p.rot ? new T.Box3(new T.Vector3(p.x - r, p.y + model.box.min.y, p.z - r), new T.Vector3(p.x + r, p.y + model.box.max.y, p.z + r)) : model.box.clone().translate(new T.Vector3(p.x, p.y, p.z)));
     const sphere = extent.getBoundingSphere(new T.Sphere());
     for (const part of model.parts) {
       const geometry = new T.BufferGeometry(); // shares the part's buffers; only its bounds differ
@@ -105,7 +109,7 @@ export function drawStorefronts(group, kit, placements) {
       if (part.geometry.index) geometry.setIndex(part.geometry.index);
       geometry.boundingSphere = sphere.clone(); geometry.boundingBox = extent.clone();
       const mesh = new T.InstancedMesh(geometry, ghost ? ghostOf(part.material) : part.material, list.length);
-      list.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
+      list.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.rot || 0, 0); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); });
       mesh.castShadow = part.castShadow; mesh.receiveShadow = true; mesh.name = `storefront ${model.name}`;
       group.add(mesh); meshes.push(mesh);
     }

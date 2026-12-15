@@ -129,16 +129,20 @@ async function cacheGet(key) { try { const db = await idb(); return await new Pr
 async function cachePut(key, value) { try { const db = await idb(); await new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error); }); } catch (err) { console.warn('town: terrain not cached', err?.message || err); /* only costs a regeneration next time */ } }
 export async function clearTerrainCache() { try { const db = await idb(); await new Promise(ok => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => ok(); }); } catch { /* nothing cached */ } }
 
-let worker = null;
-export async function loadTerrain(layout, key) {
+const workers = new Map();
+// A planned layout carries functions (its built ground), which a worker message cannot; the frontier sample passes
+// its own worker, which plans the layout again from the message (opts.workerUrl, opts.message).
+export async function loadTerrain(layout, key, opts = {}) {
   const t0 = performance.now();
   const hit = await cacheGet(key);
   if (hit) return { terrain: hit, source: 'cache', ms: performance.now() - t0 };
-  if (!worker) worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
+  const url = opts.workerUrl || new URL('./terrain-worker.js', import.meta.url).href;
+  if (!workers.has(url)) workers.set(url, new Worker(url, { type: 'module' }));
+  const worker = workers.get(url);
   const terrain = await new Promise((ok, no) => {
     const id = Math.random();
     const onMsg = e => { if (e.data.id !== id) return; worker.removeEventListener('message', onMsg); e.data.error ? no(new Error(e.data.error)) : ok(e.data.terrain); };
-    worker.addEventListener('message', onMsg); worker.postMessage({ id, layout });
+    worker.addEventListener('message', onMsg); worker.postMessage({ id, ...(opts.message || { layout }) });
   });
   const ms = performance.now() - t0;
   cachePut(key, terrain);
