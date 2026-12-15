@@ -5,12 +5,12 @@ Round 5 items 8, 9 and 11. Approved by Joshua on 2026-12-14 (card town-construct
 ## TL;DR
 
 - **Lot states (item 8):** each lot's state comes from five board facts: the effort row, its branches and PRs, its agent runs, and the last event on its stream. Stakes until a PR is opened, a frame once one is, the model once one merges. A storey at 4 and 8 merged PRs, a wing at 12, a better sign at 20. Closed when the effort is done. Boarded up after 14 days with no event, the same 14 days the board already uses for red. The first new event or running worker takes the boards down right away.
-- **Vehicles (item 9):** each kind of vehicle comes from one kind of board change, with a limit per town and a cap of 4 moving vehicles per region. A vehicle a limit blocks is dropped at once, never queued. Vehicles are a flourish: every change also shows on the lot or a marker. The scheduled train on each refresh goes away, because a refresh changes nothing. The text after "Walkers and birds" was cut off, so this file does not cover those rows.
+- **Vehicles (item 9):** each kind of vehicle comes from one kind of board change, with a limit per town and a cap of 4 moving vehicles per region. A vehicle a limit blocks is dropped at once, never queued. Vehicles are a flourish: every change also shows on the lot or a marker. The scheduled train on each refresh goes away, because a refresh changes nothing. Walkers and birds stay ambient: no board event drives them.
 - **Night (item 11):** a cool, low moon key light and softer shadows, not a dimmed sun. Windows are lit only where an effort has a running worker. Ambient buildings get a sparse, fixed lamplight scatter from the same stable per-slot hash as the ambient proposal, measured at half the brightness of an effort window or less. Porch lanterns and lit signs on the saloon, hotel and theater stay on all night. Window light is a pale warm white, kept away from the amber work cue by a measured color check.
 
 ## What I need from you
 
-1. **Rest of item 9:** the text after "Walkers and birds" has still not arrived. Please send it. Nothing below guesses it.
+Nothing open. The rest of item 9 arrived: walkers and birds stay ambient (section 2).
 
 ### Decided (2026-12-14)
 
@@ -76,7 +76,7 @@ Across all rows: at most 4 vehicles moving in a region at once.
 - **Check when built:** for each row in the table that has a vehicle, apply the change with every vehicle blocked (region cap 0). The lot or marker must show the change on that snapshot. Then apply it 10 times inside one limit window and count vehicles: no more than the limit, and none start after the window closes.
 - Under reduced motion no vehicle runs, and each change lands as its fade.
 
-**Walkers and birds:** the item 9 text was cut off at "Walkers and birds". Nothing here covers them, and today's townsfolk (decision 13) stay as built in round 5 item 6 until the rest of the text arrives.
+**Walkers and birds stay ambient.** They are not driven by board events and carry no board meaning. Today's townsfolk (decision 13) already work this way, as built in round 5 item 6. Birds, like townsfolk, are ambient scenery. Birds are not built in the town yet, and this proposal adds nothing for them.
 
 ## 3. Night mode plan (item 11)
 
