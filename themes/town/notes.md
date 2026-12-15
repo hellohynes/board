@@ -217,3 +217,11 @@
 - Before and after frames ran from frozen copies of town/ on static servers (4193 before, 4194 after; scratch static.mjs with the same CSP), so the 4191 review server's files were never swapped. Load 14 to 25 throughout (Sophos, fseventsd, Backblaze, another worktree's jest). p95 16.7 to 18.0 both ways: no measurable change in the gentle in-place pan. Edge fill-in: 0 chunks on screen in four pans.
 - Banks (59b2b1f): 27 samples, 21 cut, 4 embankment; brow share on cut 0.19. FAIL, strip mesh stays last. Round 6 wrongly said the approach samples were mostly embankments.
 - Full check-3d: all pass except banks and the round 6 bridge rows (ada spill and side slope, the B2 rail bridge, tools spill).
+
+## 2026-12-15 frontier slice 1
+- Sample page town/frontier.html on package 2.0.1 (cache town/assets/packs, gitignored; lock frontier-pack.lock.json, sync tools/sync-pack.mjs). Planner town/engine/frontier/plan.js, frontier-5.
+- Turnouts are arc, 8 m straight, arc at 90 m, solved by bisection (run 40.8 m); the siding closes exactly at both switches. Frontier rail holds 1.9% through a per-line maxGrade, since f3 says under 2%.
+- check-frontier.mjs (node, no browser) found real layout faults the page hid: the depot street ended inside the depot, alley dead ends, homes over the church and school, cabins with no route, the yard facing away from its track. All fixed in the planner; 8 of 8 parts pass.
+- The water channel is positive inside water: dry distance is -d. The first bridge check read it the wrong way.
+- Skin attributes are stripped on load so merged figures build; figures stand still until slice 2.
+- Frames at 2560 on the pan probe: 96 to 97% within 16.7 ms, 0 over 33, 1,224 draws. f11 needs 99.5%; cut draws first in slice 2.
