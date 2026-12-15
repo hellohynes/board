@@ -1,21 +1,26 @@
 # Construction states, event triggers and night mode (proposal)
 
-Round 5 items 8, 9 and 11. Nothing here is built. Joshua approves it on a card first.
+Round 5 items 8, 9 and 11. Approved by Joshua on 2026-12-14 (card town-construction-events-night, all five choices yes), with his changes below. Nothing here is built yet: it builds after round 6 items A to D and his sign-off on them.
 
 ## TL;DR
 
-- **Lot states (item 8):** each lot's state comes from five board facts: the effort row, its branches and PRs, its agent runs, and the last event on its stream. Stakes until a PR is opened, a frame once one is, the model once one merges. A storey at 4 and 8 merged PRs, a wing at 12, a better sign at 20. Closed when the effort is done. Boarded up after 14 days with no event, the same 14 days the board already uses for red.
-- **Vehicles (item 9):** each kind of vehicle comes from one kind of board change, with a limit per town and a cap of 4 moving vehicles per region. The scheduled train on each refresh goes away, because a refresh changes nothing. The text after "Walkers and birds" was cut off, so this file does not cover those rows.
-- **Night (item 11):** a cool, low moon key light and softer shadows, not a dimmed sun. Windows are lit only where an effort has a running worker. Ambient buildings get a sparse lamplight scatter from the same stable per-slot hash as the ambient proposal. Window light is a pale warm white, kept away from the amber work cue by a measured color check.
+- **Lot states (item 8):** each lot's state comes from five board facts: the effort row, its branches and PRs, its agent runs, and the last event on its stream. Stakes until a PR is opened, a frame once one is, the model once one merges. A storey at 4 and 8 merged PRs, a wing at 12, a better sign at 20. Closed when the effort is done. Boarded up after 14 days with no event, the same 14 days the board already uses for red. The first new event or running worker takes the boards down right away.
+- **Vehicles (item 9):** each kind of vehicle comes from one kind of board change, with a limit per town and a cap of 4 moving vehicles per region. A vehicle a limit blocks is dropped at once, never queued. Vehicles are a flourish: every change also shows on the lot or a marker. The scheduled train on each refresh goes away, because a refresh changes nothing. The text after "Walkers and birds" was cut off, so this file does not cover those rows.
+- **Night (item 11):** a cool, low moon key light and softer shadows, not a dimmed sun. Windows are lit only where an effort has a running worker. Ambient buildings get a sparse, fixed lamplight scatter from the same stable per-slot hash as the ambient proposal, measured at half the brightness of an effort window or less. Porch lanterns and lit signs on the saloon, hotel and theater stay on all night. Window light is a pale warm white, kept away from the amber work cue by a measured color check.
 
 ## What I need from you
 
-1. **Thresholds:** are 4, 8, 12 and 20 merged PRs right for storey, storey, wing and sign? Recommended: yes. They reuse today's 1 storey per 4 merged PRs, capped by the town stage.
-2. **Stale:** 14 days with no event on the effort's stream and no running worker? Recommended: yes, the same number as the board's red "Updated".
-3. **Refresh train:** drop it? Recommended: yes. "Never as ambient traffic" rules it out.
-4. **Rate limits:** accept the table in section 2? Recommended: yes. The numbers are a starting point to tune by watching.
-5. **Rest of item 9:** please send the text after "Walkers and birds".
-6. **Night window color:** accept the color rule in section 3? Recommended: yes.
+1. **Rest of item 9:** the text after "Walkers and birds" has still not arrived. Please send it. Nothing below guesses it.
+
+### Decided (2026-12-14)
+
+All five choices were approved as recommended:
+
+1. **Thresholds:** 4, 8, 12 and 20 merged PRs for storey, storey, wing and sign.
+2. **Stale:** 14 days with no event and no running worker. Reversible right away (section 1).
+3. **Refresh train:** dropped.
+4. **Rate limits:** the table in section 2, with one change. A blocked vehicle is dropped, never queued, and every change also shows on the lot or a marker.
+5. **Night color rule:** the rule in section 3, keeping the ambient scatter. Added: a brightness check, and always-on lanterns and signs on the saloon, hotel and theater.
 
 ## 1. Construction states (item 8)
 
@@ -42,7 +47,8 @@ Rules across states:
 
 - A state is worked out again from the facts on every snapshot. Nothing is stored in the scene.
 - A lot only moves forward through surveyed, framing, built and additions. Done and stale can come from any state.
-- Leaving stale goes back to the state the facts give. A new event, or a run starting, lifts the boards.
+- Leaving stale goes back to the state the facts give. The first new event on the stream, or the first `running` agent run, takes the boards down right away: on the next snapshot, with no wait and no minimum time boarded.
+- Check when built: a lot boarded at 14 days, then given one new event (and, separately, one running agent run), shows no boards on the next snapshot and plays the boards-off change.
 - A PR closed without merging does not move a lot back. If nothing else happens, the lot goes stale after 14 days.
 - Change playback: a short build-up of about 1.2 s. The scaffold rises, then the model rises 2 m into place with a puff of dust. Boards go on in 0.6 s. Under reduced motion every change is a 0.45 s cross-fade, with nothing moving.
 
@@ -63,7 +69,12 @@ Vehicles appear only when something changes on the board. Each row reads one cha
 | A worker blocked (`agent_runs.status` = `blocked`) | The worker sits at the lot, as today. No vehicle. | None. |
 | A board refresh (refresh count) | Nothing. The current scheduled train is removed. | Not applicable. |
 
-Across all rows: at most 4 vehicles moving in a region at once. Later ones wait their turn in order, and anything that has waited more than 2 minutes is dropped, while its state change still shows. Under reduced motion no vehicle runs, and each change lands as its fade.
+Across all rows: at most 4 vehicles moving in a region at once.
+
+- **No queue:** a vehicle that a limit blocks (the per-town, per-lot, per-pair or region cap) is dropped at once. It is never queued or run later, so no backlog of stale trains builds up while the page is hidden or busy.
+- **Vehicles are a flourish, never the only signal:** every board change that has a vehicle also shows on the lot or a marker on its own: the new stakes, the frame, the model, the telegram marker, the worker at the lot. That change lands on the snapshot that carries it, whether or not the vehicle runs.
+- **Check when built:** for each row in the table that has a vehicle, apply the change with every vehicle blocked (region cap 0). The lot or marker must show the change on that snapshot. Then apply it 10 times inside one limit window and count vehicles: no more than the limit, and none start after the window closes.
+- Under reduced motion no vehicle runs, and each change lands as its fade.
 
 **Walkers and birds:** the item 9 text was cut off at "Walkers and birds". Nothing here covers them, and today's townsfolk (decision 13) stay as built in round 5 item 6 until the rest of the text arrives.
 
@@ -78,8 +89,23 @@ The rig, in `scene/kit/lighting.js` beside the day rig, switched as a whole:
 Window light follows the board:
 
 - An effort building's windows are lit only while it has active work: an `agent_runs` row with status `running` on that effort or one of its sub-efforts. A blocked, done or stale lot is dark.
-- Ambient buildings get a sparse, fixed lamplight. A building is lit if the stable per-slot hash from the ambient proposal, taken modulo 100, is below 20 (about 1 in 5). It is dimmer than an effort building's windows, never changes between visits, and never responds to the board.
-- The asset agent is delivering emissive windows, lanterns and lit signs as switchable materials. Their names are not known yet, so the plan does not guess them. The switch is one function that takes the lit set and turns those materials on.
+- Ambient buildings get a sparse, fixed lamplight, as agreed, so the town is not dark between workers. A building is lit if the stable per-slot hash from the ambient proposal, taken modulo 100, is below 20 (about 1 in 5). It never changes between visits and never responds to the board.
+- Ambient lamplight must stay clearly dimmer than an effort window, so the two cannot be confused. The ambient window material runs at 0.35 of the effort window's emissive intensity, the same color.
+- Porch lanterns and lit signs on the saloon, hotel and theater are on all night. They are not part of the ambient scatter and not tied to any worker.
+- The switch is one function that takes the lit set (effort windows, the ambient scatter, the always-on lanterns and signs) and turns those materials on.
+
+Materials the asset agent must deliver (named in each model's contract, emissive, with emissive intensity 0 by day so the scene switches them):
+
+- **Every effort building and every ambient building:** one window glow material on the window glass (and the door glass where there is one), separate from the day glass.
+- **Saloon, hotel and theater:** a porch lantern material (glass and flame) and a lit sign material, each separate from the windows, listed in the contract as night always-on.
+- **Each:** one material per role, shared by every window or lantern on the model, so a whole building switches in one change and costs no extra draw calls.
+
+Measured brightness check, added to check-3d when this is built:
+
+- Render the night view with one effort building lit (a running worker) and its ambient neighbors lit by the scatter.
+- Take the mean relative luminance of the lit window pixels of each building, background subtracted.
+- **Require:** every effort window is at least 2.0 times as bright as every ambient window. The 0.35 intensity gives about 2.9 times, so lighting and fog can eat some of it and still pass. Also require the brightest ambient window's mean to be below the dimmest effort window's mean.
+- Always-on lanterns and signs are outside this ratio, but the color check below applies to them.
 
 Window light must never read as the amber work cue (`#ffcf05`, also `CUE_COLORS.work`):
 
@@ -89,5 +115,6 @@ Window light must never read as the amber work cue (`#ffcf05`, also `CUE_COLORS.
   - HSV saturation of 0.35 or less;
   - no lit window pixel inside the cue's on-screen footprint.
 - The same check runs on the lantern and sign materials when they arrive.
+- Ambient lamplight uses the same color rule as effort windows. Only brightness tells them apart.
 
-Order: build after items 1 to 7 are signed off and the asset agent's materials land. The day rig and today's checks stay as they are.
+Order: build after round 6 items A to D are signed off and the asset agent's materials land. The day rig and today's checks stay as they are.
