@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb } from '../lib/db.mjs';
+import { importBoard } from '../lib/importer.mjs';
+import { supersededCards, supersededTaskIds } from '../lib/supersede.mjs';
+import { collapsedMap } from '../lib/collapse.mjs';
+import { foldedTaskIds } from '../lib/effortlink.mjs';
+import { deriveItems, listItems } from '../lib/items.mjs';
+import { startBoard } from '../server.mjs';
+
+// Every reader of a decision effort has to name the same current round, or one of them hides the round the others show.
+const R1 = 'decision:2026-12-09/chat-org', R2 = 'decision:2026-12-09/chat-org-r2';
+const row = (id, at, archived = false) => ({ id, stream_id: 's', title: id, updated_at: at, archived_at: archived ? '2026-12-10T00:00:00Z' : null, data: JSON.stringify({ id, decision: { updatedAt: at } }) });
+const card = (id, at, o = {}) => ({ id, stream: 's', title: id, at, archived: false, ...o });
+const headsOf = rows => ({
+  supersede: Object.fromEntries(supersededCards(rows.map(r => card(r.id, JSON.parse(r.data).decision.updatedAt, { archived: !!r.archived_at }))).map(s => [s.id, s.byId])),
+  collapse: Object.fromEntries(collapsedMap(rows.map(r => card(r.id, JSON.parse(r.data).decision.updatedAt, { archived: !!r.archived_at })))),
+  tasks: Object.fromEntries(supersededTaskIds(rows)),
+  folded: [...foldedTaskIds(rows)].sort(),
+});
+
+test('round 1 edited after round 2: both rules and every reader keep round 2 as the head', () => {
+  const rows = [row(R1, '2026-12-09T18:00:00Z'), row(R2, '2026-12-09T09:00:00Z')];
+  assert.deepEqual(headsOf(rows), { supersede: { [R1]: R2 }, collapse: { [R1]: R2 }, tasks: { [R1]: R2 }, folded: [R1] });
+});
+
+test('equal times and the same round number: the same head whatever order the cards arrive in', () => {
+  const a = 'decision:2026-12-09/plan-r2', b = 'decision:2026-12-09/plan-r2b', at = '2026-12-09T09:00:00Z';
+  const forward = headsOf([row(a, at), row(b, at)]), backward = headsOf([row(b, at), row(a, at)]);
+  assert.deepEqual(forward, backward);
+  assert.deepEqual(forward.supersede, forward.collapse);
+  assert.equal(Object.keys(forward.supersede).length, 1);
+});
+
+test('an archived newest round never becomes the head and the open older round is never resolved', () => {
+  const rows = [row(R1, '2026-12-09T09:00:00Z'), row(R2, '2026-12-09T18:00:00Z', true)];
+  const h = headsOf(rows);
+  assert.deepEqual(h.supersede, {}, 'nothing open is superseded');
+  assert.deepEqual(h.collapse, { [R2]: R1 }, 'the archived round folds into the open one');
+  assert.deepEqual(h.tasks, { [R2]: R1 }, 'and no reader hides the open round');
+  assert.deepEqual(h.folded, [R2]);
+});
+
+test('a decision effort leaves exactly one visible card, one resolution event, and the old code still opens', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'board-decision-head-')), sessions = join(dir, 'sessions'), streams = join(dir, 'streams');
+  for (const d of ['cards', 'inbox', 'streams', 'sessions/2026-12-09/decisions/chat-org', 'sessions/2026-12-09/decisions/chat-org-r2']) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, asOf: '2026-12-09T08:00:00.000Z', streams: [{ id: 's', slug: 's', group: 'Dialpad', name: 'S' }], cards: [] }));
+  const dj = (title, q) => JSON.stringify({ title, summary: 'Pick', stream: 's', decisions: [{ id: q, title: `Question ${q}`, question: `${q}?`, type: 'choice', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] }] });
+  const put = (folder, title, q, updatedAt) => { const p = join(sessions, '2026-12-09', 'decisions', folder); writeFileSync(join(p, 'decisions.json'), dj(title, q)); writeFileSync(join(p, 'state.json'), JSON.stringify({ updatedAt })); };
+  put('chat-org-r2', 'Round 2', 'q2', '2026-12-09T09:00:00.000Z');
+  put('chat-org', 'Round 1, edited later', 'q1', '2026-12-09T18:00:00.000Z');
+  writeFileSync(join(streams, 's.md'), '---\ntype: stream\nname: s\nstatus: active\nnext: go\n---\n\n## Now\n');
+  const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
+  importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions, docs: true }); db.close();
+  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions, streamsDir: streams, store: 'sqlite', db: dbFile });
+  let st;
+  try {
+    st = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
+    const group = st.board.cards.filter(c => c.id === R1 || c.id === R2);
+    assert.equal(group.length, 2, 'both rounds are in the payload, so either id or code opens');
+    assert.deepEqual(group.filter(c => !c.collapsedInto).map(c => c.id), [R2], 'exactly one visible head');
+    assert.equal(group.find(c => c.id === R1).collapsedInto, R2);
+    assert.deepEqual(st.board.superseded.map(s => [s.id, s.byId]), [[R1, R2]]);
+    const old = group.find(c => c.id === R1);
+    const ask = await fetch(`http://127.0.0.1:${board.port}/api/ask-chief`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${board.port}`, 'x-board-request': '1' }, body: JSON.stringify({ cardId: old.code }) });
+    assert.notEqual(ask.status, 404, 'the old round still opens by its short code');
+  } finally { await board.close(); }
+  const check = openDb(dbFile);
+  try {
+    const resolved = check.prepare("SELECT task_id FROM events WHERE kind = 'card_resolved' ORDER BY task_id").all().map(r => r.task_id);
+    assert.deepEqual(resolved, [R1], 'one resolution event, on the older round, none against the head');
+    deriveItems(check);
+    assert.deepEqual(listItems(check).map(i => i.taskId).filter(id => id.startsWith('decision:')), [R2], 'the panel asks about the head only');
+  } finally { check.close(); }
+});
