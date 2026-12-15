@@ -634,7 +634,8 @@ try {
   }
   if (parts.includes('frames')) {
     out.frames = [];
-    for (const [w, h, dpr] of [[1440, 900, 2], [1440, 900, 1], [2560, 1600, 1]]) {
+    // FRAMES_VIEWPORTS=2560 runs only the 2560 x 1600 view (the before and after comparison).
+    for (const [w, h, dpr] of [[1440, 900, 2], [1440, 900, 1], [2560, 1600, 1]].filter(([w]) => !process.env.FRAMES_VIEWPORTS || process.env.FRAMES_VIEWPORTS.split(',').includes(String(w)))) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
       const page = await ctx.newPage();
       // FRAMES_HASH starts the pan elsewhere, e.g. at a region edge where the stand trees are full models.
