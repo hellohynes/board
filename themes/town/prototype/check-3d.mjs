@@ -10,11 +10,11 @@ const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const kill = setTimeout(() => { console.log('hard timeout'); browser.close(); process.exit(2); }, 420000);
+const kill = setTimeout(() => { console.log('hard timeout'); browser.close(); process.exit(2); }, Number(process.env.CHECK3D_TIMEOUT_MS || 420000));
 const out = {};
 const ready = page => page.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
 // The country past the near ring builds over the first frames after load; frame and view checks wait for it.
-const settled = page => page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: 30000 });
+const settled = page => page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: Number(process.env.CHECK3D_SETTLE_MS || 30000) }); // raise on a busy machine
 const errorsOf = page => { const e = []; page.on('pageerror', x => e.push(x.message)); page.on('console', m => { if (m.type() === 'error') e.push(m.text()); }); return e; };
 try {
   if (parts.includes('load')) {

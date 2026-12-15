@@ -1,6 +1,6 @@
 {
  "pack": "2.0.1",
- "at": "2026-12-15T05:31:20.365Z",
+ "at": "2026-12-15T15:26:45.207Z",
  "determinism": {
   "plan": [
    "edaf8cabe1ba8f90",
@@ -84,7 +84,14 @@
     -64
    ]
   ],
-  "gauge": 1.44,
+  "gauge": {
+   "stated": 1.44,
+   "measured": {
+    "min": 1.44,
+    "max": 1.44
+   },
+   "lines": 4
+  },
   "pastEdge": {
    "west": 48,
    "east": 96.5
