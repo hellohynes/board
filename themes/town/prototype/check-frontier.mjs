@@ -1,15 +1,19 @@
 // Checks for the frontier sample's layout (slice 1), run on the plan and its terrain in node; no browser.
 // Usage: node check-frontier.mjs [part,...]  parts: determinism, stage, rail, train, network, bridges, grading, lots
-// Writes check-frontier-results.json beside this file and prints one line per part.
+// An unknown or empty selection exits non-zero before anything runs. Writes check-frontier-results.json beside this
+// file and prints one line per part; exits non-zero when any part fails.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { selectParts, walkFailures, gaugeFailures, railSeparation } from './frontier-checks.mjs';
 const W = new URL('../../../town/', import.meta.url);
 const { planFrontier, frontierLayout, RAIL, STATION, SITE } = await import(new URL('engine/frontier/plan.js', W));
 const TG = await import(new URL('engine/terrain-gen.js', W));
 const snap = JSON.parse(readFileSync(new URL('data/sample.json', W), 'utf8'));
 const active = JSON.parse(readFileSync(new URL('assets/packs/active.json', W), 'utf8'));
 const capFile = JSON.parse(readFileSync(new URL(`assets/packs/${active.version}/asset-capabilities.json`, W), 'utf8')), caps = capFile.assets;
-const parts = (process.argv[2] || 'determinism,stage,rail,train,network,bridges,grading,lots').split(',');
+const picked = selectParts(process.argv[2]);
+if (picked.error) { console.error(`check-frontier: ${picked.error}`); process.exit(2); }
+const parts = picked.parts;
 const out = { pack: active.version, at: new Date().toISOString() }, fails = [];
 const fail = (part, msg) => { fails.push(`${part}: ${msg}`); (out[part].failures ||= []).push(msg); };
 
@@ -84,8 +88,10 @@ if (parts.includes('rail')) {
   for (const w of plan.rail.switches) if (w.x > STATION.x0 && w.x < STATION.x1) fail('rail', `switch at ${w.x} inside the station straight`);
   for (const id of mainIds) for (const p of tracks[id]) if (Math.abs(p.k) > 1e-9 && p.x > STATION.x0 - 1e-6 && p.x < STATION.x1 + 1e-6) { fail('rail', `${id}: curve at x ${r2(p.x)} inside the station straight`); break; }
   out.rail.switches = plan.rail.switches.map(w => [w.x, w.z]);
-  out.rail.gauge = RAIL.gauge;
-  if (Math.abs(RAIL.gauge - 1.44) > 1e-6) fail('rail', `gauge ${RAIL.gauge} (the drawn rails are 1.44 apart)`);
+  // gauge: the separation of the two rail heads as the renderer places them (town/scene/rail-gauge.js), per rail line
+  const railLines = layout.net.lines.filter(l => l.kind === 'rail'), seps = railLines.map(l => railSeparation(l.pts));
+  out.rail.gauge = { stated: RAIL.gauge, measured: { min: +Math.min(...seps.map(s => s.min)).toFixed(4), max: +Math.max(...seps.map(s => s.max)).toFixed(4) }, lines: railLines.length };
+  for (const m of gaugeFailures(layout.net.lines, RAIL.gauge)) fail('rail', `gauge ${m}`);
   // track beyond the site edges: a whole train (and its 6 m of slack) stays on track out of view
   const past = { west: SITE.x0 - tracks['rail:west'][0].x, east: tracks['rail:east'].filter(p => p.x > SITE.x1).reduce((s, p, k, a) => (k ? s + dist([p.x, p.z], [a[k - 1].x, a[k - 1].z]) : 0), 0) };
   out.rail.pastEdge = { west: r2(past.west), east: r2(past.east) };
@@ -209,11 +215,8 @@ if (parts.includes('lots')) {
     if (!ok && b.kind !== 'service') noRoute.push(b.id); // engine servicing is reached from its track
   }
   for (const id of noRoute) fail('lots', `${id}: no route within 14 m of its door`);
-  // walks: modules in each run touch end to end; steps at both ends
-  for (const [k, r] of plan.walks.runs.entries()) {
-    const mods = plan.walks.modules.filter(m => !m.end && m.side === r.side && m.x > r.x0 - 0.01 && m.x < r.x1 + 0.01).map(m => m.x).sort((a, b) => a - b), xs = [...new Set(mods)];
-    for (let i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] > 1.5 + 0.01) fail('lots', `walk run ${k} (${r.side}): gap at x ${r2(xs[i - 1])} to ${r2(xs[i])}`);
-  }
+  // walks: each run has two full rows of modules end to end and a step at each end, turned to face the street
+  for (const m of walkFailures(plan.walks)) fail('lots', m);
   // no same model side by side along Main Street
   for (const side of ['N', 'S']) {
     const row = plan.buildings.filter(b => b.district === 'main' && b.side === side).sort((a, b) => a.x - b.x);

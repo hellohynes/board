@@ -3,6 +3,7 @@
 // One browser, hard timeout, closed in finally. Usage: node check-3d.mjs [port] [part,...]
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { judge, reportJudgement, KNOWN_3D } from './check-verdict.mjs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
 const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail,bridges,crossings,grading,shadow,walkers').split(',');
@@ -766,3 +767,7 @@ try {
 const file = process.env.OUT || new URL('./check-3d-results.json', import.meta.url).pathname;
 writeFileSync(file, JSON.stringify(out, null, 1));
 console.log(JSON.stringify(out, null, 1));
+// a required check that is false fails the run, except the failures already known (check-verdict.mjs)
+const judged = judge(out, KNOWN_3D, { strict: process.argv.includes('--strict') || process.env.CHECK3D_STRICT === '1' });
+console.log(reportJudgement('check-3d', judged));
+process.exitCode = judged.ok ? 0 : 1;

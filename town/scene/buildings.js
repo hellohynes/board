@@ -9,6 +9,7 @@ import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
 import { seeded } from './kit/core.js';
 import { WATER_LEVEL, roadBridgeSpan, padRects, levelCrossings, RAIL_TOP } from '../engine/terrain-gen.js';
 import { familyFor, modelName, drawStorefronts } from './storefronts.js';
+import { RAIL_OFFSETS, railHeadXZ } from './rail-gauge.js';
 
 const STOREY = 2.3, DECK = 0.3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -660,8 +661,8 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     }
     // Rails: each an unbroken strip of quads 0.1 wide (a little over a real head, so the pair still reads as two
     // bright lines at the default zoom), 0.12 high, on the ties.
-    for (const off of [-0.72, 0.72]) {
-      const pts = P.map(([x, z], i) => { const [tx, tz] = tan(i), X = x - tz * off, Z = z + tx * off; return [X, railBase(X, Z).y + lift + 0.13, Z, tx, tz]; });
+    for (const off of RAIL_OFFSETS) {
+      const pts = P.map(([x, z], i) => { const [tx, tz] = tan(i), [X, Z] = railHeadXZ(x, z, tx, tz, off); return [X, railBase(X, Z).y + lift + 0.13, Z, tx, tz]; });
       for (let i = 1; i < pts.length; i++) {
         const [a, b] = [pts[i - 1], pts[i]];
         const quad = (h0, h1, w0, w1) => { const A0 = [a[0] - a[4] * w0, a[1] + h0, a[2] + a[3] * w0], A1 = [a[0] - a[4] * w1, a[1] + h1, a[2] + a[3] * w1], B0 = [b[0] - b[4] * w0, b[1] + h0, b[2] + b[3] * w0], B1 = [b[0] - b[4] * w1, b[1] + h1, b[2] + b[3] * w1]; railPos.push(...A0, ...B0, ...B1, ...A0, ...B1, ...A1); };

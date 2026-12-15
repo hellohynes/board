@@ -4,10 +4,14 @@
 // - a road running beside a rail keeps its bed clear of the rail's (centerlines at least 3.25 m apart where the
 //   two run within 30 degrees of each other; a level crossing is allowed);
 // - each line crosses each river at most once, and lists which crossing each line uses.
-// Usage: node check-network.mjs [out.json]
+// Exit status is non-zero when a condition fails that is not in the known list (check-verdict.mjs); the known ones
+// (the sample's regions fail them today) are printed as known failures. --strict makes every false condition fail.
+// Usage: node check-network.mjs [out.json] [--strict]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { layoutBoard, streetEnds, TILE_M } from '../../../town/engine/region.js';
 import { regionNetwork, platRect } from '../../../town/engine/terrain-gen.js';
+import { judge, reportJudgement, networkPass, KNOWN_NETWORK } from './check-verdict.mjs';
+const args = process.argv.slice(2), strict = args.includes('--strict'), outFile = args.find(a => !a.startsWith('--'));
 const root = new URL('../../../town/', import.meta.url);
 const snap = JSON.parse(readFileSync(new URL('data/sample.json', root), 'utf8'));
 const board = layoutBoard(snap), out = { regions: {}, pass: true };
@@ -36,9 +40,12 @@ for (const L of board.regions) {
   for (const c of net.crossings) r.crossings.push({ id: c.id, kind: c.kind, river: c.river, on: c.on, at: c.at.map(v => +v.toFixed(1)) });
   const count = new Map(); for (const c of net.crossings) for (const id of c.on) { const k = id + '|' + c.river; count.set(k, (count.get(k) || 0) + 1); }
   r.multiCross = [...count].filter(([, n]) => n > 1).map(([k]) => k);
-  r.pass = r.maxAxisRunM <= 9 && r.platIntrusions === 0 && r.railRoadMinM >= 3.25 && !r.multiCross.length;
-  out.pass &&= r.pass; out.regions[L.region] = r;
+  r.pass = networkPass(r); // one flag per condition: out.regions.<region>.pass.<condition>
+  out.regions[L.region] = r;
 }
-for (const [k, r] of Object.entries(out.regions)) console.log(k, JSON.stringify({ pass: r.pass, maxAxisRunM: r.maxAxisRunM, worst: r.worst, streetMaxAxisRunM: r.streetMaxAxisRunM, platIntrusions: r.platIntrusions, intruders: r.intruders, railRoadMinM: r.railRoadMinM, railRoadAt: r.railRoadAt, crossings: r.crossings.map(c => `${c.kind}:${c.on.join('+')}@${c.river}`) }));
-console.log('network', out.pass ? 'PASS' : 'FAIL');
-if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
+const judged = judge(out, KNOWN_NETWORK, { strict });
+out.pass = judged.ok; out.failed = judged.fresh; out.knownFailures = judged.known;
+for (const [k, r] of Object.entries(out.regions)) console.log(k, JSON.stringify({ pass: Object.values(r.pass).every(Boolean), failedConditions: Object.entries(r.pass).filter(([, ok]) => !ok).map(([c]) => c), maxAxisRunM: r.maxAxisRunM, worst: r.worst, streetMaxAxisRunM: r.streetMaxAxisRunM, platIntrusions: r.platIntrusions, intruders: r.intruders, railRoadMinM: r.railRoadMinM, railRoadAt: r.railRoadAt, crossings: r.crossings.map(c => `${c.kind}:${c.on.join('+')}@${c.river}`) }));
+console.log(reportJudgement('network', judged));
+if (outFile) writeFileSync(outFile, JSON.stringify(out, null, 1));
+process.exitCode = judged.ok ? 0 : 1;
