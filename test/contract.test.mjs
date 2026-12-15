@@ -258,28 +258,7 @@ test('submit_proposal makes a decision card with one accept, change or stop ques
   assert.equal(w.db.prepare("SELECT COUNT(*) n FROM tasks WHERE source = 'decision'").get().n, 1);
 });
 
-// ---- request_review ----
-test('request_review records a pr event that joins the PR to the effort\'s card; with several cards it asks for one', async () => {
-  const w = world();
-  await tool(w, 'start_effort', { effort: 'Sidebar', role: 'lead', address: 't50' });
-  card(w.db, 'c-side', { effort: 'sidebar' });
-  const r = await tool(w, 'request_review', { effort: 'sidebar', pr: 'dialpad/design#612', note: 'tokens and the new width' });
-  assert.equal(r.error, false, r.text);
-  assert.match(r.text, /attached to c-side/);
-  const ev = w.db.prepare("SELECT kind, task_id, stream_id, facts, refs FROM events WHERE kind = 'pr'").get();
-  assert.deepEqual([ev.kind, ev.task_id, ev.stream_id, ev.facts], ['pr', 'c-side', 'sidebar', 'Review requested on dialpad/design#612: tokens and the new width']);
-  assert.equal(JSON.parse(ev.refs).pr, 'dialpad/design#612');
-  const cards = withLinkedPrs([{ id: 'c-side', prs: [] }, { id: 'other', prs: [] }], loadPrLinks({ db: w.db }));
-  assert.deepEqual(cards.map(c => c.prs.map(p => `${p.repo}#${p.n}`)), [['dialpad/design#612'], []]);
-
-  card(w.db, 'c-side-2', { effort: 'sidebar' });
-  const two = await tool(w, 'request_review', { effort: 'sidebar', pr: 'dialpad/design#613' });
-  assert.match(two.text, /name one with card/);
-  assert.equal(w.db.prepare("SELECT task_id FROM events WHERE kind = 'pr' ORDER BY seq DESC").get().task_id, null);
-  const named = await tool(w, 'request_review', { effort: 'sidebar', pr: 'dialpad/design#613', card: 'c-side-2' });
-  assert.match(named.text, /attached to c-side-2/);
-  assert.equal((await tool(w, 'request_review', { effort: 'sidebar', pr: 'not a pr' })).error, true);
-});
+// request_review: see test/writers.test.mjs (it finds the item by the PR itself).
 
 // ---- aliases and retired tools ----
 test('a new name reaches the same handler as the old one, and both are listed', async () => {
