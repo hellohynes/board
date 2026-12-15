@@ -14,7 +14,7 @@ export function trainPathD3(lines) {
   for (let k = east.length - 1; k >= 0; k--) add('rail:east', k, east[k]);                      // from past the east edge to the throat
   for (let k = 1; k < cross.length; k++) add('rail:crossover', k, cross[k]);                    // the crossover, P3's points to P2's line
   const end = cross.at(-1), landed = north.reduce((b, p, k) => (Math.hypot(p[0] - end[0], p[1] - end[1]) < b.d ? { k, d: Math.hypot(p[0] - end[0], p[1] - end[1]) } : b), { k: 0, d: Infinity }).k;
-  for (let k = landed + 1; k >= 1; k--) add('rail:north', k, north[k]);                         // south along the trunk to the platform's end
+  for (let k = landed; k >= 1; k--) add('rail:north', k, north[k]);                             // south along the trunk to the platform's end, from the point the crossover lands on
   for (let k = station.length - 1; k >= 0; k--) add('station:frontier', k, station[k]);         // down P2 to its buffer stop
   const sAt = [0]; for (let k = 1; k < pts.length; k++) sAt.push(sAt[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z));
   const first = pts.findIndex(p => p.x <= SITE.x1 + 12);                                          // the head starts 12 m past the east edge, as today's run does
