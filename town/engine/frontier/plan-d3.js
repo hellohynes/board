@@ -3,12 +3,13 @@
 // delivered. Pure and seeded like planFrontier, and the same shape, so frontierLayout and the page take it unchanged.
 // Main Street, blocks, the effort buildings, the region switch and the moved water are not in this part.
 import { SITE, RAIL, STREET, RIVER_X, landOf, riverOf } from './plan.js';
+import { TILE_M } from '../region.js';
 import { buildTerminal } from './terminal.js';
 import { turntableAt } from './release.js';
 import { D3 } from './layout-d3.js';
 import { bridgeCheck, crossingPoint } from './water-check.js';
 
-export const D3_VERSION = 'frontier-d3-1';
+export const D3_VERSION = 'frontier-d3-2';   // 2: the station and the turntable stand on graded pads (the terrain key does not see pads)
 // Joshua's answer tb-pin-river: the river's square stretch stays where it is today (the rail at z -64, Main Street at
 // z -20), whatever D3 does with its own rail and street
 export const RIVER_SQUARE = [-64, -20];
@@ -92,10 +93,19 @@ export function planD3({ seed = 20261214, snap = null, caps = null } = {}) {
   };
   // grading order: a line that joins another comes after it (terrain-gen grades rails in this order)
   const ORDER = ['station:frontier', 'rail:north', 'rail:east', 'rail:crossover', 'rail:west', 'rail:south', 'station:p1', 'station:p3', 'station:g', 'rail:loco', 'rail:carriage'], JOINS = new Set(['rail:crossover', 'rail:west', 'rail:south', 'station:p1', 'station:g']);
+  // ---- graded pads: the head, concourse and platforms on one pad at the platform tracks' level, the turntable on its own at
+  // the level the loco siding ends on. The station level is the land's mean under the platform track, so the rails stay
+  // where the land put them; the turntable's is the land under it, held to what the siding can climb at the held grade.
+  const mean = (pts, f) => pts.reduce((t, p) => t + f(p), 0) / pts.length, sampleRect = ([a, b, c, d]) => { const out = []; for (let x = a; x <= c; x += 2) for (let z = b; z <= d; z += 2) out.push([x, z]); return out; };
+  const stationLevel = r3(mean(tracks['station:frontier'], p => land.base(p.x, p.z)));
+  const tt = turntableAt(loco), ttPad = [tt[0] - 9, tt[1] - 9, tt[0] + 9, tt[1] + 9].map(r3), sidingLen = loco.pts.filter(p => p.s >= loco.pointsS).reduce((t, p, k, a) => t + (k ? Math.hypot(p.x - a[k - 1].x, p.z - a[k - 1].z) : 0), 0);
+  const ttLand = mean(sampleRect(ttPad), p => land.base(p[0], p[1])), ttReach = RAIL.held * sidingLen * 0.9;
+  const turntableLevel = r3(Math.min(Math.max(ttLand, stationLevel - ttReach), stationLevel + ttReach));
+  const pads = [[X - 16, ZB - 45, X + 20, ZB + 21], ttPad], padLevels = [stationLevel, turntableLevel];
   const lines = [
     { id: 'river:main', kind: 'river', half: 7.5, halves: riverHalves, pts: riverPts },
     { id: 'river:creek', kind: 'river', half: 3.4, halves: land.creek.map((_, k, a) => r3(2.4 + 1.4 * k / (a.length - 1))), pts: land.creek.map(p => [r3(p[0]), r3(p[1])]) },
-    ...ORDER.map(id => ({ id, kind: 'rail', half: 1.5, pts: ptsOf(tracks[id]), ...(id === 'station:frontier' ? { station: 'frontier' } : { maxGrade: RAIL.held }), ...(JOINS.has(id) ? { joins: true } : {}) })),
+    ...ORDER.map(id => ({ id, kind: 'rail', half: 1.5, pts: ptsOf(tracks[id]), ...(id === 'station:frontier' ? { station: 'frontier', level: stationLevel } : { maxGrade: RAIL.held }), ...(id === 'rail:loco' ? { endLevel: turntableLevel } : {}), ...(JOINS.has(id) ? { joins: true } : {}) })),
   ];
   // the platform tracks the generator levels: P1, P2 and P3 straight 153 m from their stops, the goods road 143 m from its (10 m further north)
   const platforms = { p1: part(P1, 0, u0), p2: tracks['station:frontier'], p3: tracks['station:p3'], g: part(Ge, 0, gU0) };
@@ -120,7 +130,6 @@ export function planD3({ seed = 20261214, snap = null, caps = null } = {}) {
     const w = 8.6, d = 27.6, ex = (Math.abs(Math.cos(yaw)) * w + Math.abs(Math.sin(yaw)) * d) / 2, ez = (Math.abs(Math.sin(yaw)) * w + Math.abs(Math.cos(yaw)) * d) / 2;
     return { id, kind: 'graybox', standsFor, x: r3(cx), z: r3(cz), size: [w, d], rot: r3(yaw), shape: 'box', h: 6, rect: [cx - ex, cz - ez, cx + ex, cz + ez].map(r3) };
   };
-  const tt = turntableAt(loco);
   const gs = caps?.['freight-shed']?.sizeMeters || [6.75, 6], gx = X + 20, gz = ZB - 28;     // the goods shed, west door toward the goods road
   const goods = { id: 'station:goods-shed', model: 'freight-shed', kind: 'station', x: gx, z: gz, rot: -Math.PI / 2, size: gs, stageAtBuild: 'railroad-town', district: 'station', rect: [gx - gs[1] / 2, gz - gs[0] / 2, gx + gs[1] / 2, gz + gs[0] / 2].map(r3) };
   const buildings = [
@@ -150,7 +159,7 @@ export function planD3({ seed = 20261214, snap = null, caps = null } = {}) {
     version: D3_VERSION, seed, region: 'ada', asOf: null, site: SITE, numbers: { rail: RAIL, street: STREET, d3: D3 },
     land: { troughX: [SITE.z0, -105, -20, 5, 92, SITE.z1].map(z => [r3(land.troughX(z)), z]), riverRaw: river.raw.map(p => [r3(p[0]), p[1]]), squared: river.squared, creek: land.creek },
     lines, islands, station, rail: { switches, platform: station.platform, depotX: X, tracks: Object.fromEntries(Object.entries(tracks).map(([k, v]) => [k, v])), marks: M, turntable: tt },
-    corridors: [], areas: [], buildings, empty: [], walks: { runs: [], modules: [] }, pads: [], padRects: [], padLevels: [],
+    corridors: [], areas: [], buildings, empty: [], walks: { runs: [], modules: [] }, pads, padRects: pads.map(r => r.map(v => v / TILE_M)), padLevels,
     baseLand: land.base, openFailures, d3: true,
   };
 }

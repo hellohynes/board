@@ -236,7 +236,7 @@ export const ROAD_GRADE = 0.08;
 function polyDist(p, pts) { let d = Infinity; for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz)); } return d; }
 export function routeFormation(lines, stations, hAt, onPad = () => false) {
   const level = new Map(), out = [];
-  for (const L of lines.filter(l => l.kind === 'rail' && l.station)) { const v = L.pts.reduce((a, p) => a + hAt(p[0], p[1]), 0) / L.pts.length; level.set(L.station, v); out.push({ id: L.id, kind: 'rail', pts: L.pts, flat: RAIL_FLAT, f: L.pts.map(() => v) }); }
+  for (const L of lines.filter(l => l.kind === 'rail' && l.station)) { const v = L.level ?? L.pts.reduce((a, p) => a + hAt(p[0], p[1]), 0) / L.pts.length; level.set(L.station, v); out.push({ id: L.id, kind: 'rail', pts: L.pts, flat: RAIL_FLAT, f: L.pts.map(() => v) }); }
   // what a road meets is a line's surface: the rail heads over a rail's formation, a road's own
   // graded lines so far, as polylines with their surface heights (a rail's at its heads); a road meeting one takes
   // its surface there, interpolated along the segment it meets (as the scene lays the rails and planks)
@@ -272,6 +272,8 @@ export function routeFormation(lines, stations, hAt, onPad = () => false) {
       // a line flagged `joins` starts or ends on a line already graded (a turnout's start, a reverse pair's landing): that
       // end takes the formation height there, so the two rails meet level. The line it joins comes earlier in `lines`.
       if (L.joins) for (const k of [0, n - 1]) if (!pin.has(k)) { const v = surfaceNear(P[k][0], P[k][1], 1.5); if (v !== undefined) pin.set(k, v - RAIL_TOP); }
+      // a siding that ends on a graded pad (the turntable) pins its last point to the pad's level
+      if (L.endLevel !== undefined) pin.set(n - 1, L.endLevel);
     }
     const fixed = [...pin];
     for (const [a, b] of runs) {

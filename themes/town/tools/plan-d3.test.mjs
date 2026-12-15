@@ -143,3 +143,20 @@ test('where one rail meets another in the throat, the generated rails meet level
   const joins = [['station:p1', 'rail:north', -11, -85], ['station:g', 'rail:east', -6.5, -85], ['rail:crossover', 'rail:north', -11, -57.2], ['rail:west', 'rail:north', -11, -86.5], ['rail:south', 'rail:west', -88.1, -154.6]];
   for (const [a, b, x, z] of joins) assert.ok(Math.abs(at(a, x, z) - at(b, x, z)) < 0.05, `${a} and ${b} differ by ${(at(a, x, z) - at(b, x, z)).toFixed(2)} m at ${x}, ${z}`);
 });
+
+test('the station and the turntable stand on graded ground, level with the rails they serve', () => {
+  const t = generateTerrain(frontierLayout(plan)), F = Object.fromEntries(t.routes.map(r => [r.id, r.f]));
+  const h = (x, z) => { const a = Math.min(Math.max((x - t.x0) / t.cell, 0), t.W - 1.001), b = Math.min(Math.max((z - t.z0) / t.cell, 0), t.H - 1.001), i = Math.floor(a), j = Math.floor(b), q = (jj, ii) => t.data[(jj * t.W + ii) * 9]; return (1 - (b - j)) * ((1 - (a - i)) * q(j, i) + (a - i) * q(j, i + 1)) + (b - j) * ((1 - (a - i)) * q(j + 1, i) + (a - i) * q(j + 1, i + 1)); };
+  const span = ([x0, z0, x1, z1]) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const v = h(x0 + (x1 - x0) * i / 8, z0 + (z1 - z0) * j / 8); lo = Math.min(lo, v); hi = Math.max(hi, v); } return { lo, hi }; };
+  const station = F['station:frontier'][0];
+  for (const id of ['graybox:head', 'graybox:concourse', 'graybox:platform-island', 'graybox:platform-side']) {
+    const { lo, hi } = span(plan.buildings.find(b => b.id === id).rect);
+    assert.ok(hi - lo < 0.1, `${id}: the ground under it runs ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
+    assert.ok(Math.abs(lo - station) < 0.1, `${id}: the ground is ${lo.toFixed(2)} m, the rails are at ${station.toFixed(2)} m`);
+  }
+  // the table is round: its footprint is the circle, not the square around it (the square's corner reaches into P1's formation)
+  const tt = plan.buildings.find(b => b.id === 'graybox:turntable'), r = tt.size[0] / 2, end = F['rail:loco'].at(-1);
+  let lo = Infinity, hi = -Infinity; for (let ring = 0; ring <= 4; ring++) for (let a = 0; a < 16; a++) { const v = h(tt.x + Math.cos(a * Math.PI / 8) * r * ring / 4, tt.z + Math.sin(a * Math.PI / 8) * r * ring / 4); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  assert.ok(hi - lo < 0.1, `turntable: the ground under it runs ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
+  assert.ok(Math.abs(lo - end) < 0.1, `turntable: the ground is ${lo.toFixed(2)} m, the siding ends at ${end.toFixed(2)} m`);
+});

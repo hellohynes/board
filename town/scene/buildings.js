@@ -745,13 +745,24 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   // ---- graybox stand-ins (layout D3): the buildings the asset agent has not delivered, as plain boxes in the ghost tint,
   // each on a foundation where the ground is uneven. They are named in the diagnostic overlay until the models arrive.
   const grayboxes = [];
+  // a disc stands on the ground under its circle, not its corners (the square's corners reach into a neighbor's formation)
+  const discGround = (cx, cz, r) => { let lo = Infinity, hi = -Infinity; for (let ring = 0; ring <= 4; ring++) for (let a = 0; a < 16; a++) { const v = ground(cx + Math.cos(a * Math.PI / 8) * r * ring / 4, cz + Math.sin(a * Math.PI / 8) * r * ring / 4); lo = Math.min(lo, v); hi = Math.max(hi, v); } return { lo, hi }; };
   const GRAY = { head: 0xb4b0a8, concourse: 0xaaa59a, platform: 0xbdb8aa, shed: 0xa8aaa6, turntable: 0x8f918e };
   for (const gb of layout.grayboxes || []) {
-    const [x0, z0, x1, z1] = gb.rect, top = maxGround(x0, z0, x1, z1), base = minGround(x0, z0, x1, z1), key = gb.id.replace('graybox:', '').split('-')[0], color = tint(GRAY[key] ?? 0xa8a8a8, true);
-    if (gb.shape !== 'disc' && top - base > 0.01) box((x0 + x1) / 2, (base + top) / 2, (z0 + z1) / 2, x1 - x0, top - base, z1 - z0, tint(0x797568, true), 'solid', `${gb.id}:foundation`, gb.id);
-    if (gb.shape === 'disc') { const g = new T.CylinderGeometry(gb.size[0] / 2, gb.size[0] / 2, gb.h, 28); g.translate(gb.x, top + gb.h / 2, gb.z); g.computeBoundingBox(); B.add(g, color, 'solid'); audit.solid(gb.id, gb.id, g.boundingBox.min.toArray(), g.boundingBox.max.toArray()); }
-    else box(gb.x, top + gb.h / 2, gb.z, gb.size[0], gb.h, gb.size[1], color, 'solid', gb.id, gb.id, gb.rot);
-    grayboxes.push({ id: gb.id, standsFor: gb.standsFor, rect: gb.rect, top: +top.toFixed(3), height: gb.h });
+    const [x0, z0, x1, z1] = gb.rect, disc = gb.shape === 'disc', under = disc ? discGround(gb.x, gb.z, gb.size[0] / 2) : null, ground0 = under ? under.hi : maxGround(x0, z0, x1, z1), base = under ? under.lo : minGround(x0, z0, x1, z1), key = gb.id.replace('graybox:', '').split('-')[0], color = tint(GRAY[key] ?? 0xa8a8a8, true);
+    // the turntable's deck is level with the rail heads of the siding it serves (0.53 m over grade); a box stands on the highest ground under it
+    const top = disc ? ground0 + RAIL_TOP - gb.h : ground0;
+    // the foundation is a box (a cylinder for the turntable pit) from the lowest ground to the underside; the body's bearing is the foundation's actual top
+    let support = top;
+    if (top - base > 0.01) {
+      const fy = (base + top) / 2, fh = top - base;
+      if (disc) { const g = new T.CylinderGeometry(gb.size[0] / 2, gb.size[0] / 2, fh, 28); g.translate(gb.x, fy, gb.z); g.computeBoundingBox(); B.add(g, tint(0x797568, true), 'solid'); audit.solid(`${gb.id}:foundation`, gb.id, g.boundingBox.min.toArray(), g.boundingBox.max.toArray()); support = g.boundingBox.max.y; }
+      else { box((x0 + x1) / 2, fy, (z0 + z1) / 2, x1 - x0, fh, z1 - z0, tint(0x797568, true), 'solid', `${gb.id}:foundation`, gb.id); support = fy + fh / 2; }
+      audit.bearing(`${gb.id}:foundation`, base, under ? under.lo : minGround(x0, z0, x1, z1));
+    }
+    if (disc) { const g = new T.CylinderGeometry(gb.size[0] / 2, gb.size[0] / 2, gb.h, 28); g.translate(gb.x, top + gb.h / 2, gb.z); g.computeBoundingBox(); B.add(g, color, 'solid'); audit.solid(gb.id, gb.id, g.boundingBox.min.toArray(), g.boundingBox.max.toArray()); audit.bearing(gb.id, g.boundingBox.min.y, support); }
+    else { box(gb.x, top + gb.h / 2, gb.z, gb.size[0], gb.h, gb.size[1], color, 'solid', gb.id, gb.id, gb.rot); audit.bearing(gb.id, top + gb.h / 2 - gb.h / 2, support); }
+    grayboxes.push({ id: gb.id, standsFor: gb.standsFor, rect: gb.rect, top: +top.toFixed(3), height: gb.h, foundation: +Math.max(0, top - base).toFixed(3) });
   }
   B.flush();
   const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses, standIns };
