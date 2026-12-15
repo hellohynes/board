@@ -21,7 +21,7 @@ const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('bo
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
 // ---------- state ----------
 export const server = shallowRef({
-  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], effortAliases: {}, look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
+  board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], model: { efforts: [], tags: [] }, effortAliases: {}, look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
   live: { prs: {}, jira: {}, agents: {}, sources: {}, inbox: [] },
 });
 export const ui = reactive({
@@ -42,6 +42,7 @@ export const ui = reactive({
   skew: 0, everFailed: false, // server clock minus this page's clock (ms), and whether the live stream has ever dropped: both feed the freshness indicator (lib/fresh.js)
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
+  opsRev: 0, tags: {}, // opsRev counts operations run from a menu (History lists re-read when it changes); tags is the board's tag filter
 });
 export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
 export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
@@ -170,8 +171,9 @@ export function matchKind(c) { // 'card', 'detail' or ''
 // A stream id the board has since folded into another (an effort alias) still matches: both sides go through the alias map the server sends.
 export const sameStream = (a, b) => sameEffort(server.value.effortAliases, a, b);
 const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || keys.some(k => sameStream(k, c.stream)); };
-export const visible = c => streamOk(c) && matchKind(c) !== '';
-export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0);
+const tagOk = c => { const keys = Object.keys(ui.tags); return !keys.length || keys.some(k => (c.effortTags || []).includes(k)); };
+export const visible = c => streamOk(c) && tagOk(c) && matchKind(c) !== '';
+export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0 || Object.keys(ui.tags).length > 0);
 
 // text split into plain and matched parts, for the highlight
 export function highlightParts(text) {
@@ -235,6 +237,7 @@ export function applyState(p) {
     otherSuggestions: p.otherSuggestions === undefined ? cur.otherSuggestions : p.otherSuggestions,
     unassigned: p.unassigned === undefined ? cur.unassigned : p.unassigned,
     effortOptions: p.effortOptions === undefined ? cur.effortOptions : p.effortOptions,
+    model: p.model === undefined ? cur.model : p.model,
     look: p.look === undefined ? cur.look : p.look,
     seenAt: p.seenAt === undefined ? cur.seenAt : p.seenAt,
     board: cur.board,

@@ -5,11 +5,14 @@ import { computed, ref } from 'vue';
 import { DtButton, DtCheckbox, DtPopover, DtSplitButton } from '@dialpad/dialtone-vue';
 import { DtIconChevronUp, DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
 import { activeCards, sameStream, server, streamById, ui } from '../store.js';
+import { allTags } from '../lib/model.js';
 
 const open = ref(false);
 const list = ref(null);
 const selected = computed(() => Object.keys(ui.streams));
-const label = computed(() => (selected.value.length === 0 ? 'All streams' : selected.value.length === 1 ? (streamById.value[selected.value[0]] || { name: selected.value[0] }).name : `${selected.value.length} streams`));
+const tagsOn = computed(() => Object.keys(ui.tags));
+const toggleTag = (t, on) => { if (on) ui.tags[t] = true; else delete ui.tags[t]; };
+const label = computed(() => (tagsOn.value.length && selected.value.length === 0 ? `Tag: ${tagsOn.value.join(', ')}` : selected.value.length === 0 ? 'All streams' : selected.value.length === 1 ? (streamById.value[selected.value[0]] || { name: selected.value[0] }).name : `${selected.value.length} streams`));
 const labelTitle = computed(() => (selected.value.length > 1 ? selected.value.map(id => (streamById.value[id] || { name: id }).name).join(', ') : undefined));
 // paused or done streams with no cards would only add noise to the filter; a selected one always stays
 const streams = computed(() => server.value.board.streams
@@ -21,7 +24,7 @@ const streams = computed(() => server.value.board.streams
   }));
 
 const toggle = (id, on) => { if (on) ui.streams[id] = true; else delete ui.streams[id]; };
-const clear = () => { Object.keys(ui.streams).forEach(k => delete ui.streams[k]); list.value?.querySelector('input')?.focus(); };
+const clear = () => { Object.keys(ui.streams).forEach(k => delete ui.streams[k]); Object.keys(ui.tags).forEach(k => delete ui.tags[k]); list.value?.querySelector('input')?.focus(); };
 function arrows(e) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   const items = [...list.value.querySelectorAll('input[type="checkbox"]')];
@@ -44,13 +47,19 @@ function arrows(e) {
       </template>
       <template #content>
         <div ref="list" @keydown="arrows">
-          <div class="sfilter-pop__head"><span>Streams</span><dt-button importance="clear" kind="muted" size="100" :disabled="!selected.length" @click="clear">Clear</dt-button></div>
+          <div class="sfilter-pop__head"><span>Streams</span><dt-button importance="clear" kind="muted" size="100" :disabled="!selected.length && !tagsOn.length" @click="clear">Clear</dt-button></div>
           <div class="sfilter-list">
             <dt-checkbox v-for="s in streams" :key="s.id" class="sfilter-row" :model-value="!!ui.streams[s.id]" :value="s.id" @update:model-value="toggle(s.id, $event)">
               <span class="sfilter-row__name">{{ s.name }}</span><span class="sr-only">, {{ s.open }} open{{ s.waits ? ', waiting on you' : '' }}</span>
               <span class="dot" :class="{ on: s.waits }" aria-hidden="true" /><span class="sfilter-row__n" aria-hidden="true">{{ s.open }}</span>
             </dt-checkbox>
           </div>
+          <template v-if="allTags.length">
+            <div class="sfilter-pop__head"><span>Tags</span></div>
+            <div class="sfilter-list" data-tag-filter>
+              <dt-checkbox v-for="t in allTags" :key="t" class="sfilter-row" :model-value="!!ui.tags[t]" :value="t" @update:model-value="toggleTag(t, $event)"><span class="sfilter-row__name">{{ t }}</span></dt-checkbox>
+            </div>
+          </template>
         </div>
       </template>
     </dt-popover>

@@ -18,6 +18,8 @@ import WaitingBody from './WaitingBody.vue';
 import OtherBody from './OtherBody.vue';
 import CommentsSection from './CommentsSection.vue';
 import CardCode from './CardCode.vue';
+import CardMenu from './CardMenu.vue';
+import HistorySection from './HistorySection.vue';
 import RuleNotes from './RuleNotes.vue';
 import Markdown from './Markdown.vue';
 import Hl from '../Hl.vue';
@@ -32,6 +34,7 @@ const body = computed(() => {
   return (c.value.was ? c.value.was.col : c.value.col) === 'waiting' && c.value.drawer && c.value.drawer.options && c.value.drawer.options.length ? WaitingBody : OtherBody;
 });
 const where = computed(() => (c.value.pin ? `This card is pinned, so it stays in ${colTitle(c.value.col)}.` : c.value.was ? `It goes back to ${colTitle(c.value.was.col)} when the chief replies.` : ''));
+const toHistory = () => document.getElementById('card-history')?.scrollIntoView({ block: 'start' });
 // Opening a decision card is one card_opened event; the server ignores a second post for the same open.
 onMounted(() => {
   if (!c.value.decision) return;
@@ -46,6 +49,7 @@ onMounted(() => {
       <template v-else>
         <dt-button v-if="c.review && !c.laterAt" importance="clear" kind="muted" size="400" :data-later="c.id" aria-label="Later" title="Later: set this review card aside for the next review sitting" @click="setLater(c.id, true)">Later</dt-button>
         <dt-button v-else-if="c.review && c.laterAt" importance="outlined" size="400" :data-unlater="c.id" title="Bring this card back into the review session now" @click="setLater(c.id, false)">Bring back</dt-button>
+        <card-menu :card="c" @history="toHistory" />
         <status-menu :card="c" />
       </template>
     </template>
@@ -77,4 +81,5 @@ onMounted(() => {
   <p v-if="c.scribed" class="muted scribe-note"><hl :text="`Card text written automatically ${stamp(c.scribed.at)} from the recorded facts.`" /></p>
   <component :is="body" :card="c" />
   <comments-section :card="c" />
+  <history-section :card="c" />
 </template>

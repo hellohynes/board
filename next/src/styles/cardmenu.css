@@ -1,0 +1,26 @@
+@layer board {
+  /* the ⋯ menu on a card: beside the Archive button on the card face, and in the drawer's tools */
+  .card__menu { z-index: 2; position: absolute; inset-block-start: var(--board-card-padding); inset-inline-end: calc(var(--board-card-padding) + var(--dt-size-600, 2.4rem)); opacity: 0; }
+  .card:hover .card__menu, .card:focus-within .card__menu, .card__menu:focus-within { opacity: 1; }
+  @media (hover: none) { .card__menu { opacity: 1; } }
+  .card__title { padding-inline-end: calc(var(--dt-spacing-300) + var(--dt-size-600, 2.4rem)); }
+  .card-menu { min-inline-size: 22rem; max-inline-size: 28rem; padding-block: var(--dt-spacing-200); }
+  .card-menu__head { display: block; padding: var(--dt-spacing-200) var(--dt-spacing-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-menu__step { display: flex; flex-direction: column; gap: var(--dt-spacing-300); padding: var(--dt-spacing-300) var(--dt-spacing-400); }
+  .card-menu__row, .card-menu__chips { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-200); }
+  .card-menu__picks { list-style: none; margin: 0; padding: 0; max-block-size: 16rem; overflow-y: auto; }
+  .card-menu__pick { display: flex; justify-content: space-between; gap: var(--dt-spacing-300); inline-size: 100%; text-align: start; padding: var(--dt-spacing-200) var(--dt-spacing-300); background: none; border: 0; border-radius: var(--dt-size-radius-300, 4px); cursor: pointer; color: inherit; font: inherit; }
+  .card-menu__pick:hover, .card-menu__pick:focus-visible { background: var(--dt-color-surface-secondary); }
+  .card-menu__pick small, .card-menu__none, .card-menu__rel small { color: var(--dt-color-foreground-tertiary); }
+  .card-menu__rel { display: flex; justify-content: space-between; align-items: center; gap: var(--dt-spacing-300); padding: var(--dt-spacing-100) var(--dt-spacing-300); }
+  .card-menu__error { color: var(--dt-color-foreground-critical); margin: 0; }
+  .card__tags { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-100); margin: 0; padding: 0; list-style: none; }
+  .card__tag { font-size: var(--dt-font-size-100); padding-inline: var(--dt-spacing-200); border-radius: var(--dt-size-radius-pill, 999px); background: var(--dt-color-surface-secondary); color: var(--dt-color-foreground-secondary); }
+  .card-history { padding: var(--dt-spacing-400); border-block-start: 1px solid var(--dt-color-border-subtle); }
+  .card-history__title { margin: 0 0 var(--dt-spacing-300); font-size: var(--dt-font-size-200); }
+  .card-history__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-300); }
+  .card-history__row { display: grid; grid-template-columns: 1fr auto; gap: var(--dt-spacing-100) var(--dt-spacing-300); align-items: start; }
+  .card-history__row--undone .card-history__what { text-decoration: line-through; color: var(--dt-color-foreground-tertiary); }
+  .card-history__meta { grid-column: 1; font-size: var(--dt-font-size-100); }
+  .card-history__row > button { grid-column: 2; grid-row: 1 / span 2; }
+}

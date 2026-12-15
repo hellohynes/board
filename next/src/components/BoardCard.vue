@@ -11,6 +11,7 @@ import Hl from './Hl.vue';
 import { COL_STATUS } from '../lib/columns.js';
 import { TYPE_LABEL, waitType } from '../lib/effortcards.js';
 import StatusBadge from './StatusBadge.vue';
+import CardMenu from './drawer/CardMenu.vue';
 import PrChip from './PrChip.vue';
 
 const props = defineProps({
@@ -59,6 +60,7 @@ function filterStream() {
       :class="{ 'card--selected': ui.sel === card.id, 'card--answered': answered, 'card--responding': card.respond, 'card--newreply': newReply }"
     >
       <dt-button class="card__archive" importance="clear" kind="muted" size="100" :data-archive="card.id" :aria-label="`Archive: ${card.title}`" title="Archive (not moving forward with this)" @click.stop="setArchived(card.id, true)"><template #startIcon><dt-icon-archive size="200" /></template></dt-button>
+      <span class="card__menu"><card-menu :card="card" @history="emit('open', card.id)" /></span>
       <div class="card__head">
         <h3 class="card__title">
           <button class="card__open" type="button" :data-open="card.id" @click="emit('open', card.id)"><span class="clamp"><hl :text="card.title" /></span></button>
@@ -74,6 +76,7 @@ function filterStream() {
             <span v-else class="branch" :title="card.branch"><dt-icon-branch size="200" /> <hl :text="card.branch" /></span>
           </template>
         </div>
+        <ul v-if="card.effortTags && card.effortTags.length" class="card__tags" aria-label="Tags"><li v-for="t in card.effortTags" :key="t" class="card__tag" :data-tag="t">{{ t }}</li></ul>
         <div v-if="card.ref && card.branch" class="card__meta"><dt-icon-branch size="200" /><span class="branch"><hl :text="card.branch" /></span></div>
       </div>
       <div class="card__body">

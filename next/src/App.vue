@@ -9,6 +9,7 @@ import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, ove
 import { installAttachmentListeners } from './lib/attachments.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
+import './styles/cardmenu.css';
 import AppHeader from './components/AppHeader.vue';
 import BoardView from './components/BoardView.vue';
 import NowPanel from './components/NowPanel.vue';
