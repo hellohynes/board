@@ -7,13 +7,33 @@
 - Thresholds: keep the table below.
 - Corners: hotel and saloon at the two ends of Main Street, where it meets the end lanes.
 - Back row: houses share it with tents from the railroad stage on.
-- Open: what a tent means in an established town. The rule that tents keep their spots may change. Nothing is built until that is answered.
+- Tents (answered 2026-12-14, card town-ambient-buildings): a tent means a spike. An effort is a spike when any of three signals holds: a `spike/` branch, a linked ticket labeled or titled SPIKE, or a `kind: spike` marker the chief of staff sets. See "Tents: what marks a spike" below. Nothing is built yet.
 
 ## What I needed from you (answered above)
 
 1. **Thresholds:** keep the table below, or change the counts.
 2. **Corners:** "hotel and saloon on corners" and "Main Street lots stay reserved" collide if the corner is a Main Street lot. I propose the corners where Main Street meets the end lanes, outside the effort lots. Say yes, or name other corners.
 3. **Back row against tents:** a town that runs out of lots puts tents on the back margin. I propose houses there only from the railroad stage on, with tents keeping their spots. Say yes, or keep the back row for tents only.
+
+## Tents: what marks a spike
+
+Joshua chose "a spike/ branch, or a stream field kind: spike", and added: "It may not be related to a branch. It could be a ticket labeled with a SPIKE in it. Or it could be something I just tell an agent to research."
+
+An effort is a spike, and is drawn as a tent, when **any** of these holds:
+
+| Signal | Rule | Where the board has it today | In the town snapshot today? | Cost to carry |
+| --- | --- | --- | --- | --- |
+| 1. Spike branch | A branch of the effort whose name starts with `spike/`. A `spike/` branch with no effort stays a digging, as the town already draws branches with no effort. | `branches.branch` and `branches.effort` (2 of 110 branches start with `spike/` today). | **Partly.** The snapshot's `branches` holds only branches with no effort (the sample's `spike/tooltip-radix`). An effort's own branches are not in it. | Small. The board's efforts read works out the flag from rows it already joins. No schema change. |
+| 2. Spike ticket | A linked Jira or Linear ticket whose label, or title, contains SPIKE as a whole word, any case (`\bspike\b`). | **Key only.** Tickets reach an effort through its cards' `tasks.ref` (89 cards, 22 efforts). The board stores no ticket title or labels. `events` of kind `ticket` hold free text only. | **No.** | The most. Smallest addition: a `tickets` table (`key`, `title`, `labels`, `fetched_at`), filled for linked keys by the board's existing clients (`lib/briefing/fetch/jira.mjs`, `lib/linear.mjs`) on the board refresh. That is one read per linked ticket, about 90 today, cached. When a ticket can't be read (no login, deleted), the signal is false. It never blocks the others. |
+| 3. Marked spike | `kind: spike` set by the chief of staff when Joshua tells an agent to research something. This is not the deprecated `tier`. | **For streams, yes.** Stream ingest keeps every frontmatter key in `effort_streams.frontmatter` (41 rows, none set `kind` today). | **No.** | Small for an effort with its own stream file. Ingest already stores the key, so the efforts read just passes it on. |
+
+An effort with no stream file of its own: every sub-effort today shares its parent's stream (`board-rebuild-1` to `-9` all carry `stream_id = board`, with no file), so a `kind: spike` in the stream file marks only the founding effort. Recommended: add one optional column, `efforts.kind`. The chief sets it on any effort through the board's effort update (MCP or API), and stream ingest copies a stream's `kind: spike` onto its own effort. A sub-effort does not inherit its parent's mark. A spike parent does not make its sub-efforts spikes.
+
+What reaches the town: the board works out one flag per effort and sends `spike: true` and `spikeBy: ['branch' | 'ticket' | 'marked']` on the effort in the snapshot. The town reads only `spike`. The reasons go into the details panel row ("Spike: spike/ branch"). The rule stays in one place, the board, and the town needs no ticket or stream data.
+
+**What the snapshot can carry today:** none of the three as an effort field. Signal 1 is one board-side join away. Signal 3 is a pass-through for efforts with a stream file, plus the `efforts.kind` column for the rest. Signal 2 needs the `tickets` table and a fetch first.
+
+Placement (a recommendation, to settle when this is built): a spike takes its lot by the lot rule as now, so a spike flag that appears or goes away never moves anything. On that lot it is drawn as a tent instead of a storefront. Overflow, when no lot is free, then needs its own look so that a tent always means a spike. Recommended: a wagon camp on the back margin.
 
 ## Where they go
 
@@ -24,7 +44,7 @@ Today a town's effort buildings fill 16 lots: street 1 (Main Street) first, then
 | End lanes | a lane at each end of the plat (u 0 to 3 and 21 to 24), v 1 to 17, stopping short of the siding | houses, boarding house (homes on back streets); livery at the lane nearer the station |
 | Main Street corners | where each end lane meets Main Street (u 0 to 3 and 21 to 24, v 9.5 to 12) | hotel (west corner), saloon (east corner) |
 | Lane front, by Main Street | the next slot along each end lane from the corner | general store, church, school, opera house |
-| Back row | behind street 2 (v 1.4 to 2.8), from the railroad stage on | houses only |
+| Back row | behind street 2 (v 1.4 to 2.8), from the railroad stage on | houses only. Tents no longer go here: a tent is a spike on its own lot (above), and overflow is a wagon camp on the back margin, west of the houses |
 
 Main Street and street 2 lots stay effort-only. Ambient slots are fixed for every town (like `platLots`), so they never depend on how many efforts a town has.
 
@@ -59,7 +79,7 @@ Joshua: "Ambient buildings need lanes and yards. In the asset scene a cabin and 
 
 - **Back streets:** each end lane and the back row get a real lane: a dirt street on a graded bed, like the town streets (round 5 item 5).
   - An end lane runs along u 1.5 (west) or u 22.5 (east), from Main Street to street 2.
-  - The back lane runs behind street 2 at about v 1.0, joining both end lanes.
+  - The back lane runs behind street 2 at about v 1.0, joining both end lanes. The overflow wagon camp sits beside it, so no spike tent fronts the back lane.
   - A lane is drawn only as far as its last built slot, and always joins Main Street or street 2 at one end, so no lane ends in grass.
 - **Lots, not points:** every ambient slot becomes a fixed lot fronting its lane: the building at the front, a yard behind or beside it, and room for a privy, woodpile or washing line as dressing.
   - The yard gets the existing fence rule: a closed run with a gate on the lane side.
