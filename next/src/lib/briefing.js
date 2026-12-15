@@ -32,6 +32,38 @@ export function mergeBriefing(order, briefing) {
   return { briefing: { ...briefing, sections }, order: next };
 }
 
+// The order is kept for as long as the panel stays open and starts over when it opens: a poll never moves a row under the reader, an open re-ranks.
+// merge(briefing) -> the briefing with its rows in the kept order; reset() forgets the order, so the next merge takes the server's.
+export function createOrderKeeper() {
+  let order = {};
+  return {
+    merge(briefing) { const m = mergeBriefing(order, briefing); order = m.order; return m.briefing; },
+    reset() { order = {}; },
+  };
+}
+
+// ---------- the Queue and Needs your response ----------
+// The Queue shows this many rows and folds the rest behind a button (the payload's limits.needs_you_shown says the same).
+export const QUEUE_SHOWN = 8;
+// -> { rows, hidden }: the first `shown` rows, or all of them once opened; `hidden` is how many the fold holds back.
+export function capRows(rows, shown = QUEUE_SHOWN, all = false) {
+  const list = rows || [];
+  if (all || list.length <= shown) return { rows: list, hidden: 0 };
+  return { rows: list.slice(0, shown), hidden: list.length - shown };
+}
+// The panel's own names for the sections it draws (the builder's titles stay as the contract has them).
+const SECTION_TITLES = { needs_you: 'Queue', people: 'Needs your response' };
+export const sectionTitle = s => SECTION_TITLES[s.id] || s.title;
+// A row the reader marked as read stays out until a newer message arrives. `marks` is { rowId: the newest message time (ms) the reader saw }.
+// The page applies it at once, before the server has answered, so the row fades out on the click.
+export function isMarked(row, marks) {
+  if (!marks || !Object.hasOwn(marks, row.id)) return false;
+  const at = Date.parse(row.latestAt || '');
+  return Number.isNaN(at) || at <= marks[row.id];
+}
+// Whether a message needs a "Show more": it runs past what the clamp shows.
+export const isLong = text => { const t = String(text || ''); return t.length > 280 || t.split('\n').length > 4; };
+
 // ---------- text ----------
 const dayKey = (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const dayNum = key => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 864e5;
@@ -80,10 +112,11 @@ export function initials(name) {
   return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
 }
 export const notConnectedLine = names => `Not connected: ${(names || []).join(', ')}`;
-// What a section shows when it has no rows to draw.
+// What a section shows when it has no rows to draw (a section whose rows were all marked as read has no line from the server).
+const EMPTY_LINES = { needs_you: 'Nothing needs you right now', people: 'Nobody is waiting on you' };
 export function sectionNote(s) {
   if (s.status === 'not_connected') return { kind: 'not_connected', text: notConnectedLine(s.notConnected) };
-  if (!(s.rows || []).length) return { kind: 'empty', text: s.emptyLine || 'Nothing here' };
+  if (!(s.rows || []).length) return { kind: 'empty', text: s.emptyLine || EMPTY_LINES[s.id] || 'Nothing here' };
   return { kind: 'rows', text: '' };
 }
 // A meeting's agenda bullets: the agenda items (all items when none is tagged), at most `max`.

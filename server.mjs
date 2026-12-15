@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1) and BOARD_ADA_CHIEF (default t19b), which only seed the agent registry (lib/agents.mjs: it decides who holds each chief role),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingSections (the sections GET /api/briefing sends, in order; null sends all seven; default schedule, needs_you, people; BOARD_BRIEFING_SECTIONS, a comma list or "all", sets it in production), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // In store mode (board.db beside the board, or BOARD_STORE=sqlite) the database is the only source: every write goes to it first and board.json, replies.json,
 // archive.json, events.jsonl, cards/, inbox/ and each decision folder's answer files are read-only copies written from it (lib/mirrors.mjs). Without a store
 // (BOARD_STORE=files, or no board.db) the files are the source, as before. Decision folders and stream markdown written by outside tools are read as input, once, by content hash.
@@ -83,6 +83,8 @@ import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
 import { readInputs, inputsRev, searchSignals, readConnectorRuns } from './lib/briefing/store.mjs';
 import { selectOnOpen } from './lib/briefing/connectors/index.mjs';
 import { REF_KINDS } from './lib/briefing/refs.mjs';
+import { displayBriefing, parseSections } from './lib/briefing/enabled.mjs';
+import { markRead, readMarks } from './lib/briefing/read.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
@@ -1369,13 +1371,33 @@ export async function startBoard(opts = {}) {
     if (process.env.BOARD_SLACK_TEAMS) return parseSlackTeams(process.env.BOARD_SLACK_TEAMS);
     try { const r = briefingDb && briefingDb.prepare("SELECT value FROM meta WHERE key = 'slack_teams'").get(); return r ? parseSlackTeams(r.value) : {}; } catch (e) { return {}; }
   }
+  // The sections the panel shows (lib/briefing/enabled.mjs): the builder builds all seven, the payload carries these. opts.briefingSections (a list, or null for all) wins over BOARD_BRIEFING_SECTIONS.
+  const shownSections = opts.briefingSections !== undefined ? opts.briefingSections : parseSections(process.env.BOARD_BRIEFING_SECTIONS);
+  const readMarkMap = () => { if (briefingDb) try { return readMarks(briefingDb); } catch (e) { log('briefing read marks not read:', e.message); } return {}; };
   function briefingPayload() {
     const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
-    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return { ...briefingCache.value, refreshing: refreshingList() };
+    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return { ...displayBriefing(briefingCache.value, shownSections), refreshing: refreshingList() };
     const now = briefingNow(), state = withFinalPrs(statePayload());
-    const value = buildBriefing({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), runs: connectorRuns() });
+    const value = buildBriefing({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), runs: connectorRuns(), read: readMarkMap() });
     briefingCache = { key, at: Date.now(), value };
-    return { ...value, refreshing: refreshingList() };
+    return { ...displayBriefing(value, shownSections), refreshing: refreshingList() };
+  }
+  // POST /api/briefing/read { id, latestAt }: the user read a Needs-your-response row. latestAt is the newest message time the page showed
+  // (null for a row with none); the row stays out until something newer arrives. Only person rows can be marked.
+  async function handleBriefingRead(req, res) {
+    if (!briefingDb) return json(res, 503, { ok: false, error: 'the board store is not available' });
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const id = typeof (b && b.id) === 'string' ? b.id : '';
+    if (!/^person_[0-9a-f]{10}$/.test(id)) return json(res, 400, { ok: false, error: 'only a Needs-your-response row can be marked as read' });
+    const nowMs = briefingNow().getTime();
+    let seen = nowMs;
+    if (b.latestAt != null) {
+      seen = Date.parse(b.latestAt);
+      if (typeof b.latestAt !== 'string' || Number.isNaN(seen) || seen > nowMs + 864e5) return json(res, 400, { ok: false, error: 'latestAt must be a time that is not in the future' });
+    }
+    try { markRead(briefingDb, id, seen, nowMs); } catch (e) { log('briefing mark as read failed:', e.message); return json(res, 500, { ok: false, error: 'could not save it' }); }
+    briefingCache = null;
+    return json(res, 200, { ok: true, id, seenAt: new Date(seen).toISOString() });
   }
   // The card a note about an effort is posted on: the effort's umbrella card, else the card named like the effort. None -> Holding.
   function effortCardFor(topic) {
@@ -1543,6 +1565,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/topics/rule') return await handleTopicRule(req, res);
       if (req.method === 'POST' && url.pathname === '/api/briefing/input') return await handleBriefingInput(req, res);
       if (req.method === 'POST' && url.pathname === '/api/briefing/refresh') return handleBriefingRefresh(res, url);
+      if (req.method === 'POST' && url.pathname === '/api/briefing/read') return await handleBriefingRead(req, res);
       { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });

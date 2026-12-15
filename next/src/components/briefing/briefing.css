@@ -3,9 +3,6 @@
   /* the panel is wider than the old queue (a note reads better at about 48rem (480px; Dialtone's rem is 10px)); its own width, once dragged, still wins */
   .now--briefing { flex-basis: min(var(--now-w, 48rem), 100%); width: min(var(--now-w, 48rem), 100%); }
   .now__queue-old { display: flex; flex-direction: column; gap: var(--dt-spacing-300); }
-  .now__all { border-block-start: var(--dt-size-border-100) solid var(--dt-color-border-subtle); padding-block-start: var(--dt-spacing-200); }
-  .now__all-h { display: inline-flex; align-items: center; gap: var(--dt-spacing-100); padding: 0; border: 0; background: none; font: inherit; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-tertiary); cursor: pointer; }
-  .now__all-h:hover { color: var(--dt-color-foreground-secondary); }
 
   .briefing { display: flex; flex-direction: column; gap: var(--dt-spacing-500); padding-block: var(--dt-spacing-100); }
   .briefing__head { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
@@ -21,13 +18,15 @@
   .briefing__fullday { font-size: var(--dt-font-size-200); }
   .briefing__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
 
-  /* a Needs-you line: the sentence, a chevron on the right, the detail opens under it */
-  .brow--need { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
-  .brow__need { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dt-spacing-200); inline-size: 100%; cursor: pointer; border-radius: var(--dt-size-radius-200); }
-  .brow__need:hover .brow__go { color: var(--dt-color-foreground-primary); }
-  .brow__need:focus-visible, .brow__act:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
-  .brow__sentence { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-  .brow__go { flex: none; margin-block-start: var(--dt-spacing-25); color: var(--dt-color-foreground-tertiary); }
+  /* a Queue row: the effort's name on the left, its count on the right; the whole row is the click target */
+  .brow--queue { display: block; }
+  .brow__queue { display: flex; align-items: baseline; justify-content: space-between; gap: var(--dt-spacing-300); box-sizing: border-box; inline-size: 100%; padding: var(--dt-spacing-100) var(--dt-spacing-200); border-radius: var(--dt-size-radius-200); color: inherit; text-decoration: none; }
+  a.brow__queue { cursor: pointer; }
+  a.brow__queue:hover { background: var(--dt-color-surface-moderate); }
+  .brow__queue:focus-visible, .brow__act:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .brow__queue-name { min-width: 0; overflow-wrap: anywhere; }
+  .brow__queue-count { flex: none; white-space: nowrap; }
+  .briefing__fold { align-self: flex-start; }
 
   /* a meeting: the time in a column of its own, so every meeting's time starts at one left edge */
   .brow--meeting { display: grid; grid-template-columns: var(--dt-layout-125) minmax(0, 1fr); column-gap: var(--dt-spacing-200); align-items: start; }
@@ -42,6 +41,10 @@
   .briefing__source--stale, .briefing__source--stale * { color: var(--dt-color-foreground-warning); }
   .brow__who { margin: 0; overflow-wrap: anywhere; }
   .brow__where { margin-inline-start: var(--dt-spacing-100); font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-tertiary); }
+  /* what they wrote: whole text, kept to six lines until "Show more"; their line breaks stay */
+  .brow__says { white-space: pre-line; overflow-wrap: anywhere; }
+  .brow__says--clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+  .brow__more { align-self: flex-start; }
   .brow__act { all: unset; cursor: pointer; font-size: var(--dt-font-size-200); color: var(--dt-color-link-primary); border-radius: var(--dt-size-radius-200); }
   .brow__act:hover { color: var(--dt-color-link-primary-hover); text-decoration: underline; }
   .brow--person .brow__actions { align-items: baseline; font-size: var(--dt-font-size-200); }
@@ -100,8 +103,11 @@
   .briefing__input { padding-block-start: var(--dt-spacing-300); border-block-start: var(--dt-size-border-100) solid var(--dt-color-border-subtle); }
   .briefing__send { display: flex; align-items: center; gap: var(--dt-spacing-200); }
 
+  /* rows fade in as they arrive (the animation above) and fade out as they leave (the list's transition-group, name "brow") */
+  .brow-leave-active { transition: opacity var(--dt-motion-duration-200, .2s) ease-out; }
+  .brow-leave-to { opacity: 0; }
   @keyframes brow-in { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .brow { animation: none; } .brow__chev { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .brow { animation: none; } .brow__chev { transition: none; } .brow-leave-active { transition: none; } }
 
   @media (max-width: 760px) {
     .briefing__grids { gap: var(--dt-spacing-300); }

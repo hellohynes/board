@@ -2,7 +2,8 @@
 // Nothing here sends to an outside system; the server's routes only write the user's own notes (see briefing/CONTRACT.md, section 6).
 import { reactive } from 'vue';
 import { postJson } from '../store.js';
-import { flagFrom, holdingIdOf, mergeBriefing, routedLine } from './briefing.js';
+import { toast } from './drawer.js';
+import { createOrderKeeper, flagFrom, holdingIdOf, routedLine } from './briefing.js';
 
 const KEY = 'board.briefing';
 const lget = () => { try { return window.localStorage.getItem(KEY); } catch { return null; } };
@@ -17,15 +18,16 @@ const fixture = new URLSearchParams(window.location.search).get('fixture');
 const SOURCE = fixture && /^[a-z0-9-]+$/.test(fixture) ? `/briefing-fixture${fixture === '1' ? '' : '-' + fixture}.json` : '/api/briefing';
 
 export const POLL_MS = 20000;
-export const briefing = reactive({ data: null, error: '', sent: '', sending: false });
+// `marked`: { rowId: newest message time (ms) } for rows the reader marked as read this page session; they fade out at once.
+export const briefing = reactive({ data: null, error: '', sent: '', sending: false, marked: {} });
 
-let order = {}; // { sectionId: [rowIds] } for this page session: rows keep their place across refreshes
+const keeper = createOrderKeeper(); // rows keep their place across polls; opening the panel starts the order over
 let inflight = null;
 export function loadBriefing() {
   if (inflight) return inflight;
   inflight = fetch(SOURCE, { cache: 'no-store' })
     .then(r => (r.ok ? r.json() : Promise.reject(new Error(`the server answered ${r.status}`))))
-    .then(j => { const m = mergeBriefing(order, j); order = m.order; briefing.data = m.briefing; briefing.error = ''; })
+    .then(j => { briefing.data = keeper.merge(j); briefing.error = ''; })
     .catch(e => { briefing.error = e.message || 'could not reach the board server'; }) // the last briefing stays on screen
     .then(() => { inflight = null; followWhileRefreshing(); });
   return inflight;
@@ -40,6 +42,7 @@ function followWhileRefreshing() {
 }
 // Poll while the view is open, and refresh when the tab comes back. Returns the stop function.
 export function watchBriefing() {
+  keeper.reset(); // the panel just opened: this read ranks the rows, the polls after it only add and drop
   loadBriefing();
   setTimeout(loadBriefing, 1500); // opening Now also asks the server to refresh stale sources; this read picks up that it started
   const timer = setInterval(loadBriefing, POLL_MS);
@@ -66,4 +69,17 @@ export async function markHoldingDone(row) {
   let res;
   try { res = await postJson(`/api/briefing/holding/${encodeURIComponent(id)}/done`, {}); } catch { res = null; }
   if (res && res.ok) await loadBriefing(); else briefing.sent = 'Could not mark it done. Try again.';
+}
+
+// The reader has read a Needs-your-response row: it fades out now and the server keeps it out until a newer message arrives.
+export async function markRead(row) {
+  const seen = row.latestAt && Date.parse(row.latestAt);
+  briefing.marked = { ...briefing.marked, [row.id]: Number.isNaN(seen) || seen == null ? Date.now() : seen };
+  let res;
+  try { res = await postJson('/api/briefing/read', { id: row.id, latestAt: row.latestAt || null }); } catch { res = null; }
+  if (res && res.ok) { await loadBriefing(); return true; }
+  const { [row.id]: _undone, ...rest } = briefing.marked;
+  briefing.marked = rest; // not saved: the row comes back
+  toast('Could not mark it as read. Try again.');
+  return false;
 }

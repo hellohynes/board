@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { startBoard } from '../server.mjs';
 import { openDb } from '../lib/db.mjs';
 import { ingestEnvelope, recordConnectorRun } from '../lib/briefing/store.mjs';
+import { readMarks } from '../lib/briefing/read.mjs';
 import { seedTopics } from '../lib/briefing/rules.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { FIX, NOW } from './briefing-helpers.mjs';
@@ -58,7 +59,7 @@ test('GET /api/briefing builds from live state and the stored inputs; a source n
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'briefing-topic-map.json'), 'utf8')).topics.map(t => t.id), ['ada-config-agent', 'notification-kit'], 'the generated topic map is written next to the board');
     const sources = await get('/api/briefing/sources');
     assert.equal(sources.status, 200); assert.equal(sources.body.length, 11);
-  });
+  }, { briefingSections: null });
 });
 
 test('the briefing is cached for a short time and rebuilt when an input is ingested', async () => {
@@ -264,5 +265,40 @@ test('GET /api/briefing: a PR kept as merged in the store is not asked of the us
     const rows = (await get('/api/briefing')).body.sections.find(s => s.id === 'people').rows;
     assert.ok(!JSON.stringify(rows).includes('Fix tooltip focus'), 'the review request on merged 1795 is gone');
     assert.equal(rows.find(r => r.subject === 'Ana Lee').appHref, 'slack://channel?team=T0YS8AK7X&id=D0C48MLEGKS&message=1796845305.496249');
+  });
+});
+
+test('the panel gets only Schedule, Queue and Needs your response, in that order; the other sections are built but not sent', async () => {
+  await withBoard(async ({ get }) => {
+    const r = await get('/api/briefing');
+    assert.deepEqual(r.body.sections.map(s => s.id), ['schedule', 'needs_you', 'people']);
+    assert.ok(r.body.limits.needs_you_shown === 8);
+  });
+  await withBoard(async ({ get }) => {
+    assert.deepEqual((await get('/api/briefing')).body.sections.map(s => s.id), ['needs_you', 'schedule', 'people', 'milestones', 'pushing', 'holding', 'last_two_weeks'], 'a section comes back by listing it (null: all)');
+  }, { briefingSections: null });
+});
+
+test('Mark as read: the row leaves, the mark is kept in the database, and the row returns when a newer message arrives; only person rows can be marked, and the call needs the board origin', async () => {
+  await withBoard(async ({ get, post, ingest, dbFile }) => {
+    const row = async () => (await get('/api/briefing')).body.sections.find(s => s.id === 'people').rows;
+    const first = (await row())[0];
+    assert.ok(first && first.latestAt, 'the stored GitHub items give at least one person row with a time');
+    assert.equal((await post('/api/briefing/read', { id: first.id, latestAt: first.latestAt }, { 'content-type': 'application/json' })).status, 403, 'no board origin, no write');
+    assert.equal((await post('/api/briefing/read', { id: 'github_0123456789', latestAt: first.latestAt })).status, 400, 'only person rows');
+    assert.equal((await post('/api/briefing/read', { id: first.id, latestAt: '2099-01-01T00:00:00Z' })).status, 400, 'not a time in the future');
+    const ok = await post('/api/briefing/read', { id: first.id, latestAt: first.latestAt });
+    assert.equal(ok.status, 200); assert.equal(ok.body.ok, true);
+    assert.ok(!(await row()).some(r => r.id === first.id), 'the row is gone at once (the cache is not served)');
+    // the mark is in the database file, so a restart (a new connection) still sees it
+    const reopened = openDb(dbFile);
+    try { assert.equal(readMarks(reopened)[first.id], Date.parse(first.latestAt)); } finally { reopened.close(); }
+    // a newer message: every GitHub item at or before the one marked moves later, so the row returns with the new time
+    const gh = JSON.parse(readFileSync(join(FIX, 'inputs', 'github.json'), 'utf8'));
+    const later = (list, key) => list.forEach(x => { if (Date.parse(x[key]) <= Date.parse(first.latestAt)) x[key] = '2026-12-09T14:30:00Z'; });
+    later(gh.data.myPrComments || [], 'createdAt'); later(gh.data.reviewRequests || [], 'requestedAt');
+    gh.fetchedAt = '2026-12-09T15:00:00.000Z'; ingest(gh);
+    const again = (await row()).find(r => r.latestAt === '2026-12-09T14:30:00.000Z');
+    assert.ok(again, 'a newer message brings a row back');
   });
 });

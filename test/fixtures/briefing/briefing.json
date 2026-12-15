@@ -38,6 +38,7 @@
           "org": "ada",
           "subject": "chat organization",
           "rest": " needs 2 decisions, since Config Agent GA is due Monday. All have a recommendation.",
+          "count": "2 decisions",
           "href": "#card=decision%3A2026-12-09%2Fchat-organization-r7",
           "refs": [],
           "mine": true,
@@ -74,6 +75,7 @@
           "org": "ada",
           "subject": "config agent",
           "rest": ": 2 review comments on Add config agent page shell. I drafted replies for you to check.",
+          "count": "2 review comments",
           "href": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
           "refs": [
             {
@@ -115,6 +117,7 @@
           "org": "ada",
           "subject": "config agent",
           "rest": " has a task for you: Write the GA announcement draft, waiting 1 day, since Config Agent GA is due Monday.",
+          "count": "1 task",
           "href": "#card=cfg-task-1",
           "refs": [
             {
@@ -151,6 +154,7 @@
           "org": "dialpad",
           "subject": "Dialtone resizable",
           "rest": ": 1 review comment on resizable neighbor.",
+          "count": "1 review comment",
           "href": "https://github.com/dialpad/dialtone/pull/1800",
           "refs": [
             {
@@ -187,6 +191,7 @@
           "org": "dialpad",
           "subject": "Dialtone resizable",
           "rest": " is ready for you to try.",
+          "count": "ready to try",
           "href": "#card=resizable-review",
           "refs": [],
           "mine": true,
@@ -386,6 +391,8 @@
           "org": "dialpad",
           "subject": "Ana Lee",
           "rest": "Asks: \"Can you check the GA checklist before the sync?\", and 1 more from them.",
+          "message": "Can you check the GA checklist before the sync?",
+          "latestAt": "2026-12-09T13:00:00.000Z",
           "href": "https://dialpad.slack.com/archives/D1/p1",
           "refs": [],
           "mine": false,
@@ -442,6 +449,8 @@
           "org": "dialpad",
           "subject": "Priya Shah",
           "rest": "Asked for your review of \"Fix tooltip focus\".",
+          "message": "Asked for your review of \"Fix tooltip focus\"",
+          "latestAt": "2026-12-09T13:00:00.000Z",
           "href": "https://github.com/dialpad/dialtone/pull/1795",
           "refs": [
             {
@@ -489,6 +498,8 @@
           "org": "dialpad",
           "subject": "Brad Kim",
           "rest": "Asks about Dialtone resizable: \"Can you add a story for the fixed-panel case?\".",
+          "message": "Can you add a story for the fixed-panel case?",
+          "latestAt": "2026-12-09T12:00:00.000Z",
           "href": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-1",
           "refs": [
             {
@@ -536,6 +547,8 @@
           "org": "ada",
           "subject": "Konomi Th",
           "rest": "Asks about config agent: \"Can you confirm the launch date?\".",
+          "message": "Can you confirm the launch date?",
+          "latestAt": "2026-12-09T10:00:00.000Z",
           "href": "https://linear.app/ada/issue/AGI-7561#c1",
           "appHref": "linear://ada/issue/AGI-7561",
           "refs": [
@@ -584,6 +597,8 @@
           "org": "dialpad",
           "subject": "Eli Fox",
           "rest": "Says: \"FYI the mocks are posted\".",
+          "message": "FYI the mocks are posted",
+          "latestAt": "2026-12-09T11:00:00.000Z",
           "href": "https://dialpad.slack.com/archives/C2/p4",
           "refs": [],
           "mine": false,
@@ -626,6 +641,8 @@
           "org": "dialpad",
           "subject": "Gus Hall",
           "rest": "Says: \"FYI the build is green\".",
+          "message": "FYI the build is green",
+          "latestAt": "2026-12-09T10:00:00.000Z",
           "href": "https://dialpad.slack.com/archives/C2/p5",
           "refs": [],
           "mine": false,
@@ -1650,7 +1667,8 @@
     }
   ],
   "limits": {
-    "needs_you": 5,
+    "needs_you": 40,
+    "needs_you_shown": 8,
     "people": 6,
     "pushing": 5,
     "agenda_per_meeting": 4,
