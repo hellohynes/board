@@ -95,6 +95,9 @@ import { createRules } from './lib/rules.mjs';
 import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 import { createSweeper } from './lib/sweeper.mjs';
+import { runOp, listOps } from './lib/ops.mjs';
+import { findMatches, findEfforts, survivorOf } from './lib/matches.mjs';
+import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -306,8 +309,9 @@ export async function startBoard(opts = {}) {
     // A superseded card that is not a decision round is still dropped, as before.
     const timed = withLinkedPrs(collapseEfforts(shown), links, live).filter(c => c.collapsedInto || !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
     // Columns are only trusted once live data has loaded: before that, PR and terminal evidence is missing and cards sit in their stored column.
-    const since = useDb() && S.derived ? trackColSince(db, timed) : new Map();
-    return { ...S.board, streams, superseded, cards: timed.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
+    const modeled = useDb() && modelInUse(db) ? applyModelToCards(db, timed, (links => id => links.get(id))(hasEfforts(db) ? effortLinks(db) : new Map())) : timed; // merged items are hidden; items of an archived effort are off the columns; a parked effort's sit in Parked
+    const since = useDb() && S.derived ? trackColSince(db, modeled) : new Map();
+    return { ...S.board, streams, superseded, cards: modeled.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
   }
   const allCards = () => { const b = mergedBoard(); return b ? b.cards : []; };
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
@@ -442,7 +446,7 @@ export async function startBoard(opts = {}) {
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], model: useDb() ? modelPayload(db) : { efforts: [], tags: [] }, effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
@@ -748,7 +752,8 @@ export async function startBoard(opts = {}) {
   function cardIndex() {
     const byId = new Map();
     for (const c of allCards()) if (!byId.has(c.id)) byId.set(c.id, c);
-    const find = ref => { const c = byId.get(ref); if (c || !looksLikeCode(ref)) return c; const r = resolveCardRef(regDb, ref); return r.id ? byId.get(r.id) : undefined; };
+    const survivor = id => (useDb() ? byId.get(survivorOf(db, 'tasks', id)) : undefined); // a merged item's id or code opens the item it was merged into
+    const find = ref => { const c = byId.get(ref); if (c) return c; if (!looksLikeCode(ref)) return survivor(ref); const r = resolveCardRef(regDb, ref); return r.id ? byId.get(r.id) || survivor(r.id) : undefined; };
     const unknown = ref => { const r = looksLikeCode(ref) && !find(ref) ? resolveCardRef(regDb, ref) : {}; return r.error || 'unknown card'; };
     return { find, unknown };
   }
@@ -1208,6 +1213,38 @@ export async function startBoard(opts = {}) {
     log(r.held ? 'held until ' + r.until : 'hold cleared', card.id);
     return json(res, 200, { ok: true, cardId: card.id, held: r.held, until: r.until, reason: r.reason });
   }
+  // ---- the board model's operations (lib/ops.mjs): POST /api/op { op, args } is a person on the page (actor kind human; the board's Origin and X-Board-Request gate
+  // is what says so). Scripts and agents reach the same layer as agents (bin/op.mjs). A refusal writes nothing: 403 not allowed, 409 the caller must choose or confirm.
+  const OP_STATUS = { refused: 403, choose: 409, confirm: 409, conflict: 409, not_found: 404, invalid: 400 };
+  async function handleOp(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const args = b.args && typeof b.args === 'object' ? { ...b.args } : {};
+    // Cards are named by id or short code on the page; resolve a card or an effort through the board's own lookups first.
+    for (const k of ['item', 'into']) if (args[k] && b.op !== 'merge_efforts') { const c = cardById(String(args[k])); if (c) args[k] = c.id; }
+    const r = runOp(db, { op: b.op, args, actorKind: 'human', actor: 'user' });
+    if (!r.ok) return json(res, OP_STATUS[r.code] || 400, r);
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('op', b.op, r.itemId || r.effortId || '');
+    return json(res, 200, r);
+  }
+  // GET /api/find?q=<text>&pr=&ticket=&branch=&folder=&terminal=&title=: the matches before creating (exact and similar, archived and merged included),
+  // and the efforts a person can pick by text (archived ones too, so a new effort can point back at them).
+  function handleFind(res, url) {
+    if (!useDb()) return storeOnly(res);
+    const p = url.searchParams, q = {};
+    for (const k of ['pr', 'ticket', 'branch', 'folder', 'terminal', 'run', 'title', 'effort', 'code']) if (p.get(k)) q[k] = p.get(k);
+    const exclude = p.getAll('exclude');
+    return json(res, 200, { ok: true, matches: Object.keys(q).length ? findMatches(db, q) : { exact: [], similar: [] }, efforts: findEfforts(db, p.get('q') || '', { includeArchived: p.get('archived') !== '0', exclude, limit: Number(p.get('limit')) || 12 }) });
+  }
+  // GET /api/ops?effort=<id>|item=<id>: the history of an effort or an item, newest first, each with whether Undo still applies.
+  function handleOps(res, url) {
+    if (!useDb()) return storeOnly(res);
+    const p = url.searchParams;
+    let item = p.get('item');
+    if (item) { const c = cardById(item); if (c) item = c.id; }
+    return json(res, 200, { ok: true, ops: listOps(db, { effort: p.get('effort'), item, limit: Math.min(Number(p.get('limit')) || 50, 200) }) });
+  }
   // Assign: the human places a card on an effort (POST /api/effort-assign { cardId, effortId }; an alias id is accepted and the canonical id stored).
   // There is no MCP tool for this: agents report facts, and the Unassigned list on the Efforts tab is yours.
   async function handleEffortAssign(req, res) {
@@ -1601,6 +1638,9 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/op') return await handleOp(req, res);
+      if (req.method === 'GET' && url.pathname === '/api/find') return handleFind(res, url);
+      if (req.method === 'GET' && url.pathname === '/api/ops') return handleOps(res, url);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign') return await handleEffortAssign(req, res);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign-bulk') return await handleEffortAssignBulk(req, res);
       if (url.pathname === '/api/worktrees' || url.pathname === '/api/worktrees/scan' || url.pathname === '/api/worktrees/remove') return await handleWorktrees(req, res, url);

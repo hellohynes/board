@@ -12,6 +12,7 @@
 //   node bin/db.mjs search "readme" [--db board.db]
 //   node bin/db.mjs stats [--db board.db]
 //   node bin/db.mjs calls [--tool x] [--since ISO] [--source mcp|script] [--limit n] [--db board.db]   (the call log: what agents called, newest first)
+//   node bin/db.mjs ops [--effort id] [--item id] [--actor name] [--limit n] [--db board.db]   (the audit trail: every operation with who, what and why, newest first)
 //   node bin/db.mjs memory-import [--memory ~/notes/memory] [--db board.db]   (one memory row per note; a changed note supersedes the old row)
 //   node bin/db.mjs canonicalize [--db board.db]   (one id per effort: old stream ids become their canonical id; safe to run again)
 //   node bin/db.mjs branches-import --file branches.json [--db board.db]   (upsert the branch ledger; a stage change writes one branch_stage event)
@@ -34,6 +35,7 @@ import { importBranches } from '../lib/branches.mjs';
 import { shadowStats } from '../lib/linearshadow.mjs';
 import { notificationReport } from '../lib/notification-log.mjs';
 import { listCalls } from '../lib/calllog.mjs';
+import { listOps } from '../lib/ops.mjs';
 
 const HOME = homedir();
 const args = process.argv.slice(2), cmd = args[0];
@@ -138,6 +140,12 @@ if (cmd === 'import') {
   const db = openReadOnly(dbFile);
   try { console.table(listCalls(db, { tool: flag('tool', null), since: flag('since', null), source: flag('source', null), limit: Number(flag('limit', 50)) })); }
   catch (e) { console.error(/no such table/.test(e.message) ? 'no call log yet: the database has not been opened by a board that logs calls' : e.message); process.exitCode = 1; }
+  finally { db.close(); }
+} else if (cmd === 'ops') {
+  if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
+  const db = openReadOnly(dbFile);
+  try { console.table(listOps(db, { effort: flag('effort', null), item: flag('item', null), actor: flag('actor', null), limit: Number(flag('limit', 50)) }).map(({ seq, at, actor, actorKind, op, reason, facts, undone }) => ({ seq, at, actor, actorKind, op, reason, facts, undone }))); }
+  catch (e) { console.error(/no such column/.test(e.message) ? 'no audit trail yet: the database has not been opened by a board that records operations' : e.message); process.exitCode = 1; }
   finally { db.close(); }
 } else if (cmd === 'stats') {
   if (!existsSync(dbFile)) { console.error('no database at ' + dbFile); process.exit(1); }
