@@ -1,8 +1,8 @@
 {
- "at": "2026-12-15T19:45:49.088Z",
+ "at": "2026-12-15T20:27:25.512Z",
  "d3": {
   "layout": "d3",
-  "version": "frontier-d3-2",
+  "version": "frontier-d3-4",
   "bufferStops": [
    "buffer-stop:frontier:p1",
    "buffer-stop:frontier:p2",
@@ -38,17 +38,13 @@
    "switch:frontier:loco",
    "switch:frontier:carriage"
   ],
-  "openFailures": [
-   "north line crossing of today's creek: fails the bridge rule (wet 5.7 m, 15.82 degrees; rule 5 m, 2 degrees) until the moved creek",
-   "east rail bridge: fails the bridge rule (wet 14.9 m, 4.29 degrees; rule 5 m, 2 degrees) until the crossing window",
-   "east line crossing of today's creek: fails the bridge rule (wet 18.5 m, 65.47 degrees; rule 5 m, 2 degrees) until the moved creek"
-  ],
-  "key": "frontier:131fzif:951:frontier-d3-2",
+  "openFailures": [],
+  "key": "frontier:1go1o4p:942:frontier-d3-4",
   "source": "generated",
   "clearance": {
-   "solids": 8906,
-   "independentBroadPhasePairs": 257929,
-   "bearings": 3049,
+   "solids": 9264,
+   "independentBroadPhasePairs": 262806,
+   "bearings": 2815,
    "penetrations": 0,
    "unsupported": 0,
    "toleranceMeters": 0.001
@@ -56,10 +52,10 @@
   "path": {
    "points": 1146,
    "lengthM": 572.2,
-   "maxStepY": 0.029,
+   "maxStepY": 0.018,
    "allFinite": true
   },
-  "overlay": "fps 64 · draw calls 387 · triangles 2770k\nplan frontier-d3-2 · package 2.0.1 · terrain from generated 960 ms · ready 2670 ms\nmodels placed 1 (4 draws) · missing none\nclearance {\"solids\":8906,\"independentBroadPhasePairs\":257929,\"bearings\":3049,\"penetrations\":0,\"unsupported\":0,\"toleranceMeters\":0.001}\nlayout D3 frontier-d3-2\nopen: north line crossing of today's creek: fails the bridge rule (wet 5.7 m, 15.82 degrees; rule 5 m, 2 degrees) until the moved creek\nopen: east rail bridge: fails the bridge rule (wet 14.9 m, 4.29 degrees; rule 5 m, 2 degrees) until the crossing window\nopen: east line crossing of today's creek: fails the bridge rule (wet 18.5 m, 65.47 degrees; rule 5 m, 2 degrees) until the moved creek\ngraybox: head, concourse, platform-island, platform-side, loco-shed, carriage-shed, turntable\nzoom 1.000 (149.8 m) · focus -11.0, 64.1",
+  "overlay": "fps 65 · draw calls 388 · triangles 2859k\nplan frontier-d3-4 · package 2.0.1 · terrain from generated 773 ms · ready 2268 ms\nmodels placed 1 (4 draws) · missing none\nclearance {\"solids\":9264,\"independentBroadPhasePairs\":262806,\"bearings\":2815,\"penetrations\":0,\"unsupported\":0,\"toleranceMeters\":0.001}\nlayout D3 frontier-d3-4\ngraybox: head, concourse, platform-island, platform-side, loco-shed, carriage-shed, turntable\nzoom 1.000 (149.8 m) · focus -11.0, 64.1",
   "errors": []
  },
  "today": {

@@ -12,7 +12,7 @@ import { generateTerrain, CHANNELS } from '../../../town/engine/terrain-gen.js';
 import { buildTerminal } from '../../../town/engine/frontier/terminal.js';
 import { shedWalls, releasePlan } from '../../../town/engine/frontier/release.js';
 import { consistFrom } from '../../../town/engine/frontier/trunk-geom.js';
-import { reviseWater, crossingPoint, rectToWater, bridgeCheck } from '../../../town/engine/frontier/water-check.js';
+import { crossingPoint, rectToWater, bridgeCheck } from '../../../town/engine/frontier/water-check.js';
 import { accessCheck, buildGraph } from '../../../town/engine/frontier/streets.js';
 import { D3, civicFor, creekFor, goodsLane } from '../../../town/engine/frontier/layout-d3.js';
 import { buildDenver, adjacency, RULE, lotOf, lotsOf, slotPoly, junctionAngles, vOf } from '../../../town/engine/frontier/denver.js';
@@ -37,9 +37,10 @@ const grid = { x0: SITE.x0, z0: SITE.z0, res: 1, nx, nz, label };
 const riverX = z => { let b = null, dd = 1e9; for (const p of river) { const d = Math.abs(p[1] - z); if (d < dd) { dd = d; b = p[0]; } } return b; };
 const inMap = (x, z) => x >= SITE.x0 && x <= SITE.x1 && z >= SITE.z0 && z <= SITE.z1;
 
-// the revised water of proposal 4 (the moved creek, the squared crossing window at the east bridge), so the blocks are fitted on the water the water commit builds
+// the plan's own water (frontier-d3-4): the crossing window at the east bridge and the moved creek are in the planner, so the
+// generator's raster is the water the blocks are fitted on
 const eastLine = plan.lines.find(l => l.id === 'rail:east').pts, cross0 = crossingPoint(eastLine, river), cross = cross0 && inMap(...cross0.at) ? cross0 : null;
-const creek = creekFor(P, riverX), W = reviseWater(grid, river, { cross, core: 10, ease: 35, half: 2.3, creek: { pts: creek, half: 2 } });
+const creek = creekFor(P, riverX), W = { water: (x, z) => label[Math.round(z - SITE.z0) * nx + Math.round(x - SITE.x0)] }; W.wet = (x, z) => W.water(x, z) > 0;
 const wet = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) wet[j * nx + i] = W.water(SITE.x0 + i, SITE.z0 + j);
 const isWet = q => wet[q] > 0, wetCells = []; for (let q = 0; q < wet.length; q++) if (wet[q]) wetCells.push([SITE.x0 + (q % nx), SITE.z0 + Math.floor(q / nx)]);
 let eastBank = -Infinity; for (let j = 0; j < nz; j++) { const z = SITE.z0 + j; if (z < -110 || z > 30) continue; for (let i = nx - 1; i >= 0; i--) if (wet[j * nx + i] === 1 && SITE.x0 + i > 40) { eastBank = Math.max(eastBank, SITE.x0 + i + 0.5); break; } }

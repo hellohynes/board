@@ -35,7 +35,7 @@ try {
     await page.keyboard.press('d'); await page.waitForTimeout(1500);
     r.overlay = await page.evaluate(() => document.querySelector('#stats').textContent);
     out.d3 = { ...r, errors };
-    if (r.layout !== 'd3' || r.version !== 'frontier-d3-2') fail(`the page did not plan D3 (${r.layout} ${r.version})`);
+    if (r.layout !== 'd3' || r.version !== 'frontier-d3-4') fail(`the page did not plan D3 (${r.layout} ${r.version})`);
     if (r.bufferStops.length !== 4) fail(`expected 4 buffer stops, found ${r.bufferStops.length}`);
     for (const id of GRAY) if (!r.grayboxes.includes(id)) fail(`missing ${id}`);
     // the station, sheds and turntable stand on graded ground: a tall foundation means the ground was not leveled under one.
@@ -45,8 +45,8 @@ try {
     if (r.misses.length) fail(`missing models: ${r.misses.join(', ')}`);
     if (errors.length) fail(`page errors: ${errors.join(' | ')}`);
     if (r.clearance?.error) fail(`clearance audit: ${r.clearance.error}`);
-    for (const t of r.openFailures) if (!r.overlay.includes(t)) fail(`the overlay lacks: ${t}`);
-    if (!r.openFailures.length) fail('no open failure rows');
+    // the crossing window and the moved creek leave nothing for the overlay to list
+    if (r.openFailures.length || /open:/.test(r.overlay)) fail(`the overlay still lists open failures: ${r.openFailures.join(' | ')}`);
     if (shot) { await page.evaluate(() => window.townReview.cam.centerOn(-11, 118, 0)); await page.waitForTimeout(1500); writeFileSync(shot, await page.screenshot()); }
     await page.close();
   }

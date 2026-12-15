@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { planD3, D3_VERSION, wetOf } from '../../../town/engine/frontier/plan-d3.js';
 import { planFrontier, frontierLayout } from '../../../town/engine/frontier/plan.js';
-import { generateTerrain } from '../../../town/engine/terrain-gen.js';
+import { generateTerrain, CHANNELS } from '../../../town/engine/terrain-gen.js';
 import { releasePlan } from '../../../town/engine/frontier/release.js';
 import { reversed } from '../../../town/engine/frontier/terminal.js';
 import { consistFrom, sweep } from '../../../town/engine/frontier/trunk-geom.js';
@@ -104,24 +104,45 @@ test('the sweeps on the plan\'s own tracks: 0 off track, worst body gap 0.11 m a
   assert.ok(Math.abs(Math.max(...parts.map(p => p.worstOverhang)) - 0.06) <= 0.011);
 });
 
-test('rail:east crosses the river within 0.5 m of (111.1, -146.3), and the bridge rule fails there on the plan\'s own river line', () => {
+test('the east rail bridge passes the bridge rule on the plan\'s river, at the same crossing', () => {
   const river = plan.lines.find(l => l.id === 'river:main'), east = plan.lines.find(l => l.id === 'rail:east');
   const cross = crossingPoint(east.pts, river.pts);
   assert.ok(Math.hypot(cross.at[0] - 111.1, cross.at[1] + 146.3) < 0.5, `crossing at ${cross.at.map(v => v.toFixed(1))}`);
   const check = bridgeCheck(east.pts, wetOf([river]), cross.at, { maxWet: 5, maxErr: 0.25, maxDeg: 2, bank: 3 });
-  assert.equal(check.ok, false);
-  assert.ok(Math.abs(check.wetM - 14.9) <= 1, `wet ${check.wetM} m`);
-  // the plan's own polyline reads 4.29 degrees; proposal 4's 4.76 was read off 1 m page samples of the same river. A river change moves this.
-  assert.ok(Math.abs(check.offSquareDeg - 4.29) <= 0.05, `${check.offSquareDeg} degrees`);
-  const row = plan.openFailures.find(f => f.id === 'rail:east:river:main');
-  assert.ok(row && row.wetM === check.wetM && row.offSquareDeg === check.offSquareDeg && row.text.startsWith('east rail bridge: fails the bridge rule'), 'the overlay row carries the computed numbers');
+  assert.ok(check.ok, `wet ${check.wetM} m, ${check.offSquareDeg} degrees`);
+  assert.deepEqual(plan.openFailures, [], 'no bridge failure is left for the overlay to list');
 });
 
-test('the river is today\'s, point for point, though D3 moves the rail and has no Main Street', () => {
+test('the river is today\'s outside the crossing window, and the creek joins from the east bank south of the east line without crossing a rail', () => {
   const today = planFrontier({ snap, caps }), a = today.lines.find(l => l.id === 'river:main'), b = plan.lines.find(l => l.id === 'river:main');
-  assert.deepEqual(b.pts, a.pts);
-  assert.deepEqual(b.halves, a.halves);
+  const dry = (l, k) => l.pts.map((p, i) => [p, l.halves[i]]).filter(([p]) => p[1] >= -99).map(([p, h]) => [p, h][k]);   // the window's reach ends at z -101
+  assert.deepEqual(dry(b, 0), dry(a, 0));
+  assert.deepEqual(dry(b, 1), dry(a, 1));
   assert.deepEqual(plan.islands, today.islands);
+  const creek = plan.lines.find(l => l.id === 'river:creek'), end = creek.pts.at(-1), near = b.pts.reduce((q, p) => (Math.abs(p[1] - end[1]) < Math.abs(q[1] - end[1]) ? p : q));
+  assert.ok(creek.pts[0][0] >= 168 && Math.abs(end[0] - near[0]) < b.halves[b.pts.indexOf(near)], `the creek ends at ${end}, the river's center there is ${near}`);
+  for (const r of plan.lines.filter(l => l.kind === 'rail')) assert.equal(crossingPoint(r.pts, creek.pts), null, `${r.id} crosses the creek`);
+});
+
+// The generated ground, not the plan's polylines: the page draws the water from this raster.
+const wetAt = (() => { const t = generateTerrain(frontierLayout(plan)), at = (x, z, c) => { const A = Math.min(Math.max((x - t.x0) / t.cell, 0), t.W - 1.001), B = Math.min(Math.max((z - t.z0) / t.cell, 0), t.H - 1.001), i = Math.floor(A), j = Math.floor(B), q = (jj, ii) => t.data[(jj * t.W + ii) * CHANNELS + c]; return (1 - (B - j)) * ((1 - (A - i)) * q(j, i) + (A - i) * q(j, i + 1)) + (B - j) * ((1 - (A - i)) * q(j + 1, i) + (A - i) * q(j + 1, i + 1)); }; return (x, z) => at(x, z, 1) > 0; })();
+const wetRuns = (pts, step = 0.25) => { const runs = []; let cur = null; for (let k = 1; k < pts.length; k++) { const [a, b] = [pts[k - 1], pts[k]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < L; d += step) { const x = a[0] + (b[0] - a[0]) * d / L, z = a[1] + (b[1] - a[1]) * d / L, w = wetAt(x, z); if (w && !cur) cur = { from: [x, z], len: 0 }; if (w && cur) cur.len += step; if (!w && cur) { runs.push(cur); cur = null; } } } if (cur) runs.push(cur); return runs; };
+
+test('on the generated ground the east line crosses water once, 5 m or less, and the rails cross nothing else', () => {
+  const east = plan.lines.find(l => l.id === 'rail:east');
+  const runs = wetRuns(east.pts);
+  assert.equal(runs.length, 1, JSON.stringify(runs));
+  assert.ok(runs[0].len <= 5, `${runs[0].len} m wet at ${runs[0].from.map(v => v.toFixed(1))}`);
+  for (const r of plan.lines.filter(l => l.kind === 'rail' && l.id !== 'rail:east')) assert.equal(wetRuns(r.pts, 0.5).length, 0, `${r.id} runs through water`);
+});
+
+test('the road bridges at z -18, -64 and -156 span 40 m or less of water, with the river within 10 degrees of square', () => {
+  const river = plan.lines.find(l => l.id === 'river:main');
+  for (const z of [-18, -64, -156]) {
+    const xs = []; for (let x = 20; x <= 168; x += 0.25) if (wetAt(x, z)) xs.push(x);
+    const span = xs.at(-1) - xs[0], k = river.pts.findIndex(p => p[1] >= z), tan = [river.pts[k + 1][0] - river.pts[k - 1][0], river.pts[k + 1][1] - river.pts[k - 1][1]], off = Math.atan2(Math.abs(tan[0]), Math.abs(tan[1])) * 180 / Math.PI;
+    assert.ok(span <= 40 && off <= 10, `z ${z}: ${span} m of water, ${off.toFixed(1)} degrees off square`);
+  }
 });
 
 test('every graybox and the goods shed clears every train sweep by 1 m or more', () => {

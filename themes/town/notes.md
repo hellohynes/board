@@ -288,3 +288,9 @@
 - New: `town/engine/frontier/denver.js` (pure geometry), `tools/town-denver.mjs` (scan, measure, draw), `tools/denver.test.mjs`. Port check: D3's lattice through the port equals proposal 4's 13 + 2 blocks.
 - Seam rows z -18 and -64 are not viable: the side street is cut at the turntable (z -39 to -17), and -64 leaves one turned block.
 - Walks grow (longest 558 to 638 m vs 439 m): no crossing north of Main Street. Footbridge is question 2. Nothing in the planner, generator or versions changed.
+
+## Water commit (`frontier-d3-4`), 2026-12-15
+
+- The planner now carries the crossing window (core 10 m, ease 35 m, 2.3 m a side, square to the east line) and the moved creek (joins the east bank at z -98, south of the east line). Today's river is unchanged outside the window; the old NW creek line is gone (its dry valley in the land base stays).
+- East rail bridge: 1 wet run of 4.6 m, 0 degrees, passes. The page overlay lists no open failures. Road bridges at z -18, -64, -156 pass on the generated ground (the third only because the window narrows the river there).
+- No generator change: GEN_VERSION stays terrain-56, default-page terrain hashes equal (frontier f84a1703529ca09c). The Denver tool now fits blocks on the planner's own water; its results are unchanged against proposal 5.

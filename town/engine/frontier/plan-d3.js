@@ -1,18 +1,21 @@
 // Layout D3 on the frontier page (town build plan 1, commit 3a): the terminal station 80 m south of today's, its lines
 // and sidings, on today's land and river, with plain graybox stand-ins for the buildings the asset agent has not
 // delivered. Pure and seeded like planFrontier, and the same shape, so frontierLayout and the page take it unchanged.
-// Main Street, blocks, the effort buildings, the region switch and the moved water are not in this part.
+// Main Street, blocks, the effort buildings and the region switch are not in this part.
 import { SITE, RAIL, STREET, RIVER_X, landOf, riverOf } from './plan.js';
 import { TILE_M } from '../region.js';
 import { buildTerminal } from './terminal.js';
 import { turntableAt } from './release.js';
-import { D3 } from './layout-d3.js';
+import { D3, creekFor } from './layout-d3.js';
 import { bridgeCheck, crossingPoint } from './water-check.js';
 
-export const D3_VERSION = 'frontier-d3-2';   // 2: the station and the turntable stand on graded pads (the terrain key does not see pads)
+export const D3_VERSION = 'frontier-d3-4';   // 2: the station and the turntable stand on graded pads (the terrain key does not see pads); 4: the crossing window at the east rail bridge and the moved creek
 // Joshua's answer tb-pin-river: the river's square stretch stays where it is today (the rail at z -64, Main Street at
 // z -20), whatever D3 does with its own rail and street
 export const RIVER_SQUARE = [-64, -20];
+// The crossing window (round 4, answer 3): where the east line crosses the river, the river runs square to the line and
+// narrows to 2.3 m a side over `core` m, easing back to its own course and width over `ease` m more.
+export const WINDOW = { core: 10, ease: 35, half: 2.3 };
 export const OFF_MAP = 48;                      // a line leaving the map runs a train length past the edge, as today's planner does
 const PLATFORM_H = 0.365;                       // the delivered depot-platform model's height
 
@@ -48,6 +51,26 @@ function standOff(pts, s, ahead = 8, off = 2) {
   // snap to the axis the track runs along, so the stand sits square beside it
   const ax = Math.abs(lat[0]) > Math.abs(lat[1]);
   return ax ? [-Math.sign(lat[0]) * off, 0] : [0, -Math.sign(lat[1]) * off];
+}
+
+const smooth01 = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+// The river with the window cut in: `pts` and `halves` (one per point) with the points within core + ease (arc length)
+// of the crossing replaced, 2 m apart, by a channel that is square to the line at `cross` and `half` wide, blended back
+// to the river's own course and width. Points outside the window are left as they were.
+function windowRiver(pts, halves, cross, { core, ease, half }) {
+  const S = [0]; for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const at = s => { let k = 1; while (k < S.length - 1 && S[k] < s) k++; const t = (s - S[k - 1]) / ((S[k] - S[k - 1]) || 1); return { x: mix(pts[k - 1][0], pts[k][0], t), z: mix(pts[k - 1][1], pts[k][1], t), h: mix(halves[k - 1], halves[k], t) }; };
+  let sC = 0, best = Infinity; for (let s = 0; s <= S.at(-1); s += 0.5) { const q = at(s), d = Math.hypot(q.x - cross.at[0], q.z - cross.at[1]); if (d < best) { best = d; sC = s; } }
+  const a = at(Math.max(0, sC - 4)), b = at(Math.min(S.at(-1), sC + 4)), flow = [b.x - a.x, b.z - a.z];
+  let sq = [-cross.lineDir[1], cross.lineDir[0]]; if (sq[0] * flow[0] + sq[1] * flow[1] < 0) sq = [-sq[0], -sq[1]];
+  const reach = core + ease, win = [];
+  for (let u = -reach; u <= reach + 1e-9; u += 2) {
+    const q = at(sC + u), w = Math.abs(u) <= core ? 1 : smooth01(1 - (Math.abs(u) - core) / ease);
+    win.push({ s: sC + u, p: [r3(q.x + (cross.at[0] + sq[0] * u - q.x) * w), r3(q.z + (cross.at[1] + sq[1] * u - q.z) * w)], h: r3(q.h + (half - q.h) * w) });
+  }
+  const keep = pts.map((p, i) => ({ s: S[i], p, h: halves[i] }));
+  const out = [...keep.filter(k => k.s < sC - reach - 1e-6), ...win, ...keep.filter(k => k.s > sC + reach + 1e-6)];
+  return { pts: out.map(k => k.p), halves: out.map(k => k.h), sq };
 }
 
 // A river as a wet test: inside the polyline's width at each point (halves per point, or one half)
@@ -102,9 +125,15 @@ export function planD3({ seed = 20261214, snap = null, caps = null } = {}) {
   const ttLand = mean(sampleRect(ttPad), p => land.base(p[0], p[1])), ttReach = RAIL.held * sidingLen * 0.9;
   const turntableLevel = r3(Math.min(Math.max(ttLand, stationLevel - ttReach), stationLevel + ttReach));
   const pads = [[X - 16, ZB - 45, X + 20, ZB + 21], ttPad], padLevels = [stationLevel, turntableLevel];
+  // ---- water: the crossing window where the east line crosses the river, and the creek moved to join from the east bank
+  // south of that line (today's creek crosses both the north and the east line; the window's reach ends at z -101)
+  const eastPts = ptsOf(tracks['rail:east']), eastCross = crossingPoint(eastPts, riverPts);
+  const win = eastCross && windowRiver(riverPts, riverHalves, eastCross, WINDOW);
+  const riverX = z => riverPts.reduce((b, p) => (Math.abs(p[1] - z) < Math.abs(b[1] - z) ? p : b))[0];
+  const creek = creekFor(P, riverX).map(p => [r3(p[0]), r3(p[1])]);
   const lines = [
-    { id: 'river:main', kind: 'river', half: 7.5, halves: riverHalves, pts: riverPts },
-    { id: 'river:creek', kind: 'river', half: 3.4, halves: land.creek.map((_, k, a) => r3(2.4 + 1.4 * k / (a.length - 1))), pts: land.creek.map(p => [r3(p[0]), r3(p[1])]) },
+    { id: 'river:main', kind: 'river', half: 7.5, halves: win ? win.halves : riverHalves, pts: win ? win.pts : riverPts },
+    { id: 'river:creek', kind: 'river', half: 2, halves: creek.map(() => 2), pts: creek },
     ...ORDER.map(id => ({ id, kind: 'rail', half: 1.5, pts: ptsOf(tracks[id]), ...(id === 'station:frontier' ? { station: 'frontier', level: stationLevel } : { maxGrade: RAIL.held }), ...(id === 'rail:loco' ? { endLevel: turntableLevel } : {}), ...(JOINS.has(id) ? { joins: true } : {}) })),
   ];
   // the platform tracks the generator levels: P1, P2 and P3 straight 153 m from their stops, the goods road 143 m from its (10 m further north)
@@ -143,7 +172,7 @@ export function planD3({ seed = 20261214, snap = null, caps = null } = {}) {
   ];
   for (const b of buildings) b.cells = b.rect.map((v, k) => (k < 2 ? Math.floor(v / 2) * 2 : Math.ceil(v / 2) * 2));
 
-  // ---- what still fails the bridge rule on today's water (the crossing window comes in the water commit)
+  // ---- what still fails the bridge rule on the plan's water (nothing should: the list is the page overlay's)
   const wet = wetOf(lines.filter(l => l.kind === 'river')), RULE = { maxWet: 5, maxErr: 0.25, maxDeg: 2, bank: 3 };
   const openFailures = [], NAMES = { 'rail:east': 'east', 'rail:north': 'north' };
   for (const lineId of Object.keys(tracks).filter(id => id.startsWith('rail:'))) for (const R of lines.filter(l => l.kind === 'river')) {
