@@ -10,6 +10,7 @@ import { seeded } from './kit/core.js';
 import { WATER_LEVEL, roadBridgeSpan, padRects, levelCrossings, RAIL_TOP } from '../engine/terrain-gen.js';
 import { familyFor, modelName, drawStorefronts } from './storefronts.js';
 import { RAIL_OFFSETS, railHeadXZ } from './rail-gauge.js';
+import { bufferStopParts } from '../engine/station.js';
 
 const STOREY = 2.3, DECK = 0.3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -708,12 +709,18 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   const bufferStops = [], switches = [];
   for (const st of net.stations) {
     for (const b of st.buffers) {
-      const x = b.x, z = b.z, id = `buffer-stop:${st.town}:${b.side > 0 ? 'east' : 'west'}`;
+      const x = b.x, z = b.z, id = `buffer-stop:${st.town}:${b.id ?? (b.side > 0 ? 'east' : 'west')}`;
       const g = railBase(x, z).y - 0.08;
-      for (const sd of [-0.72, 0.72]) box(x, g + 0.45, z + sd, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', `${id}:post${sd}`, id);
-      box(x, g + 0.78, z, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id);
+      if (b.dir) { // a stop on a track of any direction (the terminal's): the beam lies across the track
+        const { posts, beam } = bufferStopParts(b);
+        posts.forEach(([px, pz], i) => box(px, g + 0.45, pz, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', `${id}:post${i ? '+' : '-'}0.72`, id));
+        box(x, g + 0.78, z, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id, beam.rotY);
+      } else {
+        for (const sd of [-0.72, 0.72]) box(x, g + 0.45, z + sd, 0.22, 0.9, 0.22, 0x4a3c2e, 'solid', `${id}:post${sd}`, id);
+        box(x, g + 0.78, z, 0.26, 0.26, 2.1, 0x7a2f24, 'solid', `${id}:beam`, id);
+      }
       audit.bearing(id, g, railBase(x, z).y - 0.08);
-      bufferStops.push({ id, at: [x, z], station: st.town, side: b.side });
+      bufferStops.push({ id, at: [x, z], station: st.town, side: b.side, dir: b.dir });
     }
     for (const w of st.switches) {
       const id = `switch:${st.town}:${w.line}`, x = w.x, z = w.z - 2.0, y = ground(x, z);

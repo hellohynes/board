@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, SITE_U, SITE_V, SITE_MID, M, modelTiles, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-55';
+export const GEN_VERSION = 'terrain-56'; // 56: a station may give `tracks` (any direction); the pin followed only an east-west track
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -233,6 +233,7 @@ export function railPlan(layout) {
 // by a forward and a backward pass. A road on a town's or cabin's pad keeps the pad's level there.
 // flat: the half width graded level (then 1 in 2 side slopes).
 export const ROAD_GRADE = 0.08;
+function polyDist(p, pts) { let d = Infinity; for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz)); } return d; }
 export function routeFormation(lines, stations, hAt, onPad = () => false) {
   const level = new Map(), out = [];
   for (const L of lines.filter(l => l.kind === 'rail' && l.station)) { const v = L.pts.reduce((a, p) => a + hAt(p[0], p[1]), 0) / L.pts.length; level.set(L.station, v); out.push({ id: L.id, kind: 'rail', pts: L.pts, flat: RAIL_FLAT, f: L.pts.map(() => v) }); }
@@ -265,7 +266,9 @@ export function routeFormation(lines, stations, hAt, onPad = () => false) {
     for (const [k, v] of [...pin]) if (!padPin.has(k) && !railPin.has(k) && [...padPin].some(j => Math.abs(v - pin.get(j)) > G * Math.abs(s[k] - s[j]) + 0.02)) pin.delete(k);
     if (rail) {
       for (const [k, v] of [[0, level.get(L.ends?.[0])], [n - 1, level.get(L.ends?.[1])]]) if (v !== undefined) pin.set(k, v);
-      for (const st of stations) if (level.has(st.town)) P.forEach((p, k) => { if (Math.abs(p[1] - st.z) < 2.5 && p[0] > st.span[0] - 2.5 && p[0] < st.span[1] + 2.5) pin.set(k, level.get(st.town)); });
+      // a station with `tracks` (polylines, any direction) pins every point within 2.5 m of one of them; without, the old
+      // east-west rule: beside the track at z, inside the span
+      for (const st of stations) if (level.has(st.town)) P.forEach((p, k) => { if (st.tracks ? st.tracks.some(T => polyDist(p, T) < 2.5) : (Math.abs(p[1] - st.z) < 2.5 && p[0] > st.span[0] - 2.5 && p[0] < st.span[1] + 2.5)) pin.set(k, level.get(st.town)); });
     }
     const fixed = [...pin];
     for (const [a, b] of runs) {
