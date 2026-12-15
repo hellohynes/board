@@ -25,7 +25,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', load));
     <ul class="docs">
       <li v-for="d in docs" :key="d.id" class="docs__item">
         <details :data-doc="d.id" @toggle="opened(d, $event)">
-          <summary class="docs__sum"><span class="docs__title"><hl :text="d.title" /></span><dt-badge :text="d.kind" /><span class="muted docs__day">{{ d.day }}</span></summary>
+          <summary class="docs__sum"><span class="docs__title"><hl :text="d.title" /></span><span class="docs__kind"><dt-badge :text="d.kind" /></span><span class="muted docs__day">{{ d.day }}</span></summary>
           <div class="docs__body"><markdown v-if="bodies[d.id]" :text="bodies[d.id]" /><p v-else class="muted">Loading…</p></div>
         </details>
       </li>
