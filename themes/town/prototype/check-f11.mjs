@@ -3,17 +3,23 @@
 // the platform (the package's consist, rest pose), then pans back. Measured per frame: the interval between frames,
 // main-thread CPU for the scene's own work (dressing update, train placement, render submission) and GPU time
 // (EXT_disjoint_timer_query_webgl2 around each render), with draws and triangles. The bar: 99.5% of intervals at or
-// under 16.7 ms and none over 33 ms. Hidden headless shell, one browser, hard timeout.
-// usage: node check-f11.mjs <port> [out.json] [label]
+// under 16.7 ms and none over 33 ms, compared as raw counts. Exit status is non-zero on a settling timeout, a page
+// error, a missing camera phase or a failed bar (f11-verdict.mjs). Each run records its pack, viewport, drawing
+// buffer, pixel ratio, GPU, mode and whether it is the first (cold) run in the page. Draws and triangles come in two
+// series: the main pass (what earlier runs reported) and all passes including the shadow pass. Hidden headless
+// shell, one browser, hard timeout.
+// usage: node check-f11.mjs <port> [out.json] [label]      env: F11_WARMUP_S (default 10), F11_MODE (default day)
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
+import { f11Verdict, installPassCounter, PHASES } from './f11-verdict.mjs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
 const port = process.argv[2] || '4192', OUT = process.argv[3] || new URL('./check-f11-results.json', import.meta.url).pathname, label = process.argv[4] || 'run';
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const kill = setTimeout(() => { console.log('hard timeout'); browser.close().finally(() => process.exit(2)); }, 300000);
+const WARMUP_S = Number(process.env.F11_WARMUP_S || 10), MODE = process.env.F11_MODE || 'day'; // the page has no night mode yet: the mode is the harness's setting
 const load = [];
 const sampler = setInterval(() => load.push(+loadavg()[0].toFixed(2)), 5000);
 try {
@@ -21,9 +27,11 @@ try {
   page.on('pageerror', x => errors.push(x.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`http://127.0.0.1:${port}/town/frontier.html#reset-ledger=1`);
   await page.waitForFunction(() => window.townReview?.ready, null, { timeout: 120000 });
-  await page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: 60000 }).catch(() => {});
+  let settled = true;
+  await page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: 60000 }).catch(() => { settled = false; });
+  await page.evaluate(`window.__f11InstallPassCounter = ${installPassCounter.toString()}`);
   const loadStart = loadavg().map(v => +v.toFixed(2));
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async ({ WARMUP_S }) => {
     const R = window.townReview, { S, cam, renderer, scene, layout, pieces } = R;
     const T = await import('/town/vendor/three/three.module.js');
     const { loadStorefronts } = await import('/town/scene/storefronts.js');
@@ -54,22 +62,26 @@ try {
     placeTrain(s0);
 
     // ---- timing: CPU of the scene's work and GPU time of each render
-    const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    const country = S.terrain.country, trees = S.terrain.trees, timed = {};
+    const runIndex = (window.__f11Runs = (window.__f11Runs || 0) + 1);
+    const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const country = S.terrain.country, trees = S.terrain.trees, timed = [];
     let cpu = 0, part = { dressing: 0, render: 0, train: 0 };
-    const wrap = (obj, name, key) => { const f = obj[name].bind(obj); timed[key + name] = [obj, name, obj[name]]; obj[name] = (...a) => { const t = performance.now(); try { return f(...a); } finally { const d = performance.now() - t; cpu += d; part[key] += d; } }; };
+    // each wrap keeps its own restore entry (country and trees both belong to the dressing key)
+    const wrap = (obj, name, key) => { const f = obj[name].bind(obj); timed.push([obj, name, obj[name]]); obj[name] = (...a) => { const t = performance.now(); try { return f(...a); } finally { const d = performance.now() - t; cpu += d; part[key] += d; } }; };
     wrap(country, 'update', 'dressing'); wrap(trees, 'update', 'dressing');
     const pending = [], gpu = []; let tNow = 0;
-    let disjoint = 0, gpuOn = false;
-    const render = renderer.render.bind(renderer);
+    let disjoint = 0, gpuOn = false, gpuIssued = 0, gpuBusy = 0;
+    // draws and triangles for every pass of every render, reset once just before it (f11-verdict.mjs)
+    const pass = window.__f11InstallPassCounter(renderer, () => ({ t: +tNow.toFixed(3), cam: [+cam.focus.x.toFixed(2), +cam.focus.z.toFixed(2), +cam.k.toFixed(3)] }));
+    const render = renderer.render;
     renderer.render = (s, c) => {
-      const t = performance.now(); let q = null;
-      if (ext && gpuOn && pending.length < 12) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
-      try { return render(s, c); } finally { if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); pending.push([q, tNow]); } const d = performance.now() - t; cpu += d; part.render += d; }
+      const t = performance.now(), frame = pass.nextFrame(); let q = null;
+      if (ext && gpuOn) { if (pending.length < 12) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); gpuIssued++; } else gpuBusy++; }
+      try { return render.call(renderer, s, c); } finally { if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); pending.push([q, tNow, frame]); } const d = performance.now() - t; cpu += d; part.render += d; }
     };
     const pollGpu = () => {
       while (pending.length && gl.getQueryParameter(pending[0][0], gl.QUERY_RESULT_AVAILABLE)) {
-        const [q, t] = pending.shift(); if (gl.getParameter(ext.GPU_DISJOINT_EXT)) disjoint++; else gpu.push([gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, t]); gl.deleteQuery(q);
+        const [q, t, frame] = pending.shift(); if (gl.getParameter(ext.GPU_DISJOINT_EXT)) disjoint++; else gpu.push([gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, t, frame]); gl.deleteQuery(q);
       }
     };
     let longTasks = 0; const obs = new PerformanceObserver(l => { longTasks += l.getEntries().length; }); try { obs.observe({ entryTypes: ['longtask'] }); } catch { /* not offered */ }
@@ -90,50 +102,63 @@ try {
       return [DEF[0], DEF[1], 1];
     };
     const runFor = (secs, measure) => new Promise(res => {
-      const t0 = performance.now(); let last = t0; const iv = [], cpus = [], parts = [], stamp = [], draws = [], tris = [];
+      const t0 = performance.now(); let last = t0; const iv = [], cpus = [], parts = [], stamp = [], r0 = pass.rows.length;
       (function f(now) {
         const t = (now - t0) / 1000; tNow = t;
         if (measure) { iv.push(now - last); cpus.push(cpu); parts.push(part); stamp.push(t); }
         last = now; cpu = 0; part = { dressing: 0, render: 0, train: 0 };
         const tp = performance.now(), ts = sTrain(t - TRAIN); placeTrain(ts); const [x, z, k] = camAt(t, ts); cam.setZoom(k); cam.centerOn(x, z, 0); const d = performance.now() - tp; cpu += d; part.train += d;
-        if (measure) { draws.push(renderer.info.render.calls); tris.push(renderer.info.render.triangles); }
         if (ext) pollGpu();
-        if (t < secs) requestAnimationFrame(f); else res({ iv: iv.slice(1), cpus: cpus.slice(1), parts: parts.slice(1), stamp: stamp.slice(1), draws, tris });
+        if (t < secs) requestAnimationFrame(f); else res({ iv: iv.slice(1), cpus: cpus.slice(1), parts: parts.slice(1), stamp: stamp.slice(1), passes: pass.rows.slice(r0) });
       })(t0);
     });
-    // warm-up: compile every material (the train's included), then 10 s of the script unmeasured, so shaders,
-    // caches and dressing chunks are warm
-    renderer.compile(scene, cam.camera);
-    await runFor(10, false);
-    placeTrain(s0);
-    gpuOn = true;
-    const r = await runFor(60, true);
-    gpuOn = false;
-    await new Promise(res => setTimeout(res, 300)); if (ext) pollGpu();
-    // undo the wraps; the train stays at the platform for the optional pictures
-    for (const [o, n, f] of Object.values(timed)) o[n] = f; renderer.render = render; obs.disconnect();
+    // warm-up: compile every material (the train's included), then WARMUP_S seconds of the script unmeasured, so
+    // shaders, caches and dressing chunks are warm. 10 s stops before the train sets off (20 s), so the measured run
+    // holds the train's cold first arrival; a warm-up past TRAIN + arrival measures a warmed route instead.
+    let r;
+    try {
+      renderer.compile(scene, cam.camera);
+      await runFor(WARMUP_S, false);
+      placeTrain(s0);
+      gpuOn = true;
+      r = await runFor(60, true);
+      gpuOn = false;
+      await new Promise(res => setTimeout(res, 300)); if (ext) pollGpu();
+    } finally {
+      // undo the wraps (a failed run too); the train stays at the platform for the optional pictures
+      for (const [o, n, f] of timed.reverse()) o[n] = f; renderer.render = render; pass.restore(); obs.disconnect();
+    }
     const stat = a => { const s = [...a].sort((x, y) => x - y), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))]; return { n: s.length, mean: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2), p99: +q(0.99).toFixed(2), max: +s.at(-1).toFixed(2) }; };
     const n = r.iv.length, within = r.iv.filter(v => v <= 16.7).length;
+    const series = (rows, key) => { const c = rows.map(x => x[key].calls), t = rows.map(x => x[key].triangles); return { frames: rows.length, drawsMin: Math.min(...c), drawsMax: Math.max(...c), drawsMean: Math.round(c.reduce((a, b) => a + b, 0) / (c.length || 1)), trianglesMinM: +(Math.min(...t) / 1e6).toFixed(2), trianglesMaxM: +(Math.max(...t) / 1e6).toFixed(2) }; };
     // per phase of the script: the interval bar, and where CPU and GPU time go
     const ends = [['hold, default view', 5], ['pan along Main Street', 14], ['hold, east end', 17], ['pan to the bridge', TRAIN], ['follow the train in', TRAIN + tArr], ['hold on the stopped train', TRAIN + 5 + tArr], ['zoom in', TRAIN + 9 + tArr], ['pan back', TRAIN + 13 + tArr], ['hold, default view', 99]];
     const phaseOf = t => ends.findIndex(([, e]) => t < e);
     const phases = ends.map(([name, e], k) => {
       const idx = r.stamp.map((t, i) => [t, i]).filter(([t]) => phaseOf(t) === k).map(([, i]) => i); if (!idx.length) return null;
       const ivs = idx.map(i => r.iv[i]), g = gpu.filter(([, t]) => phaseOf(t) === k).map(([v]) => v), sum = key => +(idx.reduce((a, i) => a + r.parts[i][key], 0) / idx.length).toFixed(2), mx = key => +Math.max(...idx.map(i => r.parts[i][key])).toFixed(1);
-      const st = stat(ivs);
-      return { phase: name, until: +Math.min(e, 60).toFixed(1), frames: idx.length, within16_7: +(ivs.filter(v => v <= 16.7).length / ivs.length * 100).toFixed(2), over33: ivs.filter(v => v > 33).length, intervalP99: st.p99, intervalMax: st.max, cpuP95: stat(idx.map(i => r.cpus[i])).p95, cpuMean: { dressing: sum('dressing'), render: sum('render'), train: sum('train') }, cpuMax: { dressing: mx('dressing'), render: mx('render'), train: mx('train') }, gpuP95: g.length ? stat(g).p95 : null, gpuMax: g.length ? stat(g).max : null };
+      const st = stat(ivs), pr = r.passes.filter(x => phaseOf(x.t) === k), meanOf = (key, f) => pr.length ? Math.round(pr.reduce((a, x) => a + x[key][f], 0) / pr.length) : null;
+      return { phase: name, until: +Math.min(e, 60).toFixed(1), frames: idx.length, within16_7: +(ivs.filter(v => v <= 16.7).length / ivs.length * 100).toFixed(2), over33: ivs.filter(v => v > 33).length, intervalP99: st.p99, intervalMax: st.max, cpuP95: stat(idx.map(i => r.cpus[i])).p95, cpuMean: { dressing: sum('dressing'), render: sum('render'), train: sum('train') }, cpuMax: { dressing: mx('dressing'), render: mx('render'), train: mx('train') }, gpuP95: g.length ? stat(g).p95 : null, gpuMax: g.length ? stat(g).max : null, drawsMean: { mainPass: meanOf('main', 'calls'), allPasses: meanOf('all', 'calls') } };
     }).filter(Boolean);
+    const buf = new T.Vector2(); renderer.getDrawingBufferSize(buf);
+    const meta = { pack: S.pack?.version ?? null, viewport: `${innerWidth}x${innerHeight}`, drawingBuffer: `${buf.x}x${buf.y}`, devicePixelRatio: window.devicePixelRatio, rendererPixelRatio: renderer.getPixelRatio(), gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'n/a', runInPage: runIndex, cold: runIndex === 1, warmupS: WARMUP_S, coldArrival: WARMUP_S < TRAIN + tArr };
+    const gpuStat = gpu.length ? stat(gpu.map(([v]) => v)) : { n: 0, note: ext ? 'no results' : 'EXT_disjoint_timer_query_webgl2 not offered' };
     return {
-      intervals: { ...stat(r.iv), within16_7: +(within / n * 100).toFixed(2), missed16_7: n - within, over33: r.iv.filter(v => v > 33).length, worstAt: +r.stamp[r.iv.indexOf(Math.max(...r.iv))].toFixed(1) },
-      phases, cpuMs: stat(r.cpus), gpuMs: gpu.length ? { ...stat(gpu.map(([v]) => v)), disjoint } : { n: 0, note: ext ? 'no results' : 'EXT_disjoint_timer_query_webgl2 not offered' },
-      draws: { min: Math.min(...r.draws), max: Math.max(...r.draws), mean: Math.round(r.draws.reduce((a, b) => a + b, 0) / r.draws.length) },
-      trianglesM: { min: +(Math.min(...r.tris) / 1e6).toFixed(2), max: +(Math.max(...r.tris) / 1e6).toFixed(2) },
+      meta,
+      intervals: { ...stat(r.iv), within: within, within16_7: +(within / n * 100).toFixed(2), missed16_7: n - within, over33: r.iv.filter(v => v > 33).length, worstAt: +r.stamp[r.iv.indexOf(Math.max(...r.iv))].toFixed(1) },
+      phases, cpuMs: stat(r.cpus),
+      // missing = measured frames with no timer sample (not issued while 12 were pending, disjoint, or unresolved at the end)
+      gpuMs: { ...gpuStat, issued: gpuIssued, skippedWhileBusy: gpuBusy, disjoint, unresolved: pending.length, missing: n - gpu.length },
+      drawsMainPass: series(r.passes, 'main'), drawsAllPasses: series(r.passes, 'all'), drawsShadowPass: series(r.passes, 'shadow'),
       longTasks, train: { cars: consist.map(c => c.id), meters: +D.toFixed(1), arrivalS: +tArr.toFixed(1), startsAt: TRAIN },
       memory: renderer.info.memory, programs: renderer.info.programs?.length,
     };
-  });
-  const out = { label, at: new Date().toISOString(), viewport: '2560x1600', loadAvgStart: loadStart, loadAvgDuring: load, loadAvgEnd: loadavg().map(v => +v.toFixed(2)), errors, ...result };
-  out.pass = out.intervals.within16_7 >= 99.5 && out.intervals.over33 === 0 && errors.length === 0;
+  }, { WARMUP_S });
+  const verdict = f11Verdict({ settled, errors, phasesSeen: result.phases.map(p => p.phase), expectedPhases: PHASES, intervals: { n: result.intervals.n, within: result.intervals.within, over33: result.intervals.over33 }, gpu: { missing: result.gpuMs.missing, disjoint: result.gpuMs.disjoint } });
+  const out = { label, at: new Date().toISOString(), viewport: '2560x1600', settled, loadAvgStart: loadStart, loadAvgDuring: load, loadAvgEnd: loadavg().map(v => +v.toFixed(2)), errors, ...result, mode: MODE };
+  out.meta.mode = MODE;
+  out.pass = verdict.pass; out.failures = verdict.failures; out.warnings = verdict.warnings;
+  process.exitCode = verdict.pass ? 0 : 1;
   console.log(JSON.stringify(out, null, 1));
   // F11_SHOTS=<dir>: the stopped train from the default view and up close (for my own checking, not for review)
   if (process.env.F11_SHOTS) for (const [name, x, z, k] of [['default', -62, -34, 1], ['train', -72, -60, 2.2]]) {
