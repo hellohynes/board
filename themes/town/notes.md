@@ -210,3 +210,10 @@
 - 2560 x 1600 @1x: 1060 frames, mean 9.43 ms, p50 8.3, p95 16.7, p99 17.5, max 75.2, 4 over 20 ms, 768 draw calls, 2.35 M triangles. 1440 x 900: mean 9.12 / 9.30, p95 16.7, p99 17.8 / 18.0.
 - Frame times step in 8.33 ms refreshes, so p95 16.7 means at least 5% of frames miss one refresh. Not under 16.7 with headroom.
 - First cut: a per-frame budget for the dress chunk steps while panning (woods up to 7.1 ms, grass 6.3, plants 4.5 in one step, against an 8.3 ms frame): split them into pieces of 2 ms or less and build one piece a frame.
+
+## 2026-12-15 round 7
+- Junction grade (7329e23): road approaches read the road level by arc length; the town pad gets a 1 m rim, and a road point regrades only past the rim and 1 m clear of every lot (the lot clause fixes a 0.33 m rise under tools tl-cos). ada 8.81%, dialpad 9.09%, tools 8.91%. terrain-55.
+- Frame budget (7ae288b): kit step generators for woods, plants, grass, flowers, rocks; one piece per frame at 2 ms while panning, 12 ms after a jump. 0.05 to 0.11% of about 20,500 pieces over 2 ms.
+- Before and after frames ran from frozen copies of town/ on static servers (4193 before, 4194 after; scratch static.mjs with the same CSP), so the 4191 review server's files were never swapped. Load 14 to 25 throughout (Sophos, fseventsd, Backblaze, another worktree's jest). p95 16.7 to 18.0 both ways: no measurable change in the gentle in-place pan. Edge fill-in: 0 chunks on screen in four pans.
+- Banks (59b2b1f): 27 samples, 21 cut, 4 embankment; brow share on cut 0.19. FAIL, strip mesh stays last. Round 6 wrongly said the approach samples were mostly embankments.
+- Full check-3d: all pass except banks and the round 6 bridge rows (ada spill and side slope, the B2 rail bridge, tools spill).
