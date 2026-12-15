@@ -74,7 +74,9 @@ test('a decision effort leaves exactly one visible card, one resolution event, a
     assert.deepEqual(st.board.superseded.map(s => [s.id, s.byId]), [[R1, R2]]);
     const old = group.find(c => c.id === R1);
     const ask = await fetch(`http://127.0.0.1:${board.port}/api/ask-chief`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${board.port}`, 'x-board-request': '1' }, body: JSON.stringify({ cardId: old.code }) });
-    assert.notEqual(ask.status, 404, 'the old round still opens by its short code');
+    assert.ok(old.code, 'the older round has a short code');
+    assert.equal(ask.status, 200, 'the old round still opens by its short code');
+    assert.equal((await ask.json()).code, old.code);
   } finally { await board.close(); }
   const check = openDb(dbFile);
   try {
