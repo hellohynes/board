@@ -23,7 +23,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   {
     const { page, errors } = await open(ctx, '#layout=d3&reset-ledger=1');
-    const r = await page.evaluate(() => { const t = window.townReview; return { layout: t.layoutName, version: t.plan.version, bufferStops: t.pieces.bufferStops.map(b => b.id), grayboxes: t.pieces.grayboxes.map(g => g.id), foundations: Object.fromEntries(t.pieces.grayboxes.map(g => [g.id, g.foundation])), goods: t.placed.placements.some(p => p.id === 'station:goods-shed'), misses: t.placed.misses, switches: t.pieces.switches.map(s => s.id), openFailures: t.plan.openFailures.map(f => f.text), key: t.S.terrain.key, source: t.S.load.terrainSource, clearance: t.S.terrain.clearance }; });
+    const r = await page.evaluate(() => { const t = window.townReview; return { layout: t.layoutName, theme: t.theme, themeUnknown: t.themeUnknown, version: t.plan.version, bufferStops: t.pieces.bufferStops.map(b => b.id), grayboxes: t.pieces.grayboxes.map(g => g.id), foundations: Object.fromEntries(t.pieces.grayboxes.map(g => [g.id, g.foundation])), goods: t.placed.placements.some(p => p.id === 'station:goods-shed'), misses: t.placed.misses, switches: t.pieces.switches.map(s => s.id), openFailures: t.plan.openFailures.map(f => f.text), key: t.S.terrain.key, source: t.S.load.terrainSource, clearance: t.S.terrain.clearance }; });
     // the f11 train path's own height logic (check-f11.mjs), without the frame run: no jump along the way
     r.path = await page.evaluate(async () => {
       const R = window.townReview, g = R.S.terrain.ground.ground, { trainPathD3 } = await import('/town/engine/frontier/path.js'), P = trainPathD3(R.layout.net.lines);
@@ -36,6 +36,7 @@ try {
     r.overlay = await page.evaluate(() => document.querySelector('#stats').textContent);
     out.d3 = { ...r, errors };
     if (r.layout !== 'd3' || r.version !== 'frontier-d3-4') fail(`the page did not plan D3 (${r.layout} ${r.version})`);
+    if (r.theme !== 'denver' || r.themeUnknown || !/theme denver/.test(r.overlay)) fail(`the theme seam: ${r.theme} ${r.themeUnknown} (the overlay should say theme denver)`);
     if (r.bufferStops.length !== 4) fail(`expected 4 buffer stops, found ${r.bufferStops.length}`);
     for (const id of GRAY) if (!r.grayboxes.includes(id)) fail(`missing ${id}`);
     // the station, sheds and turntable stand on graded ground: a tall foundation means the ground was not leveled under one.

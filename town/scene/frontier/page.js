@@ -8,6 +8,7 @@ import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js
 import { terrainKey, WATER_LEVEL } from '../../engine/terrain-gen.js';
 import { planFrontier, frontierLayout, FRONTIER_VERSION } from '../../engine/frontier/plan.js';
 import { planD3, D3_VERSION } from '../../engine/frontier/plan-d3.js';
+import { pickTheme, THEME_KEY } from '../../engine/frontier/themes/index.js';
 import { createWorld, applyTownGrade, ZOOM } from '../world.js';
 import { buildGround, loadTerrain, makeSampler } from '../ground.js';
 import { makeKit, seeded } from '../kit/core.js';
@@ -29,6 +30,9 @@ window.townReview = { S, cam, scene, renderer, clock, ready: false, frontier: tr
 const hashOpts = () => new URLSearchParams(location.hash.slice(1));
 // #layout=d3 shows the terminal layout (station 80 m south, graybox stand-ins); without it the page is today's frontier town
 const LAYOUT = hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier';
+// the theme: #theme= first, then the one remembered in this browser (Denver is the only one for now)
+const THEME = (() => { let stored = null; try { stored = localStorage.getItem(THEME_KEY); } catch { /* private mode */ } const t = pickTheme(location.hash, stored); if (t.remember) try { localStorage.setItem(THEME_KEY, t.theme.id); } catch { /* private mode: this visit only */ } return t; })();
+const themeChanged = () => { const asked = hashOpts().get('theme'); return asked !== null && asked !== THEME.theme.id && asked !== THEME.unknown; };
 // the view links keep the layout, so a click in D3 does not drop back to today's town
 if (LAYOUT === 'd3') for (const a of document.querySelectorAll('#views a')) a.setAttribute('href', `#layout=d3${a.hash.slice(1) ? '&' + a.hash.slice(1) : ''}`);
 
@@ -114,7 +118,7 @@ async function start() {
   S.load = { terrainSource: source, terrainMs: Math.round(ms), modelsMs: S.modelsMs, totalMs: Math.round(performance.now() - t0), genMs: terrain.timings, pack: S.pack };
   log(`terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${S.load.totalMs} ms; package ${active.version}`);
   stateEl.hidden = true;
-  Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
+  Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, theme: THEME.theme.id, themeUnknown: THEME.unknown, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
 }
 
 // ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
@@ -210,7 +214,7 @@ function applyView() {
   } else overview = null;
   window.townReview.view = over ? 'overview' : diag ? 'diag' : 'town';
 }
-addEventListener('hashchange', () => { if ((hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier') !== LAYOUT) location.reload(); else applyView(); });
+addEventListener('hashchange', () => { if ((hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier') !== LAYOUT || themeChanged()) location.reload(); else applyView(); });
 addEventListener('resize', () => { if (overview) applyView(); });
 
 // ---- hover: what a building is, its model and recorded stage
@@ -266,6 +270,7 @@ function renderStats() {
     `plan ${S.plan.version} · package ${S.pack.version} · terrain from ${S.load.terrainSource} ${S.load.terrainMs} ms · ready ${S.load.totalMs} ms`,
     `models placed ${p.count} (${p.drawCalls} draws) · missing ${p.misses.length ? p.misses.join(', ') : 'none'}`,
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
+    `theme ${THEME.theme.id}${THEME.unknown ? ` (no theme "${THEME.unknown}")` : ''}`,
     ...(S.plan.d3 ? [`layout D3 ${S.plan.version}`, ...S.plan.openFailures.map(f => `open: ${f.text}`), `graybox: ${S.plan.buildings.filter(b => b.kind === 'graybox').map(b => b.id.replace('graybox:', '')).join(', ')}`] : []),
     `zoom ${cam.k.toFixed(3)} (${cam.distance.toFixed(1)} m) · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)}`,
   ].join('\n');

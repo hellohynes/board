@@ -15,6 +15,7 @@ import { consistFrom } from '../../../town/engine/frontier/trunk-geom.js';
 import { crossingPoint, rectToWater, bridgeCheck } from '../../../town/engine/frontier/water-check.js';
 import { accessCheck, buildGraph } from '../../../town/engine/frontier/streets.js';
 import { D3, civicFor, creekFor, goodsLane } from '../../../town/engine/frontier/layout-d3.js';
+import { DENVER } from '../../../town/engine/frontier/themes/denver.js';
 import { buildDenver, adjacency, RULE, lotOf, lotsOf, slotPoly, junctionAngles, vOf, footbridgeCandidates, footbridgeWay, FOOT } from '../../../town/engine/frontier/denver.js';
 
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
@@ -139,7 +140,7 @@ export const SEED = {
   options: {
     A: { name: 'the seam on the third cross street (the most blocks)', seamZ: 28, angle: -45, offset: [0, 5], squareX: -122, squareOn: 'north' },
     B: { name: 'the seam on the second cross street', seamZ: 74, angle: -45, offset: [1, 5], squareX: -138, squareOn: 'north' },
-    'A+': { name: 'option A with a footbridge over the railway (z -64)', seamZ: 28, angle: -45, offset: [0, 5], squareX: -122, squareOn: 'north', footbridgeZ: -64 },
+    'A+': { name: 'option A with a footbridge over the railway (z -64)', ...DENVER.layout },       // the Denver theme's seed: the one place these numbers live
     C: { name: 'the seam beside the depot (the most outer grid)', seamZ: 120, angle: -45, offset: [4, 3], squareX: -134, squareOn: 'north' },
   },
 };

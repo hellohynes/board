@@ -302,3 +302,7 @@
 ## 3d building rule, 2026-12-15
 
 - `town/engine/frontier/building-rule.js`: area blocks, house/shop/brick block by own PRs under 40, one tower at 40 and one skyscraper at 80 of the block's PRs, height stops at 80, never reverses (`prior`). Graybox sizes per step. Stand-in areas in `town/data/areas-standin.json`. Sample: 1 skyscraper, 2 towers, two blocks of separate houses and shops. No floors or lights. Not on the map: needs the Denver streets in the planner. Report: `report-builder-3d-building-rule.md`.
+
+## 3e theme seam, 2026-12-15
+
+- `#theme=<id>` on the frontier page, then the id remembered in this browser (`town.theme`), then Denver; an unknown id falls back and the overlay says so. A board setting comes later. `town/engine/frontier/themes/{index,denver}.js`: the Denver theme holds the street seed (option A with the footbridge; the Denver tool reads it from there) and the step-to-model mapping (all graybox for now). Checked on the page headless: overlay says `theme denver`.
