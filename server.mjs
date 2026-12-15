@@ -99,6 +99,7 @@ import { runOp, listOps } from './lib/ops.mjs';
 import { findMatches, findEfforts, survivorOf } from './lib/matches.mjs';
 import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
 import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
+import { planCommand, runCommand } from './lib/command.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -1232,6 +1233,17 @@ export async function startBoard(opts = {}) {
     log('op', b.op, r.itemId || r.effortId || '');
     return json(res, 200, r);
   }
+  // POST /api/command { text, run?, confirm? }: the command box (lib/command.mjs). Without run it only answers what the line would do (the preview, a list to pick
+  // from, a search result, or "send it to the chief"); with run it runs the one operation as a person. Nothing is guessed.
+  async function handleCommand(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const text = String(b.text || '');
+    if (!b.run) return json(res, 200, { ok: true, plan: planCommand(db, text) });
+    const r = runCommand(db, text, { confirm: !!b.confirm });
+    if (r.kind === 'result' && r.ok) { afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }); log('command', r.op, r.itemId || r.effortId || ''); }
+    return json(res, r.ok === false && r.code ? OP_STATUS[r.code] || 400 : 200, r);
+  }
   // GET /api/find?q=<text>&pr=&ticket=&branch=&folder=&terminal=&title=: the matches before creating (exact and similar, archived and merged included),
   // and the efforts a person can pick by text (archived ones too, so a new effort can point back at them).
   function handleFind(res, url) {
@@ -1643,6 +1655,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
       if (req.method === 'POST' && url.pathname === '/api/op') return await handleOp(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/command') return await handleCommand(req, res);
       if (req.method === 'GET' && url.pathname === '/api/find') return handleFind(res, url);
       if (req.method === 'GET' && url.pathname === '/api/ops') return handleOps(res, url);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign') return await handleEffortAssign(req, res);
