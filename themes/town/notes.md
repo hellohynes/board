@@ -281,3 +281,10 @@
 - Three local commits (878145a, ff29360, 7f57c51): D3 modules moved into `town/engine/frontier`, stations along any axis (terrain-56), D3 rail, terminal and graybox station on the frontier page behind `#layout=d3` (`frontier-d3-1`). Default page terrain hashes unchanged.
 - The `joins` pin did not bump GEN_VERSION: it only touches ends that meet a graded line, and the four hashes are equal.
 - Open: 3 bridge failures on D3 (the third is east line x today's creek, 65 deg); no through route from the east line to P2. Report: `~/notes/sessions/2026-12-15/town/report-builder-slice-a-part-1.md`. f11 not run.
+
+## 3c Denver drawing round, 2026-12-15
+
+- Three Denver options drawn (`town-structure-denver*.png`, `town-plan-5-results.json`, `town-structure-proposal-5.md`): D3's lattice downtown, a 45 degree outer grid in the north-west, a 14 m seam boulevard on a downtown cross street, the civic square on the seam, wedge blocks as parks. A 12 near blocks, B 11, C 10 (D3 13); no failing lots, sharpest junction 45 degrees.
+- New: `town/engine/frontier/denver.js` (pure geometry), `tools/town-denver.mjs` (scan, measure, draw), `tools/denver.test.mjs`. Port check: D3's lattice through the port equals proposal 4's 13 + 2 blocks.
+- Seam rows z -18 and -64 are not viable: the side street is cut at the turntable (z -39 to -17), and -64 leaves one turned block.
+- Walks grow (longest 558 to 638 m vs 439 m): no crossing north of Main Street. Footbridge is question 2. Nothing in the planner, generator or versions changed.
