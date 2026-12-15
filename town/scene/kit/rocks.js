@@ -3,7 +3,7 @@
 // fixed stones, the scatter area and the skerry area are options, and a region may ask for fewer segments.
 import * as T from '../../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js';
-import { mix } from './core.js';
+import { mix, drain } from './core.js';
 
 export function stoneFinish() {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, envMapIntensity: .24 });
@@ -18,7 +18,10 @@ function fromG(gx, gy) { return [(gx + gy) / 64 * 3 - 15, (gy - gx) / 64 * 3 - 1
 const BASELINE_FIXED = [[-125, 293, .49], [-118, 295, .30], [-131, 286, .34], [-179, 324, .20], [-184, 319, .12], [150, 350, .39], [63, 430, .26]].map(([a, b, r]) => [...fromG(a, b), r]);
 
 // opts.fixed: [[x, z, r]]; opts.scatter: { tries, x0, w, z0, h }; opts.skerries: { tries, max, x0, w, z0, h }; opts.segments: [w, h].
-export function addRocks(kit, opts = {}) {
+export function addRocks(kit, opts = {}) { return drain(rocksSteps(kit, opts)); }
+// The same work as a generator that yields every 25 scatter tries, every 1000 skerry tries and before the merges
+// (round 7 frame budget). Output unchanged.
+export function* rocksSteps(kit, opts = {}) {
   const { ground, rand, reserve, audit, append, batch, waterY } = kit;
   const [ws, hs] = opts.segments || [24, 16];
   let id = 0, stones = 0;
@@ -56,6 +59,7 @@ export function addRocks(kit, opts = {}) {
   for (const [x, z, r] of opts.fixed || BASELINE_FIXED) add(x, z, r, r * .34, 0x827c6d);
   const sc = { tries: 780, x0: -25, w: 42, z0: -12, h: 43, ...(opts.scatter || {}) };
   for (let i = 0; i < sc.tries; i++) {
+    if (i % 25 === 24) yield;
     const x = rand() * sc.w + sc.x0, z = rand() * sc.h + sc.z0, d = ground(x, z, 1); if (ground(x, z, 3) < .6 || ground(x, z, 2) < .48 && ground(x, z, 7) < .4) continue;
     if (Math.abs(d) > .45 && rand() > .03) continue; const r = .036 + rand() ** 3 * .19; add(x, z, r, r * .47, rand() > .47 ? 0x968a73 : 0x7c8073);
   }
@@ -63,11 +67,13 @@ export function addRocks(kit, opts = {}) {
   const sk = { tries: 13000, max: 14, x0: -17, w: 36, z0: 13, h: 15, ...(opts.skerries || {}) };
   const initialRings = batch.get('stone-foam')?.length || 0; let inWater = 0;
   for (let j = 0; j < sk.tries && inWater < sk.max; j++) {
+    if (j % 1000 === 999) yield;
     const x = sk.x0 + rand() * sk.w, z = sk.z0 + rand() * sk.h, d = ground(x, z, 1), depth = waterY - ground(x, z);
     if (d < .045 || depth < .065 || depth > .25 || ground(x, z, 2) < 1.5) continue;
     add(x, z, .38 + rand() * .29, (depth + .12) * 1.7, 0x7d8078);
     inWater = (batch.get('stone-foam')?.length || 0) - initialRings;
   }
+  yield;
   const rocks = kit.flush('rock', opts.material || stoneFinish()); const foamMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .83, depthWrite: false, side: T.DoubleSide });
   const foamParts = batch.get('stone-foam'); let foam = null;
   if (foamParts?.length) { foam = kit.mesh(mergeBufferGeometries(foamParts), foamMat, false, false); foam.renderOrder = 2; batch.delete('stone-foam'); }

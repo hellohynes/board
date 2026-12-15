@@ -9,12 +9,12 @@ import * as T from '../vendor/three/three.module.js';
 import { TILE_M, PLAT, hash32 } from '../engine/region.js';
 import { WATER_LEVEL, regionLots } from '../engine/terrain-gen.js';
 import { makeKit, seeded, clamp } from './kit/core.js';
-import { addGrass, GRASS_TRIES_PER_M2 } from './kit/grass.js';
-import { makeMeadowField, hookMeadow, tintGrass, addFlowers } from './kit/meadow.js';
-import { addPlants, pineTexture } from './kit/plants.js';
-import { addWoodlands, leafTexture } from './kit/woodlands.js';
+import { grassSteps, GRASS_TRIES_PER_M2 } from './kit/grass.js';
+import { makeMeadowField, hookMeadow, tintGrass, flowersSteps } from './kit/meadow.js';
+import { plantsSteps, pineTexture } from './kit/plants.js';
+import { woodlandsSteps, leafTexture } from './kit/woodlands.js';
 import { addForestStands, speciesArt } from './kit/forest.js';
-import { addRocks, stoneFinish } from './kit/rocks.js';
+import { rocksSteps, stoneFinish } from './kit/rocks.js';
 
 export const CHUNK = 24;
 const AREA = CHUNK * CHUNK;
@@ -102,13 +102,25 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
   const meadow = makeMeadowField({ trees: standCrowns, ground, rect, nx, nz });
 
   // ---- chunks near the view
-  const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, stepMs: {}, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
+  const live = new Map(), stats = { built: 0, lastMs: 0, maxMs: 0, stepMs: {}, pieceMs: {}, centers: 0, groups: 0, woods: 0, pines: 0, stones: 0, skerries: 0 };
   let job = null, todo = 0, lastF = null;
   const fade = (x, z) => clamp(edge(x, z) / 4.3);
-  // A chunk is built in steps so a frame never pays for a whole chunk; it shows when the last step is done.
+  // A chunk is built in pieces so a frame never pays for a whole chunk; it shows when the last piece is done.
+  // Round 7: woods, plants and grass run as the kit's step generators, so no piece is a whole grove or a
+  // quarter of the grass (those took up to 7.1 and 6.3 ms). stepMs is each step's total, pieceMs its longest piece.
   function* build(ci, cj) {
     let t0 = performance.now(), ms = 0;
-    const step = name => { const d = performance.now() - t0; ms += d; stats.stepMs[name] = Math.max(stats.stepMs[name] || 0, d); };
+    const step = name => { const d = performance.now() - t0; ms += d; stats.stepMs[name] = Math.max(stats.stepMs[name] || 0, d); stats.pieceMs[name] = Math.max(stats.pieceMs[name] || 0, d); };
+    // Run a kit step generator one piece per yield, timing each piece.
+    function* pieces(name, gen) {
+      let total = 0;
+      for (;;) {
+        const t = performance.now(), r = gen.next(), d = performance.now() - t;
+        total += d; ms += d; stats.pieceMs[name] = Math.max(stats.pieceMs[name] || 0, d); stats.pieces = (stats.pieces || 0) + 1; if (d > 2) (stats.over2 ||= {})[name] = (stats.over2[name] || 0) + 1;
+        if (r.done) { stats.stepMs[name] = Math.max(stats.stepMs[name] || 0, total); return r.value; }
+        yield;
+      }
+    }
     const cx0 = ci * CHUNK, cz0 = cj * CHUNK, area = { x0: cx0, w: CHUNK, z0: cz0, h: CHUNK };
     const chunk = new T.Group(); chunk.name = `country ${ci},${cj}`; chunk.visible = false; group.add(chunk);
     const rand = seeded(hash32(`${ci},${cj}`, seed)), crowns = [];
@@ -124,24 +136,25 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     step('plan'); yield; t0 = performance.now();
     const woods = { trees: 0 };
     for (const c of centers) {
-      woods.trees += addWoodlands(kit, { centers: [c], keepClear: (x, z) => inLot(x, z, 1.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }).trees;
-      step('woods'); yield; t0 = performance.now();
+      woods.trees += (yield* pieces('woods', woodlandsSteps(kit, { centers: [c], keepClear: (x, z) => inLot(x, z, 1.5) || edge(x, z) < 1, leafMap, woodMaterial, leafMaterial }))).trees;
+      yield;
     }
-    const plants = addPlants(kit, { groups, pineMaterial, timberMaterial, reedMaterial,
-      reeds: { tries: Math.round(PER_M2.reeds * AREA), ...area, where: (x, z) => ground(x, z, 4) > .48 } });
-    step('plants'); yield; t0 = performance.now();
+    const plants = yield* pieces('plants', plantsSteps(kit, { groups, pineMaterial, timberMaterial, reedMaterial,
+      reeds: { tries: Math.round(PER_M2.reeds * AREA), ...area, where: (x, z) => ground(x, z, 4) > .48 } }));
+    yield; t0 = performance.now();
     if (crowns.length) meadow.addTrees(crowns, [cx0 - 6, cz0 - 6, cx0 + CHUNK + 6, cz0 + CHUNK + 6]);
     step('meadow'); yield; t0 = performance.now();
     for (const z0 of [cz0, cz0 + CHUNK / 4, cz0 + CHUNK / 2, cz0 + CHUNK * 3 / 4]) {
-      tintGrass(addGrass(kit, { ...area, z0, h: CHUNK / 4, tries: Math.round(GRASS_TRIES_PER_M2 * AREA / 4), boundary: fade }), meadow);
-      step('grass'); yield; t0 = performance.now();
+      const blades = yield* pieces('grass', grassSteps(kit, { ...area, z0, h: CHUNK / 4, tries: Math.round(GRASS_TRIES_PER_M2 * AREA / 4), boundary: fade }));
+      yield; t0 = performance.now(); tintGrass(blades, meadow);
+      step('grass tint'); yield; t0 = performance.now();
     }
-    addFlowers(chunk, meadow, ground, { seed: hash32(`flowers ${ci},${cj}`, seed), groups: Math.round(PER_M2.flowers * AREA), ...area, material: flowerMaterial });
-    step('flowers'); yield; t0 = performance.now();
-    const rocks = addRocks(kit, { fixed: [], material: stoneMaterial, segments: [12, 8], // a country stone is 30 px across at most; 24 x 16 cost 12 ms a chunk
+    yield* pieces('flowers', flowersSteps(chunk, meadow, ground, { seed: hash32(`flowers ${ci},${cj}`, seed), groups: Math.round(PER_M2.flowers * AREA), ...area, material: flowerMaterial }));
+    yield;
+    const rocks = yield* pieces('rocks', rocksSteps(kit, { fixed: [], material: stoneMaterial, segments: [12, 8], // a country stone is 30 px across at most; 24 x 16 cost 12 ms a chunk
       scatter: { tries: Math.round(PER_M2.rocks * AREA), ...area },
-      skerries: { tries: Math.round(PER_M2.skerryTries * AREA), max: 6, ...area } });
-    step('rocks'); chunk.visible = true;
+      skerries: { tries: Math.round(PER_M2.skerryTries * AREA), max: 6, ...area } }));
+    chunk.visible = true;
     (stats.centerAt ||= []).push(...centers.map(c => [Math.round(c[0]), Math.round(c[1]), c[2], woods.trees]));
     stats.centers += centers.length; stats.groups += groups.length;
     stats.built++; stats.lastMs = ms; stats.maxMs = Math.max(stats.maxMs, ms);
@@ -174,6 +187,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
         const r = job.it.next();
         if (r.done) { live.set(job.key, r.value); job = null; built++; todo--; }
       }
+      if (!jump) stats.panUpdateMs = Math.max(stats.panUpdateMs || 0, performance.now() - t0); // one frame's country work while panning
       for (const [k, c] of live) { const [i, j] = k.split(',').map(Number); if (i < ci0 - 2 || i > ci1 + 2 || j < cj0 - 2 || j > cj1 + 2) { drop(c); live.delete(k); } }
       return built;
     },

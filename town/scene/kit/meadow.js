@@ -3,6 +3,7 @@
 // grass tint and the flower colonies. Unchanged except that the field covers [x0, z0, w, h] on nx by nz cells.
 // Baseline: the 88 m square at the origin on 384 by 384 cells; 270 flower groups in x [-29, 22], z [-22, 22].
 import * as T from '../../vendor/three/three.module.js';
+import { drain } from './core.js';
 
 const clamp = v => Math.max(0, Math.min(1, v));
 
@@ -71,13 +72,16 @@ export function tintGrass(grass, field) {
   cols.needsUpdate = verts.needsUpdate = true;
 }
 
-export function addFlowers(parent, field, ground, { seed = 6317, groups = 270, x0 = -29, w = 51, z0 = -22, h = 44, material } = {}) {
+export function addFlowers(parent, field, ground, opts) { return drain(flowersSteps(parent, field, ground, opts)); }
+// The same work as a generator that yields every 10 flower groups (round 7 frame budget). Output unchanged.
+export function* flowersSteps(parent, field, ground, { seed = 6317, groups = 270, x0 = -29, w = 51, z0 = -22, h = 44, material } = {}) {
   const { mask, sample } = field;
   let s = seed; const random = () => ((s = Math.imul(s, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
   const xyz = [], colors = []; const color = hx => new T.Color(hx).convertSRGBToLinear();
   const stems = color(0x66774a), warm = color(0xe0c976), cream = color(0xe2ddc1), lilac = color(0xad9ab3);
   function tri(a, b, c, t) { xyz.push(...a, ...b, ...c); for (let n = 0; n < 3; n++) colors.push(t.r, t.g, t.b); }
   for (let group = 0; group < groups; group++) {
+    if (group % 10 === 9) yield;
     const cx = random() * w + x0, cz = random() * h + z0, k = sample(cx, cz);
     if (mask[k] > 117 || mask[k + 2] > 88 || ground(cx, cz, 1) > -.8 || ground(cx, cz, 2) < .9 || ground(cx, cz, 3) < 1.05) continue;
     if (random() > .42) continue;

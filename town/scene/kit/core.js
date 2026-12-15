@@ -6,6 +6,8 @@ import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js
 
 export const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v)), mix = (a, b, t) => a + (b - a) * t;
 // The baseline's generator: seed 89641 is the scene's own; other seeds give other, repeatable sequences.
+// Run a step generator (the kit's *Steps functions) to the end in one go: the same output as the stepped run.
+export function drain(gen) { let r; while (!(r = gen.next()).done); return r.value; }
 export function seeded(s) { let seed = s; return () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296; }
 
 // kit fields: scene, parent (where meshes go), ground(x, z, k), rand(), reserve(...), audit (ClearanceAudit),

@@ -2,7 +2,7 @@
 // centers and the keep-clear test are options. Baseline: its 15 centers, and no trees within 12 m either
 // side of the camera's line through the review focus, more than 8 m in front of it.
 import * as T from '../../vendor/three/three.module.js';
-import { mix } from './core.js';
+import { mix, drain } from './core.js';
 
 const BASELINE_CENTERS = [[-14, -10, 6, 5], [-3, -14, 9, 6], [8, -9, 7, 5], [-23, -3, 7, 5], [13, 6, 5, 4],
   [-16, 10, 4, 4], [4, 12, 4, 4], [-22, -15, 10, 7], [-31, -3, 12, 8], [16, -20, 14, 8],
@@ -22,7 +22,10 @@ export function leafTexture(rand) {
 }
 
 // opts.view = { start, forward, right } (baseline keep-clear) or opts.keepClear(x, z) -> true to skip.
-export function addWoodlands(kit, opts = {}) {
+export function addWoodlands(kit, opts = {}) { return drain(woodlandsSteps(kit, opts)); }
+// The same work as a generator that yields after each tree, every 20 underbrush tries and before each merge, so a
+// region can spread a grove over frames (round 7 frame budget). The random sequence and output are unchanged.
+export function* woodlandsSteps(kit, opts = {}) {
   const { ground, rand, reserve, audit, treeCrowns, rod, append } = kit;
   // Leaf clusters are small textured cards on forked limbs, with shaded cores.
   const map = opts.leafMap || leafTexture(rand);
@@ -56,9 +59,11 @@ export function addWoodlands(kit, opts = {}) {
         append('leaves', pg, base.clone().multiplyScalar(.83 + rand() * .28).getHex());
       }
     }
+    yield;
   }
   const brush = opts.underbrush ?? 140;
   for (let i = 0; i < brush; i++) {
+    if (i % 20 === 19) yield;
     const c = touched[Math.floor(rand() * touched.length)]; if (!c) continue;
     const x = c[0] + (rand() - .5) * 4, z = c[1] + (rand() - .5) * 4;
     if (ground(x, z, 1) > -.45 || ground(x, z, 2) < .72 || ground(x, z, 3) < .9) continue;
@@ -71,7 +76,9 @@ export function addWoodlands(kit, opts = {}) {
       g.lookAt(new T.Vector3(dx, .55, dz)); g.translate(x + dx * r * .41, top, z + dz * r * .41); append('leaves', g, tone);
     }
   }
+  yield;
   const woods = kit.flush('woods', opts.woodMaterial || new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, envMapIntensity: .18 }));
+  yield;
   const leaves = kit.flush('leaves', opts.leafMaterial || new T.MeshLambertMaterial({ map, vertexColors: true, alphaTest: .36, side: T.DoubleSide }));
   return { trees: touched.length, woods, leaves, leafMap: map };
 }

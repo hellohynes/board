@@ -1,7 +1,7 @@
 // Frond pines and reeds (scene/baseline/scene.mjs pineTexture, addPlants), unchanged except that the pine
 // groups and the reed area are options. Baseline defaults are its own valley's.
 import * as T from '../../vendor/three/three.module.js';
-import { mix } from './core.js';
+import { mix, drain } from './core.js';
 
 export function pineTexture(rand) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 192; const ctx = c.getContext('2d');
@@ -19,7 +19,10 @@ const BASELINE_GROUPS = [[-20, -10, 6], [8, -14, 6], [14, -8, 4], [-21, 7, 5], [
 const baselineReedSpot = ground => (x, z) => { const gx = (x - z + 15.8) * 32 / 3, gy = (x + z - 15.8 + 30) * 32 / 3; return Math.hypot((gx + 87) / 1.3, gy - 287) < 29 || (gx > 32 && gx < 72 && ground(x, z, 4) > .48); };
 
 // opts.groups: [cx, cz, count]; opts.reeds: { tries, x0, w, z0, h, where(x, z) } or null; opts.pineMap: reuse a texture.
-export function addPlants(kit, opts = {}) {
+export function addPlants(kit, opts = {}) { return drain(plantsSteps(kit, opts)); }
+// The same work as a generator that yields after each pine, every 600 reed tries and before each merge (round 7
+// frame budget). Output unchanged.
+export function* plantsSteps(kit, opts = {}) {
   const { ground, rand, reserve, audit, treeCrowns, rod } = kit;
   const groups = opts.groups || BASELINE_GROUPS;
   const fronds = [], fc = [], fu = [], pines = [];
@@ -41,6 +44,7 @@ export function addPlants(kit, opts = {}) {
         for (const i of [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]) { fronds.push(...pts[i]); fc.push(c.r, c.g, c.b); fu.push(...uv[i]); }
       }
     }
+    yield;
   }
   let pineMesh = null;
   if (fronds.length || !opts.groups) {
@@ -50,6 +54,7 @@ export function addPlants(kit, opts = {}) {
   // Reed stems root on the stream bed. Understory is generated with leaf cards below.
   const reeds = opts.reeds === null ? null : { tries: 6300, x0: -14, w: 28, z0: 1.8, h: 28, where: baselineReedSpot(ground), ...(opts.reeds || {}) };
   if (reeds) for (let i = 0; i < reeds.tries; i++) {
+    if (i % 600 === 599) yield;
     const x = rand() * reeds.w + reeds.x0, z = rand() * reeds.h + reeds.z0, d = ground(x, z, 1);
     if (d < -.09 || d > .15 || ground(x, z, 2) < .8) continue;
     if (!reeds.where(x, z)) continue;
@@ -60,7 +65,9 @@ export function addPlants(kit, opts = {}) {
       if (j % 3 === 0) rod('reeds', [x0 + off, y + h - .07, z0 + .04], [x0 + off + .006, y + h + .018, z0 + .047], .025, .019, 0x695137);
     }
   }
+  yield;
   const timber = kit.flush('timber', opts.timberMaterial || new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 })); kit.flush('sage', new T.MeshLambertMaterial({ vertexColors: true }));
+  yield;
   const reedMesh = kit.flush('reeds', opts.reedMaterial || new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 }));
   return { pines: pines.length, pineMesh, timber, reedMesh };
 }
