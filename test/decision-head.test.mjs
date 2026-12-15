@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { supersededCards, supersededTaskIds } from '../lib/supersede.mjs';
-import { collapsedMap, collapsedTaskIds } from '../lib/collapse.mjs';
+import { collapsedMap, collapsedTaskIds, collapseEfforts } from '../lib/collapse.mjs';
+import { matchPr } from '../lib/prmatch.mjs';
 import { foldedTaskIds } from '../lib/effortlink.mjs';
 import { deriveItems, listItems } from '../lib/items.mjs';
 import { startBoard } from '../server.mjs';
@@ -41,6 +42,16 @@ test('a PR or ticket number of one or two digits in a folder name is the base, n
     const h = headsOf([row(a, '2026-12-09T09:00:00Z'), row(b, '2026-12-09T09:00:00Z')]);
     assert.deepEqual(h, { supersede: { [a]: b }, collapse: { [a]: b }, tasks: { [a]: b }, folded: [a] }, base);
   }
+});
+
+test('a decision-shaped id whose card is not marked auto decision is one effort for supersede, the page fold and the PR match alike', () => {
+  const pc = (id, at, o = {}) => ({ id, auto: 'plan', stream: 's', title: id, updatedAt: at, prs: [], ...o });
+  const cards = [pc(R1, '2026-12-09T09:00:00Z', { prs: [{ n: 7, repo: 'o/r' }] }), pc(R2, '2026-12-09T18:00:00Z')];
+  assert.deepEqual(supersededCards(cards.map(c => card(c.id, c.updatedAt))).map(x => [x.id, x.byId]), [[R1, R2]]);
+  const page = collapseEfforts(cards);
+  assert.equal(page.find(c => c.id === R1).collapsedInto, R2, 'the card dropped by supersede keeps collapsedInto, so its code still opens');
+  assert.equal(page.find(c => c.id === R2).collapsedInto, undefined);
+  assert.deepEqual(matchPr({ repo: 'o/r', number: 7, title: 'x', headRefName: 'b' }, cards), { id: R2, how: 'listed' }, 'a PR listed on the older round joins the head');
 });
 
 test('equal times and the same round number: the same head whatever order the cards arrive in', () => {
