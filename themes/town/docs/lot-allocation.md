@@ -80,7 +80,7 @@ Results, 2026-12-13: 5 of 5 pass in 0.4s. To check the test can fail, I ran it a
 
 ## Version 2: sites, town lots and the merge rule (3D town, decisions 2, 5 and 7)
 
-**TL;DR: Same idea, new shape. Top-level efforts sorted by (`createdAt`, `id`) take sites in rings around the region seat. Inside a town, the founding effort takes lot 0 and its sub-efforts take lots 1 to 15 in (`createdAt`, `id`) order. When all 16 lots are taken, the oldest pair of neighboring finished buildings becomes one brick block, standing where the pair's left building stood, and the freed frontage at the pair's right end goes to the new effort. Nothing ever moves. Code: `town/engine/region.js`; tests: `town/checks/region.test.mjs`.**
+**TL;DR: Same idea, new shape. Top-level efforts sorted by (`createdAt`, `id`) take sites in rings around the region seat. Inside a town, the founding effort takes lot 0 and its sub-efforts take lots 1 to 11 in (`createdAt`, `id`) order. When all 12 lots are taken, the oldest pair of neighboring finished buildings becomes one block, standing where the pair's left building stood, and the freed frontage at the pair's right end goes to the new effort. Nothing ever moves. Code: `town/engine/region.js`; tests: `town/checks/region.test.mjs`.**
 
 ### What I need from you
 
@@ -96,6 +96,7 @@ Results, 2026-12-13: 5 of 5 pass in 0.4s. To check the test can fail, I ran it a
 
 - One-sided streets: buildings stand on the far side of each street, facing the camera. The near side holds only low pieces (hitching rails, troughs, corral fence, wagons, crates).
 - Street 1 (front) has two 8-tile blocks; street 2 opens behind it. Each block is cut into four 2-tile lots, so 16 lots: lot 0 for the founding building and 15 for sub-efforts. The largest effort on the board today has 9.
+- Changed 2026-12-14 (round 6, 2 m tile): a tile is 2 m and a site 28 x 31 tiles (56 x 62 m), so the default view comes about 1.2 times closer. Lots are 3 tiles (6 m, the models' frontage), three to a block, so 12 lots: lot 0 and 11 sub-effort slots (the largest effort on the board has 9). A merged block is one storefront (3 tiles) per two efforts, and a merge must free at least one storefront's frontage. Street 1 lots are 6 deep (12 m), street 2 lots 4.5 (9 m). Code: `PLAT`, `LOT_W`, `blockWidth` in `town/engine/region.js`, plat version 3.0.0.
 - Changed 2026-12-14 (round 5, real models): lots are 2 tiles wide, the storefront models' frontage (was 2, 3, 1, 2). Street 1 lots are 4 deep (the bank is 2 x 4), street 2 lots 3 deep (every other storefront is 2 x 3), and street 2 is a 3.6 m back street at v 6.65 (was 9 m at 7.25), so the plat and the 4-tile gap between towns stay the same size. No bank on a street 2 lot. The seat's town hall and courthouse take 3 tiles each (3 x 3 city models), its three offices 2. The plat table above (line 77) describes the separate prototype in tools/lots.mjs, which is unchanged.
 - Lots are taken in order: street 1 block 0, street 1 block 1, street 2 block 0, street 2 block 1.
 
@@ -136,7 +137,7 @@ Random towns copy the board's shape: a founding batch with one shared `createdAt
 | Same data, same town | Shuffling the input order gives the identical placement. |
 | A new effort never moves a building; a merge never moves a neighbor | Add one effort with a later `createdAt`: every building that stands keeps its lot, and every effort that joined a block keeps to its old frontage. |
 | State, PR counts and staleness never move a building | Rewrite every state outside closed, every PR count and the founding effort's staleness: identical placement (`closedAt` set once). |
-| Every effort placed, no overlap, no full marker | Every effort is in exactly one building, block or tent; buildings do not overlap; blocks are 1 tile per effort; 16 lots and 15 sub-effort slots. |
+| Every effort placed, no overlap, no full marker | Every effort is in exactly one building, block or tent; buildings do not overlap; blocks are one storefront per two efforts and every lot is at least a storefront wide; 12 lots and 11 sub-effort slots. |
 | Site rule | Ring order; same data same sites; a new effort never moves a town; sites follow creation order even when ids sort the other way; towns at least 4 tiles apart. |
 
 Results, 2026-12-14: 5 of 5 pass in 0.4 s. The shuffle cases ran 66 merges and placed 18 tents.

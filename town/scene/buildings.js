@@ -4,7 +4,7 @@
 // intersections and floating props at 1 mm.
 import * as T from '../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../vendor/three/BufferGeometryUtils.js';
-import { TILE_M, PLAT, hash32, unit as hunit, isFinished } from '../engine/region.js';
+import { TILE_M, PLAT, M, modelTiles, hash32, unit as hunit, isFinished } from '../engine/region.js';
 import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
 import { seeded } from './kit/core.js';
 import { WATER_LEVEL } from '../engine/terrain-gen.js';
@@ -232,14 +232,14 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     if (t.kind !== 'town') {
       const e = t.effort, lot = t.units[0], { look, extra } = lookOf(e);
       const cab = look === 'finished' || look === 'construction' ? look : look;
-      const info = building({ id: `${t.id}:cabin`, O, u: [lot.u[0], lot.u[0] + 2], v: [lot.v[1] - 2, lot.v[1]], look: cab, stage: 'camp', storeys: 1, ghost, effort: e, extra: { ...extra, wall: 0x8f7a5c } });
+      const info = building({ id: `${t.id}:cabin`, O, u: [lot.u[0], lot.u[0] + modelTiles(2)], v: [lot.v[1] - modelTiles(2), lot.v[1]], look: cab, stage: 'camp', storeys: 1, ghost, effort: e, extra: { ...extra, wall: 0x8f7a5c } });
       if (t.kind === 'homestead') {
-        const bx0 = W(O, 6), bx1 = W(O, 8.6), bz0 = Zw(O, 9.6), bz1 = Zw(O, 11.4), by = maxGround(bx0, bz0, bx1, bz1), bb = minGround(bx0, bz0, bx1, bz1);
+        const bx0 = W(O, PLAT.barn[0]), bx1 = W(O, PLAT.barn[2]), bz0 = Zw(O, PLAT.barn[1]), bz1 = Zw(O, PLAT.barn[3]), by = maxGround(bx0, bz0, bx1, bz1), bb = minGround(bx0, bz0, bx1, bz1);
         box((bx0 + bx1) / 2, (bb + by + 0.2) / 2, (bz0 + bz1) / 2, bx1 - bx0, by + 0.2 - bb, bz1 - bz0, 0x797568, 'solid', `${t.id}:barn-base`, `${t.id}:barn`); audit.bearing(`${t.id}:barn`, bb, minGround(bx0, bz0, bx1, bz1));
         box((bx0 + bx1) / 2, by + 0.2 + 1.6, (bz0 + bz1) / 2, bx1 - bx0, 3.2, bz1 - bz0, tint(0x8a5a4a, ghost), 'solid', `${t.id}:barn`, `${t.id}:barn`);
         gable((bx0 + bx1) / 2, by + 3.4, (bz0 + bz1) / 2, bx1 - bx0, bz1 - bz0, 1.6, tint(0x5f6460, ghost));
         // A fenced field behind, in the second street's ground: closed, gate on the side facing the house.
-        const fx0 = W(O, 3), fx1 = W(O, 9), fz0 = Zw(O, 4), fz1 = Zw(O, 8);
+        const fx0 = W(O, PLAT.field[0]), fx1 = W(O, PLAT.field[2]), fz0 = Zw(O, PLAT.field[1]), fz1 = Zw(O, PLAT.field[3]);
         fence(`${t.id}:field`, [[fx0, fz0], [fx1, fz0], [fx1, fz1], [fx0, fz1]], { gateSide: 2, gateAt: 0.3 + 0.4 * hunit(`${t.id}:gate`, layout.seed), ghost, color: 0x8b7556, holds: 'crops' });
         // What the fence is for: crop rows across the field (low ridges of grain, a headland left at each end).
         for (let fz = fz0 + 1.2; fz < fz1 - 0.9; fz += 1.15) {
@@ -248,14 +248,14 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
         }
       }
       addEffortSignals(e, info, t.id, ghost);
-      pick(t.id, [e.id], info, [W(O, lot.u[0]), Zw(O, lot.v[0]), W(O, lot.u[0] + 2), info.front], t.id);
+      pick(t.id, [e.id], info, [W(O, lot.u[0]), Zw(O, lot.v[0]), W(O, lot.u[0] + modelTiles(2)), info.front], t.id);
       continue;
     }
     const finished = [], families = new Map();
     // Storefront family per lot: from its effort, never a bank on a 3-deep lot, never the family to its left.
     for (const un of t.units.filter(x => x.kind === 'building').sort((a, b) => a.row.localeCompare(b.row) || a.u[0] - b.u[0])) {
       const left = [...families.entries()].find(([k]) => { const o = t.units.find(x => x.id === k); return o.row === un.row && o.u[1] === un.u[0]; });
-      families.set(un.id, familyFor(un.efforts[0], un.v[1] - un.v[0], left?.[1]));
+      families.set(un.id, familyFor(un.efforts[0], (un.v[1] - un.v[0]) * TILE_M / 3, left?.[1])); // depth in the models' 3 m tiles
     }
     for (const un of [...t.units, ...t.overflow]) {
       const efforts = un.efforts.map(id => effortById.get(id)).filter(Boolean);
@@ -266,7 +266,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       else {
         const e = efforts[0], { look, extra } = lookOf(e), model = storefrontKit[modelName(families.get(un.id), stage)];
         // The gray box (staked lot, scaffold) stands on the footprint of the model the lot will get.
-        const v = [un.v[1] - (model ? model.footprint[1] : 2), un.v[1]];
+        const v = [un.v[1] - modelTiles(model ? model.footprint[1] : 2), un.v[1]];
         if (!model && modelFor(look, e)) misses.push(`${t.id}:${un.id}`);
         if (model && modelFor(look, e)) info = storefront({ id: `${t.id}:${un.id}`, town: t.id, O, u: un.u, v: un.v, model, ghost, extra });
         else info = building({ id: `${t.id}:${un.id}`, O, u: un.u, v, look, stage, storeys: storeysOf(e, stage), ghost, effort: e, extra });
@@ -279,7 +279,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     nearSide(t, O, ghost, [...t.units].filter(u => u.row !== 's2').map(u => u.u));
     if (stage !== 'camp') { platform(t, O, ghost); boardwalks(t, O, ghost, [...t.units].filter(u => u.row === 's1').map(u => u.u)); }
     if (!ghost) stationsFor(finished);
-    if (!ghost) for (const u of [PLAT.u0 + 0.4, PLAT.blocks[1][0] - 1, PLAT.u1 - 0.4]) lamps.push([W(O, u), Zw(O, PLAT.rows[1].road[1]) + 0.3]);
+    if (!ghost) for (const u of [PLAT.u0 + M(1.2), PLAT.blocks[1][0] - M(3), PLAT.u1 - M(1.2)]) lamps.push([W(O, u), Zw(O, PLAT.rows[1].road[1]) + 0.3]);
   }
 
   // ---- the seat: town hall, courthouse, land office, telegraph office, post office (dead letters)
@@ -292,7 +292,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     for (const inst of t.institutions) {
       const model = storefrontKit[inst.id === 'town-hall' || inst.id === 'courthouse' ? (stage === 'city' ? inst.id : '') : modelName(inst.id, stage)];
       const info = model ? storefront({ id: `seat:${inst.id}`, town: 'seat', O, u: inst.u, v: inst.v, model, ghost: false })
-        : building({ id: `seat:${inst.id}`, O, u: inst.u, v: [inst.v[1] - 3, inst.v[1]], look: 'finished', stage, storeys: Math.min(STYLE[stage].max, kinds[inst.id]), ghost: false });
+        : building({ id: `seat:${inst.id}`, O, u: inst.u, v: [inst.v[1] - modelTiles(3), inst.v[1]], look: 'finished', stage, storeys: Math.min(STYLE[stage].max, kinds[inst.id]), ghost: false });
       finished.push({ id: `seat:${inst.id}`, info, inst: inst.id });
       if (inst.id === 'town-hall' && !model) box(info.top.x, info.top.y + 0.6, info.top.z, 1.1, 1.4, 1.1, 0xa29c8c);
       // Courthouse porch: one waiting figure per open decision (up to 8).
@@ -604,7 +604,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   // Diggings for orphaned branches, on the far edge of the open country (decision 8).
   const branches = (snap.branches || []).filter(b => b.region === layout.region).map(b => b.name).sort();
   branches.forEach((name, k) => {
-    const x = (layout.bounds.u[0] + 9 + 4 * k) * TILE_M, z = (layout.bounds.v[0] + 9 + (hash32(name) % 3)) * TILE_M, y = ground(x, z), id = `digging:${name}`;
+    const x = (layout.bounds.u[0] + M(27) + M(12) * k) * TILE_M, z = (layout.bounds.v[0] + M(27) + M(3) * (hash32(name) % 3)) * TILE_M, y = ground(x, z), id = `digging:${name}`;
     const g = new T.SphereGeometry(1, 12, 8); g.scale(1.4, 0.55, 1.1); g.translate(x, y - 0.05, z); B.add(g, 0x8d7a5f);
     audit.solid(id, id, [x - 1.4, y - 0.6, z - 1.1], [x + 1.4, y + 0.5, z + 1.1]); audit.bearing(id, y, ground(x, z));
     stake(x + 1.9, z + 0.4, `${id}:stake`); stake(x - 1.9, z - 0.3, `${id}:stake2`);

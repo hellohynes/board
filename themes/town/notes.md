@@ -179,3 +179,11 @@
 ## 2026-12-14: Round 5 done (report-round-5.md)
 - Items 1 to 7 built and measured; 8, 9, 11 (plan) and 12 written as proposals; tents wait on the spike signal (sent to t1: spike/ branch prefix recommended).
 - Final run: every check-3d part passes except world.banks (0.31, open, bank strip mesh last); unit tests 8/8; proof 0.025 / 0.004 / 0.002%; 2560 x 1600 mean 11.0 ms, p95 17.1, p99 18.5 (load average about 11).
+
+## 2026-12-14 round 6, A: the 2 m tile
+
+- Tile 2 m; site 28 x 31 tiles (56 x 62 m, was 72 x 72). Square 48 m does not hold a 12 m Main Street lot, a 9 m street 2 lot, the depot (8.8 m from the street to the track) and the river gap, so the site is deeper than wide. FRAME 2.75 to 2.27; full zoom-in is still 75 m, the asset scene's camera.
+- Lots 3 tiles (6 m), three per block: 12 lots. Blocks one storefront per two efforts; a merge must free a storefront's frontage.
+- River 5.6 m (creek 3.6 m); at 4.4 m it read pale (paleShare 0.054). Groves base probability 0.45 to 0.7 so the closer view keeps tree cover over 11.5%.
+- Rail: RAIL_R 24 to 22 and the platform sits behind every switch, so a run from the depot never doubles back (it did at the seat: 179 degrees).
+- Default view at 1440: storefront frontage 46.6 to 57.2 px; plot margin 74 to 79 px.

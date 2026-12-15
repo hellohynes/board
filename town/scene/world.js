@@ -5,11 +5,11 @@ import { configureRenderer, setSky, addLights } from './kit/lighting.js';
 
 export const LENS = 30, TILT = 50, AZIMUTH = 32;
 // FRAME: how much farther back than the baseline's camera (66 m) the region camera sits, so that at zoom 1 one whole
-// 24-tile town plot (72 m, a diamond about 100 m across at azimuth 32) fits on screen with country around it.
+// town plot (28 x 31 tiles of 2 m, 56 x 62 m, round 6; was 72 x 72 m at FRAME 2.75) fits on screen with country around it.
 // Zoom is a dolly: the lens stays 30 degrees at every zoom and the camera moves along its view line, so zoomed fully
 // in (NEAR_M, the asset agent's scene.html camera distance, measured 2026-12-14) the view is that scene's framing.
 // ZOOM[1] follows the window's aspect (default distance / NEAR_M).
-export const FRAME = 2.75, NEAR_M = 75, ZOOM = [0.9, 2.42];
+export const FRAME = 2.27, NEAR_M = 75, ZOOM = [0.9, 2.42];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createWorld(canvas) {

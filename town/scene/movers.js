@@ -66,7 +66,7 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
   const plans = new Map(), doorStations = new Map();
   for (const st of stations) if (st.kind === 'doors') doorStations.set(st.id.slice(0, -':doors'.length), st);
   for (const t of layout.all) {
-    const O = t.origin, [w, e] = streetEnds(t), xw = w[0] * TILE_M, xe = e[0] * TILE_M, zr = Zw(O, 13.75);
+    const O = t.origin, [w, e] = streetEnds(t), xw = w[0] * TILE_M, xe = e[0] * TILE_M, zr = Zw(O, PLAT.rows[1].street);
     lane(`${t.id}:road+`, [[xw, zr + 1.2], [xe, zr + 1.2]]); lane(`${t.id}:road-`, [[xe, zr - 1.2], [xw, zr - 1.2]]);
     const N = walks.find(x => x.town === t.id && x.side === 'north'), S = walks.find(x => x.town === t.id && x.side === 'south'), C = walks.find(x => x.town === t.id && x.side === 'crossing');
     if (!N) continue;

@@ -3,7 +3,7 @@
 import * as T from './vendor/three/three.module.js';
 import { SETTINGS } from './config.js';
 import { createSource, SOURCES } from './data/source.js';
-import { layoutBoard, TILE_M } from './engine/region.js';
+import { layoutBoard, TILE_M, SITE_MID } from './engine/region.js';
 import { terrainKey, WATER_LEVEL, regionNetwork } from './engine/terrain-gen.js';
 import { createWorld, applyTownGrade, ZOOM } from './scene/world.js';
 import { buildGround, loadTerrain, makeSampler } from './scene/ground.js';
@@ -90,7 +90,7 @@ async function openRegion(id, view) {
   const b = layout.bounds, pad = footprintRadius() + 4;
   cam.setBounds({ x: [b.u[0] * TILE_M + pad, b.u[1] * TILE_M - pad], z: [b.v[0] * TILE_M + pad, b.v[1] * TILE_M - pad] });
   if (view && Number.isFinite(view.x) && view.x) { cam.setZoom(view.k || 1); cam.centerOn(view.x, view.z, 0); }
-  else { const seat = layout.seat || layout.all?.[0], o = seat?.origin || [0, 0]; cam.setZoom(1); cam.centerOn(...plotView((o[0] + 12) * TILE_M, (o[1] + 12) * TILE_M), 0); } // the seat's whole plot
+  else { const seat = layout.seat || layout.all?.[0], o = seat?.origin || [0, 0]; cam.setZoom(1); cam.centerOn(...plotView((o[0] + SITE_MID[0]) * TILE_M, (o[1] + SITE_MID[1]) * TILE_M), 0); } // the seat's whole plot
   S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
   const tCountry = performance.now(); country.fill(cam.focus.x, cam.focus.z, 700); const countryMs = performance.now() - tCountry;
   let report = null; try { report = audit.finish(); } catch (err) { report = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
@@ -195,7 +195,7 @@ function drawInsetMap() {
   }
   x.putImageData(img, 0, 0);
   for (const tw of S.layout.all) {
-    const [px, pz] = insetXY((tw.origin[0] + 12) * TILE_M, (tw.origin[1] + 12) * TILE_M);
+    const [px, pz] = insetXY((tw.origin[0] + SITE_MID[0]) * TILE_M, (tw.origin[1] + SITE_MID[1]) * TILE_M);
     const efforts = tw.kind === 'seat' ? [] : [tw.effort, ...tw.subs], need = efforts.some(e => (e.questions || 0) > 0);
     x.beginPath(); x.arc(px, pz, tw.kind === 'seat' ? 5 : tw.kind === 'town' ? 4.2 : 3, 0, 6.283);
     x.fillStyle = need ? '#fa4b15' : tw.look === 'ghost' ? '#9a978d' : tw.kind === 'seat' ? '#332f23' : '#f4f1e2'; x.fill(); x.lineWidth = 1; x.strokeStyle = '#332f23'; x.stroke();
@@ -215,7 +215,7 @@ inset.addEventListener('click', e => {
   if (!S.layout) return;
   const r = inset.getBoundingClientRect(), mx = (e.clientX - r.left) * 200 / r.width, my = (e.clientY - r.top) * 200 / r.height;
   let best = null;
-  for (const tw of S.layout.all) { const cx = (tw.origin[0] + 12) * TILE_M, cz = (tw.origin[1] + 12) * TILE_M, [px, pz] = insetXY(cx, cz), d = Math.hypot(px - mx, pz - my); if (!best || d < best.d) best = { d, cx, cz }; }
+  for (const tw of S.layout.all) { const cx = (tw.origin[0] + SITE_MID[0]) * TILE_M, cz = (tw.origin[1] + SITE_MID[1]) * TILE_M, [px, pz] = insetXY(cx, cz), d = Math.hypot(px - mx, pz - my); if (!best || d < best.d) best = { d, cx, cz }; }
   const [, , s] = insetXY(0, 0), b = S.layout.bounds;
   const target = best && best.d < 10 ? plotView(best.cx, best.cz) : [b.u[0] * TILE_M + (mx - (200 - (b.u[1] - b.u[0]) * TILE_M * s) / 2) / s, b.v[0] * TILE_M + (my - (200 - (b.v[1] - b.v[0]) * TILE_M * s) / 2) / s];
   glideTo(target[0], target[1]);
@@ -223,15 +223,15 @@ inset.addEventListener('click', e => {
 let glide = null;
 // Where to aim to frame a plot centered at (x, z): perspective draws a plot's near half larger, so the aim moves
 // toward the camera by 6% of its distance and the plot sits centered on screen.
-// The focus that centers the 24-tile plot around (x, z) on screen, measured from its projected corners at their
+// The focus that centers the site's plot (28 x 31 tiles, 56 x 62 m) around (x, z) on screen, measured from its projected corners at their
 // ground height (hills behind a plot lift its back corner), so the whole plot fits with country around it.
 function plotView(x, z) {
-  const f0 = cam.focus.clone(), g = S.terrain?.ground?.ground || (() => 0), half = 12 * TILE_M, c = cam.camera, v = new T.Vector3();
+  const f0 = cam.focus.clone(), g = S.terrain?.ground?.ground || (() => 0), hu = SITE_MID[0] * TILE_M, hv = SITE_MID[1] * TILE_M, c = cam.camera, v = new T.Vector3();
   cam.centerOn(x, z, 0);
   for (let pass = 0; pass < 3; pass++) {
     c.updateMatrixWorld();
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + dx * half, pz = z + dz * half; v.set(px, g(px, pz), pz).project(c); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + dx * hu, pz = z + dz * hv; v.set(px, g(px, pz), pz).project(c); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
     cam.pan(-(x0 + x1) / 4 * innerWidth, (y0 + y1) / 4 * innerHeight);
   }
   const out = [cam.focus.x, cam.focus.z]; cam.centerOn(f0.x, f0.z, f0.y); return out;

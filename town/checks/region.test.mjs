@@ -2,7 +2,7 @@
 // node --test town/checks/region.test.mjs   (each property runs 400 seeded random cases; a failure names its seed)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutRegion, placeTown, siteAt, ringOf, LOTS, SLOTS, PLAT, SITE, byKey } from '../engine/region.js';
+import { layoutRegion, placeTown, siteAt, ringOf, LOTS, SLOTS, PLAT, LOT_W, blockWidth, byKey } from '../engine/region.js';
 
 const N = 400;
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s, 1664525) + 1013904223 | 0) >>> 0) / 4294967296; }
@@ -80,11 +80,12 @@ test('every effort is placed, no two buildings overlap, all inside the plat (no 
     assert.equal(seen.size, subs.length + 1, `seed ${s}: someone unplaced`);
     for (const a of res.units) {
       assert.ok(a.u[0] >= PLAT.u0 && a.u[1] <= PLAT.u1 && a.u[1] > a.u[0], `seed ${s}: ${a.id} outside`);
-      if (a.kind === 'block') assert.equal(a.u[1] - a.u[0], a.efforts.length, `seed ${s}: block is one tile per effort`);
+      if (a.kind === 'block') assert.equal(a.u[1] - a.u[0], blockWidth(a.efforts.length), `seed ${s}: block is one storefront per two efforts`);
+      else assert.ok(a.u[1] - a.u[0] >= LOT_W, `seed ${s}: ${a.id} narrower than a storefront`);
       for (const b of res.units) if (a !== b && a.v === b.v) assert.ok(a.u[1] <= b.u[0] || b.u[1] <= a.u[0], `seed ${s}: ${a.id} overlaps ${b.id}`);
     }
   }
-  assert.equal(LOTS.length, 16); assert.equal(SLOTS, 15);
+  assert.equal(LOTS.length, 12); assert.equal(SLOTS, 11);
 });
 
 test('site rule: ring order, same data same sites, a new effort never moves a town, towns 4+ tiles apart', () => {
@@ -104,7 +105,7 @@ test('site rule: ring order, same data same sites, a new effort never moves a to
     const later = { id: 'aa-new', createdAt: iso(99999), state: 'active', supports: [] };
     const c = layoutRegion(region, [...efforts, later]);
     for (const t of a.towns) assert.equal(c.towns.find(x => x.id === t.id).origin.join(), t.origin.join(), `seed ${s}: ${t.id} moved`);
-    // Drawn area of a town: plat u 3..21, v 1..20.6 (tents to track); gap to any other town's drawn area.
+    // Drawn area of a town: plat u 4..24, v 1..25.6 (tents to track); gap to any other town's drawn area.
     const box = t => [t.origin[0] + PLAT.u0, t.origin[1] + PLAT.overflow.v[0], t.origin[0] + PLAT.u1, t.origin[1] + PLAT.track + 1];
     const all = a.all;
     for (let x = 0; x < all.length; x++) for (let y = x + 1; y < all.length; y++) {

@@ -6,7 +6,7 @@
 //   8 flow angle (radians, world xz).
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
-import { PLAT, TILE_M, LOTS, SITE, streetEnds } from './region.js';
+import { PLAT, TILE_M, LOTS, SITE_U, SITE_V, SITE_MID, M, modelTiles, streetEnds } from './region.js';
 export const GEN_VERSION = 'terrain-22';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
@@ -62,9 +62,12 @@ const toM = pts => pts.map(([u, v]) => [u * TILE_M, v * TILE_M]);
 export function regionLines(layout) { return regionNetwork(layout).lines; }
 const NETS = new WeakMap();
 // The built core of a town (lots, streets, siding; tiles), which routes keep clear of. Its side margins
-// (u 1.5 to 3 and 21 to 22.5) hold nothing but the street ends and the siding, so a route may pass there.
+// (u 2.5 to 4 and 24 to 25.5) hold nothing but the street ends and the siding, so a route may pass there.
+// A cabin's core: the cabin, its barn and the track to the street.
+export const CABIN_CORE = [2.5, 11.5, 13, 18.5], CABIN_YARD = [2.5, 3, 14, 16.5], CABIN_PAD = [2.5, 9, 13, 18.5];
 export function platRect(t) {
-  return t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + PLAT.u0, t.origin[1] + 1, t.origin[0] + PLAT.u1, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 8.5, t.origin[0] + 8, t.origin[1] + 15.5];
+  const O = t.origin;
+  return t.kind === 'town' || t.kind === 'seat' ? [O[0] + PLAT.u0, O[1] + 0.8, O[0] + PLAT.u1, O[1] + PLAT.bedEnd] : CABIN_CORE.map((v, k) => v + O[k % 2]);
 }
 // A river as the baseline draws one: it meanders where the land has room and runs straight where it has none
 // (beside a plat or a rail bed, and where a route crosses it, so bridges and fords meet it squarely), and it
@@ -93,10 +96,10 @@ function shapeRiver(r, layout, n, seed, railSegs = []) {
   // What hems a bend: built lots (4 m clear), a town's streets and siding row, a cabin's yard and field, and every
   // route. A plat's empty margin does not (two towns' plats leave the river a 14 m gap; their lots stand 25 m off).
   const lotR = regionLots(layout).map(l => [l.rect[0] - 4, l.rect[1] - 4, l.rect[2] + 4, l.rect[3] + 4]);
-  const yardR = layout.all.filter(t => t.kind !== 'town' && t.kind !== 'seat').map(t => [t.origin[0] + 1, t.origin[1] + 3, t.origin[0] + 10, t.origin[1] + 16].map(v => v * TILE_M));
-  const rowS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').flatMap(t => [PLAT.rows[0].street, PLAT.rows[1].street].map(v => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + v) * TILE_M], [(t.origin[0] + 26) * TILE_M, (t.origin[1] + v) * TILE_M]]));
+  const yardR = layout.all.filter(t => t.kind !== 'town' && t.kind !== 'seat').map(t => CABIN_YARD.map((v, k) => (v + t.origin[k % 2]) * TILE_M));
+  const rowS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').flatMap(t => [PLAT.rows[0].street, PLAT.rows[1].street].map(v => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + v) * TILE_M], [(t.origin[0] + SITE_U + 2) * TILE_M, (t.origin[1] + v) * TILE_M]]));
   // A track keeps 3 m more: its level bed and side slopes stand clear of the bank.
-  const trackS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').map(t => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + PLAT.track) * TILE_M], [(t.origin[0] + 26) * TILE_M, (t.origin[1] + PLAT.track) * TILE_M]]);
+  const trackS = layout.all.filter(t => t.kind === 'town' || t.kind === 'seat').map(t => [[(t.origin[0] - 2) * TILE_M, (t.origin[1] + PLAT.track) * TILE_M], [(t.origin[0] + SITE_U + 2) * TILE_M, (t.origin[1] + PLAT.track) * TILE_M]]);
   const hemR = [...lotR, ...yardR], hemS = [...segs, ...rowS];
   const free = (x, z) => Math.min(...hemR.map(q => rectDist(x, z, q)), ...hemS.map(g => segDist(x, z, g)), ...trackS.map(g => segDist(x, z, g) - 3));
   const normal = i => { const a = base[Math.max(0, i - 2)], b = base[Math.min(base.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
@@ -119,7 +122,7 @@ function shapeRiver(r, layout, n, seed, railSegs = []) {
 // track tangentially: where the track goes on past that point, that point is a switch. A station track end where
 // no line goes on is a true end and gets a buffer stop. Each line also carries its run from depot to depot (run),
 // which trains follow; pts is the part drawn between stations.
-export const RAIL_R = 24;
+export const RAIL_R = 22; // 24 before round 6: a 40 m plat leaves a corridor line's switch inside the platform at 24
 // Steepest rail grade (rise per meter), and the formation: flat RAIL_FLAT m each side of the center, then 1 in 2 side slopes.
 export const RAIL_GRADE = 0.02, RAIL_FLAT = 2.3;
 function arcPts(c, R, a0, a1) { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * R)), out = []; for (let k = 0; k <= n; k++) { const a = mix(a0, a1, k / n); out.push([c[0] + R * Math.cos(a), c[1] + R * Math.sin(a)]); } return out; }
@@ -134,7 +137,7 @@ export function railPlan(layout) {
     if (!A || !B || pairs.has(pair)) continue; pairs.add(pair);
     let pts, ends; // ends: [{ s, x, dir }] in pts order; dir: the way the line leaves its station along the track
     if (A.t.j === B.t.j) {
-      const [L, Rt] = A.t.i < B.t.i ? [A, B] : [B, A], xa = U(L.t, 20), xb = U(Rt.t, 4), za = zOf(L.t), zb = zOf(Rt.t), dz = zb - za;
+      const [L, Rt] = A.t.i < B.t.i ? [A, B] : [B, A], xa = U(L.t, PLAT.u1 - M(3)), xb = U(Rt.t, PLAT.u0 + M(3)), za = zOf(L.t), zb = zOf(Rt.t), dz = zb - za;
       if (Math.abs(dz) < 0.05) pts = [[xa, za], [xb, za]];
       else {
         // two equal arcs (an S), as wide as the gap allows: radius from 60 m down to RAIL_R
@@ -145,15 +148,15 @@ export function railPlan(layout) {
       }
       ends = [{ st: L, x: xa, dir: 1 }, { st: Rt, x: xb, dir: -1 }];
     } else {
-      const [P, Q] = A.t.j < B.t.j ? [A, B] : [B, A], cxT = A.t.i === B.t.i ? SITE * A.t.i : SITE * Math.max(A.t.i, B.t.i), cx = cxT * TILE_M;
+      const [P, Q] = A.t.j < B.t.j ? [A, B] : [B, A], cxT = A.t.i === B.t.i ? SITE_U * A.t.i : SITE_U * Math.max(A.t.i, B.t.i), cx = cxT * TILE_M;
       // The corridor leg runs on the far side of the corridor from Q, so the curve into Q's track (which comes from
       // above, past Q's west or east edge) stays in the corridor and off Q's plat.
-      const qRight = Q.t.i * SITE >= cxT, zP = zOf(P.t), zQ = zOf(Q.t), R = RAIL_R;
+      const qRight = Q.t.i * SITE_U >= cxT, zP = zOf(P.t), zQ = zOf(Q.t), R = RAIL_R;
       let legX = cx + (qRight ? -4.5 : 4.5);
       for (const l of legs) if (Math.abs(l.x - legX) < 3 && l.z0 < zQ && l.z1 > zP) legX += qRight ? -3.5 : 3.5; // a second line down one corridor runs beside the first
       legs.push({ x: legX, z0: zP, z1: zQ });
-      const pDir = legX > U(P.t, 12) ? 1 : -1, qDir = qRight ? 1 : -1, xs = legX - pDir * R, xe = legX + qDir * R;
-      const pA = clamp(xs, U(P.t, 1), U(P.t, 23)), qA = clamp(xe, U(Q.t, 1), U(Q.t, 23));
+      const pDir = legX > U(P.t, SITE_MID[0]) ? 1 : -1, qDir = qRight ? 1 : -1, xs = legX - pDir * R, xe = legX + qDir * R;
+      const pA = clamp(xs, U(P.t, M(3)), U(P.t, SITE_U - M(3))), qA = clamp(xe, U(Q.t, M(3)), U(Q.t, SITE_U - M(3)));
       const arcP = pDir > 0 ? arcPts([xs, zP + R], R, -Math.PI / 2, 0) : arcPts([xs, zP + R], R, -Math.PI / 2, -Math.PI);
       const arcQ = qDir > 0 ? arcPts([xe, zQ - R], R, Math.PI, Math.PI / 2) : arcPts([xe, zQ - R], R, 0, Math.PI / 2);
       const down = joinPts([[pA, zP], [xs, zP]], arcP, [[legX, zP + R], [legX, zQ - R]], arcQ, [[xe, zQ], [qA, zQ]]);
@@ -165,15 +168,18 @@ export function railPlan(layout) {
     ends.forEach(e => e.st.attach.push({ x: e.x, dir: e.dir, line: r.id }));
     links.push({ id: r.id, a: r.a, b: r.b, pts, ends });
   }
-  // Stations: the platform window (6 tiles) nearest the plat's middle that no line leaves from, the depot on it,
+  // Stations: the platform window (the 18 m platform model) nearest the plat's middle that no line leaves from, the depot on it,
   // and the track over the platform and every point a line leaves from.
   const stations = [];
   for (const { t, attach } of stationOf.values()) {
     if (!attach.length) continue; // a railroad town no line reaches yet: no track (nothing runs depot to depot)
     const z = zOf(t), xs = attach.map(a => a.x);
     let best = null;
-    for (let u0 = 3; u0 <= 15; u0 += 0.5) { const p = [U(t, u0), U(t, u0 + 6)]; if (xs.some(x => x > p[0] - 2 && x < p[1] + 2)) continue; const d = Math.abs(u0 + 3 - 12); if (!best || d < best.d) best = { p, d }; }
-    const platform = best ? best.p : [U(t, 9), U(t, 15)];
+    // The platform sits behind every switch as seen from its line (a line leaving east has the platform west of
+    // its switch), so a run from the depot never doubles back over a switch.
+    const PW = modelTiles(6), mid = SITE_MID[0], behind = p => attach.every(a => a.dir > 0 ? p[1] <= a.x - 2 : p[0] >= a.x + 2);
+    for (let u0 = PLAT.u0; u0 <= PLAT.u1 - PW; u0 += 0.5) { const p = [U(t, u0), U(t, u0 + PW)]; if (!behind(p)) continue; const d = Math.abs(u0 + PW / 2 - mid); if (!best || d < best.d) best = { p, d }; }
+    const platform = best ? best.p : [U(t, mid - PW / 2), U(t, mid + PW / 2)];
     const x0 = Math.min(platform[0], ...xs), x1 = Math.max(platform[1], ...xs);
     const goesOn = (x, dir) => attach.some(a => Math.abs(a.x - x) < 0.01 && a.dir === dir);
     const buffers = [], switches = [];
@@ -307,13 +313,13 @@ export function regionNetwork(layout) {
     if (t.kind === 'town' || t.kind === 'seat') {
       // The baseline's main street: a center that wanders gently over tens of meters (no short wobble), narrowing at both ends into the
       // tracks that leave town (half width 4.6 m to 1.75 m, two wheel lanes to one).
-      const usesTwo = [...(t.kind === 'seat' ? t.institutions : t.units)].some(u => u.v[1] <= 6); // a back street only with a lot on it
+      const S2 = PLAT.rows[0].lots[1], usesTwo = [...(t.kind === 'seat' ? t.institutions : t.units)].some(u => u.v[1] <= S2); // a back street only with a lot on it
       // Street 2 is worn to full width only along its built lots; past them it is a track (one wheel pair), so an
       // empty row does not draw a broad straight band across the plat.
-      const s2lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] <= 6).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
+      const s2lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] <= S2).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
       const built = x => s2lots.length ? 1 - soft((Math.min(...s2lots.map(([a, b]) => Math.max(0, a - x, x - b))) - 3) / 9) : 0;
       // A street end that no road, trail or track meets is cut back to its last lot (it ends at a building).
-      const s1lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] > 6).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
+      const s1lots = (t.kind === 'seat' ? t.institutions : t.units).filter(l => l.v[1] > S2).map(l => [(O[0] + l.u[0]) * TILE_M, (O[0] + l.u[1]) * TILE_M]);
       const met = p => lines.some(l => (l.kind === 'road' || l.kind === 'trail' || l.kind === 'track') && l.pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 4));
       const street = (id, v, two = false) => {
         let pts = densify(toM([[w[0], v], [e[0], v]]), 1);
@@ -321,7 +327,7 @@ export function regionNetwork(layout) {
         if (lots.length) { const a = Math.min(...lots.map(l => l[0])), b = Math.max(...lots.map(l => l[1])); pts = pts.filter((p, k) => (p[0] >= a - 0.5 || met(pts[0])) && (p[0] <= b + 0.5 || met(pts.at(-1)))); }
         const L = pts.length - 1;
         const fall = pts.map(([x], k) => Math.max(soft(1 - Math.min(k, L - k) / 9), two ? 1 - built(x) : 0));
-        const H = two ? 1.8 : 4.6, lane = two ? 1.1 : 2.48; // street 2 is a 3.6 m back street, so 4-deep Main Street lots fit behind it
+        const H = two ? 1.8 : 4.6, lane = two ? 1.1 : 2.48; // street 2 is a 3.6 m back street, so 12 m Main Street lots fit behind it
         return { id, kind: 'street', half: H, halves: fall.map(f => mix(H, Math.min(H, 1.75), f)), lanes: fall.map(f => mix(lane, 0.06, f)),
           pts: pts.map(([x, z], k) => [x, z + (0.55 * Math.sin(x * 0.1 + v) + 0.3 * Math.sin(x * 0.043 + 2 * v)) * (1 - fall[k])]) };
       };
@@ -329,8 +335,9 @@ export function regionNetwork(layout) {
       if (usesTwo) lines.push(street(`street2:${t.id}`, O[1] + PLAT.rows[0].street, true));
     } else {
       // A cabin or homestead: a worn track from both trail ends to its door.
-      lines.push({ id: `track:${t.id}`, kind: 'track', half: 0.95, pts: draw([w, [O[0] + 4, O[1] + 13.75], [O[0] + 4, O[1] + 11.5]], { amp: 0.5, corner: 3 }) });
-      lines.push({ id: `track2:${t.id}`, kind: 'track', half: 0.95, pts: draw([[O[0] + 4, O[1] + 13.75], e], { amp: 1, corner: 3, avoid: railPts }) });
+      const du = O[0] + PLAT.u0 + 1.5, sv = O[1] + PLAT.rows[1].street; // past the cabin's door, on lot 0's frontage
+      lines.push({ id: `track:${t.id}`, kind: 'track', half: 0.95, pts: draw([w, [du, sv], [du, O[1] + PLAT.rows[1].lots[1]]], { amp: 0.5, corner: 3 }) });
+      lines.push({ id: `track2:${t.id}`, kind: 'track', half: 0.95, pts: draw([[du, sv], e], { amp: 1, corner: 3, avoid: railPts }) });
     }
   }
   // Bridges cross square: each river turns to meet a road or a rail line at right angles at its bridge.
@@ -477,12 +484,12 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   // The flat town grade covers the rows a town uses (from its first lot, less a margin, to its track bed), so
   // the unused ground behind a one-row town is country, and climbs into a hill as the baseline's does.
   const firstLotV = new Map(); for (const l of lots) firstLotV.set(l.town, Math.min(firstLotV.get(l.town) ?? 1e9, l.rect[1] / TILE_M));
-  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + 12) * TILE_M, cz: (t.origin[1] + 12) * TILE_M, rect: t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + 1.5, Math.max(t.origin[1] + 1, Math.min(t.origin[1] + 8, (firstLotV.get(t.id) ?? 1e9) - 1.5)), t.origin[0] + 22.5, t.origin[1] + 20.4] : [t.origin[0] + 1.5, t.origin[1] + 6.5, t.origin[0] + 8, t.origin[1] + 15.5] }));
+  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + SITE_MID[0]) * TILE_M, cz: (t.origin[1] + SITE_MID[1]) * TILE_M, rect: t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + PLAT.u0 - 1.5, Math.max(t.origin[1] + 0.8, Math.min(t.origin[1] + PLAT.rows[1].lots[0] - 1.5, (firstLotV.get(t.id) ?? 1e9) - 1.5)), t.origin[0] + PLAT.u1 + 1.5, t.origin[1] + PLAT.bedEnd] : CABIN_PAD.map((v, q) => v + t.origin[q % 2]) }));
   for (const T of towns) { const [a, b, c, d] = T.rect.map(v => v * TILE_M); for (let j = Math.max(0, Math.ceil((b - z0) / cell)); j <= Math.min(H - 1, Math.floor((d - z0) / cell)); j++) for (let i = Math.max(0, Math.ceil((a - x0) / cell)); i <= Math.min(W - 1, Math.floor((c - x0) / cell)); i++) plat[j * W + i] = T.k; }
   const ew = edt(water, W, H), er = edt(road, W, H), el = edt(lotG, W, H), ep = edt(plat, W, H), eR = edt(railG, W, H);
 
   // Base land: low rolling meadow, hills toward the edges of the region (forest country), ridges beyond.
-  const bx = [x0, x1], bz = [z0, z1], edgeRun = 3 * 24 * TILE_M * 0.55;
+  const bx = [x0, x1], bz = [z0, z1], edgeRun = 3 * SITE_U * TILE_M * 0.55;
   const base = (x, z) => {
     const edge = Math.min(x - bx[0], bx[1] - x, z - bz[0], bz[1] - z);
     const rise = soft(1 - edge / edgeRun);
@@ -491,8 +498,8 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   const gradeOf = new Float64Array(towns.length);
   // Benches: each row of occupied sites sits 1.2 m above the row nearer the camera, so the land steps up away from the
   // viewer as the baseline's valley does, and each river between rows runs below a real bank on its far side.
-  const rowsJ = layout.all.map(t => Math.round(t.origin[1] / 24)), steps = [];
-  for (let j = Math.min(...rowsJ) + 1; j <= Math.max(...rowsJ); j++) steps.push((24 * j - 1.2) * TILE_M);
+  const rowsJ = layout.all.map(t => Math.round(t.origin[1] / SITE_V)), steps = [];
+  for (let j = Math.min(...rowsJ) + 1; j <= Math.max(...rowsJ); j++) steps.push((SITE_V * j - 1.9) * TILE_M);
   const bench = z => steps.reduce((h, zb) => h + 1.2 * soft((zb - z) / 12 + 0.5), 0);
   for (const T of towns) gradeOf[T.k] = Math.max(0.6, 0.55 + 0.6 * fbm(T.cx / 70, T.cz / 70, seed) + 0.25) + bench(T.cz);
   const data = new Float32Array(N * CHANNELS);

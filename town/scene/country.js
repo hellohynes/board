@@ -29,7 +29,7 @@ export function inPlatTest(layout) {
     const u = x / TILE_M - t.origin[0], v = z / TILE_M - t.origin[1];
     return t.kind === 'town' || t.kind === 'seat'
       ? u > PLAT.u0 - 1.5 - pad && u < PLAT.u1 + 1.5 + pad && v > PLAT.overflow.v[0] - 0.8 - pad && v < PLAT.track + 1.2 + pad
-      : u > 1.5 - pad && u < (t.kind === 'homestead' ? 9.6 : 6.5) + pad && v > (t.kind === 'homestead' ? 3.4 : 8.5) - pad && v < 15 + pad;
+      : u > PLAT.u0 - 1.5 - pad && u < (t.kind === 'homestead' ? PLAT.barn[2] + 0.7 : PLAT.u0 + 5.5) + pad && v > (t.kind === 'homestead' ? PLAT.field[1] - 0.6 : PLAT.rows[1].lots[0] + 1) - pad && v < PLAT.rows[1].street + 1 + pad;
   });
 }
 
@@ -116,7 +116,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     // Groves: up to 3 centers in this chunk, weighted by the grove field and edge forest, and 2 more on hills.
     const centers = [], groups = [];
     for (let k = 0; k < 5; k++) {
-      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, hl = hill(x, z), p = k < 3 ? Math.min(0.9, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.45 + hl * 0.4) : hl * 0.3;
+      const x = cx0 + rand() * CHUNK, z = cz0 + rand() * CHUNK, hl = hill(x, z), p = k < 3 ? Math.min(0.95, grove(x, z) * 0.6 + forestness(x, z) * 0.5 + 0.7 + hl * 0.4) : hl * 0.3; // base 0.7 (0.45 before round 6: the closer default view shows less edge forest)
       if (rand() < p && !inLot(x, z, 3) && ground(x, z, 2) > 2.5) centers.push([x, z, 4 + Math.floor(rand() * 12), 4 + rand() * 11]);
       const q = Math.min(0.6, grove(x, z) * 0.3 + forestness(x, z) * 0.4 + 0.1), px = cx0 + rand() * CHUNK, pz = cz0 + rand() * CHUNK;
       if (rand() < q && !inLot(px, pz, 3) && ground(px, pz, 2) > 2.5) groups.push([px, pz, 4 + Math.floor(rand() * 6)]);

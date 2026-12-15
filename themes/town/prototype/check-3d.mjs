@@ -58,7 +58,7 @@ try {
     });
     await page.close();
   }
-  // At default zoom one whole 24-tile plot (the seat's) fits on screen with country around it: every corner at least
+  // At default zoom one whole plot (the seat's site, SITE_U x SITE_V tiles from the page's own engine) fits on screen with country around it: every corner at least
   // 24 px inside and the plot under half the screen. Measured again at full zoom-in, which is about the old framing
   // and must not fit.
   if (parts.includes('plotfit')) {
@@ -66,14 +66,15 @@ try {
     for (const [width, height] of [[1440, 900], [2560, 1440]]) {
       const page = await browser.newPage({ viewport: { width, height } });
       await page.goto(`${base}/town/#r=ada`); await ready(page);
-      const measure = () => page.evaluate(() => {
+      const measure = () => page.evaluate(async () => {
+        const { TILE_M: TM, SITE_U: SU, SITE_V: SV } = await import(new URL('engine/region.js', location.href).href);
         const R = window.townReview, c = R.cam.camera, L = R.S.layout, seat = L.all.find(t => t.kind === 'seat') || L.all[0];
-        const g = R.S.terrain.ground.ground, TM = 3, [u0, v0] = seat.origin, V = c.position.constructor, w = innerWidth, h = innerHeight;
+        const g = R.S.terrain.ground.ground, [u0, v0] = seat.origin, V = c.position.constructor, w = innerWidth, h = innerHeight;
         c.updateMatrixWorld(); c.updateProjectionMatrix();
-        const pts = [[u0, v0], [u0 + 24, v0], [u0 + 24, v0 + 24], [u0, v0 + 24]].map(([u, v]) => { const x = u * TM, z = v * TM, p = new V(x, g(x, z), z).project(c); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; });
+        const pts = [[u0, v0], [u0 + SU, v0], [u0 + SU, v0 + SV], [u0, v0 + SV]].map(([u, v]) => { const x = u * TM, z = v * TM, p = new V(x, g(x, z), z).project(c); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; });
         let a = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % 4]; a += x1 * y2 - x2 * y1; }
         const margin = Math.round(Math.min(...pts.flatMap(([x, y]) => [x, y, w - x, h - y]))), share = +(Math.abs(a) / 2 / (w * h)).toFixed(3);
-        return { zoom: +R.cam.k.toFixed(2), distance: +R.cam.distance.toFixed(1), minMarginPx: margin, plotShareOfScreen: share, fits: margin >= 24 && share <= 0.5 };
+        return { zoom: +R.cam.k.toFixed(2), distance: +R.cam.distance.toFixed(1), plotM: [SU * TM, SV * TM], minMarginPx: margin, plotShareOfScreen: share, fits: margin >= 24 && share <= 0.5 };
       });
       const atDefault = await measure();
       await page.evaluate(() => window.townReview.cam.setZoom(99)); await page.waitForTimeout(300);
@@ -205,7 +206,7 @@ try {
         if (maxCross > 0.03) bad.push(`bed cross slope ${(maxCross * 100).toFixed(1)}%`);
         return { lines: R.lines.length, links: links.length, stations: R.stations.length, depots: depotOf.size, bufferStops: R.bufferStops.length, trueEnds: trueEnds.length, switches: R.switches.length,
           minRadius: +minR.toFixed(1), maxTurnDeg6m: +(maxTurn * 180 / Math.PI).toFixed(1), maxGradePct: +(maxGrade * 100).toFixed(2), stationRise: +maxStation.toFixed(3), maxCrossPct: +(maxCross * 100).toFixed(2), worst, bad, pass: !bad.length && links.length > 0 };
-      }, { RMIN: 23, GRADE: 0.02 });
+      }, { RMIN: 21, GRADE: 0.02 }); // RAIL_R 22 less 1 m (24 and 23 before round 6)
     }
     await page.close();
   }
