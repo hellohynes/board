@@ -543,33 +543,80 @@ try {
     }
   }
   if (parts.includes('clicks')) {
+    // Clicks (round 5 item 7), with real mouse and keys on the default page (no ?follow):
+    // - hit area: points PAD_PX outside each on-screen building's projected box, where no other building is, still
+    //   open that building's panel;
+    // - one click opens the panel: its title is the effort's name, every row label is a board field, State and
+    //   Merged PRs match the snapshot, and "Open card" links to the effort's card; Esc closes it;
+    // - Cmd click opens the card in a new tab and leaves this tab and the panel as they were;
+    // - "Open card" follows the link in this tab, and Back returns to the same view;
+    // - a telegram click opens the panel on that effort's open questions, its link on the decision card.
+    const PAD_PX = 8, LABELS = ['State', 'Open questions', 'Merged PRs', 'Workers', 'Part of', 'Sub-efforts', 'Started', 'Closed'];
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    await page.goto(`${base}/town/?follow=1#r=ada`); await ready(page);
-    // A building on screen: the first pick with an effort whose box center projects inside the view.
-    const target = async () => page.evaluate(() => {
-      const { picks, cam } = window.townReview, V = cam.focus.constructor;
-      for (const p of picks) { if (!p.efforts.length) continue; const v = new V((p.box[0] + p.box[3]) / 2, p.box[4] - 0.3, (p.box[2] + p.box[5]) / 2).project(cam.camera); const x = (v.x + 1) * innerWidth / 2, y = (1 - v.y) * innerHeight / 2; if (x > 300 && x < innerWidth - 300 && y > 150 && y < innerHeight - 250) { const e = window.townReview.S.snap.efforts.find(e => e.id === p.efforts[0]); return { x, y, effort: e.id, card: e.cardId }; } }
-      return null;
-    });
-    await page.evaluate(() => { const t = window.townReview.S.layout.towns.find(t => t.id === 'ada-byron'); window.townReview.cam.centerOn((t.origin[0] + 10) * 3, (t.origin[1] + 11) * 3, 0); window.townReview.cam.setZoom(1.05); }); await page.waitForTimeout(100);
-    const t = await target(); if (!t) throw new Error('no building on screen to click');
+    await page.goto(`${base}/town/#r=ada`); await ready(page);
+    await page.evaluate(() => { const t = window.townReview.S.layout.towns.find(t => t.id === 'ada-byron'); window.townReview.cam.centerOn((t.origin[0] + 10) * 3, (t.origin[1] + 11) * 3, 0); window.townReview.cam.setZoom(1.05); }); await page.waitForTimeout(150);
+    const panelState = () => page.evaluate(() => { const el = document.getElementById('panel'); if (!el || el.hidden) return null; return { effort: el.dataset.effortId, which: el.dataset.which, title: el.querySelector('h2')?.textContent, rows: [...el.querySelectorAll('dl > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, d.className]), link: el.querySelector('a.open-card')?.getAttribute('href'), linkText: el.querySelector('a.open-card')?.textContent }; });
+    // Buildings on screen with effort, and test points just outside each projected box where no box is.
+    const targets = await page.evaluate(PAD_PX => {
+      const { picks, cam, S } = window.townReview, c = cam.camera, V = cam.focus.constructor, out = [];
+      return import('/town/vendor/three/three.module.js').then(T => {
+        const rc = new T.Raycaster(), box = new T.Box3(), hit = new T.Vector3();
+        const raw = (x, y) => { rc.setFromCamera({ x: x / innerWidth * 2 - 1, y: -(y / innerHeight) * 2 + 1 }, c); let best = null; for (const p of picks) { box.min.set(p.box[0], p.box[1], p.box[2]); box.max.set(p.box[3], p.box[4], p.box[5]); if (rc.ray.intersectBox(box, hit)) { const d = hit.distanceTo(rc.ray.origin); if (!best || d < best.d) best = { d, p }; } } return best && best.p; };
+        for (const p of picks) {
+          if (!p.efforts.length) continue;
+          // a point on the building's roof that the ray meets first, then out from it to its outline and PAD_PX past
+          const v = new V((p.box[0] + p.box[3]) / 2, p.box[4] - 0.3, (p.box[2] + p.box[5]) / 2).project(c), cx = (v.x + 1) * innerWidth / 2, cy = (1 - v.y) * innerHeight / 2;
+          if (cx < 320 || cx > innerWidth - 360 || cy < 80 || cy > innerHeight - 120 || raw(cx, cy) !== p) continue; // clear of the panel and the bar
+          const e = S.snap.efforts.find(e => e.id === p.efforts[0]);
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            let k = 0; while (k < 400 && raw(cx + dx * k, cy + dy * k) === p) k++;
+            if (raw(cx + dx * k, cy + dy * k)) continue; // a neighbor touches it on this side
+            const x = cx + dx * (k + PAD_PX), y = cy + dy * (k + PAD_PX);
+            // only clear margin: no other building within 2 PAD_PX of the point (a narrow gap between two is a tie)
+            let clear = !raw(x, y); for (const r of [PAD_PX, 2 * PAD_PX]) for (let a = 0; a < 16 && clear; a++) { const q = raw(x + Math.cos(a * Math.PI / 8) * r, y + Math.sin(a * Math.PI / 8) * r); if (q && q !== p) clear = false; }
+            if (clear) out.push({ pick: p.id, effort: e.id, x, y });
+          }
+          if (!out.center) out.center = { pick: p.id, effort: e.id, card: e.cardId, name: e.name, state: e.state, mergedPrs: e.mergedPrs, x: cx, y: cy };
+        }
+        return { points: out.slice(0, 12), center: out.center };
+      });
+    }, PAD_PX);
+    const res = { padPx: PAD_PX, hitArea: { tested: targets.points.length, opened: 0, misses: [] } };
+    for (const t of targets.points) {
+      await page.keyboard.press('Escape'); await page.mouse.click(t.x, t.y); await page.waitForTimeout(60);
+      const ps = await panelState(); if (ps?.effort === t.effort) res.hitArea.opened++; else res.hitArea.misses.push({ ...t, got: ps?.effort || null });
+    }
+    await page.keyboard.press('Escape');
+    const c = targets.center;
+    // one click: the panel
+    await page.mouse.click(c.x, c.y); await page.waitForTimeout(80);
+    const ps = await panelState(), stateRow = ps?.rows.find(r => r[0] === 'State'), prRow = ps?.rows.find(r => r[0] === 'Merged PRs');
+    res.panel = { effort: c.effort, opened: !!ps, title: ps?.title, rows: ps?.rows.map(r => r[0] + ': ' + r[1]), link: ps?.link,
+      ok: !!ps && ps.effort === c.effort && ps.title === c.name && ps.rows.every(r => LABELS.includes(r[0])) && !!stateRow && stateRow[1].toLowerCase().startsWith(c.state.replace('-', ' ')) && prRow?.[1] === String(c.mergedPrs || 0) && ps.link === `/#card=${encodeURIComponent(c.card)}` };
+    // Esc closes it
+    await page.keyboard.press('Escape'); await page.waitForTimeout(40); res.esc = { closed: !(await panelState()) };
+    // Cmd click: a new tab with the card; this tab and its panel stay as they were
+    const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), page.mouse.move(c.x, c.y).then(() => page.keyboard.down('Meta')).then(() => page.mouse.down()).then(() => page.mouse.up()).then(() => page.keyboard.up('Meta'))]);
+    res.cmdClick = { newTab: !!popup, newTabUrl: popup ? popup.url() : null, thisTabUrl: page.url(), panelAfter: !!(await panelState()) };
+    if (popup) { await popup.waitForLoadState('domcontentloaded').catch(() => {}); res.cmdClick.newTabUrl = popup.url(); await popup.close(); }
+    // Open card: this tab goes to the card; Back returns to the same view
+    await page.mouse.click(c.x, c.y); await page.waitForTimeout(80);
     const viewBefore = await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.k.toFixed(3) }));
-    const res = { target: t, viewBefore };
-    // Cmd click: a new tab with the card; this tab stays.
-    const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null), page.mouse.move(t.x, t.y).then(() => page.keyboard.down('Meta')).then(() => page.mouse.down()).then(() => page.mouse.up()).then(() => page.keyboard.up('Meta'))]);
-    res.cmdClick = { newTab: !!popup, newTabUrl: popup ? popup.url() : null, thisTabUrl: page.url() };
-    if (popup) await popup.close();
-    // Plain click: same tab, the card's link; Back returns to the same view.
-    await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/town'), { timeout: 8000 }), page.mouse.click(t.x, t.y)]);
-    res.plainClick = { url: page.url() };
-    await page.goBack(); await ready(page);
-    res.afterBack = { url: page.url(), view: await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.k.toFixed(3) })) };
-    // A telegram's button opens the decision card.
-    const tg = await page.evaluate(() => { const tg = window.townReview.telegrams[0], p = tg.point; window.townReview.cam.centerOn(p.x, p.z, 0); return tg.effortId; });
+    await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/town'), { timeout: 8000 }).catch(() => null), page.click('#panel a.open-card').catch(() => null)]);
+    res.openCard = { url: page.url() };
+    if (!page.url().includes('/town')) { await page.goBack(); await ready(page); }
+    res.afterBack = { url: page.url(), viewBefore, view: await page.evaluate(() => ({ x: +window.townReview.cam.focus.x.toFixed(1), z: +window.townReview.cam.focus.z.toFixed(1), k: +window.townReview.cam.k.toFixed(3) })) };
+    // a telegram: the panel on its questions
+    const tg = await page.evaluate(() => { const tg = window.townReview.telegrams[0], p = tg.point; window.townReview.cam.centerOn(p.x, p.z, 0); const e = window.townReview.S.snap.efforts.find(x => x.id === tg.effortId); return { effort: tg.effortId, card: e.decisionCardId || e.cardId, questions: e.questions }; });
     await page.waitForTimeout(300);
-    await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/town'), { timeout: 8000 }), page.click(`button.telegram-target[data-effort-id="${tg}"]`)]);
-    res.telegramClick = { effort: tg, url: page.url() };
+    await page.click(`button.telegram-target[data-effort-id="${tg.effort}"]`); await page.waitForTimeout(80);
+    const pt = await panelState(), qRow = pt?.rows.find(r => r[0] === 'Open questions');
+    res.telegram = { ...tg, opened: !!pt, which: pt?.which, questionRow: qRow, link: pt?.link, linkText: pt?.linkText,
+      ok: !!pt && pt.effort === tg.effort && pt.which === 'decision' && qRow?.[1] === String(tg.questions || 0) && /focus/.test(qRow?.[2] || '') && pt.link === `/#card=${encodeURIComponent(tg.card)}` };
+    res.pass = res.hitArea.tested >= 4 && res.hitArea.opened === res.hitArea.tested && res.panel.ok && res.esc.closed
+      && res.cmdClick.newTab && res.cmdClick.newTabUrl?.endsWith(`/#card=${encodeURIComponent(c.card)}`) && res.cmdClick.thisTabUrl.includes('/town') && !res.cmdClick.panelAfter
+      && res.openCard.url.endsWith(`/#card=${encodeURIComponent(c.card)}`) && JSON.stringify(res.afterBack.view) === JSON.stringify(viewBefore) && res.telegram.ok;
     out.clicks = res;
     await ctx.close();
   }

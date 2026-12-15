@@ -19,6 +19,7 @@ const storefrontNames = layout => modelsForStages([layout.seat.stage, ...layout.
 import { createTelegram, createCue } from './scene/markers.js';
 import { ClearanceAudit } from './scene/clearance.js';
 import { createCardAdapter } from './cards.js';
+import { createPanel } from './panel.js';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
@@ -29,9 +30,10 @@ addEventListener('resize', () => viewport.value.set(innerWidth, innerHeight));
 const logLines = [];
 function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  ${text}`); logLines.length = Math.min(logLines.length, 60); logEl.textContent = logLines.join('\n'); }
 const cards = createCardAdapter({ live: false, log, beforeLeave: () => S.regionId && writeView() });
+const panel = createPanel({ snap: () => S.snap, cards, onClose: () => canvas.focus({ preventScroll: true }) });
 
 const S = { source: null, snap: null, board: null, regionId: null, layout: null, built: null, building: null, terrain: null, picks: [], telegrams: [], cues: [], fps: 0, frameTimes: null };
-window.townReview = { S, cam, scene, renderer, cards, clock, ready: false };
+window.townReview = { S, cam, scene, renderer, cards, panel, clock, ready: false };
 
 // ---- address: region and camera view live in the hash, so Back from a card returns to the same view
 function readHash() { const p = new URLSearchParams(location.hash.slice(1)); return { r: p.get('r'), x: +p.get('x'), z: +p.get('z'), k: +p.get('k') }; }
@@ -56,7 +58,7 @@ function renderRegionButtons() {
 // ---- build a region: terrain (cache or worker), ground, pieces, dressing, movers, markers
 let buildSeq = 0;
 async function openRegion(id, view) {
-  const seq = ++buildSeq;
+  const seq = ++buildSeq; panel.close();
   S.regionId = id; renderRegionButtons();
   const layout = S.board.regions.find(r => r.region === id);
   stateEl.hidden = false; stateEl.textContent = 'Surveying the region…';
@@ -120,7 +122,7 @@ function buildPieces(layout) {
   const g = S.terrain.ground.ground;
   const out = buildRegionPieces(group, layout, S.snap, g, { solid(id, asm, min, max) { audit.solid(id, asm, min, max); const keys = []; for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`); for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); } }, bearing: (...a) => audit.bearing(...a) }, S.storefrontKit);
   const layer = $('#markers');
-  const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => cards.open(e, ev, 'decision') }));
+  const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => openTarget(e, ev, { question: true }) }));
   const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
   const smoke = createSmoke(group, out.smoke);
   const figures = createFigures(group, S.figureKit, { camera: cam.camera, reduced });
@@ -236,15 +238,39 @@ function plotView(x, z) {
 }
 function glideTo(x, z) { if (reduced()) { cam.centerOn(x, z, 0); return; } glide = { from: [cam.focus.x, cam.focus.z], to: [x, z], t: 0 }; }
 
-// ---- picking: a ray against each lot's box
-const ray = new T.Raycaster();
-function pickAt(cx, cy) {
-  if (!S.built) return null;
+// ---- picking: a ray against each lot's box, the hit area larger than the building (round 5 item 7): the box grows
+// by PICK_PAD meters around and above, and a click that still misses tries a ring of rays PICK_RING_PX out.
+const ray = new T.Raycaster(), PICK_PAD = 0.75, PICK_RING_PX = 10;
+// All boxes the ray meets, grown by pad, nearest first.
+function rayHits(cx, cy, pad) {
   ray.setFromCamera({ x: cx / innerWidth * 2 - 1, y: -(cy / innerHeight) * 2 + 1 }, cam.camera);
-  let best = null; const box = new T.Box3(), hit = new T.Vector3();
-  for (const p of S.built.picks) { box.min.set(p.box[0], p.box[1], p.box[2]); box.max.set(p.box[3], p.box[4], p.box[5]); if (ray.ray.intersectBox(box, hit)) { const d = hit.distanceTo(ray.ray.origin); if (!best || d < best.d) best = { d, p }; } }
-  return best && best.p;
+  const hits = [], box = new T.Box3(), hit = new T.Vector3();
+  for (const p of S.built.picks) { box.min.set(p.box[0] - pad, p.box[1], p.box[2] - pad); box.max.set(p.box[3] + pad, p.box[4] + pad * 0.8, p.box[5] + pad); if (ray.ray.intersectBox(box, hit)) hits.push({ d: hit.distanceTo(ray.ray.origin), p }); }
+  return hits.sort((a, b) => a.d - b.d);
 }
+// Screen distance from the pointer to a building's outline: the convex hull of its box's eight projected corners.
+function outlineGap(p, cx, cy) {
+  const v = new T.Vector3(), pts = [];
+  for (const i of [0, 3]) for (const j of [1, 4]) for (const k of [2, 5]) { v.set(p.box[i], p.box[j], p.box[k]).project(cam.camera); pts.push([(v.x + 1) * innerWidth / 2, (1 - v.y) * innerHeight / 2]); }
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], hi = [];
+  for (const q of pts) { while (lo.length > 1 && cross(lo.at(-2), lo.at(-1), q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of pts.slice().reverse()) { while (hi.length > 1 && cross(hi.at(-2), hi.at(-1), q) <= 0) hi.pop(); hi.push(q); }
+  const hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+  let d = Infinity;
+  for (let i = 0; i < hull.length; i++) { const a = hull[i], b = hull[(i + 1) % hull.length], ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((cx - a[0]) * ex + (cy - a[1]) * ey) / (ex * ex + ey * ey || 1))); d = Math.min(d, Math.hypot(cx - a[0] - t * ex, cy - a[1] - t * ey)); }
+  return d;
+}
+// On the building itself, the nearest one wins; in the margin around buildings, the one whose outline is nearest.
+function pickAt(cx, cy, { pad = PICK_PAD, ring = PICK_RING_PX } = {}) {
+  if (!S.built) return null;
+  const direct = rayHits(cx, cy, 0); if (direct.length) return direct[0].p;
+  const near = new Set(rayHits(cx, cy, pad).map(h => h.p));
+  if (ring) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const h of rayHits(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, pad)) near.add(h.p); }
+  let best = null, gap = Infinity; for (const p of near) { const g = outlineGap(p, cx, cy); if (g < gap) { gap = g; best = p; } }
+  return best;
+}
+window.townReview.pickAt = pickAt;
 const effortById = id => S.snap.efforts.find(e => e.id === id);
 function describe(p) {
   if (p.digging) return `<strong>Unregistered digging</strong><br>branch ${p.digging} has no effort`;
@@ -262,15 +288,22 @@ canvas.addEventListener('pointermove', e => {
   canvas.classList.toggle('over-target', !!(p && p.efforts.length));
   tip.hidden = !html; if (html) { tip.innerHTML = html; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px'; }
 });
+// One click opens the details panel; Cmd or Ctrl click, or a middle click, opens the card in a new tab.
+function openTarget(e, ev, { question = false, others = [] } = {}) {
+  if (ev && (ev.metaKey || ev.ctrlKey || ev.button === 1)) return cards.open(e, ev, question ? 'decision' : 'effort');
+  tip.hidden = true; panel.open(e, { question, others }); return { panel: e.id };
+}
 function clickAt(x, y, ev) {
-  const p = pickAt(x, y); if (!p || !p.efforts.length) return null;
-  const e = effortById(p.efforts[0]); return e ? cards.open(e, ev, 'effort') : null;
+  const p = pickAt(x, y), es = p ? p.efforts.map(effortById).filter(Boolean) : [];
+  if (!es.length) { if (!(ev && (ev.metaKey || ev.ctrlKey || ev.button === 1))) panel.close(); return null; }
+  return openTarget(es[0], ev, { others: es.slice(1) });
 }
 canvas.addEventListener('pointerup', e => { const d = down; down = null; if (d && d.moved < 6 && e.button === 0) clickAt(e.clientX, e.clientY, e); });
 canvas.addEventListener('auxclick', e => { if (e.button === 1) clickAt(e.clientX, e.clientY, e); });
 canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoomBy(Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * 0.0014)); }, { passive: false });
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !panel.el.hidden) { e.preventDefault(); panel.close(); return; }
   if (e.key === 'd' && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement?.tagName !== 'SELECT') { $('#debug').hidden = !$('#debug').hidden; return; }
   const off = { ArrowLeft: [36, 0], ArrowRight: [-36, 0], ArrowUp: [0, 36], ArrowDown: [0, -36] }[e.key];
   if (off && (document.activeElement === canvas || document.activeElement === document.body)) { e.preventDefault(); cam.pan(...off); }
