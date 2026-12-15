@@ -5,593 +5,624 @@
    "region": "ada",
    "cold": {
     "source": "generated",
-    "terrainMs": 631,
-    "sceneMs": 1718,
-    "genMs": 509
+    "terrainMs": 629,
+    "sceneMs": 1660,
+    "genMs": 501
    },
    "clearance": {
-    "solids": 11946,
-    "independentBroadPhasePairs": 276876,
-    "bearings": 2222,
+    "solids": 8769,
+    "independentBroadPhasePairs": 207358,
+    "bearings": 2425,
     "penetrations": 0,
     "unsupported": 0,
     "toleranceMeters": 0.001
    },
    "towns": 12,
    "dress": {
-    "built": 43,
-    "lastMs": 19.59999990463257,
-    "maxMs": 26.59999990463257,
+    "built": 45,
+    "lastMs": 10.299999952316284,
+    "maxMs": 33.59999990463257,
     "stepMs": {
      "plan": 0.10000014305114746,
-     "plants": 2.200000047683716,
-     "meadow": 0.5,
-     "grass": 4.299999952316284,
-     "flowers": 1.4000000953674316,
-     "rocks": 3.5,
-     "woods": 7.799999952316284
+     "woods": 9.799999952316284,
+     "plants": 3.1000001430511475,
+     "meadow": 0.6999998092651367,
+     "grass": 4.400000095367432,
+     "flowers": 12.200000047683716,
+     "rocks": 3.6000001430511475
     },
-    "centers": 63,
-    "groups": 17,
-    "woods": 423,
-    "pines": 34,
-    "stones": 389,
-    "skerries": 45,
+    "centers": 73,
+    "groups": 16,
+    "woods": 574,
+    "pines": 10,
+    "stones": 406,
+    "skerries": 42,
     "centerAt": [
+     [
+      31,
+      42,
+      9,
+      5
+     ],
+     [
+      41,
+      11,
+      8,
+      11
+     ],
+     [
+      27,
+      14,
+      6,
+      11
+     ],
      [
       36,
       66,
       10,
-      0
+      3
+     ],
+     [
+      21,
+      12,
+      6,
+      6
+     ],
+     [
+      14,
+      61,
+      13,
+      6
+     ],
+     [
+      49,
+      40,
+      10,
+      5
+     ],
+     [
+      52,
+      30,
+      6,
+      5
      ],
      [
       68,
       63,
       15,
-      5
-     ],
-     [
-      29,
-      18,
-      12,
-      17
-     ],
-     [
-      39,
-      8,
-      10,
-      17
-     ],
-     [
-      18,
-      50,
-      5,
-      8
-     ],
-     [
-      8,
-      67,
-      11,
-      8
-     ],
-     [
-      4,
-      51,
-      5,
-      8
+      15
      ],
      [
       66,
-      21,
-      8,
-      15
-     ],
-     [
-      53,
-      3,
-      8,
-      15
-     ],
-     [
+      66,
       9,
-      19,
-      12,
-      6
-     ],
-     [
-      37,
-      73,
-      11,
-      5
-     ],
-     [
-      49,
-      81,
-      10,
-      9
-     ],
-     [
-      58,
-      73,
-      5,
-      9
-     ],
-     [
-      12,
-      89,
-      6,
-      6
+      15
      ],
      [
       -23,
       25,
       9,
-      9
+      2
      ],
      [
-      94,
-      51,
+      -18,
+      23,
+      5,
+      26
+     ],
+     [
+      -12,
+      12,
       13,
-      6
+      26
+     ],
+     [
+      -20,
+      16,
+      15,
+      26
+     ],
+     [
+      38,
+      -13,
+      6,
+      26
+     ],
+     [
+      42,
+      -17,
+      14,
+      26
+     ],
+     [
+      35,
+      -15,
+      11,
+      26
      ],
      [
       -6,
       72,
       11,
-      3
+      18
      ],
      [
       -15,
-      50,
-      4,
-      3
-     ],
-     [
-      34,
-      -17,
-      7,
-      15
+      65,
+      11,
+      18
      ],
      [
       37,
-      -13,
+      73,
       11,
-      15
+      16
      ],
      [
-      82,
-      3,
+      37,
+      85,
       6,
-      5
-     ],
-     [
-      -23,
-      2,
-      9,
-      14
-     ],
-     [
-      -7,
-      6,
-      12,
-      14
-     ],
-     [
-      57,
-      -4,
-      10,
-      15
-     ],
-     [
-      61,
-      -1,
-      7,
-      15
+      16
      ],
      [
       8,
       -7,
       13,
-      33
+      32
      ],
      [
       17,
       -9,
       7,
-      33
+      32
      ],
      [
       21,
       -1,
       15,
-      33
+      32
      ],
      [
-      91,
-      85,
-      13,
-      11
-     ],
-     [
-      80,
-      81,
-      4,
-      11
-     ],
-     [
-      -18,
-      83,
-      4,
-      29
-     ],
-     [
-      -12,
-      95,
+      90,
+      43,
       14,
-      29
+      11
      ],
      [
-      -12,
-      77,
-      9,
-      29
-     ],
-     [
-      -4,
-      87,
-      10,
-      29
-     ],
-     [
-      88,
-      -12,
-      5,
-      13
-     ],
-     [
+      65,
       75,
-      -13,
-      11,
-      13
-     ],
-     [
-      1,
-      107,
-      6,
-      1
+      4,
+      3
      ],
      [
       -20,
       -10,
       4,
-      19
+      17
      ],
      [
       -14,
       -13,
       15,
+      17
+     ],
+     [
+      -18,
+      83,
+      4,
       19
      ],
      [
-      -29,
-      33,
-      7,
-      6
+      -16,
+      91,
+      6,
+      19
+     ],
+     [
+      -5,
+      75,
+      14,
+      19
+     ],
+     [
+      -44,
+      4,
+      12,
+      11
      ],
      [
       -37,
       68,
       9,
-      14
+      27
      ],
      [
       -47,
       51,
       15,
-      14
+      27
      ],
      [
-      97,
-      1,
-      6,
-      11
-     ],
-     [
-      115,
-      3,
-      8,
-      11
+      -28,
+      68,
+      7,
+      27
      ],
      [
       30,
       -31,
       11,
-      28
+      39
      ],
      [
       34,
       -37,
       11,
-      28
+      39
      ],
      [
       32,
       -46,
       12,
-      28
+      39
      ],
      [
-      -29,
-      17,
-      13,
-      22
-     ],
-     [
+      35,
       -33,
-      23,
-      11,
-      22
+      8,
+      39
      ],
      [
-      67,
-      -34,
-      9,
-      6
+      88,
+      -12,
+      5,
+      24
+     ],
+     [
+      93,
+      -18,
+      14,
+      24
+     ],
+     [
+      79,
+      -9,
+      14,
+      24
      ],
      [
       4,
       -42,
       6,
-      9
+      11
      ],
      [
       6,
       -47,
       6,
-      9
+      11
      ],
      [
-      107,
-      83,
+      43,
+      108,
+      13,
+      23
+     ],
+     [
+      35,
+      119,
+      9,
+      23
+     ],
+     [
+      33,
+      108,
       6,
-      5
-     ],
-     [
-      -15,
-      103,
-      11,
       23
      ],
      [
-      -15,
+      91,
+      85,
+      13,
+      12
+     ],
+     [
+      8,
       117,
-      12,
-      23
+      4,
+      21
      ],
      [
-      -11,
-      110,
-      12,
-      23
+      8,
+      116,
+      5,
+      21
+     ],
+     [
+      13,
+      113,
+      14,
+      21
+     ],
+     [
+      57,
+      -41,
+      13,
+      15
+     ],
+     [
+      55,
+      -30,
+      13,
+      15
+     ],
+     [
+      103,
+      46,
+      5,
+      3
+     ],
+     [
+      -40,
+      -7,
+      13,
+      19
+     ],
+     [
+      -42,
+      -8,
+      7,
+      19
      ],
      [
       -36,
       83,
       12,
-      20
+      13
      ],
      [
       -37,
       93,
       5,
-      20
+      13
      ],
      [
-      -44,
-      84,
-      4,
-      20
+      -5,
+      -33,
+      9,
+      26
      ],
      [
-      96,
-      -16,
+      -11,
+      -39,
+      12,
+      26
+     ],
+     [
+      -11,
+      -48,
+      10,
+      26
+     ],
+     [
+      97,
+      1,
+      6,
+      13
+     ],
+     [
+      115,
+      3,
       8,
-      18
+      13
      ],
      [
-      100,
-      -22,
+      -15,
+      103,
+      11,
+      27
+     ],
+     [
+      -15,
+      117,
+      12,
+      27
+     ],
+     [
+      -11,
+      110,
+      12,
+      27
+     ],
+     [
+      -61,
+      27,
+      12,
+      22
+     ],
+     [
+      -66,
+      46,
       13,
-      18
+      22
      ],
      [
       95,
       -47,
       14,
-      17
+      19
      ],
      [
       77,
       -47,
       7,
-      17
+      19
+     ],
+     [
+      -69,
+      5,
+      8,
+      28
+     ],
+     [
+      -68,
+      16,
+      14,
+      28
+     ],
+     [
+      -58,
+      22,
+      10,
+      28
      ]
     ],
     "stands": {
-     "lodgepole": 2368,
-     "aspen": 327,
-     "douglas-fir": 1771
+     "lodgepole": 1585,
+     "aspen": 165,
+     "douglas-fir": 1137,
+     "ponderosa": 30
     }
    },
    "warm": {
     "source": "cache",
-    "terrainMs": 19,
-    "sceneMs": 1360,
-    "genMs": 509
+    "terrainMs": 64,
+    "sceneMs": 1232,
+    "genMs": 501
    }
   },
   {
    "region": "dialpad",
    "cold": {
     "source": "generated",
-    "terrainMs": 596,
-    "sceneMs": 1657,
-    "genMs": 509
+    "terrainMs": 592,
+    "sceneMs": 1612,
+    "genMs": 469
    },
    "clearance": {
-    "solids": 12142,
-    "independentBroadPhasePairs": 300837,
-    "bearings": 2246,
+    "solids": 9655,
+    "independentBroadPhasePairs": 234871,
+    "bearings": 2692,
     "penetrations": 0,
     "unsupported": 0,
     "toleranceMeters": 0.001
    },
    "towns": 14,
    "dress": {
-    "built": 43,
-    "lastMs": 11.599999904632568,
-    "maxMs": 27.5,
+    "built": 45,
+    "lastMs": 23.90000009536743,
+    "maxMs": 27.09999990463257,
     "stepMs": {
      "plan": 0.10000014305114746,
-     "plants": 2.299999952316284,
+     "woods": 6.599999904632568,
+     "plants": 2.1000001430511475,
      "meadow": 0.40000009536743164,
-     "grass": 3.6999998092651367,
-     "flowers": 1,
-     "rocks": 3.200000047683716,
-     "woods": 6.900000095367432
+     "grass": 5.6000001430511475,
+     "flowers": 1.0999999046325684,
+     "rocks": 3.4000000953674316
     },
-    "centers": 63,
+    "centers": 79,
     "groups": 16,
-    "woods": 489,
-    "pines": 23,
-    "stones": 400,
-    "skerries": 52,
+    "woods": 544,
+    "pines": 20,
+    "stones": 429,
+    "skerries": 42,
     "centerAt": [
      [
-      27,
-      70,
+      30,
+      42,
       6,
       2
      ],
      [
-      35,
-      17,
-      15,
-      24
-     ],
-     [
-      45,
-      18,
-      11,
-      24
-     ],
-     [
-      41,
-      0,
-      7,
-      24
-     ],
-     [
-      20,
-      50,
-      8,
-      12
-     ],
-     [
-      5,
-      63,
-      7,
-      12
-     ],
-     [
-      7,
-      70,
       10,
-      12
-     ],
-     [
-      17,
-      15,
+      43,
       8,
-      7
-     ],
-     [
-      47,
-      82,
-      5,
-      10
-     ],
-     [
-      39,
-      75,
-      7,
-      10
-     ],
-     [
-      87,
-      46,
-      15,
-      10
-     ],
-     [
-      58,
-      93,
-      15,
-      33
-     ],
-     [
-      55,
-      90,
-      14,
-      33
-     ],
-     [
-      62,
-      92,
-      13,
-      33
-     ],
-     [
-      89,
-      51,
-      12,
-      7
-     ],
-     [
-      -19,
-      49,
-      12,
-      14
-     ],
-     [
-      -23,
-      72,
-      6,
-      14
-     ],
-     [
-      42,
-      -7,
-      8,
-      8
-     ],
-     [
-      86,
-      6,
-      9,
       6
      ],
      [
-      61,
-      -6,
+      27,
+      70,
+      6,
+      17
+     ],
+     [
+      37,
+      56,
       13,
-      18
+      17
+     ],
+     [
+      47,
+      62,
+      14,
+      17
+     ],
+     [
+      17,
+      15,
+      8,
+      22
+     ],
+     [
+      6,
+      11,
+      7,
+      22
+     ],
+     [
+      19,
+      10,
+      13,
+      22
+     ],
+     [
+      7,
+      57,
+      6,
+      6
+     ],
+     [
+      6,
+      63,
+      7,
+      6
+     ],
+     [
+      66,
+      42,
+      12,
+      5
      ],
      [
       70,
-      -18,
-      14,
-      18
+      58,
+      4,
+      20
+     ],
+     [
+      69,
+      71,
+      15,
+      20
+     ],
+     [
+      50,
+      59,
+      12,
+      20
+     ],
+     [
+      -3,
+      44,
+      11,
+      14
+     ],
+     [
+      -13,
+      39,
+      6,
+      14
      ],
      [
       -10,
@@ -606,88 +637,94 @@
       21
      ],
      [
+      28,
+      -2,
+      12,
+      41
+     ],
+     [
+      41,
+      -14,
+      15,
+      41
+     ],
+     [
+      47,
+      -21,
+      8,
+      41
+     ],
+     [
+      41,
+      -7,
+      11,
+      41
+     ],
+     [
+      -19,
+      49,
+      12,
+      13
+     ],
+     [
+      -23,
+      72,
+      6,
+      13
+     ],
+     [
+      47,
+      82,
+      5,
+      11
+     ],
+     [
+      39,
+      75,
+      7,
+      11
+     ],
+     [
       23,
       -6,
       6,
-      10
+      6
      ],
      [
-      23,
-      -23,
-      4,
-      10
-     ],
-     [
-      93,
-      83,
-      10,
-      18
-     ],
-     [
-      79,
-      80,
-      14,
-      18
-     ],
-     [
-      -22,
-      82,
-      14,
-      37
-     ],
-     [
-      -4,
-      88,
-      6,
-      37
-     ],
-     [
-      -13,
-      90,
-      13,
-      37
-     ],
-     [
-      -12,
-      81,
-      6,
-      37
-     ],
-     [
+      85,
       43,
-      120,
+      8,
+      2
+     ],
+     [
+      61,
+      -6,
       13,
-      27
+      25
      ],
      [
-      44,
-      104,
-      5,
-      27
+      70,
+      -18,
+      14,
+      25
      ],
      [
-      36,
-      98,
-      13,
-      27
-     ],
-     [
-      65,
-      106,
-      5,
-      5
-     ],
-     [
-      91,
+      71,
       -9,
-      4,
-      4
+      9,
+      25
      ],
      [
-      22,
-      109,
-      5,
-      4
+      86,
+      6,
+      9,
+      6
+     ],
+     [
+      75,
+      61,
+      11,
+      6
      ],
      [
       -6,
@@ -702,332 +739,404 @@
       15
      ],
      [
-      -35,
-      32,
-      12,
-      11
-     ],
-     [
-      113,
-      12,
-      10,
-      21
-     ],
-     [
-      113,
-      1,
-      9,
-      21
-     ],
-     [
-      105,
-      2,
-      4,
-      21
-     ],
-     [
-      -46,
-      56,
-      7,
-      6
-     ],
-     [
-      38,
-      -41,
+      -22,
+      82,
       14,
-      15
+      36
      ],
      [
-      40,
-      -45,
-      4,
-      15
-     ],
-     [
-      -33,
+      -4,
+      88,
       6,
-      14,
-      32
+      36
+     ],
+     [
+      -13,
+      90,
+      13,
+      36
+     ],
+     [
+      -12,
+      81,
+      6,
+      36
+     ],
+     [
+      -39,
+      44,
+      12,
+      8
+     ],
+     [
+      -47,
+      11,
+      10,
+      17
      ],
      [
       -39,
       19,
       13,
-      32
+      17
      ],
      [
       -48,
       0,
       6,
-      32
+      17
      ],
      [
-      69,
-      -37,
-      6,
-      25
-     ],
-     [
-      59,
-      -40,
-      9,
-      25
-     ],
-     [
-      70,
-      -47,
-      10,
-      25
-     ],
-     [
-      119,
-      78,
-      4,
-      1
-     ],
-     [
-      -10,
-      102,
-      15,
-      35
-     ],
-     [
-      -7,
-      99,
-      8,
-      35
-     ],
-     [
-      -22,
-      112,
-      9,
-      35
-     ],
-     [
-      -6,
-      97,
+      -46,
+      56,
       7,
-      35
+      17
      ],
      [
       -41,
-      94,
+      69,
+      14,
+      17
+     ],
+     [
+      -25,
+      59,
+      14,
+      17
+     ],
+     [
+      40,
+      -28,
+      8,
+      11
+     ],
+     [
+      29,
+      -37,
+      6,
+      11
+     ],
+     [
+      91,
+      -9,
+      4,
+      11
+     ],
+     [
+      87,
+      -3,
+      8,
+      11
+     ],
+     [
+      43,
+      120,
+      13,
+      14
+     ],
+     [
+      45,
+      108,
+      6,
+      14
+     ],
+     [
+      36,
+      108,
+      4,
+      14
+     ],
+     [
+      83,
+      76,
+      12,
+      9
+     ],
+     [
+      0,
+      118,
+      10,
+      8
+     ],
+     [
+      61,
+      -46,
+      8,
+      17
+     ],
+     [
+      60,
+      -45,
+      11,
+      17
+     ],
+     [
+      108,
+      40,
+      7,
+      5
+     ],
+     [
+      65,
+      106,
+      5,
+      3
+     ],
+     [
+      -36,
+      -5,
       10,
       24
      ],
      [
-      -41,
-      83,
+      -34,
+      -10,
+      4,
+      24
+     ],
+     [
+      -40,
+      -7,
       12,
       24
      ],
      [
-      -44,
-      96,
+      -32,
+      89,
+      4,
+      4
+     ],
+     [
+      113,
+      12,
+      10,
+      20
+     ],
+     [
+      113,
+      1,
+      9,
+      20
+     ],
+     [
+      105,
+      2,
+      4,
+      20
+     ],
+     [
+      -11,
+      -34,
+      12,
+      8
+     ],
+     [
+      102,
+      59,
       5,
-      24
+      10
+     ],
+     [
+      102,
+      51,
+      8,
+      10
+     ],
+     [
+      -2,
+      116,
+      10,
+      17
+     ],
+     [
+      -18,
+      113,
+      12,
+      17
+     ],
+     [
+      -69,
+      32,
+      14,
+      11
+     ],
+     [
+      88,
+      -46,
+      10,
+      17
+     ],
+     [
+      95,
+      -47,
+      7,
+      17
+     ],
+     [
+      81,
+      107,
+      11,
+      8
      ],
      [
       111,
       -3,
       8,
-      27
+      31
      ],
      [
       106,
       -10,
       11,
-      27
+      31
      ],
      [
       108,
       -15,
       12,
-      27
+      31
+     ],
+     [
+      111,
+      -20,
+      5,
+      31
      ]
     ],
     "stands": {
-     "douglas-fir": 1818,
-     "lodgepole": 2413,
-     "aspen": 239,
-     "ponderosa": 95
+     "douglas-fir": 1098,
+     "lodgepole": 1742,
+     "ponderosa": 54,
+     "aspen": 300
     }
    },
    "warm": {
     "source": "cache",
-    "terrainMs": 68,
-    "sceneMs": 1198,
-    "genMs": 509
+    "terrainMs": 45,
+    "sceneMs": 1176,
+    "genMs": 469
    }
   },
   {
    "region": "tools",
    "cold": {
     "source": "generated",
-    "terrainMs": 596,
-    "sceneMs": 1630,
-    "genMs": 508
+    "terrainMs": 572,
+    "sceneMs": 1558,
+    "genMs": 438
    },
    "clearance": {
-    "solids": 10764,
-    "independentBroadPhasePairs": 219880,
-    "bearings": 1979,
+    "solids": 8686,
+    "independentBroadPhasePairs": 201024,
+    "bearings": 2650,
     "penetrations": 0,
     "unsupported": 0,
     "toleranceMeters": 0.001
    },
    "towns": 10,
    "dress": {
-    "built": 42,
-    "lastMs": 25.09999990463257,
-    "maxMs": 31.600000143051147,
+    "built": 43,
+    "lastMs": 17.40000009536743,
+    "maxMs": 26.59999990463257,
     "stepMs": {
      "plan": 0.10000014305114746,
-     "plants": 2,
-     "meadow": 0.8000001907348633,
-     "grass": 3.8999998569488525,
-     "flowers": 1.2999999523162842,
-     "rocks": 4.099999904632568,
-     "woods": 15.900000095367432
+     "plants": 2.0999999046325684,
+     "meadow": 0.6000001430511475,
+     "grass": 6.799999952316284,
+     "flowers": 1.0999999046325684,
+     "rocks": 3.200000047683716,
+     "woods": 6.599999904632568
     },
-    "centers": 58,
-    "groups": 29,
-    "woods": 401,
-    "pines": 50,
-    "stones": 389,
-    "skerries": 51,
+    "centers": 77,
+    "groups": 17,
+    "woods": 588,
+    "pines": 34,
+    "stones": 387,
+    "skerries": 43,
     "centerAt": [
-     [
-      42,
-      71,
-      4,
-      1
-     ],
-     [
-      62,
-      67,
-      5,
-      7
-     ],
-     [
-      51,
-      64,
-      5,
-      7
-     ],
-     [
-      51,
-      49,
-      8,
-      7
-     ],
      [
       41,
       15,
       4,
-      13
+      24
      ],
      [
       43,
       6,
       10,
-      13
+      24
      ],
      [
-      12,
-      61,
-      15,
-      11
+      24,
+      10,
+      13,
+      24
      ],
      [
+      32,
+      60,
+      6,
+      1
+     ],
+     [
+      47,
       59,
-      6,
-      6,
-      5
+      4,
+      1
      ],
      [
       9,
       15,
       12,
-      13
+      17
+     ],
+     [
+      23,
+      11,
+      9,
+      17
      ],
      [
       5,
-      2,
-      6,
-      13
-     ],
-     [
-      32,
-      84,
-      12,
-      13
-     ],
-     [
-      47,
-      87,
-      4,
-      13
-     ],
-     [
-      56,
-      93,
       15,
-      13
+      6,
+      17
      ],
      [
-      77,
-      50,
-      14,
-      8
+      24,
+      67,
+      5,
+      4
+     ],
+     [
+      64,
+      43,
+      12,
+      3
+     ],
+     [
+      71,
+      7,
+      11,
+      11
+     ],
+     [
+      62,
+      67,
+      5,
+      5
+     ],
+     [
+      49,
+      54,
+      4,
+      5
      ],
      [
       -22,
       44,
       5,
-      12
-     ],
-     [
-      -4,
-      32,
-      5,
-      12
-     ],
-     [
-      -12,
-      33,
-      8,
-      12
-     ],
-     [
-      -9,
-      52,
-      14,
-      20
-     ],
-     [
-      -20,
-      49,
-      10,
-      20
-     ],
-     [
-      29,
-      -23,
-      6,
-      12
-     ],
-     [
-      36,
-      -10,
-      6,
-      12
-     ],
-     [
-      95,
-      10,
-      12,
-      11
+      4
      ],
      [
       -16,
@@ -1042,100 +1151,154 @@
       11
      ],
      [
-      56,
-      -7,
-      5,
-      5
+      -9,
+      52,
+      14,
+      16
+     ],
+     [
+      -20,
+      49,
+      10,
+      16
+     ],
+     [
+      29,
+      -23,
+      6,
+      10
+     ],
+     [
+      36,
+      -10,
+      6,
+      10
+     ],
+     [
+      32,
+      84,
+      12,
+      15
+     ],
+     [
+      47,
+      87,
+      4,
+      15
      ],
      [
       8,
       0,
       4,
-      12
+      14
      ],
      [
       17,
       -6,
       10,
-      12
+      14
      ],
      [
-      -2,
-      93,
+      7,
+      90,
+      7,
+      15
+     ],
+     [
+      22,
+      78,
+      12,
+      15
+     ],
+     [
+      75,
+      44,
       10,
+      4
+     ],
+     [
+      62,
+      -14,
+      4,
+      4
+     ],
+     [
+      94,
+      2,
+      9,
       9
      ],
      [
-      78,
-      -23,
-      10,
-      26
-     ],
-     [
       86,
-      -14,
-      13,
-      26
+      53,
+      8,
+      7
      ],
      [
-      80,
-      -8,
-      4,
-      26
-     ],
-     [
-      97,
-      63,
-      7,
-      5
-     ],
-     [
-      117,
-      65,
-      12,
-      5
+      88,
+      54,
+      11,
+      7
      ],
      [
       -6,
       -7,
       8,
-      18
+      14
      ],
      [
       -6,
       -19,
       13,
-      18
+      14
+     ],
+     [
+      -15,
+      82,
+      14,
+      12
      ],
      [
       -32,
       26,
       11,
-      11
+      16
+     ],
+     [
+      -34,
+      35,
+      15,
+      16
+     ],
+     [
+      -31,
+      2,
+      9,
+      14
+     ],
+     [
+      -37,
+      1,
+      6,
+      14
      ],
      [
       -40,
       71,
       7,
-      15
+      21
      ],
      [
       -40,
       66,
       11,
-      15
+      21
      ],
      [
       -26,
       64,
       13,
-      15
-     ],
-     [
-      112,
-      16,
-      10,
-      10
+      21
      ],
      [
       42,
@@ -1150,114 +1313,222 @@
       17
      ],
      [
-      -44,
-      18,
+      37,
+      116,
       4,
-      13
+      8
      ],
      [
-      -47,
-      1,
+      41,
+      111,
+      5,
+      8
+     ],
+     [
+      75,
+      -15,
       10,
-      13
+      27
+     ],
+     [
+      83,
+      -10,
+      13,
+      27
+     ],
+     [
+      78,
+      -4,
+      9,
+      27
+     ],
+     [
+      87,
+      85,
+      11,
+      32
+     ],
+     [
+      83,
+      81,
+      15,
+      32
+     ],
+     [
+      89,
+      84,
+      10,
+      32
+     ],
+     [
+      22,
+      -44,
+      13,
+      24
+     ],
+     [
+      17,
+      -39,
+      13,
+      24
+     ],
+     [
+      20,
+      107,
+      8,
+      17
+     ],
+     [
+      22,
+      107,
+      14,
+      17
      ],
      [
       60,
       -38,
       15,
-      26
+      23
      ],
      [
       55,
       -46,
       15,
-      26
+      23
      ],
      [
-      92,
-      99,
-      12,
-      16
+      53,
+      119,
+      14,
+      23
      ],
      [
-      86,
-      112,
-      12,
-      16
+      66,
+      116,
+      13,
+      23
      ],
      [
-      102,
-      72,
-      7,
-      18
+      -34,
+      -4,
+      10,
+      32
      ],
      [
-      107,
-      94,
-      11,
-      18
+      -25,
+      -12,
+      15,
+      32
      ],
      [
-      97,
-      89,
-      11,
-      18
-     ],
-     [
-      -19,
-      99,
-      4,
-      9
-     ],
-     [
-      -16,
-      99,
-      5,
-      9
+      -27,
+      -17,
+      9,
+      32
      ],
      [
       -48,
       76,
       12,
-      17
+      30
      ],
      [
       -29,
       74,
       13,
-      17
+      30
      ],
      [
-      113,
-      -22,
+      -26,
+      82,
       8,
-      24
+      30
      ],
      [
-      108,
-      -5,
+      112,
+      23,
+      4,
+      22
+     ],
+     [
+      112,
+      9,
       14,
+      22
+     ],
+     [
+      118,
+      2,
+      6,
+      22
+     ],
+     [
+      101,
+      52,
+      7,
+      6
+     ],
+     [
+      -22,
+      -35,
+      12,
+      30
+     ],
+     [
+      -10,
+      -39,
+      15,
+      30
+     ],
+     [
+      -9,
+      -47,
+      5,
+      30
+     ],
+     [
+      -14,
+      119,
+      13,
+      10
+     ],
+     [
+      -60,
+      33,
+      12,
+      12
+     ],
+     [
+      93,
+      -31,
+      13,
       24
      ],
      [
-      113,
-      -6,
-      7,
+      87,
+      -34,
+      11,
+      24
+     ],
+     [
+      87,
+      -27,
+      6,
       24
      ]
     ],
     "stands": {
-     "douglas-fir": 1424,
-     "ponderosa": 201,
-     "lodgepole": 2198,
-     "aspen": 220
+     "douglas-fir": 938,
+     "aspen": 239,
+     "lodgepole": 1542,
+     "ponderosa": 60
     }
    },
    "warm": {
     "source": "cache",
-    "terrainMs": 60,
-    "sceneMs": 1197,
-    "genMs": 508
+    "terrainMs": 36,
+    "sceneMs": 1144,
+    "genMs": 438
    }
   }
  ],
@@ -1265,17 +1536,17 @@
  "camera": {
   "before": {
    "lens": 30,
-   "tilt": 50.000000000000014,
-   "azimuth": 31.999999999999996,
+   "tilt": 50.00000000000002,
+   "azimuth": 32,
    "zoom": 1,
-   "distance": 181.5,
+   "distance": 149.82,
    "roll": 1
   },
   "after": {
    "lens": 30,
    "tilt": 50.00000000000002,
-   "azimuth": 31.999999999999996,
-   "zoom": 2.42,
+   "azimuth": 32.00000000000001,
+   "zoom": 1.9975999999999998,
    "distance": 75,
    "roll": 1
   },
@@ -1283,25 +1554,33 @@
   "zooms": 2720,
   "pans": 2280,
   "zoomMin": 0.9,
-  "zoomMax": 2.42,
-  "maxRotationRadAnyInput": 2.9802322387695312e-8,
-  "maxRotationRadPerPan": 4.2146848510894035e-8
+  "zoomMax": 1.9975999999999998,
+  "maxRotationRadAnyInput": 0,
+  "maxRotationRadPerPan": 2.9802322387695312e-8
  },
  "plotfit": [
   {
    "viewport": "1440x900",
    "atDefault": {
     "zoom": 1,
-    "distance": 181.5,
+    "distance": 149.8,
+    "plotM": [
+     56,
+     62
+    ],
     "minMarginPx": 74,
-    "plotShareOfScreen": 0.279,
+    "plotShareOfScreen": 0.275,
     "fits": true
    },
    "atZoomIn": {
-    "zoom": 2.42,
+    "zoom": 2,
     "distance": 75,
-    "minMarginPx": -775,
-    "plotShareOfScreen": 1.766,
+    "plotM": [
+     56,
+     62
+    ],
+    "minMarginPx": -489,
+    "plotShareOfScreen": 1.172,
     "fits": false
    }
   },
@@ -1309,27 +1588,35 @@
    "viewport": "2560x1440",
    "atDefault": {
     "zoom": 1,
-    "distance": 181.5,
+    "distance": 149.8,
+    "plotM": [
+     56,
+     62
+    ],
     "minMarginPx": 119,
-    "plotShareOfScreen": 0.251,
+    "plotShareOfScreen": 0.248,
     "fits": true
    },
    "atZoomIn": {
-    "zoom": 2.42,
+    "zoom": 2,
     "distance": 75,
-    "minMarginPx": -1240,
-    "plotShareOfScreen": 1.589,
+    "plotM": [
+     56,
+     62
+    ],
+    "minMarginPx": -782,
+    "plotShareOfScreen": 1.055,
     "fits": false
    }
   }
  ],
  "world": {
   "relief": {
-   "reliefP95P5m": 9.57,
-   "heightStdM": 2.37,
+   "reliefP95P5m": 7.81,
+   "heightStdM": 2.03,
    "steepShare12deg": 0.36,
-   "treeCoverPct": 13.4,
-   "treeObjects": 978,
+   "treeCoverPct": 13.2,
+   "treeObjects": 721,
    "treeNames": [
     "lodgepole model",
     "lodgepole card",
@@ -1337,108 +1624,110 @@
     "aspen card",
     "douglas-fir model",
     "douglas-fir card",
+    "ponderosa model",
+    "ponderosa card",
     "MeshStandardMaterial",
     "MeshLambertMaterial"
    ]
   },
   "mineral": {
    "landSamples": 324000,
-   "rockShare": 0.015
+   "rockShare": 0.006
   },
   "roads": {
-   "wideStreetM": 225,
-   "wideStreetM_oldRule": 270,
+   "wideStreetM": 155,
+   "wideStreetM_oldRule": 186,
    "street2WideAwayFromLotsM": 0,
-   "street2WideAwayFromLotsM_oldRule": 0,
-   "routeLenM": 860,
-   "axisAlignedShare": 0.137,
-   "longestStraightM": 36,
-   "meanGrade": 0.105,
+   "street2WideAwayFromLotsM_oldRule": 10,
+   "routeLenM": 681,
+   "axisAlignedShare": 0.126,
+   "longestStraightM": 26,
+   "meanGrade": 0.118,
    "lines": 32
   },
   "rail": {
    "zoom1": {
     "ties": {
      "rgb": [
-      135,
-      121,
-      100
+      132,
+      117,
+      95
      ],
-     "sat": 36,
-     "luma": 123,
-     "n": 129
+     "sat": 37,
+     "luma": 118,
+     "n": 112
     },
     "rails": {
      "rgb": [
-      152,
-      146,
-      132
+      139,
+      131,
+      115
      ],
-     "sat": 20,
-     "luma": 146,
-     "n": 129
+     "sat": 24,
+     "luma": 131,
+     "n": 112
     },
     "bed": {
      "rgb": [
-      179,
-      169,
-      146
+      178,
+      166,
+      142
      ],
-     "sat": 35,
-     "luma": 170,
-     "n": 130
+     "sat": 39,
+     "luma": 167,
+     "n": 112
     },
     "ground": {
      "rgb": [
-      156,
-      151,
-      81
+      155,
+      150,
+      79
      ],
-     "sat": 90,
-     "luma": 147,
-     "n": 128
+     "sat": 91,
+     "luma": 146,
+     "n": 111
     }
    },
    "zoom2.2": {
     "ties": {
      "rgb": [
-      144,
-      133,
-      112
+      130,
+      118,
+      98
      ],
      "sat": 32,
-     "luma": 134,
-     "n": 46
+     "luma": 119,
+     "n": 49
     },
     "rails": {
      "rgb": [
-      137,
-      129,
-      114
+      130,
+      122,
+      107
      ],
      "sat": 23,
-     "luma": 130,
-     "n": 45
+     "luma": 123,
+     "n": 49
     },
     "bed": {
      "rgb": [
-      185,
-      176,
-      155
+      179,
+      169,
+      148
      ],
-     "sat": 30,
-     "luma": 176,
-     "n": 46
+     "sat": 31,
+     "luma": 170,
+     "n": 50
     },
     "ground": {
      "rgb": [
-      158,
-      148,
-      74
+      165,
+      157,
+      84
      ],
-     "sat": 91,
-     "luma": 145,
-     "n": 45
+     "sat": 88,
+     "luma": 153,
+     "n": 51
     }
    }
   },
@@ -1446,41 +1735,41 @@
    "fords": [
     {
      "at": [
-      0,
-      69
+      -1,
+      58
      ],
-     "fordLuma": 124,
-     "riverLuma": 67,
-     "ratio": 1.86
+     "fordLuma": 98,
+     "riverLuma": 61,
+     "ratio": 1.61
     }
    ],
-   "openRiverSamples": 403,
-   "paleShare": 0
+   "openRiverSamples": 327,
+   "paleShare": 0.0061
   },
   "banks": {
-   "samples": 17,
-   "browShare": 0.235,
-   "cutSamples": 13,
-   "browShareCut": 0.308,
-   "meanFaceToGrass": 0.917
+   "samples": 9,
+   "browShare": 0.333,
+   "cutSamples": 8,
+   "browShareCut": 0.375,
+   "meanFaceToGrass": 0.857
   },
   "river": [
    {
     "id": "river",
-    "lengthM": 788,
-    "sinuosity60m": 1.264,
-    "sinuosityMax": 1.667,
-    "widthMinM": 7.2,
-    "widthMaxM": 33.2,
+    "lengthM": 660,
+    "sinuosity60m": 1.254,
+    "sinuosityMax": 1.566,
+    "widthMinM": 5.6,
+    "widthMaxM": 31.6,
     "ponds": 2
    },
    {
     "id": "creek",
-    "lengthM": 859,
+    "lengthM": 726,
     "sinuosity60m": 1.386,
-    "sinuosityMax": 1.702,
-    "widthMinM": 4.8,
-    "widthMaxM": 30.8,
+    "sinuosityMax": 1.564,
+    "widthMinM": 3.6,
+    "widthMaxM": 29.6,
     "ponds": 2
    }
   ],
@@ -1490,11 +1779,11 @@
     0.73,
     0.23
    ],
-   "sunwardN": 114,
-   "awayN": 30,
-   "sunwardLuma": 90,
-   "awayLuma": 67,
-   "awayOverSun": 0.743
+   "sunwardN": 9,
+   "awayN": 14,
+   "sunwardLuma": 145,
+   "awayLuma": 99,
+   "awayOverSun": 0.682
   },
   "pass": {
    "relief": true,
@@ -1512,38 +1801,39 @@
   "ends": [
    {
     "zoom": 0.9,
-    "distance": 201.66666666666666,
-    "envelopeW": 58.005897627795434,
-    "envelopeH": 38.95775609122626,
+    "distance": 166.46666666666667,
+    "envelopeW": 58.00589762779532,
+    "envelopeH": 38.98435143496482,
     "targetW": 76,
     "targetH": 72,
     "shown": true,
     "effort": "byron-17"
    },
    {
-    "zoom": 2.42,
+    "zoom": 1.9975999999999998,
     "distance": 75,
     "envelopeW": 58.005897627795434,
-    "envelopeH": 39.257188502791166,
+    "envelopeH": 39.23429422954314,
     "targetW": 76,
     "targetH": 72,
     "shown": true,
     "effort": "byron-17"
    }
   ],
-  "sizeDiffPx": 0.29943241156490785,
+  "sizeDiffPx": 0.2499427945783168,
   "hopReducedPx": 0,
-  "hopFullMotionPx": 8.999613739134247,
+  "hopFullMotionPx": 8.99934061937023,
   "count": 2
  },
  "models": {
   "ada": {
-   "models": 30,
+   "models": 29,
    "kinds": 14,
    "names": [
     "land-office-city",
     "post-office-city",
     "assay-office-city",
+    "telegraph-office-city",
     "bank",
     "depot-platform",
     "depot",
@@ -1553,24 +1843,26 @@
     "bank-camp",
     "post-office-camp",
     "town-hall",
-    "courthouse",
-    "telegraph-office-city"
+    "courthouse"
    ],
    "misses": [],
+   "standIns": [],
+   "bareBuilt": [],
+   "cabins": 1,
    "maxScaleError": 0,
    "bad": [],
-   "drawCalls": 225,
-   "loadMs": 232,
+   "drawCalls": 239,
+   "loadMs": 225,
    "frontagePx": {
-    "n": 16,
-    "meanPx": 46.6,
-    "meanM": 5.03
+    "n": 15,
+    "meanPx": 56.7,
+    "meanM": 5.01
    },
    "pass": true
   },
   "dialpad": {
-   "models": 11,
-   "kinds": 8,
+   "models": 13,
+   "kinds": 10,
    "names": [
     "land-office",
     "depot-platform",
@@ -1578,24 +1870,29 @@
     "telegraph-office-camp",
     "post-office-camp",
     "assay-office-camp",
+    "town-hall",
+    "courthouse",
     "telegraph-office",
     "post-office"
    ],
    "misses": [],
+   "standIns": [],
+   "bareBuilt": [],
+   "cabins": 1,
    "maxScaleError": 0,
    "bad": [],
-   "drawCalls": 115,
-   "loadMs": 150,
+   "drawCalls": 142,
+   "loadMs": 156,
    "frontagePx": {
-    "n": 4,
-    "meanPx": 41.8,
-    "meanM": 4.56
+    "n": 6,
+    "meanPx": 60.5,
+    "meanM": 5.61
    },
    "pass": true
   },
   "tools": {
-   "models": 12,
-   "kinds": 7,
+   "models": 14,
+   "kinds": 9,
    "names": [
     "land-office",
     "bank-railroad-town",
@@ -1603,17 +1900,22 @@
     "assay-office",
     "depot-platform",
     "depot",
+    "town-hall",
+    "courthouse",
     "post-office"
    ],
    "misses": [],
+   "standIns": [],
+   "bareBuilt": [],
+   "cabins": 1,
    "maxScaleError": 0,
    "bad": [],
-   "drawCalls": 117,
-   "loadMs": 149,
+   "drawCalls": 144,
+   "loadMs": 153,
    "frontagePx": {
-    "n": 7,
-    "meanPx": 45.9,
-    "meanM": 4.64
+    "n": 8,
+    "meanPx": 60.8,
+    "meanM": 5.41
    },
    "pass": true
   }
@@ -1627,21 +1929,21 @@
    "bufferStops": 3,
    "trueEnds": 3,
    "switches": 1,
-   "minRadius": 24,
-   "maxTurnDeg6m": 14.2,
-   "maxGradePct": 2.26,
+   "minRadius": 22,
+   "maxTurnDeg6m": 15.4,
+   "maxGradePct": 2,
    "stationRise": 0,
-   "maxCrossPct": 2.6,
+   "maxCrossPct": 2.23,
    "worst": {
-    "grade": [
-     "rail:trail:2",
-     72,
-     119.5
-    ],
     "cross": [
      "rail:trail:2",
-     68.5,
-     112.4
+     36.3,
+     50.3
+    ],
+    "grade": [
+     "rail:trail:2",
+     64.9,
+     109.4
     ]
    },
    "bad": [],
@@ -1656,20 +1958,20 @@
    "trueEnds": 2,
    "switches": 0,
    "minRadius": 60,
-   "maxTurnDeg6m": 5.4,
-   "maxGradePct": 2.13,
+   "maxTurnDeg6m": 5.6,
+   "maxGradePct": 2,
    "stationRise": 0,
-   "maxCrossPct": 1.43,
+   "maxCrossPct": 0.56,
    "worst": {
-    "grade": [
-     "rail:trail:1",
-     77.3,
-     56.4
-    ],
     "cross": [
      "rail:trail:1",
-     73.5,
-     56.8
+     59.9,
+     48.4
+    ],
+    "grade": [
+     "rail:trail:1",
+     51.2,
+     49.2
     ]
    },
    "bad": [],
@@ -1684,20 +1986,20 @@
    "trueEnds": 2,
    "switches": 0,
    "minRadius": 60,
-   "maxTurnDeg6m": 5.4,
-   "maxGradePct": 1.87,
+   "maxTurnDeg6m": 5.6,
+   "maxGradePct": 2,
    "stationRise": 0,
-   "maxCrossPct": 0.54,
+   "maxCrossPct": 0.57,
    "worst": {
-    "grade": [
-     "rail:trail:1",
-     76.5,
-     56.4
-    ],
     "cross": [
      "rail:trail:1",
-     81.3,
-     56.1
+     60.4,
+     48.3
+    ],
+    "grade": [
+     "rail:trail:1",
+     48.8,
+     49.2
     ]
    },
    "bad": [],
@@ -1711,36 +2013,103 @@
     {
      "id": "crossing:road:ada-byron|ada-react19:river",
      "kind": "road",
-     "offPerpendicularDeg": 3.8,
+     "offPerpendicularDeg": 4.1,
      "deckSpread": 0,
-     "deckOverBank": 0.04,
+     "deckOverBank": 2.53,
      "maxDip": 0,
      "dipAt": null,
-     "valleyTrough": 0
+     "valleyTrough": 0,
+     "sideAt": [
+      null,
+      null
+     ],
+     "deckWidth": [
+      3.7,
+      3.7
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.5,
+      2.63
+     ],
+     "spillSlope": [
+      0,
+      0.5
+     ],
+     "sideSlope": [
+      0,
+      0
+     ]
     },
     {
      "id": "crossing:road:ada-config-agent|ada-mcp:river",
      "kind": "road",
      "offPerpendicularDeg": 0,
-     "deckSpread": 0.03,
-     "deckOverBank": 0,
-     "maxDip": 0,
-     "dipAt": null,
-     "valleyTrough": 0.03
+     "deckSpread": 0,
+     "deckOverBank": 0.86,
+     "maxDip": 0.07,
+     "dipAt": [
+      111.4,
+      50.2
+     ],
+     "valleyTrough": 0.07,
+     "sideAt": [
+      [
+       2,
+       -7,
+       102,
+       69.3
+      ],
+      [
+       2,
+       -3,
+       108.7,
+       47.8
+      ]
+     ],
+     "deckWidth": [
+      3.55,
+      3.55
+     ],
+     "centerOff": 0.03,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.8,
+      2.8
+     ],
+     "spillSlope": [
+      0.52,
+      0.85
+     ],
+     "sideSlope": [
+      0.17,
+      0.59
+     ]
     },
     {
      "id": "crossing:rail:trail:2:river",
      "kind": "rail",
-     "offPerpendicularDeg": 6,
+     "offPerpendicularDeg": 17.8,
      "deckSpread": 0,
      "deckOverBank": 0.28,
-     "maxDip": 0,
-     "dipAt": null,
-     "valleyTrough": 0.02
+     "maxDip": 0.28,
+     "dipAt": [
+      50.9,
+      66.3
+     ],
+     "valleyTrough": 0.3
     }
    ],
-   "bad": [],
-   "pass": true
+   "bad": [
+    "crossing:road:ada-config-agent|ada-mcp:river: spill slope 0.85 under a deck end",
+    "crossing:road:ada-config-agent|ada-mcp:river: approach side slope 0.59",
+    "crossing:rail:trail:2:river: 18 deg off perpendicular",
+    "crossing:rail:trail:2:river: dips 0.28 m at 50.9,66.3"
+   ],
+   "pass": false
   },
   "dialpad": {
    "bridges": 2,
@@ -1750,23 +2119,84 @@
      "kind": "road",
      "offPerpendicularDeg": 0,
      "deckSpread": 0,
-     "deckOverBank": 0.03,
-     "maxDip": 0.03,
+     "deckOverBank": 0.52,
+     "maxDip": 0.08,
      "dipAt": [
-      -69.2,
-      74.6
+      -55.5,
+      49.4
      ],
-     "valleyTrough": 0.7
+     "valleyTrough": 0.7,
+     "sideAt": [
+      [
+       8,
+       3,
+       -48.5,
+       73.8
+      ],
+      [
+       8,
+       -3,
+       -59.7,
+       41.9
+      ]
+     ],
+     "deckWidth": [
+      3.55,
+      3.6
+     ],
+     "centerOff": 0.03,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.62,
+      2.62
+     ],
+     "spillSlope": [
+      0.5,
+      0.54
+     ],
+     "sideSlope": [
+      0.32,
+      0.32
+     ]
     },
     {
      "id": "crossing:road:dp-edit-hours|dp-lint:river",
      "kind": "road",
      "offPerpendicularDeg": 0,
-     "deckSpread": 0.03,
-     "deckOverBank": 0,
+     "deckSpread": 0,
+     "deckOverBank": 1.94,
      "maxDip": 0,
      "dipAt": null,
-     "valleyTrough": 0.03
+     "valleyTrough": 0,
+     "sideAt": [
+      null,
+      [
+       5,
+       -3,
+       57.9,
+       74.6
+      ]
+     ],
+     "deckWidth": [
+      3.6,
+      3.6
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.84,
+      2.94
+     ],
+     "spillSlope": [
+      0.5,
+      0.5
+     ],
+     "sideSlope": [
+      0,
+      0.47
+     ]
     }
    ],
    "bad": [],
@@ -1778,22 +2208,201 @@
     {
      "id": "crossing:road:tl-board|tl-cos:river",
      "kind": "road",
-     "offPerpendicularDeg": 3.1,
+     "offPerpendicularDeg": 0,
      "deckSpread": 0,
-     "deckOverBank": 0.03,
+     "deckOverBank": 1.14,
      "maxDip": 0,
      "dipAt": null,
-     "valleyTrough": 0
+     "valleyTrough": 0,
+     "sideAt": [
+      null,
+      [
+       2,
+       3,
+       51.1,
+       68.9
+      ]
+     ],
+     "deckWidth": [
+      3.6,
+      3.6
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 4,
+     "gapRange": [
+      2.79,
+      2.89
+     ],
+     "spillSlope": [
+      0,
+      0.5
+     ],
+     "sideSlope": [
+      0,
+      0.41
+     ]
     },
     {
      "id": "crossing:road:tl-plugins|tl-skills:river",
      "kind": "road",
      "offPerpendicularDeg": 0,
-     "deckSpread": 0.03,
-     "deckOverBank": 0,
-     "maxDip": 0,
-     "dipAt": null,
-     "valleyTrough": 0.53
+     "deckSpread": 0,
+     "deckOverBank": 0.37,
+     "maxDip": 0.08,
+     "dipAt": [
+      114,
+      64.8
+     ],
+     "valleyTrough": 0.08,
+     "sideAt": [
+      [
+       2,
+       -3,
+       111.3,
+       67.3
+      ],
+      [
+       8,
+       3,
+       114,
+       41.9
+      ]
+     ],
+     "deckWidth": [
+      3.6,
+      3.6
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 4,
+     "gapRange": [
+      2.87,
+      2.87
+     ],
+     "spillSlope": [
+      0.6,
+      0.5
+     ],
+     "sideSlope": [
+      0.28,
+      0.15
+     ]
+    }
+   ],
+   "bad": [
+    "crossing:road:tl-plugins|tl-skills:river: spill slope 0.60 under a deck end"
+   ],
+   "pass": false
+  }
+ },
+ "crossings": {
+  "ada": {
+   "crossings": 3,
+   "rows": [
+    {
+     "line": "trail:2",
+     "rail": "rail:trail:1",
+     "at": [
+      55.2,
+      48.9
+     ],
+     "flushShare": 0.96,
+     "worstOff": 0.049,
+     "edgeStep": [
+      0.06,
+      0.01
+     ],
+     "approachGrade": [
+      0.06,
+      0.04
+     ]
+    },
+    {
+     "line": "trail:12",
+     "rail": "rail:trail:2",
+     "at": [
+      56.2,
+      102.8
+     ],
+     "flushShare": 1,
+     "worstOff": 0.02,
+     "edgeStep": [
+      0.06,
+      0.06
+     ],
+     "approachGrade": [
+      0.093,
+      0.056
+     ]
+    },
+    {
+     "line": "road:ada-byron|ada-react19",
+     "rail": "rail:trail:2",
+     "at": [
+      53,
+      97.1
+     ],
+     "flushShare": 1,
+     "worstOff": 0.003,
+     "edgeStep": [
+      0.06,
+      0.06
+     ],
+     "approachGrade": [
+      0.058,
+      0.058
+     ]
+    }
+   ],
+   "bad": [],
+   "pass": true
+  },
+  "dialpad": {
+   "crossings": 1,
+   "rows": [
+    {
+     "line": "trail:2",
+     "rail": "rail:trail:1",
+     "at": [
+      55.7,
+      48.9
+     ],
+     "flushShare": 0.96,
+     "worstOff": 0.039,
+     "edgeStep": [
+      0.05,
+      0.01
+     ],
+     "approachGrade": [
+      0.06,
+      0.04
+     ]
+    }
+   ],
+   "bad": [],
+   "pass": true
+  },
+  "tools": {
+   "crossings": 1,
+   "rows": [
+    {
+     "line": "trail:2",
+     "rail": "rail:trail:1",
+     "at": [
+      55,
+      48.9
+     ],
+     "flushShare": 1,
+     "worstOff": 0.02,
+     "edgeStep": [
+      0.05,
+      0
+     ],
+     "approachGrade": [
+      0.06,
+      0.04
+     ]
     }
    ],
    "bad": [],
@@ -1802,94 +2411,101 @@
  },
  "grading": {
   "ada": {
-   "buildings": 44,
-   "worstRise": 0,
-   "worstRiseAt": "ada-byron:depot",
-   "roadPoints": 420,
-   "roadGradePct": 9.18,
+   "buildings": 46,
+   "worstRise": 0.144,
+   "worstRiseAt": "ada-config-agent:s1:0:0",
+   "roadPoints": 378,
+   "roadGradePct": 13.22,
    "roadGradeAt": [
     "road:ada-byron|ada-react19",
-    74,
-    81.6
+    57.8,
+    69.3
    ],
-   "roadCrossPct": 3.55,
+   "roadCrossPct": 3.48,
    "roadCrossAt": [
-    "road:ada-config-agent|ada-optimize",
-    138.9,
-    131.4
+    "road:ada-config-agent|ada-mcp",
+    111.4,
+    50.2
    ],
    "walkEnds": 12,
    "stepEnds": 12,
    "streetEnds": 12,
    "openStreetEnds": 0,
-   "bad": [],
-   "pass": true
+   "bad": [
+    "road grade 13.2% at road:ada-byron|ada-react19,57.8,69.3"
+   ],
+   "pass": false
   },
   "dialpad": {
    "buildings": 27,
-   "worstRise": 0,
-   "worstRiseAt": "dp-lint:depot",
-   "roadPoints": 520,
-   "roadGradePct": 9.52,
+   "worstRise": 0.017,
+   "worstRiseAt": "dp-combobox",
+   "roadPoints": 434,
+   "roadGradePct": 10.72,
    "roadGradeAt": [
-    "road:dp-combobox|dp-tooltip",
-    -70.7,
-    111.3
+    "road:dp-edit-hours|dp-lint",
+    54.9,
+    73.5
    ],
-   "roadCrossPct": 2.81,
+   "roadCrossPct": 9.61,
    "roadCrossAt": [
-    "road:dp-combobox|dp-tooltip",
-    -71.5,
-    47.8
+    "road:dp-data-model|dp-messaging",
+    115.6,
+    141.2
    ],
    "walkEnds": 8,
    "stepEnds": 8,
    "streetEnds": 6,
    "openStreetEnds": 0,
-   "bad": [],
-   "pass": true
+   "bad": [
+    "road grade 10.7% at road:dp-edit-hours|dp-lint,54.9,73.5",
+    "road cross slope 9.6% at road:dp-data-model|dp-messaging,115.6,141.2"
+   ],
+   "pass": false
   },
   "tools": {
    "buildings": 23,
-   "worstRise": 0,
-   "worstRiseAt": "tl-callout",
-   "roadPoints": 360,
-   "roadGradePct": 9.13,
+   "worstRise": 0.047,
+   "worstRiseAt": "tl-setup",
+   "roadPoints": 309,
+   "roadGradePct": 13.58,
    "roadGradeAt": [
-    "road:tl-plugins|tl-skills",
-    97.5,
-    115.1
+    "road:tl-cos|tl-memory",
+    59.6,
+    81.6
    ],
-   "roadCrossPct": 2.36,
+   "roadCrossPct": 2.1,
    "roadCrossAt": [
     "road:tl-plugins|tl-skills",
-    143.5,
-    60.8
+    112.1,
+    50.1
    ],
    "walkEnds": 8,
    "stepEnds": 8,
    "streetEnds": 4,
    "openStreetEnds": 0,
-   "bad": [],
-   "pass": true
+   "bad": [
+    "road grade 13.6% at road:tl-cos|tl-memory,59.6,81.6"
+   ],
+   "pass": false
   }
  },
  "walkers": {
   "ada": {
    "simS": 90,
-   "folkTrips": 23,
-   "finished": 24,
+   "folkTrips": 26,
+   "finished": 27,
    "badStart": 0,
    "badEnd": 0,
    "endedWhereStarted": 0,
-   "innerSamples": 6364,
+   "innerSamples": 6089,
    "offPlanks": 0,
    "offPlanksPct": 0,
    "pops": 0,
    "popSample": [],
    "snaps": 0,
    "snapSample": [],
-   "workerAndRunner": 5,
+   "workerAndRunner": 6,
    "badEndAt": [],
    "badStartAt": [],
    "backHomeAt": [],
@@ -1897,12 +2513,12 @@
   },
   "dialpad": {
    "simS": 90,
-   "folkTrips": 15,
+   "folkTrips": 17,
    "finished": 17,
    "badStart": 0,
    "badEnd": 0,
    "endedWhereStarted": 0,
-   "innerSamples": 3865,
+   "innerSamples": 3946,
    "offPlanks": 0,
    "offPlanksPct": 0,
    "pops": 0,
@@ -1917,12 +2533,12 @@
   },
   "tools": {
    "simS": 90,
-   "folkTrips": 15,
-   "finished": 14,
+   "folkTrips": 16,
+   "finished": 17,
    "badStart": 0,
    "badEnd": 0,
    "endedWhereStarted": 0,
-   "innerSamples": 5001,
+   "innerSamples": 4530,
    "offPlanks": 0,
    "offPlanksPct": 0,
    "pops": 0,
@@ -1941,12 +2557,12 @@
    "viewport": "1440x900",
    "zoom": "1",
    "boxM": [
-    177,
-    155
+    148,
+    131
    ],
    "map": 2048,
-   "texelCm": 8.64,
-   "viewShare": 0.583,
+   "texelCm": 7.23,
+   "viewShare": 0.562,
    "inside": true,
    "pass": true
   },
@@ -1980,12 +2596,12 @@
    "viewport": "2560x1600",
    "zoom": "1",
    "boxM": [
-    177,
-    155
+    148,
+    131
    ],
    "map": 2048,
-   "texelCm": 8.64,
-   "viewShare": 0.583,
+   "texelCm": 7.23,
+   "viewShare": 0.562,
    "inside": true,
    "pass": true
   },
@@ -2032,16 +2648,17 @@
    "pass": true
   },
   "dialpad": {
-   "runs": 5,
-   "closed": 5,
-   "withGate": 5,
-   "posts": 131,
+   "runs": 6,
+   "closed": 6,
+   "withGate": 6,
+   "posts": 140,
    "holds": [
     "crops",
     "crops",
     "crops",
     "crops",
-    "crops"
+    "crops",
+    "horse"
    ],
    "open": [],
    "empty": [],
@@ -2065,18 +2682,18 @@
  },
  "props": {
   "ada": {
-   "groups": 11,
+   "groups": 10,
    "towns": {
     "ada-byron": "freight yard corral",
     "ada-config-agent": "freight",
     "ada-react19": "corral freight",
     "ada-byron-review": "hitch freight",
-    "seat": "hitch freight yard"
+    "seat": "yard freight"
    },
    "wagonsOver": [],
    "sameKindNeighbors": 0,
-   "gapMeanM": 10.4,
-   "gapSpread": 0.82,
+   "gapMeanM": 6.9,
+   "gapSpread": 0.81,
    "pass": true
   },
   "dialpad": {
@@ -2084,12 +2701,12 @@
    "towns": {
     "dp-lint": "yard freight",
     "dp-messaging": "freight hitch",
-    "seat": "yard freight hitch"
+    "seat": "yard corral hitch"
    },
    "wagonsOver": [],
    "sameKindNeighbors": 0,
    "gapMeanM": 8.2,
-   "gapSpread": 0.98,
+   "gapSpread": 1.14,
    "pass": true
   },
   "tools": {
@@ -2100,19 +2717,19 @@
    },
    "wagonsOver": [],
    "sameKindNeighbors": 0,
-   "gapMeanM": 9.2,
-   "gapSpread": 0.85,
+   "gapMeanM": 15.1,
+   "gapSpread": 0.58,
    "pass": true
   }
  },
  "figures": {
   "ada": {
-   "total": 46,
-   "inView": 30,
-   "animatedInView": 30,
+   "total": 42,
+   "inView": 25,
+   "animatedInView": 25,
    "animatedOutOfView": 0,
    "frozenInView": 0,
-   "people": 39,
+   "people": 35,
    "horses": 2,
    "ambientWithCue": 0,
    "hits": [],
@@ -2121,13 +2738,13 @@
    "pass": true
   },
   "dialpad": {
-   "total": 29,
-   "inView": 20,
-   "animatedInView": 20,
+   "total": 30,
+   "inView": 21,
+   "animatedInView": 21,
    "animatedOutOfView": 0,
    "frozenInView": 0,
    "people": 27,
-   "horses": 0,
+   "horses": 1,
    "ambientWithCue": 0,
    "hits": [],
    "agents": 11,
@@ -2136,8 +2753,8 @@
   },
   "tools": {
    "total": 27,
-   "inView": 24,
-   "animatedInView": 24,
+   "inView": 25,
+   "animatedInView": 25,
    "animatedOutOfView": 0,
    "frozenInView": 0,
    "people": 24,
@@ -2150,7 +2767,7 @@
   }
  },
  "reduced": {
-  "fadeFrames": 43,
+  "fadeFrames": 50,
   "firstOpacity": 0,
   "tripsShownMax": 0,
   "tripsStarted": 1,
@@ -2160,81 +2777,81 @@
  "frames": [
   {
    "viewport": "1440x900@2x",
-   "frames": 911,
-   "meanMs": 10.995609220636661,
-   "p50": 8.400000000001455,
-   "p95": 17,
-   "p99": 18.100000000002183,
-   "max": 75.10000000000218,
+   "frames": 1030,
+   "meanMs": 9.716893203883497,
+   "p50": 8.30000000000291,
+   "p95": 16.799999999999272,
+   "p99": 18,
+   "max": 74.79999999999927,
    "over20ms": 5,
    "pixelRatio": 1.25,
-   "drawCalls": 900,
-   "triangles": 3309051,
-   "panned": 134.78932365186208,
+   "drawCalls": 780,
+   "triangles": 2394707,
+   "panned": 108.50482356694349,
    "chunkStepMaxMs": {
     "plan": 0.2,
-    "plants": 3.4,
-    "meadow": 0.8,
-    "grass": 5,
-    "flowers": 2.1,
-    "rocks": 4,
-    "woods": 8.2
+    "woods": 13.3,
+    "plants": 3.9,
+    "meadow": 0.6,
+    "grass": 8.8,
+    "flowers": 3,
+    "rocks": 5.2
    },
-   "chunksBuilt": 280,
-   "nearTrees": 45,
-   "nearTreeTriangles": 181260
+   "chunksBuilt": 224,
+   "nearTrees": 30,
+   "nearTreeTriangles": 92400
   },
   {
    "viewport": "1440x900@1x",
-   "frames": 929,
-   "meanMs": 10.7719052744887,
-   "p50": 8.399999999999636,
-   "p95": 17,
-   "p99": 18.299999999999272,
-   "max": 66.69999999999891,
-   "over20ms": 6,
+   "frames": 1048,
+   "meanMs": 9.551335877862597,
+   "p50": 8.30000000000291,
+   "p95": 16.700000000000728,
+   "p99": 17.5,
+   "max": 75.30000000000291,
+   "over20ms": 3,
    "pixelRatio": 1,
-   "drawCalls": 899,
-   "triangles": 3310345,
-   "panned": 135.43749292203114,
+   "drawCalls": 780,
+   "triangles": 2394709,
+   "panned": 108.51672907262379,
    "chunkStepMaxMs": {
     "plan": 0.2,
-    "plants": 3.3,
+    "woods": 7.4,
+    "plants": 5.6,
     "meadow": 0.8,
-    "grass": 6.2,
-    "flowers": 1.3,
-    "rocks": 4.5,
-    "woods": 10.6
+    "grass": 5.5,
+    "flowers": 1.4,
+    "rocks": 4.2
    },
-   "chunksBuilt": 283,
-   "nearTrees": 45,
-   "nearTreeTriangles": 181260
+   "chunksBuilt": 224,
+   "nearTrees": 30,
+   "nearTreeTriangles": 92400
   },
   {
    "viewport": "2560x1600@1x",
-   "frames": 911,
-   "meanMs": 10.996267837541163,
-   "p50": 8.399999999999636,
-   "p95": 17.099999999998545,
-   "p99": 18.5,
-   "max": 83.79999999999927,
-   "over20ms": 8,
+   "frames": 1058,
+   "meanMs": 9.451701323251418,
+   "p50": 8.300000000001091,
+   "p95": 16.700000000000728,
+   "p99": 17.700000000000728,
+   "max": 75,
+   "over20ms": 6,
    "pixelRatio": 1,
-   "drawCalls": 924,
-   "triangles": 3129459,
-   "panned": 124.78601552700825,
+   "drawCalls": 766,
+   "triangles": 2355889,
+   "panned": 106.01212755835469,
    "chunkStepMaxMs": {
     "plan": 0.2,
-    "plants": 4.6,
-    "meadow": 0.5,
-    "grass": 5.9,
-    "flowers": 1.8,
-    "rocks": 4.6,
-    "woods": 7.5
+    "woods": 7.1,
+    "plants": 4.5,
+    "meadow": 0.8,
+    "grass": 4.8,
+    "flowers": 3.1,
+    "rocks": 4.4
    },
-   "chunksBuilt": 262,
-   "nearTrees": 43,
-   "nearTreeTriangles": 171924
+   "chunksBuilt": 209,
+   "nearTrees": 32,
+   "nearTreeTriangles": 87936
   }
  ],
  "clicks": {
@@ -2264,21 +2881,21 @@
   "cmdClick": {
    "newTab": true,
    "newTabUrl": "http://127.0.0.1:4192/#card=card-100",
-   "thisTabUrl": "http://127.0.0.1:4192/town/#r=ada&x=103.5&z=31.5&k=1.050",
+   "thisTabUrl": "http://127.0.0.1:4192/town/#r=ada&x=102.1&z=31.5&k=1.050",
    "panelAfter": false
   },
   "openCard": {
    "url": "http://127.0.0.1:4192/#card=card-100"
   },
   "afterBack": {
-   "url": "http://127.0.0.1:4192/town/#r=ada&x=103.5&z=31.5&k=1.050",
+   "url": "http://127.0.0.1:4192/town/#r=ada&x=102.1&z=31.5&k=1.050",
    "viewBefore": {
-    "x": 103.5,
+    "x": 102.1,
     "z": 31.5,
     "k": 1.05
    },
    "view": {
-    "x": 103.5,
+    "x": 102.1,
     "z": 31.5,
     "k": 1.05
    }
