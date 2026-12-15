@@ -295,6 +295,7 @@ export function routeFormation(lines, stations, hAt, onPad = () => false) {
   return out;
 }
 export function regionNetwork(layout) {
+  if (layout.net) return layout.net; // a planned network (the frontier sample, engine/frontier/plan.js)
   let net = NETS.get(layout); if (net) return net;
   const n = layout.network, seed = layout.seed | 0, lines = [];
   const plan = railPlan(layout);
@@ -471,7 +472,7 @@ function squareRiver(R, routes) {
 // cross on a bridge; a trail fords, unless a bridge already stands within 14 m on the same river, where the
 // trail uses that bridge (one crossing, the bridge kept). Lines sharing a corridor share one crossing.
 // The crossing direction is the line's own, so a bridge lines up with its road.
-function findCrossings(lines) {
+export function findCrossings(lines) {
   const rank = { road: 3, rail: 2, trail: 1, track: 0 }, out = [];
   const routes = lines.filter(l => l.kind in rank).sort((a, b) => rank[b.kind] - rank[a.kind] || (a.id < b.id ? -1 : 1));
   for (const L of routes) for (const R of lines.filter(r => r.kind === 'river')) {
@@ -502,6 +503,7 @@ export function padRects(layout, lots = regionLots(layout)) {
   return layout.all.map(t => t.kind === 'town' || t.kind === 'seat' ? [t.origin[0] + PLAT.u0 - 1.5, Math.max(t.origin[1] + 0.8, Math.min(t.origin[1] + PLAT.rows[1].lots[0] - 1.5, (firstLotV.get(t.id) ?? 1e9) - 1.5)), t.origin[0] + PLAT.u1 + 1.5, t.origin[1] + PLAT.bedEnd] : CABIN_PAD.map((v, q) => v + t.origin[q % 2]));
 }
 export function regionLots(layout) {
+  if (layout.lotRects) return layout.lotRects; // planned lots, in meters (the frontier sample)
   const out = [];
   for (const t of layout.all) {
     const O = t.origin, list = t.kind === 'seat' ? t.institutions : [...t.units, ...t.overflow];
@@ -579,8 +581,9 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   // Town grade: each town's flat ground covers its plat; height eases out over 12 m.
   // The flat town grade covers the rows a town uses (from its first lot, less a margin, to its track bed), so
   // the unused ground behind a one-row town is country, and climbs into a hill as the baseline's does.
-  const pads = padRects(layout, lots);
-  const towns = layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + SITE_MID[0]) * TILE_M, cz: (t.origin[1] + SITE_MID[1]) * TILE_M, rect: pads[k] }));
+  // A planned layout (the frontier sample) gives its graded pads directly, in tiles; a region's come from its towns.
+  const pads = layout.padRects ?? padRects(layout, lots);
+  const towns = layout.padRects ? pads.map((r, k) => ({ k, cx: (r[0] + r[2]) / 2 * TILE_M, cz: (r[1] + r[3]) / 2 * TILE_M, rect: r })) : layout.all.map((t, k) => ({ k, t, cx: (t.origin[0] + SITE_MID[0]) * TILE_M, cz: (t.origin[1] + SITE_MID[1]) * TILE_M, rect: pads[k] }));
   for (const T of towns) { const [a, b, c, d] = T.rect.map(v => v * TILE_M); for (let j = Math.max(0, Math.ceil((b - z0) / cell)); j <= Math.min(H - 1, Math.floor((d - z0) / cell)); j++) for (let i = Math.max(0, Math.ceil((a - x0) / cell)); i <= Math.min(W - 1, Math.floor((c - x0) / cell)); i++) plat[j * W + i] = T.k; }
   const ew = edt(water, W, H), er = edt(road, W, H), el = edt(lotG, W, H), ep = edt(plat, W, H), eR = edt(railG, W, H);
 

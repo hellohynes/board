@@ -40,7 +40,7 @@ function groveAt(x, z, seed) {
 
 export function createCountry(group, layout, ground, { audit, reserve: reserveAny, rect, clear = [] }) {
   const seed = layout.seed, [x0, z0, w, h] = rect, x1 = x0 + w, z1 = z0 + h;
-  const inPlat = inPlatTest(layout);
+  const inPlat = layout.keepOff ?? inPlatTest(layout); // a planned layout (the frontier sample) names its own built ground
   // Groves keep off the lots (built or not) and the streets, but may grow behind them, as in the baseline.
   const lots = regionLots(layout).map(l => l.rect);
   const inLot = (x, z, pad) => lots.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);

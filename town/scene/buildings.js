@@ -304,7 +304,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   }
 
   // ---- the seat: town hall, courthouse, land office, telegraph office, post office (dead letters)
-  {
+  if (layout.seat) { // a planned layout (the frontier sample) draws its own town, so has no seat here
     const t = layout.seat, O = t.origin, stage = t.stage;
     const kinds = { 'town-hall': 2, courthouse: 2, 'land-office': 1, 'telegraph-office': 2, 'post-office': 1 };
     const openDecisions = snap.efforts.filter(e => (e.questions || 0) > 0).length, proposed = snap.efforts.filter(e => e.state === 'proposed').length;
@@ -496,7 +496,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   // higher bank's height (its formation, level across the water by routeFormation), on timber bents every 3 m
   // or less and a crib at each end. A road gets a ramp of at most 1 in 10 down to the lower bank's ground, so nothing
   // dips toward the water. A trail fords (drawn by the ground and water). Bridge ends keep a clear zone.
-  const lines = net.lines, clear = [], padsM = padRects(layout).map(q => q.map(v => v * TILE_M)), railPtsM = net.lines.filter(l => l.kind === 'rail').flatMap(l => l.pts);
+  const lines = net.lines, clear = [], padsM = (layout.padRects ?? padRects(layout)).map(q => q.map(v => v * TILE_M)), railPtsM = net.lines.filter(l => l.kind === 'rail').flatMap(l => l.pts);
   const bridges = net.crossings.filter(c => c.kind !== 'ford');
   const segBox = (p, q, ya, yb, w, th, color, id, asm) => {
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < 1e-3) return;
