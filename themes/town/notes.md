@@ -240,3 +240,8 @@
 - check-frontier.mjs takes parts as its first argument, not a port; passing a port runs nothing and rewrites the results file.
 - Country dressing is now half the frontier's draws (grass blades 154, rock and plant meshes 64 + 146 shadow).
 - Addendum 8 (Joshua, trunk card round 2): river exit east edge, 22 m spur minimum retired with a 40 m floor, river 5.0 m at the bridge, generator keeps the river off the trunk bed plus a check. Route = change: "There should be a north/south and east/west lines placing a train station in town, usually just outside the center of town. Also based on the images, I would consider 'Dialpad', 'Ada', etc towns and then efforts more neighborhoods, creating denser views." Next: town-structure-proposal.md, proposal only.
+
+## 2026-12-15 town structure proposal (Addendum 8)
+- tools/town-plan.mjs draws three layouts on the frontier sample's ground (region-sized site): A diamond with union depot in its angle and Main Street along the east-west line (recommended), B T-town, C junction with the north-south line north only.
+- Most efforts have no sub-efforts (ada 8 of 12, dialpad 12 of 14, tools 9 of 10), so a neighborhood is usually one building; whole 12-lot blocks per effort spread the town across the river. Half blocks for up to 6 buildings fit every region on one bank with spare blocks.
+- Every option's north-south line crosses today's sample creek; proposal brings the creek in from the east bank. B passes 10 m from the river bend, C's north leg 6 m from the river.
