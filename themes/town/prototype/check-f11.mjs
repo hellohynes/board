@@ -47,7 +47,7 @@ try {
     const deck = (x, z) => { for (const b of pieces.bridges) if (b.kind === 'rail') { const y = b.surface(x, z); if (y !== null) return y; } return null; };
     const head = (x, z, f) => { const d = deck(x, z); return d !== null ? d + 0.25 : (f ?? g(x, z)) + 0.53; }; // rail head: formation + 0.53, deck + 0.25
     const pts = [];
-    if (LAYOUT === 'd3') { // in along rail:east, the crossover, then P2 to its buffer stop (engine/frontier/path.js)
+    if (LAYOUT === 'd3') { // in along rail:east, then P3 to its buffer stop (engine/frontier/path.js)
       const { trainPathD3 } = await import('/town/engine/frontier/path.js'), P = trainPathD3(layout.net.lines);
       for (const p of P.pts) pts.push([p.x, head(p.x, p.z, route(p.line)?.f?.[p.k]), p.z]);
       D3 = P;
@@ -59,7 +59,7 @@ try {
     const sAt = [0]; for (let k = 1; k < pts.length; k++) sAt.push(sAt[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]));
     const at = s => { let lo = 0, hi = pts.length - 1; s = Math.max(0, Math.min(sAt[hi], s)); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sAt[m] <= s) lo = m; else hi = m; } const t = (s - sAt[lo]) / ((sAt[hi] - sAt[lo]) || 1), a = pts[lo], b = pts[hi]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
     const sOfX = x => { for (let k = 1; k < pts.length; k++) if ((pts[k - 1][0] - x) * (pts[k][0] - x) <= 0 && Math.abs(pts[k][2] + 64) < 30) return sAt[k - 1] + (sAt[k] - sAt[k - 1]) * (pts[k - 1][0] - x) / ((pts[k - 1][0] - pts[k][0]) || 1); return null; };
-    // the head starts past the east edge (x 180) and stops 3 m inside the platform's west end (D3: 3 m short of P2's buffer stop)
+    // the head starts past the east edge (x 180) and stops 3 m inside the platform's west end (D3: 3 m short of P3's buffer stop)
     const s0 = D3 ? D3.s0 : sOfX(180), s1 = D3 ? D3.s1 : sOfX(R.plan.station.platform[0] + 3), D = s1 - s0, V = 15, A = 1.0, dDec = V * V / 2 / A, tCruise = Math.max(0, (D - dDec) / V), tArr = tCruise + V / A;
     const sTrain = t => (t <= 0 ? s0 : t < tCruise ? s0 + V * t : t < tArr ? s0 + V * tCruise + V * (t - tCruise) - A * (t - tCruise) ** 2 / 2 : s1);
 

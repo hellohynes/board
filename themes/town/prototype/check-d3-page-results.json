@@ -1,5 +1,5 @@
 {
- "at": "2026-12-15T20:33:35.109Z",
+ "at": "2026-12-15T20:34:27.971Z",
  "d3": {
   "layout": "d3",
   "theme": "denver",
@@ -44,20 +44,20 @@
   "key": "frontier:1go1o4p:942:frontier-d3-4",
   "source": "generated",
   "clearance": {
-   "solids": 9365,
-   "independentBroadPhasePairs": 268617,
-   "bearings": 2916,
+   "solids": 9493,
+   "independentBroadPhasePairs": 273151,
+   "bearings": 3044,
    "penetrations": 0,
    "unsupported": 0,
    "toleranceMeters": 0.001
   },
   "path": {
-   "points": 1146,
-   "lengthM": 572.2,
+   "points": 968,
+   "lengthM": 483.5,
    "maxStepY": 0.018,
    "allFinite": true
   },
-  "overlay": "fps 65 · draw calls 388 · triangles 2859k\nplan frontier-d3-4 · package 2.0.1 · terrain from generated 753 ms · ready 2241 ms\nmodels placed 1 (4 draws) · missing none\nclearance {\"solids\":9365,\"independentBroadPhasePairs\":268617,\"bearings\":2916,\"penetrations\":0,\"unsupported\":0,\"toleranceMeters\":0.001}\ntheme denver\nlayout D3 frontier-d3-4\ngraybox: head, concourse, platform-island, platform-side, loco-shed, carriage-shed, turntable\nzoom 1.000 (149.8 m) · focus -11.0, 64.1",
+  "overlay": "fps 63 · draw calls 388 · triangles 2859k\nplan frontier-d3-4 · package 2.0.1 · terrain from generated 738 ms · ready 2206 ms\nmodels placed 1 (4 draws) · missing none\nclearance {\"solids\":9493,\"independentBroadPhasePairs\":273151,\"bearings\":3044,\"penetrations\":0,\"unsupported\":0,\"toleranceMeters\":0.001}\ntheme denver\nlayout D3 frontier-d3-4\ngraybox: head, concourse, platform-island, platform-side, loco-shed, carriage-shed, turntable\nzoom 1.000 (149.8 m) · focus -11.0, 64.1",
   "errors": []
  },
  "today": {
