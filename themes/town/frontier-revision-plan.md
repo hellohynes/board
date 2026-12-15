@@ -1,6 +1,6 @@
-# Frontier town revision: plan (no build yet)
+# Frontier town revision: plan (approved 2026-12-14)
 
-Joshua's brief: `~/notes/sessions/2026-12-14/town/frontier-town-revision-brief.md`. Nothing is built from it. This plan maps the brief against what is built and decided, names the conflicts, lists what the asset agent must deliver, and stages a first sample.
+Joshua's brief: `~/notes/sessions/2026-12-14/town/frontier-town-revision-brief.md`. Joshua approved all 12 points on 2026-12-14 and changed point 9 (Addendum 6, quoted under "Answers" below). This plan maps the brief against what is built and decided, names the conflicts, lists what the asset agent must deliver, and stages a first sample.
 
 ## TL;DR
 
@@ -21,7 +21,26 @@ Joshua's brief: `~/notes/sessions/2026-12-14/town/frontier-town-revision-brief.m
   - Slice 2: about 4 to 6 days and about 40 runs.
 - **Frames:** "steady 60 fps" means a frame within 16.7 ms every time. Today's quiet run has p95 16.7 ms and p99 17.5 ms, so about 1 frame in 100 misses. Recommended first: the per-frame budget for dress chunk builds (round 10, question 3), which helps both builds.
 
-## What I need from you
+## Answers (Addendum 6, 2026-12-14)
+
+All 12 approved; f9 changed. Order: "finish round 7 (embankment banks, frame budget, junction grade) -> frontier slice 1 -> report -> I relay to Joshua for sample review -> then the trunk redraw (Addendum 5 checks plus the f3/f4 items below). No B2 rail bridge or rail approach work before that."
+
+| # | Answer, in Joshua's words | What it changes in this plan |
+| --- | --- | --- |
+| 1 | "build the sample as a separate page /town/frontier.html in two slices." | None. |
+| 2 | "plan in world meters. Keep the existing 2 m regional grid, current plot dimensions and camera distance. Read tileMeters: 3 from each asset manifest for physical footprints. Keep fractional cell positions; round outward only for occupancy reservations." | Footprints stay fractional until occupancy is rasterized. |
+| 3 | "39 m train, 75 m station corridor, 39 m straight approach at each end, 153 m total. Switches and curves outside that straight. Prefer curves 150 m or larger, enforce 90 m minimum, grade under 2%. Check the whole moving train including couplers and overhangs." | The train is the delivered six-unit consist (engine, tender, 2 freight cars, 2 coaches), 39 m. The envelope check uses model bounds for overhang. |
+| 4 | "hold trunk and B2 until sample review. Afterward redraw Option A: show off-map connections, the river's new exit, and the straight distance from each bank to the nearest curve. Trains stay continuous beyond the visible edge until the last car clears." | Trunk drawings gain those three items. |
+| 5 | "sample only, 12 m clear between boardwalk edges; show two passing wagons, pedestrians, hitching rails at current zoom. Regional adoption decided after a matched-camera comparison." | Slice 1 adds a still with two wagons side by side on Main Street. |
+| 6 | "keep today's camera distance. Frame Main Street and the depot, nearest effort markers clear of UI. Users pan to the rest. Include a separate overview for layout review." | Step 5 adds `#overview=1`. |
+| 7 | "trains and moving vehicles event-driven. Depot delivery is a follow-up within the same merge event and 90 s cooldown; the wagon counts toward the four-vehicle cap while active. Skip blocked deliveries; no duplicates on snapshot replay. Resting horses, walkers, wildlife stay ambient." | Slice 2. |
+| 8 | "delivered material values are the starting point; retire the 0.22 design target. Rendered saturation <= 0.35, color-difference checks, effort-to-ambient brightness >= 2x. Only running workers light effort windows. Fixed sparse ambient lighting by building, then by pane. Porch lamps and the three trade signs stay on overnight." | Slice 2. |
+| 9 | **Changed:** "record stageAtBuild once when a building first appears; use sample dates to demonstrate it. Use closedAt only if closure is when the building is created, otherwise a long-running effort gets a later era. Preserve the recorded stage across reloads and reopenings." | A building's stage is its town's stage on the day the building first appears (its effort's first lot date in the sample data), stored once. Not the effort's close date. |
+| 10 | "new binaries stay out of git. Pin an immutable versioned package and full SHA-256, verify before replacing the active cache, keep the last verified copy for offline use, commit the lock and sync instructions. Package version and schema version are separate." | The pin is package 2.0.1 (t1, 2026-12-14). See "Asset dependencies". |
+| 11 | "60 s after warm-up at 2560x1600 with holds, pans and a scripted train arrival. >= 99.5% of frame intervals <= 16.7 ms and none > 33 ms. Report day and night separately: p95, p99, worst frame, missed-frame counts. Label CPU and GPU measurements separately." | Step 11 uses this run. |
+| 12 | "Joshua passes the dependency list to the asset agent before slice 2. Draft the additive manifest 2.1.0 schema for separate review. Keep 2.0.0 import working; use a companion capability file for new sockets, wheel data, light slots and wind info meanwhile. Slice 1 proceeds with documented fallbacks." | List: `asset-dependency-list.md`. The 2.1.0 draft is written in slice 1, as `manifest-2.1.0-draft.md`. The asset agent's `asset-capabilities.json` is the companion file. |
+
+## What I asked (answered above)
 
 My recommendation comes first in each item.
 
@@ -207,7 +226,9 @@ Each line in brief section 9, resolved:
 
 ## 3. Asset dependencies
 
-Pack state: `town-models-2.0.0.zip` was republished in place tonight. The new sha256 starts `1d4df4d5`; the copy synced into the worktree starts `c1deb505`. It now has 90 assets, up from 28. The pack should get a new version number when its contents change. t1 can pass that on.
+**Update 2026-12-14 (t1):** the asset agent released package 2.0.1, with 140 models on manifest schema 2.0.0. SHA-256 `58d55ca1d0240ec68b40e3421ac3e8f6f573f649f5d5eea52ce2370ac3371c66`, checked on disk. It covers most of the table below. Its tracker is folded into `asset-dependency-list.md`, which replaces this table as the running list. The table stays as the plan's original reading.
+
+Pack state at planning time: `town-models-2.0.0.zip` was republished in place. The new sha256 starts `1d4df4d5`; the copy synced into the worktree starts `c1deb505`. It has 90 assets, up from 28.
 
 | Section | Delivered now (not yet synced) | Still needed from the asset agent | Until it arrives |
 | --- | --- | --- | --- |
@@ -237,7 +258,7 @@ Kept as a running list in `docs/asset-agent-requests.md` once you approve (not e
 | Step | What | Checks added | Effort (estimate) | Needs from Joshua first |
 | --- | --- | --- | --- | --- |
 | 0 | In today's build: the per-frame budget for dress chunk builds. Approved 2026-12-14 and built in round 7. | Frames rerun, quiet machine. | Half a day, about 6 runs | None (answered) |
-| 1 | Sync the republished pack (the models the sample uses). Add the sample page and seed. Generate terrain and drainage first: the river follows the lowest valley of the seeded ground, with meanders, a cove, an island and a tributary. | `frontier.determinism`: two generations give the same bytes for terrain and layout. The `world` parts run on the sample. | Half a day, about 5 runs | Questions 1, 2, 10 |
+| 1 | Sync package 2.0.1 into a cache outside git, by a committed lock (version and full SHA-256), verified before it replaces the active cache, the last verified copy kept (f10). Add the sample page and seed. Generate terrain and drainage first: the river follows the lowest valley of the seeded ground, with meanders, a cove, an island and a tributary. | `frontier.determinism`: two generations give the same bytes for terrain and layout. The `world` parts run on the sample. | Half a day, about 5 runs | Questions 1, 2, 10 |
 | 2 | Rail corridor before anything else: straights, curves of 150 m or more (90 m minimum) with easement transitions, grade under 2%, the 153 m station straight, a river crossing on a straight with a code-built trestle, switches beyond the approaches, track leaving both edges. Station areas reserved: passenger, freight, servicing, passing siding, water tower and coal. | `frontier.rail`: radius, rate of change of curvature, no tight reverse curves, grade, station straight, switch positions, gauge, a square crossing with straight approaches. | 1 to 1.5 days, about 12 runs | Questions 3, 4 |
 | 3 | Roads and reserved corridors: Main Street as the through road leaving both edges, a secondary street, rear alleys, a road bridge, a ford, a plank rail crossing, and a utility corridor along road and rail. | `frontier.network`: roads and rail connected, both ends of every bridge joined. `bridges` and `crossings` run on the sample. | Half a day to 1 day, about 8 runs | None |
 | 4 | Lots and districts: effort lots on Main Street (12 m between walks), a civic square, a residential edge thinning outward, an industrial yard by the freight side. Models placed on their footprints. Walks join occupied neighbors, with steps and ramps and gaps for alleys. Survey markers on empty effort lots. Worn paths from doors to the road. | `frontier.lots`: footprint overlap, entrances and workstations clear, walk continuity, no same variant side by side, a walking and a wagon route from every entrance and freight area. | 1 to 1.5 days, about 12 runs | Questions 5, 9 |
