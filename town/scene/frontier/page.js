@@ -153,23 +153,29 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
   const foundation = geo.length ? new T.Mesh(mergeBufferGeometries(geo), new T.MeshStandardMaterial({ color: new T.Color(0x797568).convertSRGBToLinear(), roughness: 0.9 })) : null;
   if (foundation) { foundation.castShadow = foundation.receiveShadow = true; foundation.name = 'foundations'; group.add(foundation); }
   for (const w of wagons) group.add(boxWagon(w, ground));
-  const drawn = drawStorefronts(group, kitModels, placements);
+  // nothing placed here moves yet (slice 2a): every model is baked, merged per look in 64 m cells
+  const drawn = drawStorefronts(group, kitModels, placements, { bake: Infinity, cell: 64 });
   return { placements, boxes, misses, wagons, drawCalls: drawn.drawCalls, count: drawn.count };
 }
-// A plain freight wagon, until the asset kit's standalone wagon lands: a bed with sideboards on four spoked wheels.
+// A plain freight wagon, until the asset kit's standalone wagon lands: a bed with sideboards on four spoked wheels,
+// its pieces merged per material (wood, iron): 2 draws a wagon instead of 38.
+const WOOD = new T.MeshStandardMaterial({ color: new T.Color(0x7a5a3a).convertSRGBToLinear(), roughness: 0.9 }), IRON = new T.MeshStandardMaterial({ color: new T.Color(0x3b3833).convertSRGBToLinear(), roughness: 0.6, metalness: 0.4 });
 function boxWagon({ id, at: [x, z], dir, length, width }, ground) {
-  const g = new T.Group(); g.name = id; const y = ground(x, z);
-  const wood = new T.MeshStandardMaterial({ color: new T.Color(0x7a5a3a).convertSRGBToLinear(), roughness: 0.9 }), iron = new T.MeshStandardMaterial({ color: new T.Color(0x3b3833).convertSRGBToLinear(), roughness: 0.6, metalness: 0.4 });
-  const box = (w, h, d, px, py, pz, m) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(px, py, pz); b.castShadow = b.receiveShadow = true; g.add(b); };
+  const y = ground(x, z), wood = WOOD, iron = IRON, pieces = new Map([[wood, []], [iron, []]]), o = new T.Object3D();
+  const add = (geo, m, px, py, pz, rx = 0, rz = 0) => { o.position.set(px, py, pz); o.rotation.set(rx, 0, rz); o.updateMatrix(); geo.applyMatrix4(o.matrix); if (geo.index) geo = geo.toNonIndexed(); geo.deleteAttribute('uv'); pieces.get(m).push(geo); };
+  const box = (w, h, d, px, py, pz, m) => add(new T.BoxGeometry(w, h, d), m, px, py, pz);
   box(length, 0.12, width, 0, 1.0, 0, wood);
   for (const s of [-1, 1]) box(length, 0.5, 0.06, 0, 1.31, s * (width / 2 - 0.03), wood);
   for (const s of [-1, 1]) box(0.06, 0.5, width, s * (length / 2 - 0.03), 1.31, 0, wood);
   box(2.9, 0.08, 0.08, dir * (length / 2 + 1.45), 0.85, 0, wood); // the tongue, up between the team
   for (const [wx, r] of [[-length / 2 + 0.6, 0.62], [length / 2 - 0.6, 0.46]]) for (const s of [-1, 1]) {
-    const wheel = new T.Mesh(new T.TorusGeometry(r, 0.05, 6, 18), iron); wheel.position.set(dir * wx, r, s * (width / 2 + 0.08)); g.add(wheel);
-    const hub = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.14, 8), wood); hub.rotation.x = Math.PI / 2; hub.position.copy(wheel.position); g.add(hub);
-    for (let k = 0; k < 6; k++) { const sp = new T.Mesh(new T.BoxGeometry(0.04, r * 2, 0.03), wood); sp.rotation.z = k * Math.PI / 6; sp.position.copy(wheel.position); g.add(sp); }
+    const at = [dir * wx, r, s * (width / 2 + 0.08)];
+    add(new T.TorusGeometry(r, 0.05, 6, 18), iron, ...at);
+    add(new T.CylinderGeometry(0.09, 0.09, 0.14, 8), wood, ...at, Math.PI / 2);
+    for (let k = 0; k < 6; k++) add(new T.BoxGeometry(0.04, r * 2, 0.03), wood, ...at, 0, k * Math.PI / 6);
   }
+  const g = new T.Group(); g.name = id;
+  for (const [m, list] of pieces) { const mesh = new T.Mesh(mergeBufferGeometries(list), m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); }
   g.position.set(x, y, z);
   return g;
 }

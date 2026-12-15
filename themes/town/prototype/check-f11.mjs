@@ -1,0 +1,145 @@
+// f11 frame run for the frontier sample (/town/frontier.html): 60 s after a warm-up, at 2560 x 1600, day. A scripted
+// camera holds, pans along Main Street, follows a train arriving from off the map over the river bridge to a stop at
+// the platform (the package's consist, rest pose), then pans back. Measured per frame: the interval between frames,
+// main-thread CPU for the scene's own work (dressing update, train placement, render submission) and GPU time
+// (EXT_disjoint_timer_query_webgl2 around each render), with draws and triangles. The bar: 99.5% of intervals at or
+// under 16.7 ms and none over 33 ms. Hidden headless shell, one browser, hard timeout.
+// usage: node check-f11.mjs <port> [out.json] [label]
+import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
+const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
+const { chromium } = require('playwright-core');
+const port = process.argv[2] || '4192', OUT = process.argv[3] || new URL('./check-f11-results.json', import.meta.url).pathname, label = process.argv[4] || 'run';
+const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const kill = setTimeout(() => { console.log('hard timeout'); browser.close().finally(() => process.exit(2)); }, 300000);
+const load = [];
+const sampler = setInterval(() => load.push(+loadavg()[0].toFixed(2)), 5000);
+try {
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 1600 } }), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', x => errors.push(x.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${port}/town/frontier.html#reset-ledger=1`);
+  await page.waitForFunction(() => window.townReview?.ready, null, { timeout: 120000 });
+  await page.waitForFunction(() => !(window.townReview.S.terrain?.country?.todo > 0), null, { timeout: 60000 }).catch(() => {});
+  const loadStart = loadavg().map(v => +v.toFixed(2));
+  const result = await page.evaluate(async () => {
+    const R = window.townReview, { S, cam, renderer, scene, layout, pieces } = R;
+    const T = await import('/town/vendor/three/three.module.js');
+    const { loadStorefronts } = await import('/town/scene/storefronts.js');
+    const PACK = new URL(`/town/assets/packs/${S.pack.version}/`, location.href).href;
+    const capFile = await fetch(`${PACK}asset-capabilities.json`).then(r => r.json());
+    const consist = capFile.consist.map(id => { const c = capFile.assets[id], pv = (c.pivots || []).map(p => p.offset); return { id, file: (c.manifest || `${id}.model.json`).replace(/\.model\.json$/, ''), len: c.lengthMeters, pivots: pv.length >= 2 ? [Math.max(...pv), Math.min(...pv)] : [pv[0], -pv[0]] }; });
+    const kit = await loadStorefronts([...new Set(consist.map(c => c.file))], PACK);
+
+    // ---- the path: rail:east from its far end back to the station, then the station track to the platform
+    const g = S.terrain.ground.ground, line = id => layout.net.lines.find(l => l.id === id), route = id => (g.routes || []).find(r => r.id === id);
+    const deck = (x, z) => { for (const b of pieces.bridges) if (b.kind === 'rail') { const y = b.surface(x, z); if (y !== null) return y; } return null; };
+    const head = (x, z, f) => { const d = deck(x, z); return d !== null ? d + 0.25 : (f ?? g(x, z)) + 0.53; }; // rail head: formation + 0.53, deck + 0.25
+    const east = line('rail:east'), ef = route('rail:east')?.f, st = line('station:frontier');
+    const pts = [];
+    for (let k = east.pts.length - 1; k >= 0; k--) pts.push([east.pts[k][0], head(east.pts[k][0], east.pts[k][1], ef?.[k]), east.pts[k][1]]);
+    for (let k = st.pts.length - 2; k >= 0; k--) pts.push([st.pts[k][0], head(st.pts[k][0], st.pts[k][1]), st.pts[k][1]]);
+    const sAt = [0]; for (let k = 1; k < pts.length; k++) sAt.push(sAt[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]));
+    const at = s => { let lo = 0, hi = pts.length - 1; s = Math.max(0, Math.min(sAt[hi], s)); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sAt[m] <= s) lo = m; else hi = m; } const t = (s - sAt[lo]) / ((sAt[hi] - sAt[lo]) || 1), a = pts[lo], b = pts[hi]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+    const sOfX = x => { for (let k = 1; k < pts.length; k++) if ((pts[k - 1][0] - x) * (pts[k][0] - x) <= 0 && Math.abs(pts[k][2] + 64) < 30) return sAt[k - 1] + (sAt[k] - sAt[k - 1]) * (pts[k - 1][0] - x) / ((pts[k - 1][0] - pts[k][0]) || 1); return null; };
+    // the head starts past the east edge (x 180) and stops 3 m inside the platform's west end
+    const s0 = sOfX(180), s1 = sOfX(R.plan.station.platform[0] + 3), D = s1 - s0, V = 15, A = 1.0, dDec = V * V / 2 / A, tCruise = Math.max(0, (D - dDec) / V), tArr = tCruise + V / A;
+    const sTrain = t => (t <= 0 ? s0 : t < tCruise ? s0 + V * t : t < tArr ? s0 + V * tCruise + V * (t - tCruise) - A * (t - tCruise) ** 2 / 2 : s1);
+
+    // ---- the train: one group per car, its parts drawn as plain meshes (no new materials)
+    const train = new T.Group(); train.name = 'f11 train'; scene.add(train);
+    const cars = consist.map(c => { const grp = new T.Group(); grp.name = c.id; grp.rotation.order = 'YZX'; for (const p of kit[c.file].parts) { const m = new T.Mesh(p.geometry, p.material); m.castShadow = p.castShadow; m.receiveShadow = true; grp.add(m); } train.add(grp); return { ...c, grp }; });
+    const placeTrain = s => { let front = s; for (const c of cars) { const mid = front - c.len / 2, f = at(mid + c.pivots[0]), r = at(mid + c.pivots[1]); c.grp.position.set((f[0] + r[0]) / 2, (f[1] + r[1]) / 2, (f[2] + r[2]) / 2); const dx = f[0] - r[0], dz = f[2] - r[2], h = Math.hypot(dx, dz) || 1; c.grp.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(f[1] - r[1], h)); front -= c.len; } };
+    placeTrain(s0);
+
+    // ---- timing: CPU of the scene's work and GPU time of each render
+    const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    const country = S.terrain.country, trees = S.terrain.trees, timed = {};
+    let cpu = 0, part = { dressing: 0, render: 0, train: 0 };
+    const wrap = (obj, name, key) => { const f = obj[name].bind(obj); timed[key + name] = [obj, name, obj[name]]; obj[name] = (...a) => { const t = performance.now(); try { return f(...a); } finally { const d = performance.now() - t; cpu += d; part[key] += d; } }; };
+    wrap(country, 'update', 'dressing'); wrap(trees, 'update', 'dressing');
+    const pending = [], gpu = []; let tNow = 0;
+    let disjoint = 0, gpuOn = false;
+    const render = renderer.render.bind(renderer);
+    renderer.render = (s, c) => {
+      const t = performance.now(); let q = null;
+      if (ext && gpuOn && pending.length < 12) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+      try { return render(s, c); } finally { if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); pending.push([q, tNow]); } const d = performance.now() - t; cpu += d; part.render += d; }
+    };
+    const pollGpu = () => {
+      while (pending.length && gl.getQueryParameter(pending[0][0], gl.QUERY_RESULT_AVAILABLE)) {
+        const [q, t] = pending.shift(); if (gl.getParameter(ext.GPU_DISJOINT_EXT)) disjoint++; else gpu.push([gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, t]); gl.deleteQuery(q);
+      }
+    };
+    let longTasks = 0; const obs = new PerformanceObserver(l => { longTasks += l.getEntries().length; }); try { obs.observe({ entryTypes: ['longtask'] }); } catch { /* not offered */ }
+
+    // ---- the camera script (seconds into the run)
+    const DEF = [-62, -34], STN = [-40, -58], TRAIN = 20; // the train sets off 20 s into the run
+    const ease = u => u * u * (3 - 2 * u), lerp = (a, b, u) => a + (b - a) * u;
+    const camAt = (t, trainS) => {
+      if (t < 5) return [DEF[0], DEF[1], 1];
+      if (t < 14) { const u = ease((t - 5) / 9); return [lerp(DEF[0], 0, u), lerp(DEF[1], -24, u), 1]; } // pan east along Main Street
+      if (t < 17) return [0, -24, 1];
+      if (t < TRAIN) { const u = ease((t - 17) / 3); return [lerp(0, 60, u), lerp(-24, -60, u), 1]; } // to the bridge
+      if (t < TRAIN + tArr) { const hx = at(trainS)[0]; return [Math.max(STN[0], Math.min(60, hx - 10)), -60, 1]; } // follow the train in
+      const t2 = t - TRAIN - tArr;
+      if (t2 < 5) return [STN[0], STN[1], 1]; // hold on the stopped train
+      if (t2 < 9) { const u = ease((t2 - 5) / 4); return [STN[0], STN[1], lerp(1, 1.6, u)]; } // zoom in
+      if (t2 < 13) { const u = ease((t2 - 9) / 4); return [lerp(STN[0], DEF[0], u), lerp(STN[1], DEF[1], u), lerp(1.6, 1, u)]; } // back to the town
+      return [DEF[0], DEF[1], 1];
+    };
+    const runFor = (secs, measure) => new Promise(res => {
+      const t0 = performance.now(); let last = t0; const iv = [], cpus = [], parts = [], stamp = [], draws = [], tris = [];
+      (function f(now) {
+        const t = (now - t0) / 1000; tNow = t;
+        if (measure) { iv.push(now - last); cpus.push(cpu); parts.push(part); stamp.push(t); }
+        last = now; cpu = 0; part = { dressing: 0, render: 0, train: 0 };
+        const tp = performance.now(), ts = sTrain(t - TRAIN); placeTrain(ts); const [x, z, k] = camAt(t, ts); cam.setZoom(k); cam.centerOn(x, z, 0); const d = performance.now() - tp; cpu += d; part.train += d;
+        if (measure) { draws.push(renderer.info.render.calls); tris.push(renderer.info.render.triangles); }
+        if (ext) pollGpu();
+        if (t < secs) requestAnimationFrame(f); else res({ iv: iv.slice(1), cpus: cpus.slice(1), parts: parts.slice(1), stamp: stamp.slice(1), draws, tris });
+      })(t0);
+    });
+    // warm-up: compile every material (the train's included), then 10 s of the script unmeasured, so shaders,
+    // caches and dressing chunks are warm
+    renderer.compile(scene, cam.camera);
+    await runFor(10, false);
+    placeTrain(s0);
+    gpuOn = true;
+    const r = await runFor(60, true);
+    gpuOn = false;
+    await new Promise(res => setTimeout(res, 300)); if (ext) pollGpu();
+    // undo the wraps; the train stays at the platform for the optional pictures
+    for (const [o, n, f] of Object.values(timed)) o[n] = f; renderer.render = render; obs.disconnect();
+    const stat = a => { const s = [...a].sort((x, y) => x - y), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))]; return { n: s.length, mean: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2), p99: +q(0.99).toFixed(2), max: +s.at(-1).toFixed(2) }; };
+    const n = r.iv.length, within = r.iv.filter(v => v <= 16.7).length;
+    // per phase of the script: the interval bar, and where CPU and GPU time go
+    const ends = [['hold, default view', 5], ['pan along Main Street', 14], ['hold, east end', 17], ['pan to the bridge', TRAIN], ['follow the train in', TRAIN + tArr], ['hold on the stopped train', TRAIN + 5 + tArr], ['zoom in', TRAIN + 9 + tArr], ['pan back', TRAIN + 13 + tArr], ['hold, default view', 99]];
+    const phaseOf = t => ends.findIndex(([, e]) => t < e);
+    const phases = ends.map(([name, e], k) => {
+      const idx = r.stamp.map((t, i) => [t, i]).filter(([t]) => phaseOf(t) === k).map(([, i]) => i); if (!idx.length) return null;
+      const ivs = idx.map(i => r.iv[i]), g = gpu.filter(([, t]) => phaseOf(t) === k).map(([v]) => v), sum = key => +(idx.reduce((a, i) => a + r.parts[i][key], 0) / idx.length).toFixed(2), mx = key => +Math.max(...idx.map(i => r.parts[i][key])).toFixed(1);
+      const st = stat(ivs);
+      return { phase: name, until: +Math.min(e, 60).toFixed(1), frames: idx.length, within16_7: +(ivs.filter(v => v <= 16.7).length / ivs.length * 100).toFixed(2), over33: ivs.filter(v => v > 33).length, intervalP99: st.p99, intervalMax: st.max, cpuP95: stat(idx.map(i => r.cpus[i])).p95, cpuMean: { dressing: sum('dressing'), render: sum('render'), train: sum('train') }, cpuMax: { dressing: mx('dressing'), render: mx('render'), train: mx('train') }, gpuP95: g.length ? stat(g).p95 : null, gpuMax: g.length ? stat(g).max : null };
+    }).filter(Boolean);
+    return {
+      intervals: { ...stat(r.iv), within16_7: +(within / n * 100).toFixed(2), missed16_7: n - within, over33: r.iv.filter(v => v > 33).length, worstAt: +r.stamp[r.iv.indexOf(Math.max(...r.iv))].toFixed(1) },
+      phases, cpuMs: stat(r.cpus), gpuMs: gpu.length ? { ...stat(gpu.map(([v]) => v)), disjoint } : { n: 0, note: ext ? 'no results' : 'EXT_disjoint_timer_query_webgl2 not offered' },
+      draws: { min: Math.min(...r.draws), max: Math.max(...r.draws), mean: Math.round(r.draws.reduce((a, b) => a + b, 0) / r.draws.length) },
+      trianglesM: { min: +(Math.min(...r.tris) / 1e6).toFixed(2), max: +(Math.max(...r.tris) / 1e6).toFixed(2) },
+      longTasks, train: { cars: consist.map(c => c.id), meters: +D.toFixed(1), arrivalS: +tArr.toFixed(1), startsAt: TRAIN },
+      memory: renderer.info.memory, programs: renderer.info.programs?.length,
+    };
+  });
+  const out = { label, at: new Date().toISOString(), viewport: '2560x1600', loadAvgStart: loadStart, loadAvgDuring: load, loadAvgEnd: loadavg().map(v => +v.toFixed(2)), errors, ...result };
+  out.pass = out.intervals.within16_7 >= 99.5 && out.intervals.over33 === 0 && errors.length === 0;
+  console.log(JSON.stringify(out, null, 1));
+  // F11_SHOTS=<dir>: the stopped train from the default view and up close (for my own checking, not for review)
+  if (process.env.F11_SHOTS) for (const [name, x, z, k] of [['default', -62, -34, 1], ['train', -72, -60, 2.2]]) {
+    await page.evaluate(([x, z, k]) => { const c = window.townReview.cam; c.setZoom(k); c.centerOn(x, z, 0); }, [x, z, k]);
+    await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.F11_SHOTS}/f11-${label}-${name}.png` });
+  }
+  writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
+  await ctx.close();
+} finally { clearTimeout(kill); clearInterval(sampler); await browser.close(); }

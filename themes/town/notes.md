@@ -232,3 +232,11 @@
 - Whole-train sweep now checks neighbors' bodies (from the 2.0.1 models, couplers left out): at 22 m the inside corners of a freight car and a coach overlap 0.14 m; they clear from 34.2 m.
 - Today's river reaches the trunk's line in the west ring in every region; the generator's room-to-rail rule should hold it off once the trunk is rail. Check that after the build.
 - t1 relayed (round 7 answers): the ada and tools road-approach failures are fixed with the trunk build.
+
+## 2026-12-15 frontier slice 2a (draw cut, day f11)
+- The draws were building parts, not walks or props: 555 instanced parts, 262 of them one glass look (a GLB splits its panes across about nine equal materials). The package embeds the same wood, iron, brick and limestone images in up to 99 files; hash the image bytes to share textures.
+- storefronts.js: parts merge by look (lookKey), textures shared by SHA-1 of the image; bake option for static towns folds color into vertex colors and merges per look across models in 64 m cells. Ghost tint lerps color, so /town keeps instancing and colored materials. Frontier draws 1,183 to 448; CPU per frame 7.7 to 2.6 ms; GPU unchanged (8 to 9 ms mean).
+- check-f11.mjs: 60 s day run with the train arrival in the harness (page modules imported into the page), GPU by EXT_disjoint_timer_query_webgl2 (offered in the headless shell on ANGLE Metal). After: 100%, 100%, 99.96% (one 67 ms interval when load jumped 8 to 26; frame work max 9 ms CPU, 22 ms GPU). Before: 93 to 99.6%.
+- check-frontier.mjs takes parts as its first argument, not a port; passing a port runs nothing and rewrites the results file.
+- Country dressing is now half the frontier's draws (grass blades 154, rock and plant meshes 64 + 146 shadow).
+- Addendum 8 (Joshua, trunk card round 2): river exit east edge, 22 m spur minimum retired with a 40 m floor, river 5.0 m at the bridge, generator keeps the river off the trunk bed plus a check. Route = change: "There should be a north/south and east/west lines placing a train station in town, usually just outside the center of town. Also based on the images, I would consider 'Dialpad', 'Ada', etc towns and then efforts more neighborhoods, creating denser views." Next: town-structure-proposal.md, proposal only.

@@ -1,0 +1,291 @@
+{
+ "label": "after-3",
+ "at": "2026-12-15T12:36:57.862Z",
+ "viewport": "2560x1600",
+ "loadAvgStart": [
+  8.93,
+  11.72,
+  11.3
+ ],
+ "loadAvgDuring": [
+  8.93,
+  9.1,
+  10.13,
+  9.48,
+  8.96,
+  8.48,
+  8.84,
+  8.38,
+  7.86,
+  7.56,
+  7.91,
+  7.6,
+  7.31,
+  7.28,
+  7.26
+ ],
+ "loadAvgEnd": [
+  7.26,
+  10.7,
+  10.95
+ ],
+ "errors": [],
+ "intervals": {
+  "n": 7201,
+  "mean": 8.33,
+  "p50": 8.3,
+  "p95": 9.7,
+  "p99": 10.2,
+  "max": 10.4,
+  "within16_7": 100,
+  "missed16_7": 0,
+  "over33": 0,
+  "worstAt": 58
+ },
+ "phases": [
+  {
+   "phase": "hold, default view",
+   "until": 5,
+   "frames": 600,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.2,
+   "intervalMax": 10.3,
+   "cpuP95": 2.9,
+   "cpuMean": {
+    "dressing": 0.07,
+    "render": 2.36,
+    "train": 0.02
+   },
+   "cpuMax": {
+    "dressing": 0.4,
+    "render": 3.2,
+    "train": 0.2
+   },
+   "gpuP95": 7.65,
+   "gpuMax": 8.15
+  },
+  {
+   "phase": "pan along Main Street",
+   "until": 14,
+   "frames": 1080,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.2,
+   "intervalMax": 10.4,
+   "cpuP95": 4.6,
+   "cpuMean": {
+    "dressing": 0.26,
+    "render": 2.37,
+    "train": 0.02
+   },
+   "cpuMax": {
+    "dressing": 2.6,
+    "render": 7.8,
+    "train": 0.1
+   },
+   "gpuP95": 8.01,
+   "gpuMax": 14.18
+  },
+  {
+   "phase": "hold, east end",
+   "until": 17,
+   "frames": 360,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.2,
+   "intervalMax": 10.3,
+   "cpuP95": 3.1,
+   "cpuMean": {
+    "dressing": 0.07,
+    "render": 2.46,
+    "train": 0.02
+   },
+   "cpuMax": {
+    "dressing": 0.2,
+    "render": 3.3,
+    "train": 0.2
+   },
+   "gpuP95": 8.32,
+   "gpuMax": 8.56
+  },
+  {
+   "phase": "pan to the bridge",
+   "until": 20,
+   "frames": 360,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 9.9,
+   "intervalMax": 10.3,
+   "cpuP95": 4.6,
+   "cpuMean": {
+    "dressing": 0.21,
+    "render": 2.52,
+    "train": 0.02
+   },
+   "cpuMax": {
+    "dressing": 2.6,
+    "render": 3.4,
+    "train": 0.1
+   },
+   "gpuP95": 10.93,
+   "gpuMax": 13.34
+  },
+  {
+   "phase": "follow the train in",
+   "until": 45.8,
+   "frames": 3093,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.2,
+   "intervalMax": 10.4,
+   "cpuP95": 3.2,
+   "cpuMean": {
+    "dressing": 0.07,
+    "render": 2.52,
+    "train": 0.01
+   },
+   "cpuMax": {
+    "dressing": 0.6,
+    "render": 4.5,
+    "train": 0.2
+   },
+   "gpuP95": 10.2,
+   "gpuMax": 14.22
+  },
+  {
+   "phase": "hold on the stopped train",
+   "until": 50.8,
+   "frames": 600,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.2,
+   "intervalMax": 10.3,
+   "cpuP95": 3.1,
+   "cpuMean": {
+    "dressing": 0.07,
+    "render": 2.58,
+    "train": 0.01
+   },
+   "cpuMax": {
+    "dressing": 0.2,
+    "render": 3.3,
+    "train": 0.2
+   },
+   "gpuP95": 8.24,
+   "gpuMax": 8.59
+  },
+  {
+   "phase": "zoom in",
+   "until": 54.8,
+   "frames": 480,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.1,
+   "intervalMax": 10.3,
+   "cpuP95": 2.7,
+   "cpuMean": {
+    "dressing": 0.07,
+    "render": 2.21,
+    "train": 0.01
+   },
+   "cpuMax": {
+    "dressing": 0.6,
+    "render": 3.2,
+    "train": 0.1
+   },
+   "gpuP95": 7.7,
+   "gpuMax": 10.68
+  },
+  {
+   "phase": "pan back",
+   "until": 58.8,
+   "frames": 480,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.3,
+   "intervalMax": 10.4,
+   "cpuP95": 3,
+   "cpuMean": {
+    "dressing": 0.08,
+    "render": 2.29,
+    "train": 0.01
+   },
+   "cpuMax": {
+    "dressing": 0.7,
+    "render": 3.2,
+    "train": 0.1
+   },
+   "gpuP95": 7.28,
+   "gpuMax": 8.12
+  },
+  {
+   "phase": "hold, default view",
+   "until": 60,
+   "frames": 148,
+   "within16_7": 100,
+   "over33": 0,
+   "intervalP99": 10.1,
+   "intervalMax": 10.2,
+   "cpuP95": 3,
+   "cpuMean": {
+    "dressing": 0.08,
+    "render": 2.54,
+    "train": 0.02
+   },
+   "cpuMax": {
+    "dressing": 0.2,
+    "render": 3.5,
+    "train": 0.1
+   },
+   "gpuP95": 7.82,
+   "gpuMax": 8.17
+  }
+ ],
+ "cpuMs": {
+  "n": 7201,
+  "mean": 2.58,
+  "p50": 2.5,
+  "p95": 3.2,
+  "p99": 4.6,
+  "max": 8.7
+ },
+ "gpuMs": {
+  "n": 7201,
+  "mean": 8.03,
+  "p50": 7.77,
+  "p95": 10.08,
+  "p99": 10.5,
+  "max": 14.22,
+  "disjoint": 0
+ },
+ "draws": {
+  "min": 234,
+  "max": 471,
+  "mean": 427
+ },
+ "trianglesM": {
+  "min": 1.27,
+  "max": 2.95
+ },
+ "longTasks": 0,
+ "train": {
+  "cars": [
+   "road-engine",
+   "coal-tender",
+   "freight-car",
+   "passenger-coach",
+   "freight-car",
+   "passenger-coach"
+  ],
+  "meters": 274.1,
+  "arrivalS": 25.8,
+  "startsAt": 20
+ },
+ "memory": {
+  "geometries": 1118,
+  "textures": 288
+ },
+ "programs": 40,
+ "pass": true
+}
