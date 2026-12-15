@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
@@ -82,5 +82,16 @@ test('a card that cannot be written leaves no pr event naming it, and the rest o
     const r = await sweepPrs({ dir, streamsDir, db, listPrs, log: () => {} });
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'pr' AND task_id = 'pr-o-r-12'").get().n, 0, 'no event without its card');
     assert.equal(r.created, 2, 'the attach and the link still went through');
+  } finally { db.close(); }
+});
+
+test('a mirror that cannot be written after the sweep is logged, not dropped', async () => {
+  const { dir, streamsDir, db } = setup();
+  rmSync(join(dir, 'cards'), { recursive: true }); writeFileSync(join(dir, 'cards'), 'not a folder'); // every card copy now fails
+  setMirrors(db, true);
+  const logged = [];
+  try {
+    await sweepPrs({ dir, streamsDir, db, listPrs, log: (...a) => logged.push(a.join(' ')) });
+    assert.ok(logged.some(l => /mirror .* not written/.test(l)), `a failed mirror is named in the log: ${JSON.stringify(logged)}`);
   } finally { db.close(); }
 });
