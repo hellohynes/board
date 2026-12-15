@@ -7,6 +7,8 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, SITE_U, SITE_V, SITE_MID, M, modelTiles, streetEnds } from './region.js';
+// A change to the station pin, `joins`, `level` or `endLevel` changes terrain for layouts that use them: bump GEN_VERSION, or the layout's own
+// version (D3_VERSION) when no saved terrain of another layout can be hit. The `joins` pin of terrain-56's day was the second case.
 export const GEN_VERSION = 'terrain-56'; // 56: a station may give `tracks` (any direction); the pin followed only an east-west track
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
