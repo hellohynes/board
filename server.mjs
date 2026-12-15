@@ -267,8 +267,10 @@ export async function startBoard(opts = {}) {
   }
   rescanDecisions();
   const OTHER = { id: 'other', group: 'Dialpad', name: 'Other', description: 'Cards and agents that match no stream.', noFile: true };
+  let boardBuilds = 0; // how many times the merged board was built: a bulk request must cost one
   function mergedBoard() {
     if (!S.board) return null;
+    boardBuilds += 1;
     const streams = baseStreams().slice();
     if (S.decisions.cards.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
     const ids = new Set(streams.map(s => s.id));
@@ -307,7 +309,7 @@ export async function startBoard(opts = {}) {
     const since = useDb() && S.derived ? trackColSince(db, timed) : new Map();
     return { ...S.board, streams, superseded, cards: timed.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
   }
-  const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
+  const allCards = () => { const b = mergedBoard(); return b ? b.cards : []; };
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
   // Linear is read from the keychain key (never a file); with no key the source is simply unavailable.
   const linearClient = opts.linearClient ?? (NO_DERIVE ? null : (() => { const key = opts.linearKey ?? linearKey(); return key ? createLinearClient({ key }) : null; })());
@@ -345,7 +347,7 @@ export async function startBoard(opts = {}) {
       for (const r of db.prepare('SELECT terminal, effort_id FROM effort_worktrees WHERE terminal IS NOT NULL ORDER BY created_at').all()) m.set(r.terminal, r.effort_id);
       return m;
     },
-    getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: allCards() }); } catch (e) { return []; } },
+    getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: (st.board && st.board.cards) || [] }); } catch (e) { return []; } },
     loadFinalPrs: () => (useDb() ? db.prepare('SELECT key, state, value FROM pr_final').all().map(r => ({ key: r.key, state: r.state, value: (() => { try { return JSON.parse(r.value || '{}'); } catch { return {}; } })() })) : []),
     // A PR reaching merged for the first time is the rule engine's trigger. The branch name is kept from the earlier record when the new one has none.
     saveFinalPr: (key, value) => {
@@ -742,8 +744,16 @@ export async function startBoard(opts = {}) {
   const byClient = new Map(); // clientId -> { rec, file, role }; rebuilt from the inbox so a retry after a restart does not write twice. role is filled in when first needed (entryRole)
   for (const r of S.inbox) if (r.clientId) byClient.set(r.clientId, { rec: r, file: useDb() ? null : r._file });
   // A card id, or its short code in any case. An id wins; a code nobody has gives no card, and unknownCard says which it was.
-  const cardById = ref => { const cs = allCards(), c = cs.find(x => x.id === ref); if (c || !looksLikeCode(ref)) return c; const r = resolveCardRef(regDb, ref); return r.id ? cs.find(x => x.id === r.id) : undefined; };
-  const unknownCard = ref => { const r = looksLikeCode(ref) && !cardById(ref) ? resolveCardRef(regDb, ref) : {}; return r.error || 'unknown card'; };
+  // One build of the board, indexed by long id. A bulk request takes one index and resolves every id or code against it: building the board per card cost two builds each.
+  function cardIndex() {
+    const byId = new Map();
+    for (const c of allCards()) if (!byId.has(c.id)) byId.set(c.id, c);
+    const find = ref => { const c = byId.get(ref); if (c || !looksLikeCode(ref)) return c; const r = resolveCardRef(regDb, ref); return r.id ? byId.get(r.id) : undefined; };
+    const unknown = ref => { const r = looksLikeCode(ref) && !find(ref) ? resolveCardRef(regDb, ref) : {}; return r.error || 'unknown card'; };
+    return { find, unknown };
+  }
+  const cardById = ref => cardIndex().find(ref);
+  const unknownCard = ref => cardIndex().unknown(ref);
   const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, ...chiefCtx() });
   const streamOf = c => (mergedBoard() || { streams: [] }).streams.find(s => s.id === c.stream);
   const roleLabel = role => (role === 'chief:ada' ? ADA_LABEL : DIALPAD_LABEL);
@@ -1054,8 +1064,8 @@ export async function startBoard(opts = {}) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     if (!Array.isArray(b.cardIds) || !b.cardIds.length) return json(res, 400, { ok: false, error: 'cardIds must be a non-empty list' });
     if (b.cardIds.length > BULK_MAX) return json(res, 400, { ok: false, error: `at most ${BULK_MAX} cards at a time` });
-    const cards = [], unknown = [];
-    for (const ref of b.cardIds) { const c = cardById(String(ref || '')); if (c) { if (!cards.some(x => x.id === c.id)) cards.push(c); } else unknown.push(String(ref || '')); }
+    const cards = [], unknown = [], lookup = cardIndex(), seen = new Set();
+    for (const ref of b.cardIds) { const c = lookup.find(String(ref || '')); if (c) { if (!seen.has(c.id)) { seen.add(c.id); cards.push(c); } } else unknown.push(String(ref || '')); }
     if (unknown.length) return json(res, 400, { ok: false, error: `unknown card: ${unknown.join(', ')}`, unknown });
     const archived = [];
     for (const c of cards) {
@@ -1219,10 +1229,13 @@ export async function startBoard(opts = {}) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { ok: false, error: 'items must be a non-empty list of { cardId, effortId }' });
     if (b.items.length > BULK_MAX) return json(res, 400, { ok: false, error: `at most ${BULK_MAX} cards at a time` });
-    const items = [], errors = [];
+    const items = [], errors = [], lookup = cardIndex();
     for (const it of b.items) {
-      const card = it && cardById(String(it.cardId || ''));
-      if (!card) { errors.push({ cardId: String((it && it.cardId) || ''), error: unknownCard(it && it.cardId) }); continue; }
+      const card = it && lookup.find(String(it.cardId || ''));
+      if (!card) { errors.push({ cardId: String((it && it.cardId) || ''), error: lookup.unknown(it && it.cardId) }); continue; }
+      // The same card named twice (by id and by code) is one placement; two different efforts for it is a mistake the user should see.
+      const dup = items.find(x => x.id === card.id);
+      if (dup) { if (dup.effortId !== it.effortId) errors.push({ cardId: String(it.cardId), error: `named twice with different efforts (${dup.effortId}, ${it.effortId})` }); continue; }
       items.push({ id: card.id, effortId: it.effortId });
     }
     if (errors.length) return json(res, 400, { ok: false, error: errors.map(e => `${e.cardId}: ${e.error}`).join('; '), errors });
@@ -1633,7 +1646,7 @@ export async function startBoard(opts = {}) {
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     spawner.start(); // reconciles runs that ended while the board was down, then watches the running ones
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, boardBuilds: () => boardBuilds, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 
