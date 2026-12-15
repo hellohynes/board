@@ -7,7 +7,7 @@ import { mergeBufferGeometries } from '../vendor/three/BufferGeometryUtils.js';
 import { TILE_M, LOT_W, PLAT, M, modelTiles, hash32, unit as hunit, isFinished } from '../engine/region.js';
 import { regionLines, regionNetwork } from '../engine/terrain-gen.js';
 import { seeded } from './kit/core.js';
-import { WATER_LEVEL } from '../engine/terrain-gen.js';
+import { WATER_LEVEL, roadBridgeSpan, padRects, levelCrossings, RAIL_TOP } from '../engine/terrain-gen.js';
 import { familyFor, modelName, drawStorefronts } from './storefronts.js';
 
 const STOREY = 2.3, DECK = 0.3;
@@ -496,7 +496,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   // higher bank's height (its formation, level across the water by routeFormation), on timber bents every 3 m
   // or less and a crib at each end. A road gets a ramp of at most 1 in 10 down to the lower bank's ground, so nothing
   // dips toward the water. A trail fords (drawn by the ground and water). Bridge ends keep a clear zone.
-  const lines = net.lines, clear = [];
+  const lines = net.lines, clear = [], padsM = padRects(layout).map(q => q.map(v => v * TILE_M)), railPtsM = net.lines.filter(l => l.kind === 'rail').flatMap(l => l.pts);
   const bridges = net.crossings.filter(c => c.kind !== 'ford');
   const segBox = (p, q, ya, yb, w, th, color, id, asm) => {
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < 1e-3) return;
@@ -504,6 +504,43 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     g.translate((p[0] + q[0]) / 2, (ya + yb) / 2 - th / 2, (p[1] + q[1]) / 2); B.add(g, color);
     if (id) audit.solid(id, asm || id, [Math.min(p[0], q[0]) - w / 2, Math.min(ya, yb) - th, Math.min(p[1], q[1]) - w / 2], [Math.max(p[0], q[0]) + w / 2, Math.max(ya, yb), Math.max(p[1], q[1]) + w / 2]);
   };
+  // A road bridge (Joshua's round 6 item B1, until the asset kit's bridge lands): a straight, level, rectangular deck
+  // from abutment to abutment on the road's straight line over the river (straightenCrossings), cross planks of one
+  // length, two stringers, a railing on each side, bents at even spacing no more than 3 m apart, and a timber
+  // abutment square across each end down to the bank. Its ends meet the graded approaches at deck level.
+  function roadDeck(id, A, Bp, top, w, rA, rB, depth = [0.9, 0.9]) {
+    const len = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]), ux = (Bp[0] - A[0]) / len, uz = (Bp[1] - A[1]) / len, nx = -uz, nz = ux, yaw = -Math.atan2(uz, ux);
+    const P0 = (a, c = 0) => [A[0] + ux * a + nx * c, A[1] + uz * a + nz * c];
+    const slab = (a0, a1, c, y, h, wd, color, sid) => { const [x, z] = P0((a0 + a1) / 2, c); box(x, y - h / 2, z, a1 - a0, h, wd, color, sid ? 'solid' : undefined, sid, sid && id, yaw); };
+    // top is the walking surface (the road's level): the planks' top, set into the slab so their joints show it 2 cm down
+    const slabTop = top - 0.02, under = slabTop - 0.16;
+    slab(0, len, 0, slabTop, 0.16, w, 0x5e3f27);
+    // clearance: the deck in 1 m pieces, so a deck at an angle claims its own ground and not its bounding box's
+    for (let a = 0, k = 0; a < len - 1e-6; a += 1, k++) { const p = P0(a), q = P0(Math.min(len, a + 1)), ex = Math.abs(nx) * w / 2, ez = Math.abs(nz) * w / 2; audit.solid(`${id}:deck${k}`, id, [Math.min(p[0], q[0]) - ex, top - 0.16, Math.min(p[1], q[1]) - ez], [Math.max(p[0], q[0]) + ex, top, Math.max(p[1], q[1]) + ez]); }
+    for (const sd of [-1, 1]) slab(0, len, sd * (w / 2 - 0.35), under, 0.3, 0.22, 0x4f3a26); // stringers
+    // planks: one length, square to the deck, at an even pitch over its whole length
+    const np = Math.max(1, Math.round(len / 0.34)), pitch = len / np;
+    for (let k = 0; k < np; k++) { const [x, z] = P0((k + 0.5) * pitch); const g = new T.BoxGeometry(pitch - 0.03, 0.05, w - 0.1); g.rotateY(yaw); g.translate(x, top - 0.025, z); B.add(g, [0x6d4a2f, 0x7b5636, 0x634329][(k * 7 + Math.floor(k / 3)) % 3]); }
+    // bents: even spacing, at most 3 m, between the two abutments
+    const nb = Math.max(1, Math.ceil(len / 3)), gap = len / nb;
+    for (let b = 1; b < nb; b++) {
+      for (const sd of [-1, 1]) { const [px, pz] = P0(b * gap, sd * (w / 2 - 0.35)), bed = ground(px, pz); rod([px, bed, pz], [px, under - 0.3, pz], 0.13, 0x5a4a3a); audit.bearing(`${id}:pile`, bed, ground(px, pz)); }
+      const [cx, cz] = P0(b * gap); box(cx, under - 0.3 - 0.09, cz, 0.26, 0.18, w + 0.2, 0x4f4134, null, null, null, yaw);
+    }
+    // abutments: a timber crib square across each end, from the bank up to the deck
+    // (a wall abutment at a pad's or rail bed's edge is 2 m deep: it holds that edge, which the 1.5 m terrain grid
+    // spreads over up to 2 m in front of it)
+    for (const [i, a] of [[0, depth[0] / 2], [1, len - depth[1] / 2]]) { const [x, z] = P0(a), r = depth[i] / 2 + 0.45, gy = Math.min(minGround(x - r, z - r, x + r, z + r), under - 0.6); box(x, (gy + under) / 2, z, depth[i], under - gy, w + 0.4, 0x5a4a3a, 'solid', `${id}:abutment${i}`, id, yaw); audit.bearing(`${id}:abutment${i}`, gy, gy); }
+    // railings: posts at an even pitch near 1.5 m, a top rail and a mid rail, both sides, the deck's full length
+    const nposts = Math.max(2, Math.round(len / 1.5) + 1);
+    for (const sd of [-1, 1]) {
+      const c = sd * (w / 2 - 0.06);
+      slab(0, len, c, top + 1.0, 0.1, 0.1, 0x5c4129); slab(0, len, c, top + 0.55, 0.08, 0.08, 0x5c4129);
+      for (let k = 0; k < nposts; k++) { const [x, z] = P0(Math.min(len - 0.05, Math.max(0.05, len * k / (nposts - 1))), c); const g = new T.BoxGeometry(0.11, 1.0, 0.11); g.rotateY(yaw); g.translate(x, top + 0.5, z); B.add(g, 0x5c4129); }
+    }
+    // a lower end the approach grading could not bring up to the deck keeps a short timber ramp (counted in br.ramp)
+    for (const r of [rA, rB]) for (let k = 1; k < r.length; k++) segBox(r[k - 1], r[k], r[k - 1][2], r[k][2], w, 0.16, 0x5e3f27, `${id}:ramp${k}`, id);
+  }
   for (const br of bridges) {
     const L0 = lines.find(l => l.id === br.line), rail = br.kind === 'rail', id = br.id;
     // A road bridge another road shares (two roads side by side over one river) is wide enough for both: its path is
@@ -513,6 +550,18 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       const k0 = br.index, a = P[Math.max(0, k0 - 3)], b = P[Math.min(P.length - 1, k0 + 3)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
       const offs = [0, ...br.shared.map(o => (o.at[0] - br.at[0]) * nx + (o.at[1] - br.at[1]) * nz)], lo = Math.min(...offs), hi = Math.max(...offs), mid = (lo + hi) / 2;
       w += hi - lo; P = P.map(p => [p[0] + nx * mid, p[1] + nz * mid]);
+    }
+    // A road deck runs from abutment to abutment on the span the terrain graded its approaches to (roadBridgeSpan).
+    const route = !rail && (ground.routes || []).find(r => r.id === br.line);
+    if (route) {
+      const sp = roadBridgeSpan(br, L0.pts, route.f, (x, z) => ground(x, z, 1), padsM, railPtsM), A = sp.pt(sp.ab[0]), Bp = sp.pt(sp.ab[1]), top = sp.lev;
+      const path = [[...A, top], [...Bp, top]];
+      const depth = sp.wall.map(v => (v ? 2.0 : 0.9));
+      roadDeck(id, A, Bp, top, w, [], [], depth);
+      br.abutDepth = depth; br.deck = top; br.deckY = top; br.width = w; br.u = sp.u; br.len = sp.ab[1] - sp.ab[0]; br.ends = [A, Bp]; br.path = path; br.ramp = 0; br.span = sp;
+      br.surface = (x, z) => { const t = (x - A[0]) * sp.u[0] + (z - A[1]) * sp.u[1], c = -(x - A[0]) * sp.u[1] + (z - A[1]) * sp.u[0]; return t >= -0.3 && t <= br.len + 0.3 && Math.abs(c) <= w / 2 + 0.3 ? top : null; };
+      for (const e of path) clear.push({ x: e[0], z: e[1], r: 5 });
+      continue;
     }
     const dryAt = rail ? -3.7 : -3, dry = k => ground(P[k][0], P[k][1], 1) <= dryAt;
     let ia = br.index - 1, ib = br.index; while (ia > 0 && !dry(ia)) ia--; while (ib < P.length - 1 && !dry(ib)) ib++;
@@ -529,6 +578,8 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     path.push(...rA.slice().reverse()); for (let k = ia; k <= ib; k++) path.push([P[k][0], P[k][1], top]); path.push(...rB);
     br.deck = top; br.deckY = top + (rail ? 0.13 : 0); br.len = 0; for (let k = ia + 1; k <= ib; k++) br.len += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
     br.ends = [P[ia], P[ib]]; br.path = path; br.ramp = Math.max(rA.length, rB.length);
+    if (!rail) { roadDeck(id, P[ia], P[ib], top, w, rA, rB); }
+    else {
     // Deck and ramps, segment by segment along the line, so a bridge on a curve follows it.
     for (let k = 1; k < path.length; k++) segBox(path[k - 1], path[k], path[k - 1][2], path[k][2], w, 0.16, rail ? 0x4e463c : 0x5e3f27, `${id}:deck${k}`, id);
     const tanAt = k => { const a = path[Math.max(0, k - 1)], b = path[Math.min(path.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -553,14 +604,31 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       for (let k = 1; k < side.length; k++) segBox(side[k - 1], side[k], side[k - 1][2] + 0.95, side[k][2] + 0.95, 0.1, 0.1, 0x5c4129);
       let acc = 0; for (let k = 1; k < side.length; k++) { acc += Math.hypot(side[k][0] - side[k - 1][0], side[k][1] - side[k - 1][1]); if (acc >= 1.5 || k === side.length - 1) { acc = 0; const g = new T.BoxGeometry(0.1, 0.9, 0.1); g.translate(side[k][0], side[k][2] + 0.45, side[k][1]); B.add(g, 0x5c4129); } }
     }
+    }
     // Movers' height over the bridge: the surface of the nearest path point within the deck's half width.
     br.surface = (x, z) => { let best = null, bd = w / 2 + 0.3; for (let k = 1; k < path.length; k++) { const p = path[k - 1], q = path[k], dx = q[0] - p[0], dz = q[1] - p[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / L2)), d = Math.hypot(x - p[0] - t * dx, z - p[1] - t * dz); if (d < bd) { bd = d; best = mix(p[2], q[2], t); } } return best; };
     for (const e of [path[0], path.at(-1)]) clear.push({ x: e[0], z: e[1], r: 5 });
   }
-  // Height of a rail's running surface at a point: on a bridge deck or its ramp, else on the ground.
+  // Height of a rail's running surface at a point: on a bridge deck or its ramp, else on the rail's formation (the
+  // level the terrain is graded to under it), from the nearest rail segment; so ground graded up to a level crossing
+  // beside the rails does not lift them. Without the terrain's profiles, on the ground.
+  const railSegs = new Map(), SEG = 4;
+  for (const L of lines.filter(l => l.kind === 'rail')) {
+    const f = (ground.routes || []).find(r => r.id === L.id)?.f; if (!f) continue;
+    for (let k = 1; k < L.pts.length; k++) { const a = L.pts[k - 1], b = L.pts[k], key = `${Math.floor((a[0] + b[0]) / 2 / SEG)},${Math.floor((a[1] + b[1]) / 2 / SEG)}`; if (!railSegs.has(key)) railSegs.set(key, []); railSegs.get(key).push([a, b, f[k - 1], f[k], L.id]); }
+  }
+  const formationAt = (x, z, only = null) => {
+    let best = null, bd = 3; const i = Math.floor(x / SEG), j = Math.floor(z / SEG);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const [a, b, fa, fb, id] of railSegs.get(`${i + di},${j + dj}`) || []) {
+      if (only && id !== only) continue;
+      const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1), d = Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
+      if (d < bd) { bd = d; best = mix(fa, fb, t); }
+    }
+    return best;
+  };
   function railBase(x, z) {
     for (const br of bridges) if (br.kind === 'rail') { const y = br.surface(x, z); if (y !== null) return { y, deck: true }; }
-    return { y: ground(x, z) + 0.28, deck: false };
+    return { y: (formationAt(x, z) ?? ground(x, z)) + 0.28, deck: false };
   }
   // ---- rail: a continuous gravel bed (a ribbon following the line, its bends included), dark timber ties
   // every 0.6 m and two steel rails laid as one unbroken strip each. On a bridge the deck carries the ties.
@@ -571,11 +639,11 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     const tan = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
     const lift = 0.004 * li; // lines that overlap (a siding and its route) do not share one plane
     const base = P.map(([x, z]) => railBase(x, z));
-    // Bed: top 3.2 m, foot 4.6 m, 0.28 m high over the ground, so gray gravel shows past the tie ends at the
-    // default zoom; none on a bridge.
+    // Bed: top 3.2 m, foot 4.6 m, 0.28 m high over the rail's formation (where the ties sit), so gray gravel shows
+    // past the tie ends at the default zoom; none on a bridge.
     for (let i = 1; i < n; i++) {
       if (base[i - 1].deck && base[i].deck) continue; // the bed runs onto the deck end, so no gap shows between them
-      const q = [i - 1, i].map(k => { const [tx, tz] = tan(k), [x, z] = P[k], g = ground(x, z); return [[x + tz * 2.3, g - 0.05, z - tx * 2.3], [x + tz * 1.6, g + 0.28 + lift, z - tx * 1.6], [x - tz * 1.6, g + 0.28 + lift, z + tx * 1.6], [x - tz * 2.3, g - 0.05, z + tx * 2.3]]; });
+      const q = [i - 1, i].map(k => { const [tx, tz] = tan(k), [x, z] = P[k], g = base[k].deck ? ground(x, z) : base[k].y - 0.28; return [[x + tz * 2.3, g - 0.05, z - tx * 2.3], [x + tz * 1.6, g + 0.28 + lift, z - tx * 1.6], [x - tz * 1.6, g + 0.28 + lift, z + tx * 1.6], [x - tz * 2.3, g - 0.05, z + tx * 2.3]]; });
       const c = gravel[(i * 7 + li) % 3];
       for (let s = 0; s < 3; s++) for (const [k, j] of [[0, s], [1, s + 1], [1, s], [0, s], [0, s + 1], [1, s + 1]]) { bedPos.push(...q[k][j]); bedCol.push(c.r, c.g, c.b); }
     }
@@ -601,6 +669,39 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
       }
     }
   });
+  // ---- level crossings (Joshua's round 6 item B4): where a road, trail or track crosses the rail, a plank panel flush
+  // with the rail heads, boards laid along the rail over the route's width and 0.5 m more each side, with a flangeway
+  // beside the inside of each rail; between the rails the boards sit on the ties, outside them down to the bed. The
+  // terrain grades the route up to the same height (levelCrossingGrade).
+  const levels = [];
+  for (const C of levelCrossings(lines)) {
+    const b = railBase(C.at[0], C.at[1]); if (b.deck) continue;
+    // the crossed line's own rail heads (its formation, and the small lift that keeps overlapping lines apart)
+    const li = lines.filter(l => l.kind === 'rail').findIndex(l => l.id === C.rail), f = formationAt(C.at[0], C.at[1], C.rail) ?? b.y - 0.28;
+    const [rx, rz] = C.railDir, nx = -rz, nz = rx, len = C.len, top = f + RAIL_TOP + 0.004 * Math.max(0, li), yaw = -Math.atan2(rz, rx);
+    // a road deck ending just past the planks: the planks run out under its end (its far corner, as the deck end is
+    // square to the road and the planks' edge parallel to the rail), so no wedge of ground shows between them; the
+    // boards past the usual edge sit 1 cm low, under the deck's own planks
+    const outer = { [-1]: C.wide, [1]: C.wide };
+    for (const br of bridges) if (br.kind !== 'rail' && br.ends && br.u) for (const E of br.ends) {
+      const cs = [-1, 1].map(sd => [E[0] - br.u[1] * sd * br.width / 2, E[1] + br.u[0] * sd * br.width / 2]);
+      const o = cs.map(P => (P[0] - C.at[0]) * nx + (P[1] - C.at[1]) * nz), al = (E[0] - C.at[0]) * rx + (E[1] - C.at[1]) * rz;
+      if (Math.sign(o[0]) !== Math.sign(o[1]) || Math.abs(al) > len / 2 + br.width) continue;
+      const near = Math.min(...o.map(Math.abs)), far = Math.max(...o.map(Math.abs));
+      if (near < C.wide + 1.5 && far > C.wide) outer[Math.sign(o[0])] = Math.max(outer[Math.sign(o[0])], far + 0.1);
+    }
+    let n = 0;
+    for (const [o0, o1] of [[-outer[-1], -0.8], [-0.6, 0.6], [0.8, outer[1]]]) {
+      const nb = Math.max(1, Math.round((o1 - o0) / 0.3)), bw = (o1 - o0) / nb;
+      // a dark underlay just below the boards, so the joints between them read as dark lines, not as gaps to the bed
+      const u = new T.BoxGeometry(len - 0.1, 0.06, o1 - o0 - 0.02); u.rotateY(yaw); u.translate(C.at[0] + nx * (o0 + o1) / 2, top - 0.05, C.at[1] + nz * (o0 + o1) / 2); B.add(u, 0x2e2118);
+      for (let k = 0; k < nb; k++, n++) {
+        const o = o0 + (k + 0.5) * bw, th = Math.abs(o) < 1.1 ? 0.12 : 0.26, g = new T.BoxGeometry(len - 0.04 * (n % 3), th - 0.006 * (n % 2), bw - 0.006);
+        const low = Math.abs(o) > C.wide ? 0.012 : 0; g.rotateY(yaw); g.translate(C.at[0] + nx * o, top - low - th / 2, C.at[1] + nz * o); B.add(g, [0x6d4a2f, 0x7b5636, 0x634329][(n * 5 + 1) % 3]);
+      }
+    }
+    levels.push({ id: C.id, line: C.line, rail: C.rail, at: C.at, top, len, railDir: C.railDir, roadDir: C.roadDir, half: C.half });
+  }
   // Buffer stops at true ends only (a station track end that no line goes on from), set just past the last tie;
   // a switch stand (lever post and target) beside each switch, on the side away from the line that leaves.
   const bufferStops = [], switches = [];
@@ -636,5 +737,6 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
   B.flush();
   const storefronts = { ...drawStorefronts(group, storefrontKit, placements), placements, misses, standIns };
   const rail = { network: net, lines: lines.filter(l => l.kind === 'rail'), stations: net.stations, depots: placements.filter(p => p.kind === 'depot') };
-  return { storefronts, rail, steps, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, bufferStops, switches, standers, stations, walks, props };
+  rail.railY = (x, z) => railBase(x, z).y;
+  return { storefronts, rail, steps, picks, telegraphs, cues, smoke, lamps, fences, clear, bridges, levels, bufferStops, switches, standers, stations, walks, props };
 }

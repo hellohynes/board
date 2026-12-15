@@ -119,7 +119,7 @@ function buildPieces(layout) {
     audit.solid(id, id, min, max); return true;
   };
   const group = new T.Group(); group.name = 'pieces'; S.terrain.group.add(group);
-  const g = S.terrain.ground.ground;
+  const g = S.terrain.ground.ground; g.routes = S.terrain.terrain.routes; // road levels, for the bridges' spans
   const out = buildRegionPieces(group, layout, S.snap, g, { solid(id, asm, min, max) { audit.solid(id, asm, min, max); const keys = []; for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`); for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); } }, bearing: (...a) => audit.bearing(...a) }, S.storefrontKit);
   const layer = $('#markers');
   const telegrams = out.telegraphs.map(m => createTelegram({ scene, camera: cam.camera, layer, effort: m.effort, point: m.point, onOpen: (e, ev) => openTarget(e, ev, { question: true }) }));
@@ -130,7 +130,7 @@ function buildPieces(layout) {
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
   S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks, props: out.props };
   S.layout = layout;
-  window.townReview.storefronts = out.storefronts && { count: out.storefronts.count, drawCalls: out.storefronts.drawCalls, ms: S.storefrontsMs, placements: out.storefronts.placements, misses: out.storefronts.misses, standIns: out.storefronts.standIns }; window.townReview.walks = { walks: out.walks, steps: out.steps, picks: out.picks }; window.townReview.rail = { ...out.rail, bufferStops: out.bufferStops, switches: out.switches, bridges: out.bridges, ground: g }; window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
+  window.townReview.storefronts = out.storefronts && { count: out.storefronts.count, drawCalls: out.storefronts.drawCalls, ms: S.storefrontsMs, placements: out.storefronts.placements, misses: out.storefronts.misses, standIns: out.storefronts.standIns }; window.townReview.walks = { walks: out.walks, steps: out.steps, picks: out.picks }; window.townReview.rail = { ...out.rail, levels: out.levels, bufferStops: out.bufferStops, switches: out.switches, bridges: out.bridges, ground: g }; window.townReview.telegrams = telegrams; window.townReview.picks = out.picks; window.townReview.fences = out.fences; window.townReview.movers = movers; window.townReview.figures = figures;
 }
 function disposePieces() {
   for (const t of S.built.telegrams) t.dispose();

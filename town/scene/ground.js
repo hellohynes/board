@@ -48,7 +48,7 @@ const LAND_COLOR = `{
  vec2 q=vLandW.xz+1000.,fw=fwidth(vLandW.xz);float px=max(fw.x,fw.y);float x=vLandW.x,z=vLandW.z;
  vec4 A=texture2D(landA,vUv),Bt=texture2D(landB,vUv),Ct=texture2D(aoMap,vUv);
  float d=(A.r-.5)*7.2,sgn0=(A.g-.5)*16.,lot=A.b*8.,hilltop=A.a*32.-2.;
- float lat=Bt.r*6.,lane=Bt.g*9.,bar=Bt.b,cut=Bt.a,shelf=Ct.g*2.,ford=Ct.b;
+ float lat=Bt.r*6.,lane=Bt.g*9.,bar=Bt.b,cut=Bt.a,shelf=Ct.g*2.,ford=Ct.b,fill=Ct.a;
  // 4.3 cm grain and 17 cm grit fade to their mean once a pixel covers them, as the baked map's mipmaps did.
  float broad=landField(q*vec2(11.,9.)/88.,7u),tuft=landField(q*vec2(51.,39.)/88.,14u),rough=landField(q*vec2(109.,98.)/88.,22u),meadowN=landField(q*vec2(4.,6.)/88.,71u);
  float grain=mix(landLattice(ivec2(floor(q*2048./88.)),11u),.5,smoothstep(.03,.09,px));
@@ -58,10 +58,10 @@ const LAND_COLOR = `{
  vec3 mineral=landBlend(vec3(84,92,88),vec3(139,137,117),.48*rough+.34*broad+.18*ridgeBand);
  rgb=landBlend(rgb,mineral,landSoft((hilltop-2.1)/3.)*(.72+.28*ridgeBand));
  float sand=landSoft((d+bar*1.18+.12*tuft)/.18);rgb=landBlend(rgb,landBlend(vec3(160,137,94),vec3(206,188,133),rough),sand);
- float erode=landSoft((d+.46*cut+.03)/.13)*cut;rgb=landBlend(rgb,vec3(104,85,65),erode);
+ float erode=landSoft((d+.46*cut+.03)/.13)*cut*(1.-fill);rgb=landBlend(rgb,vec3(104,85,65),erode);
  // Banks: the slope face under the grass lip is bare dark earth except on
  // sand bars, so a bank reads as a brow over the water as the baseline's cut banks do.
- float brow=landSoft((d+1.6+1.2*cut)/.5)*(1.-landSoft((d+.04)/.1))*(1.-landSoft(bar/.45));rgb=landBlend(rgb,landBlend(vec3(80,64,45),vec3(102,83,58),rough),brow*.9);
+ float brow=landSoft((d+1.6+1.2*cut)/.5)*(1.-landSoft((d+.04)/.1))*(1.-landSoft(bar/.45))*(1.-fill);rgb=landBlend(rgb,landBlend(vec3(80,64,45),vec3(102,83,58),rough),brow*.9);
  float grit=mix(landField(q*vec2(517.,445.)/88.,101u),.5,smoothstep(.1,.3,px)),packed=landField(q*vec2(147.,182.)/88.,15u);
  // The baker's street edge wanders by up to .64+.38 m; a narrow track's by .21 m. Lane says which.
  float wide=clamp(lane/2.48,0.,1.);
