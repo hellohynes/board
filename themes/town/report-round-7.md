@@ -55,6 +55,19 @@ All runs are hidden headless runs on port 4192. Before and after frames ran agai
 | after 3 | 25.5 | 945 | 10.59 | 17.8 | 25.1 | 83.6 | 16 | 816 |
 
 - **Reading it:** the difference between before and after is smaller than the difference between two runs of the same build. This test pans gently in place, so it builds few new chunks. The budget matters on a long pan, which the edge fill-in check covers. The 75 to 93 ms worst frame is in every run, before and after.
+- **Quieter rerun** (added after the report was sent, when the load fell; load 4.7 to 12.7, rising during the run):
+
+| Run | Load (1 min) | Frames | Mean ms | p95 | p99 | Max | Over 20 ms | Draw calls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before 1 | 4.9 | 1089 | 9.18 | 16.7 | 17.4 | 68.3 | 4 | 794 |
+| after 1 | 4.7 | 1080 | 9.26 | 16.7 | 17.6 | 75.2 | 5 | 775 |
+| before 2 | 6.5 | 1073 | 9.32 | 16.7 | 18.0 | 66.7 | 4 | 772 |
+| after 2 | 9.8 | 1099 | 9.11 | 16.6 | 17.7 | 67.8 | 5 | 788 |
+| before 3 | 9.6 | 1066 | 9.38 | 16.7 | 17.7 | 66.8 | 5 | 772 |
+| after 3 | 12.7 | 1103 | 9.07 | 16.6 | 17.7 | 67.0 | 5 | 787 |
+
+  - Same conclusion: no measurable change in this test. Pieces over 2 ms: 3 of about 22,500 per run (0.01%). The longest single frame of country work while panning was 3.8 to 7.5 ms (one piece can start just under the 2 ms budget and run past it).
+  - The 67 to 75 ms worst frame is in every run, before and after, so it is not the chunk builds.
 - **Full check run** (all three widths, load 20 to 30): 1440 x 900 at 2x: mean 9.93, p95 16.9, p99 18.3. At 1x: mean 10.05, p95 16.8, p99 18.3. 2560 x 1600: mean 10.24, p95 17.1, p99 18.6, 808 draw calls.
 - **Target:** p95 under 16.7 ms with headroom. **Not met** (16.7 to 18.0).
 - **Why p95 sits at 16.7:** frame times come in steps of 8.33 ms (the headless browser runs at 120 refreshes a second). p95 at 16.7 to 18 means 5% or more of frames take two refreshes or a little over, not that the typical frame is slow (median 8.3 to 8.6 ms).
