@@ -405,7 +405,7 @@ export function buildRegionPieces(group, layout, snap, ground, audit, storefront
     if (y - base > 0.01) { box((st.platform[0] + st.platform[1]) / 2, (base + y) / 2, (za + zb) / 2, st.platform[1] - st.platform[0], y - base, zb - za, tint(0x797568, ghost), 'solid', `${t.id}:depot:foundation`, `${t.id}:depot`); audit.bearing(`${t.id}:depot:foundation`, base, minGround(st.platform[0], za, st.platform[1], zb)); }
     else audit.bearing(`${t.id}:depot`, y, maxGround(x0, za, x1, zb));
     if (pm) { placements.push({ id: `${t.id}:depot-platform`, town: t.id, name: pm.name, x: (st.platform[0] + st.platform[1]) / 2, y, z: pz, ghost, kind: 'depot' }); audit.solid(`${t.id}:depot-platform`, `${t.id}:depot`, [st.platform[0], y, pz + pm.box.min.z], [st.platform[1], y + pm.box.max.y, pz + pm.box.max.z]); }
-    if (dm) { placements.push({ id: `${t.id}:depot`, town: t.id, name: dm.name, x: st.depotX, y, z: dz, ghost, kind: 'depot' }); audit.solid(`${t.id}:depot:body`, `${t.id}:depot`, [x0, y, za], [x1, y + dm.box.max.y, dz + dm.box.max.z - 1.4]); }
+    if (dm) { placements.push({ id: `${t.id}:depot`, town: t.id, name: dm.name, x: st.depotX, y, z: dz, ghost, kind: 'depot', door: [st.depotX, za] }); audit.solid(`${t.id}:depot:body`, `${t.id}:depot`, [x0, y, za], [x1, y + dm.box.max.y, dz + dm.box.max.z - 1.4]); }
     // The depot hand works at the platform's east end, facing the track.
     if (!ghost) { const hx = st.platform[1] - 1.2, hz = pz; stations.push({ kind: 'depot', id: `${t.id}:depot`, at: [hx, y + (pm ? pm.box.max.y : 0), hz], yaw: 0 }); }
     return { x0, x1, za, zb, y };

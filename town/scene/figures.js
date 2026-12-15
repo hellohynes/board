@@ -86,7 +86,8 @@ export function createFigures(group, kit, { camera, reduced }) {
       clipTime() { return fig.current ? fig.action(fig.current).time : 0; },
       dispose() { mixer.stopAllAction(); root.parent?.remove(root); all.delete(fig); },
       fadeIn(sec = 0.45) { fade(fig, 1, sec); return fig; },
-      fadeOut(sec = 0.45) { fade(fig, 0, sec, () => fig.dispose()); return fig; },
+      // then: what happens once it is gone (default: dispose; a walker kept for its next trip is hidden instead).
+      fadeOut(sec = 0.45, then = () => fig.dispose()) { fade(fig, 0, sec, then); return fig; },
     };
     if (clip) { fig.play(clip, { fade: 0, scale: timeScale }); mixer.update(phase); } // a varied, settled pose from frame one
     all.add(fig);

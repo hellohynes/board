@@ -35,9 +35,8 @@ function model(kind) {
   return (MODELS[kind] = mergeBufferGeometries(parts));
 }
 const HORSE_IDLES = ['stand-idle', 'idle-graze', 'idle-stamp', 'idle-ear-flick'];
-const PEOPLE_IDLES = ['wait-blink', 'wait-blink', 'sweep'];
 
-export function createMovers(group, layout, ground, { reduced, log, figures, standers = [], stations = [], walks = [], picks = [], ...opts }) {
+export function createMovers(group, layout, ground, { reduced, log, figures, standers = [], stations = [], walks = [], steps = [], depots = [], picks = [], ...opts }) {
   const traffic = createTraffic(), bodies = new Map(), statics = [], extras = [];
   const W = (O, u) => (O[0] + u) * TILE_M, Zw = (O, v) => (O[1] + v) * TILE_M;
   const townOf = new Map(); // effort id -> town
@@ -57,20 +56,45 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
     return h + walkTop(x, z);
   }
 
-  // ---- lanes: per town, the boardwalks on both sides of street 1 (walkers) and the road (wagons); per
-  // network line, both directions. Walkers change sides only over the plank crossing.
-  const lanes = new Map(), sides = new Map();
+  // ---- lanes: per town, the boardwalks on both sides of street 1 (walkers, kept on the planks: each lane runs
+  // the walk's own length) and the road (wagons); per network line, both directions.
+  const lanes = new Map();
   const lane = (id, pts) => { if (!lanes.has(id)) lanes.set(id, makeLane(id, pts)); return lanes.get(id); };
+  // Walk plans: per town with boardwalks, the lanes on each side, the crossing, and the places a walker leaves or
+  // reaches (round 5 item 6): doors on the north walk, the depot's door off the south walk, the steps at the walk
+  // ends (the edge of town). A walker changes sides only over the plank crossing.
+  const plans = new Map(), doorStations = new Map();
+  for (const st of stations) if (st.kind === 'doors') doorStations.set(st.id.slice(0, -':doors'.length), st);
   for (const t of layout.all) {
-    const O = t.origin, [w, e] = streetEnds(t), front = Zw(O, PLAT.rows[1].lots[1]) + 1.25;
-    const xw = w[0] * TILE_M, xe = e[0] * TILE_M, zr = Zw(O, 13.75);
-    lane(`${t.id}:walk+`, [[xw, front], [xe, front]]); lane(`${t.id}:walk-`, [[xe, front + 0.6], [xw, front + 0.6]]);
+    const O = t.origin, [w, e] = streetEnds(t), xw = w[0] * TILE_M, xe = e[0] * TILE_M, zr = Zw(O, 13.75);
     lane(`${t.id}:road+`, [[xw, zr + 1.2], [xe, zr + 1.2]]); lane(`${t.id}:road-`, [[xe, zr - 1.2], [xw, zr - 1.2]]);
-    const S = walks.find(x => x.town === t.id && x.side === 'south'), C = walks.find(x => x.town === t.id && x.side === 'crossing');
-    if (S && C) {
-      lane(`${t.id}:walkS+`, [[xw, S.z[0] + 0.45], [xe, S.z[0] + 0.45]]); lane(`${t.id}:walkS-`, [[xe, S.z[1] - 0.45], [xw, S.z[1] - 0.45]]);
-      sides.set(t.id, { N: [`${t.id}:walk+`, `${t.id}:walk-`], S: [`${t.id}:walkS+`, `${t.id}:walkS-`], cx: (C.x[0] + C.x[1]) / 2, xw, xe });
+    const N = walks.find(x => x.town === t.id && x.side === 'north'), S = walks.find(x => x.town === t.id && x.side === 'south'), C = walks.find(x => x.town === t.id && x.side === 'crossing');
+    if (!N) continue;
+    const both = (side, W, inset) => [lane(`${t.id}:walk${side}+`, [[W.x[0] + 0.3, W.z[0] + inset], [W.x[1] - 0.3, W.z[0] + inset]]), lane(`${t.id}:walk${side}-`, [[W.x[1] - 0.3, W.z[1] - inset], [W.x[0] + 0.3, W.z[1] - inset]])];
+    const P = { t, N, S: S && C ? S : null, lanes: { N: both('N', N, 0.35), ...(S && C ? { S: both('S', S, 0.45) } : {}) }, cx: S && C ? (C.x[0] + C.x[1]) / 2 : null, doors: [], depot: null, edges: [] };
+    for (const p of picks) {
+      if (p.town !== t.id || !p.info?.entrance || Math.abs(p.info.entrance[1] - N.z[0]) > 0.5 || p.info.doorX < N.x[0] + 0.5 || p.info.doorX > N.x[1] - 0.5) continue;
+      const st = doorStations.get(p.id);
+      P.doors.push({ kind: 'door', id: p.id, side: 'N', x: p.info.doorX, pt: st ? [st.at[0], st.at[2]] : [p.info.doorX, p.info.entrance[1] - 0.35], doors: st });
     }
+    const d = P.S && depots.find(x => x.town === t.id && x.door && !x.ghost);
+    if (d) P.depot = { kind: 'depot', id: d.id, side: 'S', x: Math.max(P.S.x[0] + 0.5, Math.min(P.S.x[1] - 0.5, d.door[0])), pt: [d.door[0], d.door[1] - 0.2] };
+    for (const sp of steps) if (sp.town === t.id && (sp.side === 'north' || P.S)) P.edges.push({ kind: 'edge', id: `${t.id}:${sp.side}:${sp.at[0] < (N.x[0] + N.x[1]) / 2 ? 'w' : 'e'}`, side: sp.side === 'north' ? 'N' : 'S', x: sp.at[0], pt: sp.at.slice() });
+    plans.set(t.id, P);
+  }
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  // Legs over the boardwalks from place a to place b: a short step from a's point onto its side's lane, along the
+  // lane, over the crossing if b is on the other side, and a short step off to b's point.
+  function overWalks(P, a, b) {
+    const legs = []; let at = a.pt;
+    const hop = to => { if (Math.hypot(to[0] - at[0], to[1] - at[1]) > 0.05) legs.push(path([at, to])); at = to; };
+    const along = (side, x0, x1) => {
+      const dir = x1 >= x0 ? 1 : -1, L = P.lanes[side][dir > 0 ? 0 : 1], s = x => clampN(dir > 0 ? x - L.pts[0][0] : L.pts[0][0] - x, 0, L.length);
+      const p0 = lanePoint(L, s(x0)); hop([p0.x, p0.z]);
+      if (s(x1) - s(x0) > 0.3) { legs.push({ lane: L, from: s(x0), to: s(x1) }); const p1 = lanePoint(L, s(x1)); at = [p1.x, p1.z]; }
+    };
+    if (a.side === b.side || P.cx == null) along(a.side, a.x, b.x); else { along(a.side, a.x, P.cx); along(b.side, P.cx, b.x); }
+    hop(b.pt); return legs;
   }
   const lines = regionLines(layout).filter(l => ['trail', 'road', 'rail'].includes(l.kind));
   const lineEnds = new Map(); for (const n of [...layout.network.trails, ...layout.network.roads, ...layout.network.rails]) lineEnds.set(n.id, n);
@@ -114,7 +138,10 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
     if (reduced()) { legs = [{ ...legs.at(-1), from: legs.at(-1).to - 0.01 }]; }
     const m = traffic.add(kind, legs, info);
     // Under reduced motion a trip is not drawn: the delivery lands as its marker or state change, with no vehicle.
-    const b = body(kind, info); b.speed = 0; b.still = 0; bodies.set(m.id, b); if (reduced()) b.root.visible = false;
+    // Drawn from its first step on, where that step is (not at the origin for a frame).
+    const b = body(kind, info); b.speed = 0; b.still = 0; bodies.set(m.id, b); b.root.visible = false;
+    const p0 = lanePoint(legs[0].lane, legs[0].from); b.root.position.set(p0.x, heightAt(p0.x, p0.z), p0.z);
+    if (info.fade && info.fade !== 'out' && b.fig && !reduced()) b.fig.fadeIn(); // leaving a lot, the worker standing there sets off: no fade in
     return m;
   }
   function dropBody(m) { const b = bodies.get(m.id); if (!b) return; bodies.delete(m.id); disposeBody(b); }
@@ -132,15 +159,30 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
     const { t, u } = hit, k = (hash32(effortId) % 3) / 3;
     return { t, x: W(t.origin, u.u[0]) + 0.6 + k * Math.max(0.5, (u.u[1] - u.u[0]) * TILE_M - 1.2), z: Zw(t.origin, u.v[1]) + 0.35 };
   }
-  // Along the north boardwalk from the west street end, then straight up to the lot (an agent may cut across).
-  function walkTo(t, spot, role, onDone) {
-    const L = lanes.get(`${t.id}:walk+`), s = Math.max(0.5, Math.min(L.length, spot.x - L.pts[0][0])), p = lanePoint(L, s);
-    return spawn('walker', [{ lane: L, from: 0, to: s }, path([[p.x, p.z], [spot.x, spot.z]])], { role, onDone });
+  // A lot as a place: on the north walk's frontage it is reached over the walk; a back-street lot is reached along
+  // its street from the street's west end (there is no boardwalk there).
+  function lotPlace(P, spot) { return { kind: 'lot', side: 'N', x: spot.x, pt: [spot.x, spot.z], back: Math.abs(spot.z - P.N.z[0]) > 2.5 }; }
+  function legsBetween(P, a, b) {
+    if (b?.back) { const z = b.pt[1] + 1.0, x0 = Math.min(P.N.x[0], b.pt[0] - 3); return [path([[x0, z], [b.pt[0], z], b.pt])]; }
+    if (a.back) { const z = a.pt[1] + 1.0, x0 = Math.min(P.N.x[0], a.pt[0] - 3); return [path([a.pt, [a.pt[0], z], [x0, z]])]; }
+    return overWalks(P, a, b);
+  }
+  const westEdge = P => P.edges.filter(e => e.side === 'N').sort((a, b) => a.x - b.x)[0] || { kind: 'edge', side: 'N', x: P.N.x[0], pt: [P.N.x[0], (P.N.z[0] + P.N.z[1]) / 2] };
+  const nearEdge = (P, x) => P.edges.filter(e => e.side === 'N').sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0] || westEdge(P);
+  // A worker or runner fades in at the edge of town (a runner off a train at the depot) and walks the boardwalk to
+  // the lot; leaving, a worker walks to the nearest edge of town and fades out there. Without boardwalks: straight.
+  function walkTo(t, spot, role, onDone, fromDepot) {
+    const P = plans.get(t.id), b = P && lotPlace(P, spot), a = P && (fromDepot && P.depot ? P.depot : westEdge(P));
+    const legs = P ? legsBetween(P, a, b) : [path([[spot.x - 12, spot.z + 1], [spot.x, spot.z]])];
+    return spawn('walker', legs, { role, onDone, fade: true, from: a?.kind || 'edge', to: 'lot' });
   }
   function walkOut(t, spot, role, onDone) {
-    const L = lanes.get(`${t.id}:walk-`), s0 = Math.max(0, Math.min(L.length - 0.5, L.pts[0][0] - spot.x)), p = lanePoint(L, s0);
-    return spawn('walker', [path([[spot.x, spot.z], [p.x, p.z]]), { lane: L, from: s0, to: L.length }], { role, onDone });
+    const P = plans.get(t.id), a = P && lotPlace(P, spot), b = P && !a.back ? nearEdge(P, spot.x) : null;
+    const legs = P ? legsBetween(P, a, b) : [path([[spot.x, spot.z], [spot.x - 12, spot.z + 1]])];
+    return spawn('walker', legs, { role, onDone, fade: 'out', from: 'lot', to: 'edge' });
   }
+  // Gone at the end of a trip: the walker fades out where it stopped.
+  function vanish(m) { traffic.remove(m); const b = bodies.get(m.id); if (!b) return; bodies.delete(m.id); if (b.fig) b.fig.fadeOut(); else disposeBody(b); }
   function syncRuns(runs) {
     for (const r of runs) {
       const have = workers.get(r.id), spot = workSpot(r.effortId); if (!spot) continue;
@@ -153,7 +195,7 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
       } else if (have && r.status !== 'running' && have.status !== 'leaving') {
         have.status = 'leaving'; if (have.fig) { statics.splice(statics.indexOf(have.fig), 1); if (reduced() && r.status !== 'blocked') have.fig.fadeOut(); else have.fig.dispose(); have.fig = null; }
         if (r.status === 'blocked') { have.status = 'blocked'; have.fig = standFigure('worker', spot.x, spot.z, 0, { y: heightAt(spot.x, spot.z) - 0.45 }); continue; }
-        if (spot.t.kind === 'town' && !reduced()) walkOut(spot.t, spot, 'worker', m => { traffic.remove(m); dropBody(m); });
+        if (spot.t.kind === 'town' && !reduced()) walkOut(spot.t, spot, 'worker', vanish);
         workers.delete(r.id);
       }
     }
@@ -204,52 +246,49 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
     } else if (st.kind === 'doors') {
       // Batwing doors (a gray stand-in: the asset agent has no door model yet) that swing on the clip's events.
       const [dx, dy, dz] = st.door, leaves = [-1, 1].map(s => { const m = new T.Mesh(doorGeo, doorMat); m.position.set(dx + s * 0.45, dy + 1.0, dz + 0.03); m.rotation.y = s < 0 ? 0 : Math.PI; m.castShadow = true; m.userData.ambient = true; group.add(m); extras.push({ dispose: () => m.parent?.remove(m) }); return m; });
-      const fig = standFigure('customer', x, z, st.yaw, { y });
+      // The doors swing for a townsfolk whose trip ends here (see folk below): no customer loops through them alone.
       const swing = t => t < 0.45 ? 0 : t < 0.75 ? (t - 0.45) / 0.3 : t < 2.84 ? 1 : Math.exp(-(t - 2.84) * 3) * Math.cos((t - 2.84) * 9);
-      let rest = st.pause * rand(), walking = false;
-      fig.root.visible = false;
-      fig.onTick = () => { if (!walking) return; const t = fig.clipTime(), a = 1.15 * swing(t); leaves[0].rotation.y = -a; leaves[1].rotation.y = Math.PI + a; };
-      timers.push(dt => {
-        if (walking) { if (!fig.action('walk-through-doors').isRunning()) { walking = false; fig.root.visible = false; leaves[0].rotation.y = 0; leaves[1].rotation.y = Math.PI; rest = st.pause; } return; }
-        rest -= dt; if (rest > 0 || reduced()) return;
-        walking = true; fig.root.visible = true; fig.current = null; fig.play('walk-through-doors', { fade: 0, once: true });
-      });
+      st.through = (fig, done) => {
+        fig.root.position.set(x, y, z); fig.root.rotation.y = st.yaw; fig.current = null; fig.play('walk-through-doors', { fade: 0, once: true });
+        fig.onTick = () => { const t = fig.clipTime(), a = 1.15 * swing(t); leaves[0].rotation.y = -a; leaves[1].rotation.y = Math.PI + a; };
+        const tick = () => { if (fig.action('walk-through-doors').isRunning()) return; timers.splice(timers.indexOf(tick), 1); fig.onTick = null; leaves[0].rotation.y = 0; leaves[1].rotation.y = Math.PI; done(); };
+        timers.push(tick);
+      };
     }
   }
 
   // A few townsfolk (config townsfolkPerTown) in each live railroad town or city and at the seat, none in camps
-  // or ghost towns. They walk the boardwalks, stop for an idle, and change sides only over the crossing.
+  // or ghost towns. Each trip leaves a door (or the depot), walks the boardwalks to another door, the depot or the
+  // edge of town, and fades out there; a trip to a door with batwing doors ends through them. The next trip starts
+  // at another door after a pause, so nobody walks back to where they began. Under reduced motion, no trips.
   const folk = [];
   for (const t of layout.all) {
-    if (t.look !== 'live' || t.stage === 'camp' || (t.kind !== 'town' && t.kind !== 'seat') || !sides.has(t.id)) continue;
-    const sd = sides.get(t.id);
-    for (let k = 0; k < (opts.townsfolkPerTown ?? 2); k++) {
-      const r = seeded(hash32(`${t.id}:folk:${k}`, layout.seed) || 1), side = k % 2 ? 'S' : 'N', x = sd.xw + 4 + r() * (sd.xe - sd.xw - 8), L = lanes.get(sd[side][0]);
-      const f = { t, k, r, side, dir: r() < 0.5 ? 1 : -1, m: null, wait: 1 + r() * 6, x, z: L.pts[0][1] };
-      f.fig = standFigure('townsfolk', f.x, f.z, f.dir > 0 ? Math.PI / 2 : -Math.PI / 2, { clip: 'wait-blink' });
-      folk.push(f);
-    }
+    const P = plans.get(t.id);
+    if (t.look !== 'live' || t.stage === 'camp' || (t.kind !== 'town' && t.kind !== 'seat') || !P || P.doors.length < 1) continue;
+    for (let k = 0; k < (opts.townsfolkPerTown ?? 2); k++) folk.push({ P, k, r: seeded(hash32(`${t.id}:folk:${k}`, layout.seed) || 1), m: null, fig: null, wait: 0.5 + k * 2.5, trips: [] });
   }
-  function trip(f) {
-    const sd = sides.get(f.t.id), r = f.r;
-    if ((f.dir > 0 && f.x > sd.xe - 6) || (f.dir < 0 && f.x < sd.xw + 6)) f.dir = -f.dir;
-    const along = (side, dir) => lanes.get(sd[side][dir > 0 ? 0 : 1]), sOf = (L, x, dir) => dir > 0 ? x - sd.xw : sd.xe - x;
-    const L1 = along(f.side, f.dir), x1 = f.x + f.dir * 1.0, legs = [path([[f.x, f.z], [x1, L1.pts[0][1]]])];
-    const crossAhead = (sd.cx - x1) * f.dir > 1;
-    if (crossAhead && r() < 0.35) {
-      const other = f.side === 'N' ? 'S' : 'N', L2 = along(other, f.dir), xc = sd.cx - f.dir * 0.5;
-      legs.push({ lane: L1, from: sOf(L1, x1, f.dir), to: sOf(L1, xc, f.dir) });
-      legs.push(path([[xc, L1.pts[0][1]], [sd.cx + f.dir * 0.5, L2.pts[0][1]]]));
-      const xEnd = Math.max(sd.xw + 1, Math.min(sd.xe - 1, sd.cx + f.dir * (3 + r() * 9)));
-      legs.push({ lane: L2, from: sOf(L2, sd.cx + f.dir * 0.5, f.dir), to: Math.max(sOf(L2, sd.cx + f.dir * 0.5, f.dir) + 0.5, sOf(L2, xEnd, f.dir)) });
-      f.side = other;
-    } else {
-      const xEnd = Math.max(sd.xw + 1, Math.min(sd.xe - 1, x1 + f.dir * (6 + r() * 14)));
-      legs.push({ lane: L1, from: sOf(L1, x1, f.dir), to: Math.max(sOf(L1, x1, f.dir) + 0.5, sOf(L1, xEnd, f.dir)) });
-    }
-    return legs;
+  function plan(f) {
+    const { P, r } = f, pick = list => list[Math.floor(r() * list.length)];
+    const from = P.depot && r() < 0.25 ? P.depot : pick(P.doors);
+    const doors = P.doors.filter(d => d !== from), u = r();
+    const to = (u < 0.5 && doors.length) ? pick(doors) : (u < 0.72 && P.depot && from !== P.depot) ? P.depot : pick(P.edges.length ? P.edges : doors.length ? doors : [P.depot].filter(Boolean));
+    return to && to !== from ? { from, to } : null;
   }
-
+  function startTrip(f) {
+    const tr = plan(f); if (!tr) { f.wait = 2; return; }
+    if (!f.fig) f.fig = figures.worker({ agent: false, clip: 'walk', phase: f.r() * 1.1, name: 'townsfolk' });
+    const legs = overWalks(f.P, tr.from, tr.to), fig = f.fig;
+    fig.root.visible = true; fig.root.position.set(tr.from.pt[0], heightAt(tr.from.pt[0], tr.from.pt[1]), tr.from.pt[1]); fig.fadeIn();
+    f.m = traffic.add('walker', legs, { role: 'townsfolk', from: tr.from.kind, to: tr.to.kind, fromId: tr.from.id, toId: tr.to.id, onDone: m => endTrip(f, m, tr) });
+    bodies.set(f.m.id, { root: fig.root, fig, kind: 'person', speed: 0, still: 0 });
+    f.trips.push({ from: tr.from.kind, to: tr.to.kind, start: tr.from.pt, end: tr.to.pt });
+  }
+  function endTrip(f, m, tr) {
+    traffic.remove(m); bodies.delete(m.id); f.m = null; const fig = f.fig;
+    const gone = () => fig.fadeOut(0.45, () => { fig.root.visible = false; f.wait = 2 + f.r() * 6; f.busy = false; });
+    f.busy = true;
+    if (tr.to.doors?.through) tr.to.doors.through(fig, gone); else { fig.play('wait-blink'); gone(); }
+  }
   // Messages: vehicle between towns, then a runner to the receiving lot.
   const seen = new Set();
   function syncMessages(messages) {
@@ -258,12 +297,12 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
       const from = msg.from === 'seat' ? byTown.get('seat') : townOf.get(msg.from), to = townOf.get(msg.to);
       if (!from || !to) continue;
       const spot = workSpot(msg.to);
-      const runnerAt = () => { if (to.kind === 'town') walkTo(to, spot || { x: W(to.origin, 6), z: Zw(to.origin, PLAT.rows[1].lots[1]) + 1.25 }, 'runner', m => { traffic.remove(m); dropBody(m); log(`runner delivered ${msg.id} at ${msg.to}`); }); else log(`message ${msg.id} delivered at ${msg.to}`); };
+      const runnerAt = viaRail => { if (to.kind === 'town') walkTo(to, spot || { x: W(to.origin, 6), z: Zw(to.origin, PLAT.rows[1].lots[1]) + 1.25 }, 'runner', m => { vanish(m); log(`runner delivered ${msg.id} at ${msg.to}`); }, viaRail); else log(`message ${msg.id} delivered at ${msg.to}`); };
       if (from === to) { runnerAt(); continue; }
       const rail = route(from.id, to.id, true), road = rail ? null : route(from.id, to.id, false);
       if (!rail && !road) { log(`message ${msg.id}: no route ${from.id} to ${to.id}`); continue; }
       log(`message ${msg.id}: ${rail ? 'train' : 'stagecoach'} from ${from.id} to ${to.id}`);
-      spawn(rail ? 'train' : 'coach', rail || road, { onDone: m => { traffic.remove(m); dropBody(m); runnerAt(); } });
+      spawn(rail ? 'train' : 'coach', rail || road, { onDone: m => { traffic.remove(m); dropBody(m); runnerAt(!!rail); } });
     }
   }
   function scheduledTrain() {
@@ -292,13 +331,9 @@ export function createMovers(group, layout, ground, { reduced, log, figures, sta
   function step(dt, t) {
     elapsed += dt;
     for (const f of folk) {
-      if (f.m && !f.m.done) continue;
-      if (f.m) { traffic.remove(f.m); const b = bodies.get(f.m.id); bodies.delete(f.m.id); f.fig = b.fig; statics.push(f.fig); f.x = f.m.x; f.z = f.m.z; f.m = null; f.wait = 3 + f.r() * 6; f.fig.play(PEOPLE_IDLES[Math.floor(f.r() * PEOPLE_IDLES.length)]); }
+      if (f.m || f.busy) continue;
       f.wait -= dt; if (f.wait > 0 || reduced()) continue;
-      const legs = trip(f);
-      statics.splice(statics.indexOf(f.fig), 1);
-      f.m = traffic.add('walker', legs, { role: 'townsfolk' });
-      bodies.set(f.m.id, { root: f.fig.root, fig: f.fig, kind: 'person', speed: 0, still: 0 });
+      startTrip(f);
     }
     for (const tick of timers) tick(dt);
     traffic.step(dt);

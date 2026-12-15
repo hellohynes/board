@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/hynes/Projects/ada/app/node_modules/');
 const { chromium } = require('playwright-core');
-const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail,bridges,grading,shadow').split(',');
+const port = process.argv[2] || '4191', parts = (process.argv[3] || 'load,camera,plotfit,world,telegram,reduced,frames,clicks,fences,props,figures,models,rail,bridges,grading,shadow,walkers').split(',');
 const base = `http://127.0.0.1:${port}`;
 const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -326,6 +326,72 @@ try {
         return { buildings: feet.length, worstRise: +worstB.toFixed(3), worstRiseAt: worstBAt, roadPoints: n, roadGradePct: +(maxGrade * 100).toFixed(2), roadGradeAt: gAt, roadCrossPct: +(maxCross * 100).toFixed(2), roadCrossAt: cAt,
           walkEnds: ends, stepEnds, streetEnds, openStreetEnds: open.length, bad, pass: !bad.length };
       }, { RISE: 0.15, GRADE: 0.10, CROSS: 0.06 }); // roads are formed at 8% (ROAD_GRADE); pins where roads meet allow a little more
+    }
+    await page.close();
+  }
+  if (parts.includes('walkers')) {
+    // Walkers (round 5 item 6), over 90 s of simulated time (the page's own movers and figures stepped faster), with
+    // a worker sent to a lot and back and a runner sent to a town, all read from the traffic and figure state:
+    // - every townsfolk trip starts at a door or the depot and ends at a door, the depot or a walk-end step
+    //   (within END_M of one, from the picks, the depot's door and the steps), and never where it started;
+    // - between its first and last short step, a townsfolk walker is on the planks (a walk or a step, 0.1 m slack);
+    // - no person appears or disappears at full opacity (a pop) except a walker turning into the worker at its lot
+    //   (same spot, same moment), and no visible person moves more than SNAP_M in one 0.05 s step.
+    const END_M = 0.8, SNAP_M = 0.6, SIM_S = 90; out.walkers = {};
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    for (const r of ['ada', 'dialpad', 'tools']) {
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page); await settled(page);
+      out.walkers[r] = await page.evaluate(({ END_M, SNAP_M, SIM_S }) => new Promise(res => {
+        const TR = window.townReview, S = TR.S, mv = S.built.movers, figs = S.built.figures, walks = TR.walks.walks, steps = TR.walks.steps || [];
+        const doors = TR.picks.filter(p => p.info?.entrance).map(p => p.info.entrance), saloon = (S.built.stations || []).filter(x => x.kind === 'doors').map(x => [x.at[0], x.at[2]]);
+        const depots = (TR.rail.depots || []).filter(d => d.door).map(d => d.door), stepsAt = steps.map(x => x.at);
+        const near = (p, list) => list.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) <= END_M);
+        const onPlanks = (x, z) => walks.some(w => x >= w.x[0] - 0.1 && x <= w.x[1] + 0.1 && z >= w.z[0] - 0.1 && z <= w.z[1] + 0.1) || steps.some(w => x >= w.x[0] - 0.1 && x <= w.x[1] + 0.1 && z >= w.z[0] - 0.1 && z <= w.z[1] + 0.1);
+        const town = S.layout.towns.find(t => t.kind === 'town' && TR.picks.some(p => p.town === t.id && p.efforts?.length));
+        const effort = town && TR.picks.find(p => p.town === town.id && p.efforts?.length).efforts[0];
+        if (effort) mv.syncRuns([{ id: 'walkers-check-run', effortId: effort, status: 'running' }]);
+        if (town) mv.syncMessages([{ id: 'walkers-check-msg', from: 'seat', to: town.effort?.id || effort }]);
+        const trips = new Map(), seen = new Map(), opac = f => { let o = 1; f.root.traverse(m => { if (m.isMesh) for (const x of [m.material].flat()) if (x.transparent) o = Math.min(o, x.opacity); }); return o; };
+        const vis = f => { for (let p = f.root; p; p = p.parent) if (!p.visible) return false; return !!f.root.parent; };
+        let simT = 0, pops = [], snaps = [], offPlanks = 0, innerSamples = 0, sentOff = false;
+        const sample = () => {
+          for (const m of mv.traffic.movers.values()) {
+            if (m.kind !== 'walker') continue;
+            let t = trips.get(m.id); if (!t) trips.set(m.id, t = { role: m.info.role, first: null, last: null, done: false, pre: simT === 0 });
+            if (m.pending) continue;
+            const p = [m.x, m.z]; t.first ||= p; t.last = p; t.done = m.done;
+            if (m.info.role === 'townsfolk' && m.leg > 0 && m.leg < m.legs.length - 1) { innerSamples++; if (!onPlanks(m.x, m.z)) offPlanks++; }
+          }
+          const now = new Map();
+          for (const f of figs.all) { if (f.kind !== 'worker') continue; const v = vis(f), o = v ? opac(f) : 0, p = [f.root.position.x, f.root.position.z]; now.set(f, { v, o, p }); }
+          const ins = [], outs = [];
+          for (const [f, c] of now) { const b = seen.get(f); if (b === undefined) { if (c.v && c.o > 0.95 && simT > 0) ins.push(c.p); continue; }
+            if (!b.v && c.v && c.o > 0.95) ins.push(c.p); if (b.v && !c.v && b.o > 0.95) outs.push(b.p);
+            if (b.v && c.v && Math.hypot(c.p[0] - b.p[0], c.p[1] - b.p[1]) > SNAP_M) snaps.push({ at: c.p.map(v => +v.toFixed(1)), jump: +Math.hypot(c.p[0] - b.p[0], c.p[1] - b.p[1]).toFixed(2) }); }
+          for (const [f, b] of seen) if (!now.has(f) && b.v && b.o > 0.95) outs.push(b.p);
+          // a walker becoming the worker at its lot: one out and one in at the same spot
+          for (const p of ins) { const k = outs.findIndex(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.5); if (k >= 0) outs.splice(k, 1); else pops.push({ kind: 'in', at: p.map(v => +v.toFixed(1)), t: +simT.toFixed(1) }); }
+          for (const p of outs) pops.push({ kind: 'out', at: p.map(v => +v.toFixed(1)), t: +simT.toFixed(1) });
+          seen.clear(); for (const [f, c] of now) seen.set(f, c);
+        };
+        sample();
+        (function f() {
+          for (let i = 0; i < 6; i++) { mv.step(0.05, simT); figs.update(0.05); simT += 0.05; sample(); }
+          if (!sentOff && simT > SIM_S / 2) { sentOff = true; if (effort) mv.syncRuns([{ id: 'walkers-check-run', effortId: effort, status: 'done' }]); }
+          if (simT < SIM_S) requestAnimationFrame(f);
+          else {
+            // trips already under way when sampling began are judged on their ends only
+            const folk = [...trips.values()].filter(t => t.role === 'townsfolk' && t.first && !t.pre);
+            const badStart = folk.filter(t => !near(t.first, [...doors, ...saloon, ...depots])), finished = [...trips.entries()].filter(([id, t]) => t.role === 'townsfolk' && !mv.traffic.movers.has(id) && t.first), whole = finished.filter(([, t]) => !t.pre);
+            const badEnd = finished.filter(([, t]) => !near(t.last, [...doors, ...saloon, ...depots, ...stepsAt])), backHome = whole.filter(([, t]) => Math.hypot(t.last[0] - t.first[0], t.last[1] - t.first[1]) < 2);
+            const out = { simS: SIM_S, folkTrips: folk.length, finished: finished.length, badStart: badStart.length, badEnd: badEnd.length, endedWhereStarted: backHome.length, innerSamples, offPlanks,
+              offPlanksPct: +(100 * offPlanks / Math.max(1, innerSamples)).toFixed(1), pops: pops.length, popSample: pops.slice(0, 4), snaps: snaps.length, snapSample: snaps.slice(0, 4),
+              workerAndRunner: [...trips.values()].filter(t => t.role !== 'townsfolk').length, badEndAt: badEnd.slice(0, 3).map(([, t]) => t.last.map(v => +v.toFixed(1))), badStartAt: badStart.slice(0, 3).map(t => t.first.map(v => +v.toFixed(1))), backHomeAt: backHome.slice(0, 3).map(([, t]) => [...t.first, ...t.last].map(v => +v.toFixed(1))) };
+            out.pass = folk.length > 0 && finished.length > 0 && !badStart.length && !badEnd.length && !backHome.length && offPlanks === 0 && !pops.length && !snaps.length;
+            res(out);
+          }
+        })();
+      }), { END_M, SNAP_M, SIM_S });
     }
     await page.close();
   }

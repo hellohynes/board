@@ -161,3 +161,9 @@
 - Frames at 2560 x 1600: mean 12.1 to 11.0 ms, p95 17.4 to 16.9, p99 24.8 to 18.0 (load average about 8 to 14 during both runs).
 - Close-ups (compare page part 4): fully in, the same shadows a little crisper; zoom 1, no visible difference at 2560 despite the coarser texels.
 - Proof 0.019 / 0.003 / 0.001%.
+
+## 2026-12-14: Round 5 item 6 done (walkers)
+- Townsfolk: each trip leaves a door on the Main Street walk (or the depot's door) and walks to another door, the depot or a walk-end step, then fades out there; the next trip starts at another door after a pause. A trip to a door with batwing doors ends through them (the doors no longer loop a customer on their own). Lanes run the walks' own length, so nobody walks past the planks.
+- Workers fade in at the town's west step (runners off a train at the depot), walk the boardwalk to the lot; leaving, they walk to the nearest step and fade out. Back-street lots are reached along street 2 (no boardwalk there). A mover is drawn from its first step on (one frame at the world origin before).
+- check-3d walkers (90 s simulated per region, a worker sent and recalled, a runner sent): old code: 213 / 121 / 142 pops at full opacity, 23 to 34% of walking off the planks, 22 to 32 trips not starting at a door, an 89 m jump. New: 0 pops, 0 jumps, 0% off the planks, every trip door or depot to door, depot or step, none ending where it began (15 to 23 whole trips per region).
+- Open: world.banks fails (cut-bank brows 0.31, target 0.4). All 13 cut samples in the default view lie 8 to 22 m from the two squared crossings, whose approaches are graded; it came with items 4 and 5, not the shadow or walkers (same with the old world.js). Bank strip mesh stays last (round 4 answer).

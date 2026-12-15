@@ -124,7 +124,7 @@ function buildPieces(layout) {
   const cues = out.cues.map(c => createCue(group, c.kind, c.at, viewport));
   const smoke = createSmoke(group, out.smoke);
   const figures = createFigures(group, S.figureKit, { camera: cam.camera, reduced });
-  const movers = createMovers(group, layout, g, { reduced, log, figures, standers: out.standers, stations: out.stations, walks: out.walks, picks: out.picks, townsfolkPerTown: SETTINGS.townsfolkPerTown });
+  const movers = createMovers(group, layout, g, { reduced, log, figures, standers: out.standers, stations: out.stations, walks: out.walks, steps: out.steps, depots: out.rail?.depots, picks: out.picks, townsfolkPerTown: SETTINGS.townsfolkPerTown });
   movers.syncRuns(S.snap.runs); movers.syncMessages(S.snap.messages);
   S.built = { layout, group, picks: out.picks, telegrams, cues, smoke, movers, audit, reserve, lamps: out.lamps, fences: out.fences, clear: out.clear, bridges: out.bridges, bufferStops: out.bufferStops, figures, stations: out.stations, walks: out.walks, props: out.props };
   S.layout = layout;
