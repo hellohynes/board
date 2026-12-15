@@ -188,9 +188,9 @@ Each line in brief section 9, resolved:
 | Card | What the brief changes | Recommendation |
 | --- | --- | --- |
 | Trunk line | Its 60 m curves and 22 m spurs fail the brief's minimums. | Hold the card. Revise it as option A after the sample (question 4). B2 waits with it. |
-| Round 10, embankment class | Nothing. The brief treats cuts and embankments as different things ("Use cuts, embankments and trestles"). | Unchanged: class embankments as not cut. |
-| Round 10, frame budget | The 60 fps target makes it more urgent. | Unchanged: yes. Build it first, as step 0, in today's build. The sample reuses the same chunk code. |
-| Round 10, junction grade | The trunk now waits for the sample, so the wait gets longer. | Still leave it. Today's build is the comparison, and the sample grades its junctions from its own plan. |
+| Round 10, embankment class | Nothing. The brief treats cuts and embankments as different things ("Use cuts, embankments and trestles"). | Answered 2026-12-14: not cut. Built in round 7. |
+| Round 10, frame budget | The 60 fps target makes it more urgent. | Answered 2026-12-14: build it now. Built in round 7 (step 0 below). |
+| Round 10, junction grade | The trunk now waits for the sample, so the wait gets longer. | Answered 2026-12-14: the smallest fix now. Built in round 7. |
 | Tents data | Nothing. The brief has no spike rule. | Unchanged. The sample data carries one spike so a tent shows. |
 
 ### Other conflicts found
@@ -236,7 +236,7 @@ Kept as a running list in `docs/asset-agent-requests.md` once you approve (not e
 
 | Step | What | Checks added | Effort (estimate) | Needs from Joshua first |
 | --- | --- | --- | --- | --- |
-| 0 | In today's build: the per-frame budget for dress chunk builds (round 10, question 3). | Frames rerun, quiet machine. | Half a day, about 6 runs | Yes on round 10, question 3 |
+| 0 | In today's build: the per-frame budget for dress chunk builds. Approved 2026-12-14 and built in round 7. | Frames rerun, quiet machine. | Half a day, about 6 runs | None (answered) |
 | 1 | Sync the republished pack (the models the sample uses). Add the sample page and seed. Generate terrain and drainage first: the river follows the lowest valley of the seeded ground, with meanders, a cove, an island and a tributary. | `frontier.determinism`: two generations give the same bytes for terrain and layout. The `world` parts run on the sample. | Half a day, about 5 runs | Questions 1, 2, 10 |
 | 2 | Rail corridor before anything else: straights, curves of 150 m or more (90 m minimum) with easement transitions, grade under 2%, the 153 m station straight, a river crossing on a straight with a code-built trestle, switches beyond the approaches, track leaving both edges. Station areas reserved: passenger, freight, servicing, passing siding, water tower and coal. | `frontier.rail`: radius, rate of change of curvature, no tight reverse curves, grade, station straight, switch positions, gauge, a square crossing with straight approaches. | 1 to 1.5 days, about 12 runs | Questions 3, 4 |
 | 3 | Roads and reserved corridors: Main Street as the through road leaving both edges, a secondary street, rear alleys, a road bridge, a ford, a plank rail crossing, and a utility corridor along road and rail. | `frontier.network`: roads and rail connected, both ends of every bridge joined. `bridges` and `crossings` run on the sample. | Half a day to 1 day, about 8 runs | None |
