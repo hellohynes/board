@@ -35,6 +35,14 @@ test('round 1 stored before its stream existed (stream_id null, card names the s
   assert.deepEqual([...foldedTaskIds([r1, r2])], [R1]);
 });
 
+test('a PR or ticket number of one or two digits in a folder name is the base, not round 12: the head is the -r2 round', () => {
+  for (const base of ['pr-12', 'dp-12']) {
+    const a = `decision:2026-12-09/${base}`, b = `decision:2026-12-09/${base}-r2`;
+    const h = headsOf([row(a, '2026-12-09T09:00:00Z'), row(b, '2026-12-09T09:00:00Z')]);
+    assert.deepEqual(h, { supersede: { [a]: b }, collapse: { [a]: b }, tasks: { [a]: b }, folded: [a] }, base);
+  }
+});
+
 test('equal times and the same round number: the same head whatever order the cards arrive in', () => {
   const a = 'decision:2026-12-09/plan-r2', b = 'decision:2026-12-09/plan-r2b', at = '2026-12-09T09:00:00Z';
   const forward = headsOf([row(a, at), row(b, at)]), backward = headsOf([row(b, at), row(a, at)]);
