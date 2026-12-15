@@ -1,4 +1,4 @@
-// f11 frame run for the frontier sample (/town/frontier.html): 60 s after a warm-up, at 2560 x 1600, day. A scripted
+// f11 frame run for the frontier sample (/town/frontier.html): 60 s after a warm-up (D3: the whole camera script, see RUN_S), at 2560 x 1600, day. A scripted
 // camera holds, pans along Main Street, follows a train arriving from off the map over the river bridge to a stop at
 // the platform (the package's consist, rest pose), then pans back. Measured per frame: the interval between frames,
 // main-thread CPU for the scene's own work (dressing update, train placement, render submission) and GPU time
@@ -97,6 +97,7 @@ try {
     // ---- the camera script (seconds into the run)
     const DEF = LAYOUT === 'd3' ? [-11, 100] : [-62, -34], STN = LAYOUT === 'd3' ? [-11, 112] : [-40, -58], TRAIN = 20; // the train sets off 20 s into the run
     const MID = LAYOUT === 'd3' ? [-11, -10] : [0, -24], BRIDGE = LAYOUT === 'd3' ? [100, -140] : [60, -60]; // D3: the throat, then the river crossing
+    const RUN_S = D3 ? Math.ceil(TRAIN + tArr + 15) : 60; // D3's run-in is 444 m, so the arrival is at 57 s: the run covers the whole script, hold to default view included (the bar is the same share and the same hard limit)
     const ease = u => u * u * (3 - 2 * u), lerp = (a, b, u) => a + (b - a) * u;
     const camAt = (t, trainS) => {
       if (t < 5) return [DEF[0], DEF[1], 1];
@@ -130,7 +131,7 @@ try {
       await runFor(WARMUP_S, false);
       placeTrain(s0);
       gpuOn = true;
-      r = await runFor(60, true);
+      r = await runFor(RUN_S, true);
       gpuOn = false;
       await new Promise(res => setTimeout(res, 300)); if (ext) pollGpu();
     } finally {
@@ -147,15 +148,28 @@ try {
       const idx = r.stamp.map((t, i) => [t, i]).filter(([t]) => phaseOf(t) === k).map(([, i]) => i); if (!idx.length) return null;
       const ivs = idx.map(i => r.iv[i]), g = gpu.filter(([, t]) => phaseOf(t) === k).map(([v]) => v), sum = key => +(idx.reduce((a, i) => a + r.parts[i][key], 0) / idx.length).toFixed(2), mx = key => +Math.max(...idx.map(i => r.parts[i][key])).toFixed(1);
       const st = stat(ivs), pr = r.passes.filter(x => phaseOf(x.t) === k), meanOf = (key, f) => pr.length ? Math.round(pr.reduce((a, x) => a + x[key][f], 0) / pr.length) : null;
-      return { phase: name, until: +Math.min(e, 60).toFixed(1), frames: idx.length, within16_7: +(ivs.filter(v => v <= 16.7).length / ivs.length * 100).toFixed(2), over33: ivs.filter(v => v > 33).length, intervalP99: st.p99, intervalMax: st.max, cpuP95: stat(idx.map(i => r.cpus[i])).p95, cpuMean: { dressing: sum('dressing'), render: sum('render'), train: sum('train') }, cpuMax: { dressing: mx('dressing'), render: mx('render'), train: mx('train') }, gpuP95: g.length ? stat(g).p95 : null, gpuMax: g.length ? stat(g).max : null, drawsMean: { mainPass: meanOf('main', 'calls'), allPasses: meanOf('all', 'calls') } };
+      return { phase: name, until: +Math.min(e, RUN_S).toFixed(1), frames: idx.length, within16_7: +(ivs.filter(v => v <= 16.7).length / ivs.length * 100).toFixed(2), over33: ivs.filter(v => v > 33).length, intervalP99: st.p99, intervalMax: st.max, cpuP95: stat(idx.map(i => r.cpus[i])).p95, cpuMean: { dressing: sum('dressing'), render: sum('render'), train: sum('train') }, cpuMax: { dressing: mx('dressing'), render: mx('render'), train: mx('train') }, gpuP95: g.length ? stat(g).p95 : null, gpuMax: g.length ? stat(g).max : null, drawsMean: { mainPass: meanOf('main', 'calls'), allPasses: meanOf('all', 'calls') } };
     }).filter(Boolean);
+    // every interval over 16.7 ms with what the camera and train were doing in the frame before it (the stall lands on the next callback), the nearest GPU and draw sample, and any path seam under the train
+    const trainLen = consist.reduce((a, c) => a + c.len, 0), seams = [];
+    if (D3) for (let k = 1; k < pts.length; k++) {
+      if (D3.pts[k].line !== D3.pts[k - 1].line) seams.push({ s: sAt[k], what: `${D3.pts[k - 1].line} to ${D3.pts[k].line}` });
+      const a = deck(pts[k - 1][0], pts[k - 1][2]) !== null, b = deck(pts[k][0], pts[k][2]) !== null; if (a !== b) seams.push({ s: sAt[k], what: b ? 'bridge deck starts' : 'bridge deck ends' });
+    }
+    const near = (rows, t, get) => rows.reduce((best, x) => (best === null || Math.abs(get(x) - t) < Math.abs(get(best) - t) ? x : best), null);
+    const slow = r.iv.map((v, i) => [v, i]).filter(([v]) => v > 16.7).map(([v, i]) => {
+      const t = Math.max(0, r.stamp[i] - v / 1000), s = sTrain(t - TRAIN), [x, z, k] = camAt(t, s), g = near(gpu, t, q => q[1]), pr = near(r.passes, t, q => q.t);
+      const under = seams.filter(m => m.s <= s && m.s >= s - trainLen).map(m => `${m.what} at ${m.s.toFixed(0)} m, ${(s - m.s).toFixed(0)} m behind the head`);
+      return { at: +r.stamp[i].toFixed(2), ms: +v.toFixed(1), phase: ends[phaseOf(t)]?.[0], cpu: +r.cpus[i].toFixed(1), gpu: g ? +g[0].toFixed(1) : null, drawsMain: pr?.main.calls ?? null, trianglesMainM: pr ? +(pr.main.triangles / 1e6).toFixed(2) : null, cam: [+x.toFixed(1), +z.toFixed(1), +k.toFixed(2)], trainHeadS: +s.toFixed(1), seamUnderTrain: under };
+    });
+    const slowBySecond = {}; for (const q of slow) { const b = Math.floor(q.at); slowBySecond[b] = (slowBySecond[b] || 0) + 1; }
     const buf = new T.Vector2(); renderer.getDrawingBufferSize(buf);
     const meta = { pack: S.pack?.version ?? null, viewport: `${innerWidth}x${innerHeight}`, drawingBuffer: `${buf.x}x${buf.y}`, devicePixelRatio: window.devicePixelRatio, rendererPixelRatio: renderer.getPixelRatio(), gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'n/a', runInPage: runIndex, cold: runIndex === 1, warmupS: WARMUP_S, coldArrival: WARMUP_S < TRAIN + tArr };
     const gpuStat = gpu.length ? stat(gpu.map(([v]) => v)) : { n: 0, note: ext ? 'no results' : 'EXT_disjoint_timer_query_webgl2 not offered' };
     return {
       meta,
       intervals: { ...stat(r.iv), within: within, within16_7: +(within / n * 100).toFixed(2), missed16_7: n - within, over33: r.iv.filter(v => v > 33).length, worstAt: +r.stamp[r.iv.indexOf(Math.max(...r.iv))].toFixed(1) },
-      phases, cpuMs: stat(r.cpus),
+      phases, slow, slowBySecond, pathSeams: seams.map(m => ({ ...m, s: +m.s.toFixed(1) })), trainLenM: +trainLen.toFixed(1), runS: RUN_S, cpuMs: stat(r.cpus),
       // missing = measured frames with no timer sample (not issued while 12 were pending, disjoint, or unresolved at the end)
       gpuMs: { ...gpuStat, issued: gpuIssued, skippedWhileBusy: gpuBusy, disjoint, unresolved: pending.length, missing: n - gpu.length },
       drawsMainPass: series(r.passes, 'main'), drawsAllPasses: series(r.passes, 'all'), drawsShadowPass: series(r.passes, 'shadow'),
