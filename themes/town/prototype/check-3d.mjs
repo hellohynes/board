@@ -654,6 +654,35 @@ try {
       await ctx.close();
     }
   }
+  if (parts.includes('edgefill')) {
+    // Edge fill-in (Joshua's round 10 frame budget): while the view pans steadily at 20 and 60 m/s, a country chunk
+    // (woods, grass, plants, rocks) that finishes building must not already be on screen. Counts chunks that turn
+    // visible inside the camera frustum, at 2560 x 1600.
+    const ctx = await browser.newContext({ viewport: { width: 2560, height: 1600 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    out.edgefill = [];
+    for (const [speed, dir] of [[20, 1], [60, -1], [20, -1], [60, 1]]) {
+      // a fresh page each pass, so the pan uncovers chunks not built yet
+      await page.goto('about:blank'); await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
+      out.edgefill.push(await page.evaluate(({ speed, dir }) => import('/town/vendor/three/three.module.js').then(T => new Promise(res => {
+        const { cam, scene } = window.townReview, chunks = [];
+        scene.traverse(o => { if (/^country -?\d+,-?\d+$/.test(o.name)) chunks.push(o); });
+        const seen = new Set(chunks.filter(c => c.visible)), fr = new T.Frustum(), M = new T.Matrix4(), box = new T.Box3();
+        let appeared = 0, onScreen = 0, frames = 0, last = performance.now(); const t0 = last, hits = [];
+        (function f(now) {
+          const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++;
+          cam.centerOn(cam.focus.x + dir * speed * dt, cam.focus.z);
+          const c = cam.camera; c.updateMatrixWorld(); M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); fr.setFromProjectionMatrix(M);
+          const live = []; scene.traverse(o => { if (/^country -?\d+,-?\d+$/.test(o.name)) live.push(o); });
+          for (const ch of live) if (ch.visible && !seen.has(ch)) { seen.add(ch); appeared++; box.setFromObject(ch); if (!box.isEmpty() && fr.intersectsBox(box)) { onScreen++; hits.push(ch.name); } }
+          for (const ch of [...seen]) if (!ch.parent) seen.delete(ch);
+          if (now - t0 < 4000) requestAnimationFrame(f); else res({ speed, dir, frames, appeared, onScreen, hits: hits.slice(0, 8) });
+        })(t0);
+      })), { speed, dir }));
+    }
+    out.edgefillPass = out.edgefill.every(r => r.onScreen === 0);
+    await ctx.close();
+  }
   if (parts.includes('clicks')) {
     // Clicks (round 5 item 7), with real mouse and keys on the default page (no ?follow):
     // - hit area: points PAD_PX outside each on-screen building's projected box, where no other building is, still
