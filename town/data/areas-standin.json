@@ -1,0 +1,11 @@
+{
+  "note": "Stand-in areas for the sample's top-level efforts, until the board's backfill sets efforts.area. The building rule reads an effort's own area first and this table second.",
+  "areas": {
+    "ada-byron": "design-systems", "ada-react19": "design-systems", "ada-byron-review": "design-systems", "ada-teardown": "design-systems",
+    "dp-tooltip": "design-systems", "dp-combobox": "design-systems", "dp-resizable": "design-systems", "dp-casing": "design-systems", "dp-kpis": "design-systems", "dp-lint": "design-systems",
+    "ada-config-agent": "ai-agents", "ada-onboarding": "ai-agents", "ada-mcp": "ai-agents", "ada-optimize": "ai-agents", "ada-adacli": "ai-agents", "ada-harbourline": "ai-agents", "ada-latency": "ai-agents", "ada-docs": "ai-agents",
+    "dp-messaging": "beacon", "dp-live-data": "beacon", "dp-data-model": "beacon", "dp-tests": "beacon", "dp-studio": "beacon", "dp-notify": "beacon", "dp-callbar": "beacon", "dp-edit-hours": "beacon",
+    "tl-board": "agent-tools", "tl-cos": "agent-tools", "tl-skills": "agent-tools", "tl-memory": "agent-tools", "tl-plugins": "agent-tools", "tl-hc": "agent-tools", "tl-setup": "agent-tools",
+    "tl-ryte": "side-projects", "tl-character": "side-projects", "tl-callout": "side-projects"
+  }
+}

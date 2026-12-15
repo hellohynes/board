@@ -298,3 +298,7 @@
 ## Footbridge on option A, 2026-12-15 (round 10)
 
 - Joshua chose A and a footbridge. Rule in `denver.js` (`FOOT`): walk-only, 3 m deck, 5.5 m clearance, continues a cross street the railway cuts, span 40 m or less, tracks within 10 degrees of square, cut meets nothing but track. Five cuts scanned, three fit; z -64 is best (longest walk 638 to 407 m, median unchanged at 274 m, mean 314 to 260 m). Drawing: `town-structure-denver-a-bridge.png`.
+
+## 3d building rule, 2026-12-15
+
+- `town/engine/frontier/building-rule.js`: area blocks, house/shop/brick block by own PRs under 40, one tower at 40 and one skyscraper at 80 of the block's PRs, height stops at 80, never reverses (`prior`). Graybox sizes per step. Stand-in areas in `town/data/areas-standin.json`. Sample: 1 skyscraper, 2 towers, two blocks of separate houses and shops. No floors or lights. Not on the map: needs the Denver streets in the planner. Report: `report-builder-3d-building-rule.md`.
