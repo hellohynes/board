@@ -53,6 +53,23 @@ Main Street and street 2 lots stay effort-only. Ambient slots are fixed for ever
 - **Effort placement never reads ambient slots**, and ambient slots never overlap effort lots, routes or the siding. Merges and new efforts cannot push them.
 - **Check (to add when built):** for each sample region, build the town at n and at n+1. The first n ambient buildings must be identical: position, kind and look. The clearance check (0 penetrations, 0 unsupported) covers overlaps.
 
+## Lanes and yards (round 5 item 12)
+
+Joshua: "Ambient buildings need lanes and yards. In the asset scene a cabin and a frame house sit loose in the meadow. Put them on back streets per the placement rules, with a path to the street." No building stands loose in the meadow:
+
+- **Back streets:** each end lane and the back row get a real lane: a dirt street on a graded bed, like the town streets (round 5 item 5).
+  - An end lane runs along u 1.5 (west) or u 22.5 (east), from Main Street to street 2.
+  - The back lane runs behind street 2 at about v 1.0, joining both end lanes.
+  - A lane is drawn only as far as its last built slot, and always joins Main Street or street 2 at one end, so no lane ends in grass.
+- **Lots, not points:** every ambient slot becomes a fixed lot fronting its lane: the building at the front, a yard behind or beside it, and room for a privy, woodpile or washing line as dressing.
+  - The yard gets the existing fence rule: a closed run with a gate on the lane side.
+  - Lot sizes come from plat constants, like the slots, so nothing moves when a building is added.
+- **A path to the street:** a short straight path, dirt in camps and planks from the railroad stage on, from the building's door to the lane's edge.
+  - It ends at the door at one end and the lane at the other (the item 5 rule: every path ends at something real).
+  - The hotel and saloon corners front Main Street directly: their path meets the boardwalk end step.
+- **Check (to add when built):** every ambient building has a lot inside its lane's fronting strip. Its path starts within 0.5 m of the door and ends on a lane. Every lane joins Main Street or street 2. The clearance check covers fences and paths against effort lots and routes.
+- Night lamplight (see `construction-and-events-proposal.md`, section 3) uses the same `hash32(townId + slotId)` as the look, so a lit house stays lit.
+
 ## Scenery only
 
 - No marker, telegram, cue color or state overlay. The existing cue check already fails on an ambient object with a cue color.
