@@ -175,3 +175,7 @@
 - Hit area: boxes grow 0.75 m around and above, plus a ring of rays 10 px out; in the margin between buildings the one whose on-screen outline is nearest wins.
 - check-3d clicks (real mouse and keys): old code: 0 of 12 points 8 px outside a building opened anything, no panel, no new tab. New: 12 of 12, panel facts match the snapshot, Esc closes, Cmd click opens /#card=card-100 in a new tab and leaves this tab, Open card goes to the card and Back returns to the same view, telegram opens the panel on its 2 questions with the decision card link.
 - Lanes unit test: the figure stand-in gained fadeIn/fadeOut, and the test now lays out walks, steps and doors from the plat so townsfolk and workers share the walk lanes (8/8 pass, 0 shared cells).
+
+## 2026-12-14: Round 5 done (report-round-5.md)
+- Items 1 to 7 built and measured; 8, 9, 11 (plan) and 12 written as proposals; tents wait on the spike signal (sent to t1: spike/ branch prefix recommended).
+- Final run: every check-3d part passes except world.banks (0.31, open, bank strip mesh last); unit tests 8/8; proof 0.025 / 0.004 / 0.002%; 2560 x 1600 mean 11.0 ms, p95 17.1, p99 18.5 (load average about 11).
