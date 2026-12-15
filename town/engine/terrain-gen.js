@@ -589,18 +589,19 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
 
   // Base land: low rolling meadow, hills toward the edges of the region (forest country), ridges beyond.
   const bx = [x0, x1], bz = [z0, z1], edgeRun = 3 * SITE_U * TILE_M * 0.55;
-  const base = (x, z) => {
+  // A planned layout (the frontier sample) brings its own seeded land, the one its drainage was planned on.
+  const base = layout.baseLand || ((x, z) => {
     const edge = Math.min(x - bx[0], bx[1] - x, z - bz[0], bz[1] - z);
     const rise = soft(1 - edge / edgeRun);
     return 0.55 + 1.3 * fbm(x / 70, z / 70, seed) + 0.5 * fbm(x / 23, z / 23, seed + 7) + rise * (4 + 9 * fbm(x / 40, z / 40, seed + 13)) + rise * rise * 6;
-  };
+  });
   const gradeOf = new Float64Array(towns.length);
   // Benches: each row of occupied sites sits 1.2 m above the row nearer the camera, so the land steps up away from the
   // viewer as the baseline's valley does, and each river between rows runs below a real bank on its far side.
   const rowsJ = layout.all.map(t => Math.round(t.origin[1] / SITE_V)), steps = [];
   for (let j = Math.min(...rowsJ) + 1; j <= Math.max(...rowsJ); j++) steps.push((SITE_V * j - 1.9) * TILE_M);
   const bench = z => steps.reduce((h, zb) => h + 1.2 * soft((zb - z) / 12 + 0.5), 0);
-  for (const T of towns) gradeOf[T.k] = Math.max(0.6, 0.55 + 0.6 * fbm(T.cx / 70, T.cz / 70, seed) + 0.25) + bench(T.cz);
+  for (const T of towns) gradeOf[T.k] = layout.padLevels?.[T.k] ?? Math.max(0.6, 0.55 + 0.6 * fbm(T.cx / 70, T.cz / 70, seed) + 0.25) + bench(T.cz);
   const data = new Float32Array(N * CHANNELS);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, x = X(i), z = Z(j);
@@ -614,6 +615,8 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
       cut = clamp(bend) * 0.9 + 0.25 * fbm(x / 14, z / 14, seed + 5); bar = clamp(-bend) * 0.9 + 0.2 * fbm(x / 17, z / 17, seed + 6);
       shelf = 0.45 + 0.9 * bar - 0.25 * cut + 0.3 * fbm(x / 11, z / 11, seed + 8);
       flow = Math.atan2(f.tz, f.tx);
+      // islands (a planned layout's): land inside each ellipse, water distance measured to its shore
+      for (const I of layout.islands || []) { const ex = (x - I.at[0]) / I.r[0], ez = (z - I.at[1]) / I.r[1], q = Math.hypot(ex, ez); d = Math.min(d, (q - 1) * Math.min(I.r[0], I.r[1]) + wob * 0.5); }
     }
     const rd = er.I[k] >= 0 ? Math.max(0, Math.sqrt(er.D[k]) * cell - feats[er.I[k]].half) : 99;
     const lotD = el.I[k] >= 0 ? Math.sqrt(el.D[k]) * cell : 99;

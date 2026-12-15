@@ -1,0 +1,314 @@
+// The frontier sample town (Joshua's frontier brief, approved 2026-12-14): one town laid out in the brief's order,
+// land and drainage first, then the rail corridor, then roads and reserved corridors, then lots and districts.
+// Pure and seeded: the same seed, snapshot and model capabilities give the same plan, in node or the browser.
+// World meters throughout (f2): the 2 m grid stays the terrain's; model footprints are read from the asset package's
+// capability file (3 m model tiles, sizeMeters), kept fractional, and rounded outward only for occupancy.
+// The plan feeds the shared terrain generator and network drawing through a planned layout (frontierLayout).
+import { TILE_M, hash32, stageOf } from '../region.js';
+import { WATER_LEVEL, findCrossings } from '../terrain-gen.js';
+
+export const FRONTIER_VERSION = 'frontier-1';
+export const SITE = { x0: -168, x1: 168, z0: -186, z1: 186 }; // one region's size (336 x 372 m), so costs compare
+// Rail numbers (f3): a 39 m train, a 75 m station corridor with 39 m of straight approach at each end (153 m),
+// switches and curves outside it, curves 150 m or more preferred and 90 m enforced, grade under 2%.
+export const RAIL = { train: 39, corridor: 75, approach: 39, straight: 153, rMin: 90, rPref: 150, grade: 0.02, gauge: 1.44, sidingR: 60, spacing: 4.5, easement: 25 };
+// Main Street (f5): 12 m clear between boardwalk edges, boardwalks two 1.5 m modules deep.
+export const STREET = { z: -20, clear: 12, walk: 3, lotDepth: 15 };
+export const RAIL_Z = -64, RIVER_X = 95;
+export const STATION = { x0: -151, x1: 2, corridor: [-112, -37] };
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const unit = (s, seed) => hash32(s, seed) / 4294967296;
+function lattice(i, j, seed) { let a = Math.imul(i + 97, 1597334677) ^ Math.imul(j + 31, 3812015801) ^ Math.imul(seed, 2798796415); a = Math.imul(a ^ (a >>> 15), 2246822507); return ((a ^ (a >>> 13)) >>> 0) / 4294967296; }
+function noise(x, y, seed) { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return mix(mix(lattice(i, j, seed), lattice(i + 1, j, seed), sx), mix(lattice(i, j + 1, seed), lattice(i + 1, j + 1, seed), sx), sy); }
+const fbm = (x, y, seed, o = 3) => { let v = 0, a = 0.5, f = 1, n = 0; for (let k = 0; k < o; k++) { v += a * noise(x * f, y * f, seed + k * 17); n += a; a *= 0.5; f *= 2; } return v / n; };
+const r3 = v => Math.round(v * 1000) / 1000;
+const densify = (pts, step = 1) => { const out = [pts[0]]; for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let q = 1; q <= n; q++) out.push([mix(a[0], b[0], q / n), mix(a[1], b[1], q / n)]); } return out; };
+
+// ---- 1. land and drainage ------------------------------------------------------------------------------------
+// A seeded valley runs north to south through the east third: its floor line (troughX) swings with seeded bends
+// north and south of the crossings window, where it runs straight so the rail and Main Street can cross it square.
+// The land drains south (0.6 m per 100 m), walls rise either side, and seeded relief rolls over it all.
+// A creek valley comes in from the north-west. The river is then found, not drawn: the lowest ground across each
+// row of the valley (drainage), smoothed, then squared to its two crossings as the regions square theirs.
+function landOf(seed) {
+  const sgn = unit('bend-n', seed) < 0.5 ? -1 : 1, aN = 14 + 10 * unit('amp-n', seed), aS = 34 + 8 * unit('amp-s', seed), ph = 6.283 * unit('phase', seed);
+  const troughX = z => {
+    const north = soft((-105 - z) / 45) * sgn * aN * Math.sin((-105 - z) / 70 * Math.PI);
+    const south = -aS * Math.exp(-(((z - 92) / 46) ** 2)) * soft((z - 8) / 30) + 9 * Math.sin((z - 120) / 40 + ph) * soft((z - 125) / 30);
+    return RIVER_X + north + south;
+  };
+  // the creek's side valley: a seeded polyline from the north edge into the main valley above the crossings
+  const cx = -50 + 30 * unit('creek', seed), creek = densify([[cx, SITE.z0 - 6], [cx + 25, -162], [40, -146], [troughX(-132) - 4, -132]], 2);
+  const creekD = (x, z) => { let d = 1e9; for (let k = 1; k < creek.length; k++) { const a = creek[k - 1], b = creek[k], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz)); } return d; };
+  const base = (x, z) => {
+    const dv = x - troughX(z), edgeNS = Math.min(z - SITE.z0, SITE.z1 - z), edgeEW = Math.min(x - SITE.x0, SITE.x1 - x);
+    // hills toward the north and south edges and (less, and not across the rail and road corridor) the east and west
+    const rise = soft(1 - edgeNS / 70) * (1 - Math.exp(-((dv / 32) ** 2))) + 0.6 * soft(1 - edgeEW / 55) * (1 - Math.exp(-(((z - (RAIL_Z + STREET.z) / 2) / 40) ** 2)));
+    return -0.4 + 0.006 * -z + 1.6 * (1 - Math.exp(-((dv / 45) ** 2))) + 0.012 * Math.min(80, Math.abs(dv)) - 1.3 * Math.exp(-((creekD(x, z) / 18) ** 2))
+      + 0.9 * fbm(x / 70, z / 70, seed + 3) + 0.35 * fbm(x / 23, z / 23, seed + 7) + rise * (3 + 6 * fbm(x / 40, z / 40, seed + 13));
+  };
+  return { troughX, creek, base };
+}
+// The river: per 2 m row of the valley, the x where the land is lowest within 30 m of the valley's line (drainage),
+// smoothed over 15 rows; then squared, run straight for 40 m either side of each crossing (rail, Main Street).
+function riverOf(land, crossZ) {
+  const raw = [];
+  for (let z = SITE.z0 - 6; z <= SITE.z1 + 6; z += 2) { const c = land.troughX(z); let bx = c, bh = Infinity; for (let x = c - 30; x <= c + 30; x += 0.5) { const h = land.base(x, z); if (h < bh) { bh = h; bx = x; } } raw.push([bx, z]); }
+  const sm = raw.map((p, k) => { let s = 0, n = 0; for (let q = Math.max(0, k - 7); q <= Math.min(raw.length - 1, k + 7); q++) { s += raw[q][0]; n++; } return [s / n, p[1]]; });
+  // square to the crossings: inside [lo, hi] the river runs on the vertical line through the crossings' mean x
+  const lo = Math.min(...crossZ) - 40, hi = Math.max(...crossZ) + 40, xs = sm.filter(p => p[1] >= lo && p[1] <= hi).map(p => p[0]), xc = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const pts = sm.map(([x, z]) => { const w = 1 - soft(Math.max(lo - z, z - hi, 0) / 30); return [x + (xc - x) * w, z]; });
+  return { pts, raw, xc, squared: [lo, hi] };
+}
+
+// ---- 2. rail -----------------------------------------------------------------------------------------------------
+// Track by curvature: straights, clothoid easements (curvature changing linearly) and circular arcs, integrated in
+// 0.5 m steps. Returns points with arc length and curvature, so the checks read the geometry the planner made.
+function trackOf(start, heading, parts, step = 0.5) {
+  let [x, z] = start, th = heading, s = 0; const out = [{ x, z, s, k: 0, th }];
+  for (const p of parts) {
+    const n = Math.max(1, Math.round(p.len / step)), ds = p.len / n;
+    for (let q = 1; q <= n; q++) { const k0 = mix(p.k0, p.k1, (q - 1) / n), k1 = mix(p.k0, p.k1, q / n), km = (k0 + k1) / 2; th += km * ds; x += Math.cos(th - km * ds / 2) * ds; z += Math.sin(th - km * ds / 2) * ds; s += ds; out.push({ x, z, s, k: k1, th }); }
+  }
+  return out;
+}
+const ptsOf = tr => tr.map(p => [r3(p.x), r3(p.z)]);
+function railOf() {
+  // main line along RAIL_Z, heading +x: west of the station straight, the straight itself, then east over the river
+  // and an easement curve of 300 m radius (turning north) that carries the line off the map
+  const R = 300, Ls = RAIL.easement, west = trackOf([SITE.x0 - 12, RAIL_Z], 0, [{ len: STATION.x0 - (SITE.x0 - 12), k0: 0, k1: 0 }]);
+  const station = trackOf([STATION.x0, RAIL_Z], 0, [{ len: STATION.x1 - STATION.x0, k0: 0, k1: 0 }]);
+  const curveAt = 125;
+  const east = trackOf([STATION.x1, RAIL_Z], 0, [{ len: curveAt - STATION.x1, k0: 0, k1: 0 }, { len: Ls, k0: 0, k1: -1 / R }, { len: 30, k0: -1 / R, k1: -1 / R }, { len: Ls, k0: -1 / R, k1: 0 }, { len: 60, k0: 0, k1: 0 }]);
+  // passing siding on the freight (north) side, 4.5 m from the main: switches beyond both ends of the 153 m straight,
+  // each turnout an S of two 60 m arcs (the brief's siding radius, 45 to 75 m)
+  const d = RAIL.spacing, Rs = RAIL.sidingR, th = Math.acos(1 - d / (2 * Rs)), run = 2 * Rs * Math.sin(th), sw = [STATION.x0 - 5, STATION.x1 + 5];
+  const siding = trackOf([sw[0], RAIL_Z], 0, [{ len: Rs * th, k0: -1 / Rs, k1: -1 / Rs }, { len: Rs * th, k0: 1 / Rs, k1: 1 / Rs }, { len: sw[1] - sw[0] - 2 * run, k0: 0, k1: 0 }, { len: Rs * th, k0: 1 / Rs, k1: 1 / Rs }, { len: Rs * th, k0: -1 / Rs, k1: -1 / Rs }]);
+  const platform = [-97, -52], depotX = -74.5;
+  return {
+    main: { west, station, east }, siding, switches: [{ x: sw[0], z: RAIL_Z, dir: -1, line: 'rail:siding' }, { x: sw[1], z: RAIL_Z, dir: 1, line: 'rail:siding' }],
+    platform, depotX, curve: { R, easement: Ls, at: curveAt }, turnout: { R: Rs, run },
+  };
+}
+
+// ---- 3. roads and reserved corridors --------------------------------------------------------------------------------
+function roadsOf(rail, creek) {
+  const z = STREET.z, hs = STREET.clear / 2, lines = [];
+  const L = (id, kind, half, pts, extra = {}) => lines.push({ id, kind, half, pts: densify(pts, 1).map(p => [r3(p[0]), r3(p[1])]), ...extra });
+  // Main Street: a 12 m street through town, a road beyond both ends, leaving both map edges (the east one over the river)
+  L('road:main-west', 'road', 1.75, [[SITE.x0 - 12, z], [-150, z]]);
+  L('street:main', 'street', hs, [[-150, z], [15, z]], { lanes: 2.48 });
+  L('road:main-east', 'road', 1.75, [[15, z], [SITE.x1 + 12, z]]);
+  // the depot street, from Main Street to the depot's front; the second street; cross streets at both ends
+  L('street:depot', 'street', 3, [[rail.depotX, z - hs], [rail.depotX, RAIL_Z + 7]], { lanes: 1.1 });
+  L('street:second', 'street', 3, [[-145, 40], [-6, 40]], { lanes: 1.1 });
+  L('street:west', 'street', 3, [[-145, z + hs], [-145, 40]], { lanes: 1.1 });
+  L('street:east', 'street', 3, [[-6, z + hs], [-6, 40]], { lanes: 1.1 });
+  // rear alleys behind the Main Street lots
+  L('track:alley-north', 'track', 1.5, [[-146, z - hs - STREET.walk - STREET.lotDepth - 2.5], [12, z - hs - STREET.walk - STREET.lotDepth - 2.5]]);
+  L('track:alley-south', 'track', 1.5, [[-96, z + hs + STREET.walk + STREET.lotDepth + 2.5], [-6, z + hs + STREET.walk + STREET.lotDepth + 2.5]]);
+  // the north trail: from Main Street over the rail (a plank crossing) and through the creek (a ford) to the north edge
+  const tx = 30, cz = creek.reduce((b, p) => (Math.abs(p[0] - tx) < Math.abs(b[0] - tx) ? p : b))[1];
+  L('trail:north', 'trail', 1.15, [[tx, z - 1.75], [tx, RAIL_Z], [tx, cz + 10], [tx - 2, cz], [tx - 4, cz - 10], [tx - 8, SITE.z0 - 12]]);
+  // the freight yard road: from the north trail west behind the yard, so wagons reach the freight shed
+  L('track:yard', 'track', 1.5, [[tx, -92], [-130, -92]]);
+  // reserved utility corridors (for the telegraph in slice 2): along the rail north of the yard, and along Main Street
+  // behind its south lots (the south alley's verge), carried on past the town along the road's south side
+  const corridors = [
+    { id: 'utility:rail', rect: [SITE.x0, -101, SITE.x1, -98] },
+    { id: 'utility:road-west', rect: [SITE.x0, z + 3, -150, z + 5.5] },
+    { id: 'utility:road-east', rect: [15, z + 3, SITE.x1, z + 5.5] },
+  ];
+  return { lines, corridors };
+}
+
+// ---- 4. lots and districts ------------------------------------------------------------------------------------
+const FAMILIES = ['assay-office', 'bank', 'land-office', 'post-office', 'telegraph-office'];
+const stageModel = (family, stage, alt) => {
+  if (family === 'bank') return stage === 'camp' ? 'bank-camp' : stage === 'city' ? (alt ? 'bank-annex-row' : 'bank') : alt ? 'bank-railroad-town-annex-row' : 'bank-railroad-town';
+  const base = stage === 'camp' ? `${family}-camp` : stage === 'city' ? `${family}-city` : family;
+  return alt && stage !== 'camp' ? `${base}-annex-row` : base;
+};
+const sizeOf = (caps, id) => caps?.[id]?.sizeMeters || [6, 9];
+// The town's stage on a date (f9): the stage rule (region.js stageOf) over the efforts that existed then, each effort's
+// merged PRs counted as accrued evenly from its start to the snapshot, a sub-effort closed if closed by then.
+export function stageOnDate(efforts, date, asOf) {
+  const t = Date.parse(date), now = Date.parse(asOf), live = efforts.filter(e => Date.parse(e.createdAt) <= t);
+  const at = live.map(e => ({ ...e, mergedPrs: Math.floor((e.mergedPrs || 0) * clamp((t - Date.parse(e.createdAt)) / Math.max(1, now - Date.parse(e.createdAt)))), state: e.closedAt && Date.parse(e.closedAt) <= t ? 'closed' : e.state === 'closed' ? 'active' : e.state }));
+  return stageOf({ mergedPrs: 0 }, at).stage;
+}
+function lotsOf(efforts, caps, seed, rail, asOf) {
+  const z = STREET.z, hs = STREET.clear / 2, frontN = z - hs - STREET.walk, frontS = z + hs + STREET.walk;
+  const buildings = [], empty = [];
+  // f9: each building's stage is the town's stage on the day the building first appears (its effort's start)
+  const stageAt = date => stageOnDate(efforts, date, asOf);
+  // Main Street frontage, both sides, west to east, less the civic square, the depot street and alley openings
+  const sides = { N: [[-146, rail.depotX - 4.5], [rail.depotX + 4.5, 12]], S: [[-96, 12]] };
+  const cursor = { N: [...sides.N.map(r => r.slice())], S: [...sides.S.map(r => r.slice())] };
+  // Fill from the depot street outward: each lot takes the free frontage nearest the town's center on its side.
+  const center = rail.depotX;
+  const take = (side, w, gap = 0) => {
+    let best = null;
+    for (const r of cursor[side]) for (const end of [0, 1]) {
+      const x0 = end === 0 ? r[1] - w : r[0], x1 = x0 + w; if (r[1] - r[0] < w) continue;
+      const d = Math.abs((x0 + x1) / 2 - center); if (!best || d < best.d) best = { r, end, x0, x1, d };
+    }
+    if (!best) return null;
+    if (best.end === 0) best.r[1] = best.x0 - gap; else best.r[0] = best.x1 + gap;
+    return [best.x0, best.x1];
+  };
+  const place = (o, side) => {
+    const [w, d] = sizeOf(caps, o.model), span = take(side, w, o.gap || 0); if (!span) return false;
+    const x = (span[0] + span[1]) / 2, cz = side === 'N' ? frontN - d / 2 : frontS + d / 2;
+    buildings.push({ ...o, x: r3(x), z: r3(cz), rot: side === 'N' ? 0 : Math.PI, size: [w, d], side, front: side === 'N' ? frontN : frontS, district: 'main' });
+    return true;
+  };
+  // Effort lots, oldest first, alternating sides; families from each effort's hash, never the left neighbor's family
+  // nor the same model variant side by side (alternate elevations take turns).
+  const sorted = efforts.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const lastFam = { N: null, S: null }; let alt = 0;
+  sorted.forEach((e, n) => {
+    const side = n % 2 ? 'S' : 'N';
+    let k = hash32(`${e.id}:storefront`) % FAMILIES.length; while (FAMILIES[k] === lastFam[side]) k = (k + 1) % FAMILIES.length;
+    const family = FAMILIES[k], stage = stageAt(e.createdAt), model = stageModel(family, stage, (alt++ % 3) === 2);
+    lastFam[side] = family;
+    // a proposed effort has its lot surveyed and staked, no building yet
+    if (e.state === 'proposed') { const [w, d] = sizeOf(caps, model), span = take(side, w); if (span) empty.push({ id: `lot:${e.id}`, effort: e.id, x: r3((span[0] + span[1]) / 2), z: r3(side === 'N' ? frontN - d / 2 : frontS + d / 2), size: [w, d], rot: side === 'N' ? 0 : Math.PI, side, model, stageAtBuild: null }); return; }
+    place({ id: `effort:${e.id}`, effort: e.id, kind: 'effort', family, model, stageAtBuild: stage, firstSeen: e.createdAt, gap: 0 }, side);
+  });
+  // Ambient Main Street businesses (never effort markers, never cue colors). They appear at the approved thresholds;
+  // their stage is the town's on the day they appear (the date the town reached that many efforts).
+  // The day the town first reached each stage (scanning day by day from the first effort to the snapshot).
+  const reached = { camp: sorted[0].createdAt };
+  for (let t = Date.parse(sorted[0].createdAt); t <= Date.parse(asOf); t += 864e5) { const st = stageAt(new Date(t).toISOString()); if (!reached[st]) reached[st] = new Date(t).toISOString(); }
+  for (const [type, stage, side] of [['general-store', 'camp', 'N'], ['saloon', 'camp', 'S'], ['hotel', 'railroad-town', 'S'], ['livery-stable', 'railroad-town', 'S'], ['theater', 'city', 'N'], ['boarding-house', 'city', 'N']]) {
+    if (!reached[stage]) continue; // the town never got there
+    const model = caps?.[`${type}-${stage}`] ? `${type}-${stage}` : `${type}-railroad-town`;
+    place({ id: `ambient:${type}`, kind: 'ambient', model, stageAtBuild: stage, firstSeen: reached[stage], gap: 1.5 }, side);
+  }
+  // Civic square (south side, west end): open ground; town hall on its far side, courthouse on its west side,
+  // the telegraph office on its Main Street corner.
+  const square = [-128, frontS - STREET.walk, -98, frontS + 22];
+  const civic = [
+    { id: 'civic:town-hall', model: 'town-hall', x: -113, rot: Math.PI, front: square[3] },
+    { id: 'civic:telegraph-office', model: stageModel('telegraph-office', 'camp'), x: -101, rot: Math.PI, front: frontS, stage: 'camp' },
+  ];
+  // town hall and courthouse come in one version; the telegraph office opened with the town, so it is camp era
+  for (const c of civic) { const [w, d] = sizeOf(caps, c.model); buildings.push({ ...c, kind: 'civic', z: r3(c.front + d / 2), size: [w, d], stageAtBuild: c.stage || null, firstSeen: sorted[0].createdAt, district: 'civic' }); }
+  { const [w, d] = sizeOf(caps, 'courthouse'); buildings.push({ id: 'civic:courthouse', model: 'courthouse', kind: 'civic', x: r3(square[0] - d / 2), z: r3((square[1] + square[3]) / 2 + 3), rot: Math.PI / 2, size: [w, d], stageAtBuild: null, firstSeen: sorted[0].createdAt, district: 'civic' }); }
+  // Residential edge along the second street, thinning away from the town's middle; cabins farther out.
+  const rand = (() => { let s = hash32('frontier-houses', seed) || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0) >>> 0) / 4294967296; })();
+  for (const side of ['N', 'S']) for (let x = -138; x <= -16; x += 10.5) {
+    const keep = 1 - Math.abs(x - center) / 90, model = keep > 0.45 ? 'frame-house-city' : keep > 0.2 ? 'frame-house-railroad-town' : 'cabin-railroad-town';
+    if (rand() > keep + 0.25) continue;
+    const [w, d] = sizeOf(caps, model), front = side === 'N' ? 40 - 3 - 3 : 40 + 3 + 3;
+    buildings.push({ id: `home:${side}:${Math.round(x)}`, model, kind: 'home', x: r3(x + (rand() - 0.5) * 2), z: r3(side === 'N' ? front - d / 2 : front + d / 2), rot: side === 'N' ? 0 : Math.PI, size: [w, d], stageAtBuild: null, district: 'residential' });
+  }
+  for (const [id, x, zz, stage] of [['church', -128, 52, 'railroad-town'], ['school', -30, 52, 'city']]) { if (!reached[stage]) continue; const model = `${id}-${stage}`, [w, d] = sizeOf(caps, model); buildings.push({ id: `civic:${id}`, model, kind: 'civic', x, z: r3(zz + d / 2), rot: Math.PI, size: [w, d], stageAtBuild: stage, firstSeen: reached[stage], district: 'residential' }); }
+  for (const [x, zz] of [[-150, 78], [-112, 86], [-60, 82], [-20, 90]]) { if (rand() < 0.35) continue; const [w, d] = sizeOf(caps, 'cabin-camp'); buildings.push({ id: `home:cabin:${x}`, model: 'cabin-camp', kind: 'home', x, z: r3(zz + d / 2), rot: Math.PI, size: [w, d], stageAtBuild: 'camp', district: 'residential' }); }
+  // Station: the depot on the platform's south side, facing Main Street down the depot street.
+  { const [w, d] = sizeOf(caps, 'depot'); buildings.push({ id: 'station:depot', model: 'depot', kind: 'station', x: rail.depotX, z: r3(RAIL_Z + 1.6 + 2.6 + d / 2), rot: 0, size: [w, d], stageAtBuild: 'railroad-town', district: 'station' }); }
+  // Industrial yard on the freight side: freight shed at the siding, foundry, ore bins and woodpile; servicing (water
+  // tank, coal stage, water column) at the east end of the station, where an engine stands.
+  const sidingZ = RAIL_Z - RAIL.spacing;
+  const yard = [
+    { id: 'yard:freight-shed', model: 'freight-shed', x: -96, front: sidingZ - 3.4, district: 'freight' },
+    { id: 'yard:foundry', model: 'foundry-railroad-town', x: -58, front: -80, district: 'industrial' },
+    { id: 'yard:ore-bin-0', model: 'ore-bin', x: -48, front: -81, district: 'industrial' },
+    { id: 'yard:ore-bin-1', model: 'ore-bin', x: -46.8, front: -81, district: 'industrial' },
+    { id: 'yard:woodpile', model: 'woodpile', x: -70, front: -82, district: 'industrial' },
+    { id: 'service:coal-stage', model: 'coal-stage', x: -44, front: sidingZ - 3.2, district: 'servicing' },
+    { id: 'service:station-tank', model: 'station-tank', x: -14, front: sidingZ - 5, district: 'servicing' },
+  ];
+  for (const y of yard) { const [w, d] = sizeOf(caps, y.model); buildings.push({ ...y, kind: 'yard', z: r3(y.front - d / 2), rot: 0, size: [w, d], stageAtBuild: null }); }
+  { const [w, d] = sizeOf(caps, 'water-column'); buildings.push({ id: 'service:water-column', model: 'water-column', kind: 'yard', x: -40, z: r3(RAIL_Z + 2.4 + d / 2), rot: 0, size: [w, d], stageAtBuild: null, district: 'servicing' }); }
+  const areas = [
+    { id: 'area:passenger', rect: [rail.platform[0], RAIL_Z + 1.4, rail.platform[1], RAIL_Z + 12] },
+    { id: 'area:freight', rect: [-110, sidingZ - 10, -82, sidingZ - 2.3] },
+    { id: 'area:servicing', rect: [-50, sidingZ - 9, -8, RAIL_Z + 4] },
+    { id: 'area:passing-siding', rect: [-156, sidingZ - 2.3, 7, RAIL_Z + 2.3] },
+    { id: 'area:civic-square', rect: square },
+    { id: 'area:industrial', rect: [-75, -90, -40, -76] },
+  ];
+  return { buildings, empty, areas, square, reached };
+}
+// Boardwalks along Main Street's occupied frontage (f5): 1.5 m modules two deep, joining occupied neighbors (a gap
+// of 3 m or less between buildings is bridged); steps where a run ends; an alley opening is a gap left open.
+function walksOf(buildings) {
+  const z = STREET.z, hs = STREET.clear / 2, runs = [];
+  for (const side of ['N', 'S']) {
+    const fronts = buildings.filter(b => b.district === 'main' && b.side === side).map(b => [b.x - b.size[0] / 2, b.x + b.size[0] / 2]).sort((a, b) => a[0] - b[0]);
+    for (const f of fronts) { const last = runs.findLast?.(r => r.side === side) || runs.filter(r => r.side === side).at(-1); if (last && f[0] - last.x1 <= 3.01) last.x1 = Math.max(last.x1, f[1]); else runs.push({ side, x0: f[0], x1: f[1] }); }
+  }
+  const modules = [];
+  for (const r of runs) {
+    // snap the run to whole 1.5 m modules, outward (a reservation rounds out)
+    const n = Math.ceil((r.x1 - r.x0) / 1.5), x0 = (r.x0 + r.x1) / 2 - n * 0.75; r.x0 = r3(x0); r.x1 = r3(x0 + n * 1.5); r.n = n;
+    const zIn = r.side === 'N' ? z - hs - 0.75 : z + hs + 0.75, zOut = r.side === 'N' ? z - hs - 2.25 : z + hs + 2.25;
+    for (let k = 0; k < n; k++) for (const zz of [zIn, zOut]) modules.push({ model: 'walk-straight', x: r3(x0 + 0.75 + k * 1.5), z: r3(zz), rot: 0, side: r.side });
+    // steps down to the street at both ends of the run, on its street edge (they descend toward +Z: turned to face the street)
+    for (const [x, yaw] of [[x0 - 0.75, -Math.PI / 2], [x0 + n * 1.5 + 0.75, Math.PI / 2]]) modules.push({ model: 'walk-steps', x: r3(x), z: r3(zIn), rot: yaw, side: r.side, end: true });
+  }
+  return { runs, modules };
+}
+
+// ---- the plan -------------------------------------------------------------------------------------------------
+// snap: the sample snapshot; caps: the package's asset-capabilities.json `assets` (sizes); region: whose efforts.
+export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada' }) {
+  const efforts = snap.efforts.filter(e => e.region === region);
+  const asOf = new Date(Math.max(...efforts.flatMap(e => [e.createdAt, e.closedAt].filter(Boolean).map(Date.parse))) + 30 * 864e5).toISOString();
+  const land = landOf(seed);
+  const river = riverOf(land, [RAIL_Z, STREET.z]);
+  // a cove on the outer bank of the south bend, and an island where the river runs wide below it
+  const halves = river.pts.map(([, z]) => 7.5 + 6.5 * Math.exp(-(((z - 150) / 16) ** 2)));
+  const coveZ = 92, cove = river.pts.map(([, z]) => 6 * Math.exp(-(((z - coveZ) / 9) ** 2))), side = Math.sign(land.troughX(coveZ) - RIVER_X) || -1; // the outer bank faces the bend's apex
+  const riverPts = river.pts.map(([x, z], k) => [r3(x + side * cove[k] / 2), r3(z)]), riverHalves = halves.map((h, k) => r3(h + cove[k] / 2));
+  const islandAt = riverPts.reduce((b, p) => (Math.abs(p[1] - 150) < Math.abs(b[1] - 150) ? p : b));
+  const islands = [{ id: 'island', at: [islandAt[0], 150], r: [3.6, 12] }];
+  const rail = railOf();
+  const roads = roadsOf(rail, land.creek);
+  const lots = lotsOf(efforts, caps, seed, rail, asOf);
+  const walks = walksOf(lots.buildings);
+  const lines = [
+    { id: 'river:main', kind: 'river', half: 7.5, halves: riverHalves, pts: riverPts },
+    { id: 'river:creek', kind: 'river', half: 3.4, halves: land.creek.map((_, k, a) => r3(2.4 + 1.4 * k / (a.length - 1))), pts: land.creek.map(p => [r3(p[0]), r3(p[1])]) },
+    { id: 'station:frontier', kind: 'rail', half: 1.5, station: 'frontier', pts: ptsOf(rail.main.station) },
+    { id: 'rail:west', kind: 'rail', half: 1.5, pts: ptsOf(rail.main.west), ends: [null, 'frontier'] },
+    { id: 'rail:east', kind: 'rail', half: 1.5, pts: ptsOf(rail.main.east), ends: ['frontier', null] },
+    { id: 'rail:siding', kind: 'rail', half: 1.5, pts: ptsOf(rail.siding), ends: ['frontier', 'frontier'] },
+    ...roads.lines,
+  ];
+  const station = { town: 'frontier', z: RAIL_Z, span: [STATION.x0, STATION.x1], platform: rail.platform, depotX: rail.depotX, buffers: [], switches: rail.switches, lines: ['rail:west', 'rail:east', 'rail:siding'] };
+  // occupancy: every footprint rounded outward to the 2 m grid (f2), for the terrain's lot field and the checks
+  const out2 = v => [Math.floor(v[0] / TILE_M) * TILE_M, Math.floor(v[1] / TILE_M) * TILE_M, Math.ceil(v[2] / TILE_M) * TILE_M, Math.ceil(v[3] / TILE_M) * TILE_M];
+  const rectOf = b => { const q = Math.abs(Math.sin(b.rot)) > 0.5, w = q ? b.size[1] : b.size[0], d = q ? b.size[0] : b.size[1]; return [r3(b.x - w / 2), r3(b.z - d / 2), r3(b.x + w / 2), r3(b.z + d / 2)]; };
+  for (const b of [...lots.buildings, ...lots.empty]) { b.rect = rectOf(b); b.cells = out2(b.rect); }
+  // the town's graded pads (tiles): the town and station ground, and the yard; each level at the mean land under it
+  const padsM = [[-152, RAIL_Z - 38, 18, 62]], padRects = padsM.map(r => r.map(v => v / TILE_M));
+  const padLevels = padsM.map(([a, b, c, d]) => { let s = 0, n = 0; for (let x = a; x <= c; x += 4) for (let z = b; z <= d; z += 4) { s += land.base(x, z); n++; } return r3(s / n); });
+  return {
+    version: FRONTIER_VERSION, seed, region, asOf, site: SITE, numbers: { rail: RAIL, street: STREET },
+    land: { troughX: [SITE.z0, -105, -20, 5, 92, SITE.z1].map(z => [r3(land.troughX(z)), z]), riverRaw: river.raw.map(p => [r3(p[0]), p[1]]), squared: river.squared, creek: land.creek },
+    lines, islands, station, rail: { switches: rail.switches, platform: rail.platform, depotX: rail.depotX, curve: rail.curve, turnout: rail.turnout, tracks: { 'rail:west': rail.main.west, 'station:frontier': rail.main.station, 'rail:east': rail.main.east, 'rail:siding': rail.siding } },
+    corridors: roads.corridors, areas: lots.areas, buildings: lots.buildings, empty: lots.empty, walks, pads: padsM, padRects, padLevels,
+    baseLand: land.base,
+  };
+}
+
+// The planned layout the shared terrain generator and network drawing take (terrain-gen regionNetwork, regionLots;
+// buildings.js buildRegionPieces): no towns, the plan's network, lots, pads, land and islands.
+export function frontierLayout(plan) {
+  const lotRects = [...plan.buildings, ...plan.empty].map(b => ({ town: 'frontier', id: b.id, rect: b.rect }))
+    .concat(plan.walks.runs.map((r, k) => ({ town: 'frontier', id: `walk:${k}`, rect: r.side === 'N' ? [r.x0, STREET.z - STREET.clear / 2 - STREET.walk, r.x1, STREET.z - STREET.clear / 2] : [r.x0, STREET.z + STREET.clear / 2, r.x1, STREET.z + STREET.clear / 2 + STREET.walk] })));
+  const keep = [...plan.buildings.map(b => b.rect), ...plan.areas.map(a => a.rect), ...plan.pads];
+  return {
+    region: 'frontier', seed: plan.seed, platVersion: plan.version,
+    bounds: { u: [SITE.x0 / TILE_M, SITE.x1 / TILE_M], v: [SITE.z0 / TILE_M, SITE.z1 / TILE_M] },
+    all: [], towns: [], seat: null, network: { rivers: [], trails: [], roads: [], rails: [] },
+    net: { lines: plan.lines, crossings: findCrossings(plan.lines), stations: [plan.station] },
+    lotRects, padRects: plan.padRects, padLevels: plan.padLevels, islands: plan.islands, baseLand: plan.baseLand,
+    keepOff: (x, z, pad = 0) => keep.some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad),
+  };
+}
+export const waterLevel = WATER_LEVEL;
