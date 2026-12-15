@@ -95,7 +95,7 @@ if (parts.includes('rail')) {
 // train: the whole 39 m consist swept along every track (bodies on their trucks, overhangs and couplers): no body
 // within 0.3 m of a building, platform-side clear, and coupler faces of neighbors no more than 0.15 m out of line
 if (parts.includes('train')) {
-  const consist = ['road-engine', 'coal-tender', 'freight-car', 'freight-car', 'passenger-coach', 'passenger-coach'].map(id => {
+  const consist = (capFile.consist || ['road-engine', 'coal-tender', 'freight-car', 'passenger-coach', 'freight-car', 'passenger-coach']).map(id => { // the package's own example consist
     // body length and truck pivots from the capability file; the engine has one truck, its drivers mirror it
     const c = caps[id], len = c.lengthMeters, pv = (c.pivots || []).map(p => p.offset);
     return { id, len, half: c.sizeMeters[1] / 2, pivots: pv.length >= 2 ? [Math.max(...pv), Math.min(...pv)] : [pv[0], -pv[0]] };

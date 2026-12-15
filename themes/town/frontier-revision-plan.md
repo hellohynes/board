@@ -266,6 +266,8 @@ Kept as a running list in `docs/asset-agent-requests.md` once you approve (not e
 
 **Slice 1 total: about 3 to 4 days and about 40 runs.** It stops here for your review.
 
+**Slice 1 built 2026-12-15:** see `report-frontier-slice-1.md`. Two changes from the table above: the siding turnouts use 90 m arcs with an 8 m tangent between them (f3's 90 m minimum, over the brief's 45 to 75 m), and the frontier checks run in node (`check-frontier.mjs`) because they read the plan and terrain, not the page.
+
 ### Slice 2: life and the remaining deliverables
 
 | Step | What | Checks added | Effort (estimate) | Needs first |

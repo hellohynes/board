@@ -1,4 +1,4 @@
-# Asset dependency list (draft)
+# Asset dependency list
 
 For t1 to pass to the asset agent before slice 2 (f12). Folds in the asset agent's tracker (`asset-requests.json`, release 2.0.1).
 
@@ -16,6 +16,28 @@ For t1 to pass to the asset agent before slice 2 (f12). Folds in the asset agent
 2. **Review the 2.1.0 schema proposal as its own item.** It stays separate from this list.
    - Recommended: no rush. The capability file covers slice 1 and slice 2 until then.
 
+## Slice 1: what it uses from 2.0.1 and what is still a fallback
+
+- **Uses from the package (226 placements, none missing, none scaled):**
+  - Storefronts on Main Street at the stage each effort first appeared at, with alternate elevations.
+  - Ambient businesses: general store, saloon, hotel, livery, theater, boarding house.
+  - Civic square: town hall, courthouse, telegraph office. Church and school.
+  - Homes and cabins on the residential edge.
+  - Depot, freight shed, foundry, ore bins, woodpile, coal stage, station tank, water column.
+  - Boardwalk modules (`walk-straight`, `walk-steps`).
+  - Survey tripods on surveyed lots, hitch troughs at the street edge.
+  - Draft horses for the two wagon teams; passenger, porter and worker on the walks.
+- **Uses from the capability file:**
+  - Footprints in meters (`sizeMeters`), and the manifest name for a model whose id differs (`foundry-railroad-town` is `foundry`).
+  - The example consist, car lengths and truck pivots for the train sweep check.
+  - Facing (`forward`) for horses and walkers.
+- **Still a fallback:**
+  - Wagons: code-built beds on spoked wheels (request 2, road-vehicles).
+  - Rail and road bridges: code-built decks and bents (request 1, bridge).
+  - Figures stand still in their rest pose. Animation is slice 2.
+  - Telegraph poles and wires are not placed yet (slice 2).
+  - No light slots, sway or wheel turning yet (slice 2).
+
 ## Delivered in 2.0.1 (tracker status: delivered)
 
 | Tracker id | What arrived | Slice 1 use |
@@ -24,7 +46,7 @@ For t1 to pass to the asset agent before slice 2 (f12). Folds in the asset agent
 | station | Porter, passenger, conductor, clock, baggage cart, shelter, parcel scales, freight pallet, water column, coal stage, station tank and freight shed | Footprints for the station areas: passenger, freight and servicing. |
 | street | Two more elevations for each of the five storefront types. The city bank's alternate has a 9 m frontage. | Varied storefronts and frontages on Main Street (12 m between walks). |
 | walks | Five 1.5 m boardwalk modules (straight, corner, steps, ramp, alley), 0.30 m high, with `Deck_N/E/S/W` sockets | Walks built from modules, with steps, ramps and alley gaps. |
-| telegraph | Line, repaired, corner, junction, terminal and railway poles. Wire sockets `Line_A` and `Line_B`. A service bracket and the office's `Wire_service_L/R`. | Pole positions and wire paths in the diagnostic view. Wires and sag are slice 2. |
+| telegraph | Line, repaired, corner, junction, terminal and railway poles. Wire sockets `Line_A` and `Line_B`. A service bracket and the office's `Wire_service_L/R`. | Slice 1 reserves the utility corridors (shown in the diagnostic view). Poles, wires and sag are slice 2. |
 | vegetation | Pine sapling and snag, willows, deadwood, granite ledges, cattails, sagebrush, sway weights (`_SWAY`) in the trees | Vegetation by terrain, kept clear by canopy width. Sway is slice 2. |
 | actors | Drink and carry-luggage clips, revised horse and cattle, continuous wing surfaces | Slice 2 (life). |
 
@@ -38,7 +60,7 @@ Also in the package: scenery buildings with `attach:entrance` sockets (houses, c
 | 2 | road-vehicles | pending | Freight wagon and stagecoach as separate GLBs with wheel nodes and a roll clip. The wagon in the asset sample is scene geometry. | Code-built wagon and coach, as today. Not needed in slice 1. |
 | 3 | industry | pending | A mine head, a sawmill and an industrial warehouse. | The foundry, ore bin, freight shed and woodpile make up the industrial yard. |
 | 4 | wind | partial | Separate pivots on flags. Tree weights and the saloon's hanging sign pivot are in. | Flags stay still. |
-| 5 | schema | proposal | 2.1.0 as an additive extension: truck pivots, wheel data, sockets, light slots and wind pivots written into the schema. | Read from the capability file. Keep 2.0.0 import working. |
+| 5 | schema | proposal | 2.1.0 as an additive extension: truck pivots, wheel data, sockets, light slots and wind pivots written into the schema. My draft for review: `manifest-2.1.0-draft.md`. | Read from the capability file. Keep 2.0.0 import working. |
 | 6 | (new) | not tracked | The wheel roll question under "Notes" below. | Turn wheels from the wheel data. |
 
 ## Notes for the asset agent

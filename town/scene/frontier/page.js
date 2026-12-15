@@ -108,7 +108,7 @@ async function start() {
   S.load = { terrainSource: source, terrainMs: Math.round(ms), modelsMs: S.modelsMs, totalMs: Math.round(performance.now() - t0), genMs: terrain.timings, pack: S.pack };
   log(`terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${S.load.totalMs} ms; package ${active.version}`);
   stateEl.hidden = true;
-  Object.assign(window.townReview, { ready: true, load: S.load, plan, layout, placed, ledger, pieces: out });
+  Object.assign(window.townReview, { ready: true, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
 }
 
 // ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
@@ -140,11 +140,13 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
   for (const [x, dir] of [[-58, 1], [-50, -1]]) {
     const z = street.z + (dir > 0 ? 2.6 : -2.6), rot = dir > 0 ? 0 : Math.PI;
     for (const off of [-0.75, 0.75]) put(`team:${x}:${off}`, 'draft-horse', x, z + off, rot);
-    wagons.push({ id: `wagon:${dir > 0 ? 'east' : 'west'}`, at: [x - dir * 5.2, z], dir, length: 4.2, width: 1.9 });
+    // the bed's front 0.6 m behind the horses' rumps (1.5 m behind their centers), its tongue running up between them
+    wagons.push({ id: `wagon:${dir > 0 ? 'east' : 'west'}`, at: [x - dir * (1.5 + 0.6 + 2.1), z], dir, length: 4.2, width: 1.9 });
   }
-  const walkZ = { N: street.z - street.clear / 2 - street.walk / 2, S: street.z + street.clear / 2 + street.walk / 2 };
-  [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -24, 'N', -2.2]]
-    .forEach(([m, x, side, rot], k) => put(`folk:${k}`, m, x, walkZ[side], rot));
+  // people on the walks: each on the straight walk module nearest the x it asks for
+  const onWalk = (x, side) => plan.walks.modules.filter(m => !m.end && m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
+  [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -40, 'N', -2.2]]
+    .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });
   // foundations and the fallback wagons (no standalone wagon export yet: a code-built box wagon)
   const geo = [];
   for (const [r, base, y] of found) { const q = new T.BoxGeometry(r[2] - r[0], y - base, r[3] - r[1]); q.translate((r[0] + r[2]) / 2, (base + y) / 2, (r[1] + r[3]) / 2); geo.push(q); }
@@ -162,7 +164,7 @@ function boxWagon({ id, at: [x, z], dir, length, width }, ground) {
   box(length, 0.12, width, 0, 1.0, 0, wood);
   for (const s of [-1, 1]) box(length, 0.5, 0.06, 0, 1.31, s * (width / 2 - 0.03), wood);
   for (const s of [-1, 1]) box(0.06, 0.5, width, s * (length / 2 - 0.03), 1.31, 0, wood);
-  box(2.6, 0.08, 0.08, dir * (length / 2 + 1.3), 0.85, 0, wood); // the tongue, toward the team
+  box(2.9, 0.08, 0.08, dir * (length / 2 + 1.45), 0.85, 0, wood); // the tongue, up between the team
   for (const [wx, r] of [[-length / 2 + 0.6, 0.62], [length / 2 - 0.6, 0.46]]) for (const s of [-1, 1]) {
     const wheel = new T.Mesh(new T.TorusGeometry(r, 0.05, 6, 18), iron); wheel.position.set(dir * wx, r, s * (width / 2 + 0.08)); g.add(wheel);
     const hub = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.14, 8), wood); hub.rotation.x = Math.PI / 2; hub.position.copy(wheel.position); g.add(hub);
