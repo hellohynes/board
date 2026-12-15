@@ -7,14 +7,16 @@
 import { TILE_M, hash32, stageOf } from '../region.js';
 import { WATER_LEVEL, findCrossings } from '../terrain-gen.js';
 
-export const FRONTIER_VERSION = 'frontier-1';
+export const FRONTIER_VERSION = 'frontier-5';
 export const SITE = { x0: -168, x1: 168, z0: -186, z1: 186 }; // one region's size (336 x 372 m), so costs compare
 // Rail numbers (f3): a 39 m train, a 75 m station corridor with 39 m of straight approach at each end (153 m),
 // switches and curves outside it, curves 150 m or more preferred and 90 m enforced, grade under 2%.
-export const RAIL = { train: 39, corridor: 75, approach: 39, straight: 153, rMin: 90, rPref: 150, grade: 0.02, gauge: 1.44, sidingR: 60, spacing: 4.5, easement: 25 };
+export const RAIL = { train: 39, corridor: 75, approach: 39, straight: 153, rMin: 90, rPref: 150, grade: 0.02, held: 0.019, gauge: 1.44, sidingR: 90, reverseTangent: 8, spacing: 4.5, easement: 25 };
 // Main Street (f5): 12 m clear between boardwalk edges, boardwalks two 1.5 m modules deep.
 export const STREET = { z: -20, clear: 12, walk: 3, lotDepth: 15 };
 export const RAIL_Z = -64, RIVER_X = 95;
+const YARD_Z = -84, YARD_FRONT = -78; // the yard track, and the yard's fronts facing it
+const DEPOT_FRONT = 10.2; // the depot's front, from the main track: 1.6 m to the platform edge, 2.6 m of platform, 6 m of depot
 export const STATION = { x0: -151, x1: 2, corridor: [-112, -37] };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -77,14 +79,18 @@ const ptsOf = tr => tr.map(p => [r3(p.x), r3(p.z)]);
 function railOf() {
   // main line along RAIL_Z, heading +x: west of the station straight, the straight itself, then east over the river
   // and an easement curve of 300 m radius (turning north) that carries the line off the map
-  const R = 300, Ls = RAIL.easement, west = trackOf([SITE.x0 - 12, RAIL_Z], 0, [{ len: STATION.x0 - (SITE.x0 - 12), k0: 0, k1: 0 }]);
+  const R = 300, Ls = RAIL.easement, west = trackOf([SITE.x0 - 48, RAIL_Z], 0, [{ len: STATION.x0 - (SITE.x0 - 48), k0: 0, k1: 0 }]); // 48 m past the edge: a whole train stays on track out of view (f4)
   const station = trackOf([STATION.x0, RAIL_Z], 0, [{ len: STATION.x1 - STATION.x0, k0: 0, k1: 0 }]);
   const curveAt = 125;
   const east = trackOf([STATION.x1, RAIL_Z], 0, [{ len: curveAt - STATION.x1, k0: 0, k1: 0 }, { len: Ls, k0: 0, k1: -1 / R }, { len: 30, k0: -1 / R, k1: -1 / R }, { len: Ls, k0: -1 / R, k1: 0 }, { len: 60, k0: 0, k1: 0 }]);
   // passing siding on the freight (north) side, 4.5 m from the main: switches beyond both ends of the 153 m straight,
-  // each turnout an S of two 60 m arcs (the brief's siding radius, 45 to 75 m)
-  const d = RAIL.spacing, Rs = RAIL.sidingR, th = Math.acos(1 - d / (2 * Rs)), run = 2 * Rs * Math.sin(th), sw = [STATION.x0 - 5, STATION.x1 + 5];
-  const siding = trackOf([sw[0], RAIL_Z], 0, [{ len: Rs * th, k0: -1 / Rs, k1: -1 / Rs }, { len: Rs * th, k0: 1 / Rs, k1: 1 / Rs }, { len: sw[1] - sw[0] - 2 * run, k0: 0, k1: 0 }, { len: Rs * th, k0: 1 / Rs, k1: 1 / Rs }, { len: Rs * th, k0: -1 / Rs, k1: -1 / Rs }]);
+  // each turnout an S of two 90 m arcs: f3 enforces 90 m for every curve, over the brief's 45 to 75 m siding radius
+  // with a straight of a car length and more (RAIL.reverseTangent) between the two arcs, so no reverse curve is tight
+  const d = RAIL.spacing, Rs = RAIL.sidingR, tg = RAIL.reverseTangent, sw = [STATION.x0 - 5, STATION.x1 + 5];
+  let lo = 0, hi = 0.5; for (let q = 0; q < 60; q++) { const m = (lo + hi) / 2; if (2 * Rs * (1 - Math.cos(m)) + tg * Math.sin(m) < d) lo = m; else hi = m; }
+  const th = (lo + hi) / 2, run = 2 * Rs * Math.sin(th) + tg * Math.cos(th);
+  const arc = sg => ({ len: Rs * th, k0: sg / Rs, k1: sg / Rs }), tan = { len: tg, k0: 0, k1: 0 };
+  const siding = trackOf([sw[0], RAIL_Z], 0, [arc(-1), tan, arc(1), { len: sw[1] - sw[0] - 2 * run, k0: 0, k1: 0 }, arc(1), tan, arc(-1)]);
   const platform = [-97, -52], depotX = -74.5;
   return {
     main: { west, station, east }, siding, switches: [{ x: sw[0], z: RAIL_Z, dir: -1, line: 'rail:siding' }, { x: sw[1], z: RAIL_Z, dir: 1, line: 'rail:siding' }],
@@ -101,18 +107,21 @@ function roadsOf(rail, creek) {
   L('street:main', 'street', hs, [[-150, z], [15, z]], { lanes: 2.48 });
   L('road:main-east', 'road', 1.75, [[15, z], [SITE.x1 + 12, z]]);
   // the depot street, from Main Street to the depot's front; the second street; cross streets at both ends
-  L('street:depot', 'street', 3, [[rail.depotX, z - hs], [rail.depotX, RAIL_Z + 7]], { lanes: 1.1 });
+  L('street:depot', 'street', 3, [[rail.depotX, z - hs], [rail.depotX, RAIL_Z + DEPOT_FRONT + 0.5]], { lanes: 1.1 }); // to the depot's front
   L('street:second', 'street', 3, [[-145, 40], [-6, 40]], { lanes: 1.1 });
   L('street:west', 'street', 3, [[-145, z + hs], [-145, 40]], { lanes: 1.1 });
   L('street:east', 'street', 3, [[-6, z + hs], [-6, 40]], { lanes: 1.1 });
   // rear alleys behind the Main Street lots
-  L('track:alley-north', 'track', 1.5, [[-146, z - hs - STREET.walk - STREET.lotDepth - 2.5], [12, z - hs - STREET.walk - STREET.lotDepth - 2.5]]);
+  const an = z - hs - STREET.walk - STREET.lotDepth - 2.5; // behind the north lots, with a leg down to Main Street at each end
+  L('track:alley-north', 'track', 1.5, [[-148.5, z - hs], [-148.5, an], [14.5, an], [14.5, z - hs]]);
   L('track:alley-south', 'track', 1.5, [[-96, z + hs + STREET.walk + STREET.lotDepth + 2.5], [-6, z + hs + STREET.walk + STREET.lotDepth + 2.5]]);
   // the north trail: from Main Street over the rail (a plank crossing) and through the creek (a ford) to the north edge
   const tx = 30, cz = creek.reduce((b, p) => (Math.abs(p[0] - tx) < Math.abs(b[0] - tx) ? p : b))[1];
   L('trail:north', 'trail', 1.15, [[tx, z - 1.75], [tx, RAIL_Z], [tx, cz + 10], [tx - 2, cz], [tx - 4, cz - 10], [tx - 8, SITE.z0 - 12]]);
+  // a lane past the cabins on the residential edge, from the second street's west end round to its east end
+  L('trail:cabins', 'trail', 1.15, [[-145, 40], [-149, 70], [-112, 77], [-60, 74], [-20, 81], [-7, 62], [-6, 40]]);
   // the freight yard road: from the north trail west behind the yard, so wagons reach the freight shed
-  L('track:yard', 'track', 1.5, [[tx, -92], [-130, -92]]);
+  L('track:yard', 'track', 1.5, [[tx, YARD_Z], [-110, YARD_Z]]); // ends as the freight shed's team track
   // reserved utility corridors (for the telegraph in slice 2): along the rail north of the yard, and along Main Street
   // behind its south lots (the south alley's verge), carried on past the town along the road's south side
   const corridors = [
@@ -138,10 +147,11 @@ export function stageOnDate(efforts, date, asOf) {
   const at = live.map(e => ({ ...e, mergedPrs: Math.floor((e.mergedPrs || 0) * clamp((t - Date.parse(e.createdAt)) / Math.max(1, now - Date.parse(e.createdAt)))), state: e.closedAt && Date.parse(e.closedAt) <= t ? 'closed' : e.state === 'closed' ? 'active' : e.state }));
   return stageOf({ mergedPrs: 0 }, at).stage;
 }
-function lotsOf(efforts, caps, seed, rail, asOf) {
+function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
   const z = STREET.z, hs = STREET.clear / 2, frontN = z - hs - STREET.walk, frontS = z + hs + STREET.walk;
   const buildings = [], empty = [];
   // f9: each building's stage is the town's stage on the day the building first appears (its effort's start)
+  // recorded: stages the page saw when each building first appeared (f9: kept across reloads and reopenings).
   const stageAt = date => stageOnDate(efforts, date, asOf);
   // Main Street frontage, both sides, west to east, less the civic square, the depot street and alley openings
   const sides = { N: [[-146, rail.depotX - 4.5], [rail.depotX + 4.5, 12]], S: [[-96, 12]] };
@@ -171,7 +181,7 @@ function lotsOf(efforts, caps, seed, rail, asOf) {
   sorted.forEach((e, n) => {
     const side = n % 2 ? 'S' : 'N';
     let k = hash32(`${e.id}:storefront`) % FAMILIES.length; while (FAMILIES[k] === lastFam[side]) k = (k + 1) % FAMILIES.length;
-    const family = FAMILIES[k], stage = stageAt(e.createdAt), model = stageModel(family, stage, (alt++ % 3) === 2);
+    const family = FAMILIES[k], stage = recorded?.[e.id] || stageAt(e.createdAt), model = stageModel(family, stage, (alt++ % 3) === 2);
     lastFam[side] = family;
     // a proposed effort has its lot surveyed and staked, no building yet
     if (e.state === 'proposed') { const [w, d] = sizeOf(caps, model), span = take(side, w); if (span) empty.push({ id: `lot:${e.id}`, effort: e.id, x: r3((span[0] + span[1]) / 2), z: r3(side === 'N' ? frontN - d / 2 : frontS + d / 2), size: [w, d], rot: side === 'N' ? 0 : Math.PI, side, model, stageAtBuild: null }); return; }
@@ -199,37 +209,45 @@ function lotsOf(efforts, caps, seed, rail, asOf) {
   { const [w, d] = sizeOf(caps, 'courthouse'); buildings.push({ id: 'civic:courthouse', model: 'courthouse', kind: 'civic', x: r3(square[0] - d / 2), z: r3((square[1] + square[3]) / 2 + 3), rot: Math.PI / 2, size: [w, d], stageAtBuild: null, firstSeen: sorted[0].createdAt, district: 'civic' }); }
   // Residential edge along the second street, thinning away from the town's middle; cabins farther out.
   const rand = (() => { let s = hash32('frontier-houses', seed) || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 | 0) >>> 0) / 4294967296; })();
+  // church and school first, on the second street's south frontage; houses then skip their footprints (2 m apart)
+  for (const [id, x, zz, stage] of [['church', -128, 46, 'railroad-town'], ['school', -30, 46, 'city']]) { if (!reached[stage]) continue; const model = `${id}-${stage}`, [w, d] = sizeOf(caps, model); buildings.push({ id: `civic:${id}`, model, kind: 'civic', x, z: r3(zz + d / 2), rot: Math.PI, size: [w, d], stageAtBuild: stage, firstSeen: reached[stage], district: 'residential' }); }
+  const taken = (x, z, w, d) => buildings.some(b => b.district === 'residential' && Math.abs(b.x - x) < (b.size[0] + w) / 2 + 2 && Math.abs(b.z - z) < (b.size[1] + d) / 2);
   for (const side of ['N', 'S']) for (let x = -138; x <= -16; x += 10.5) {
     const keep = 1 - Math.abs(x - center) / 90, model = keep > 0.45 ? 'frame-house-city' : keep > 0.2 ? 'frame-house-railroad-town' : 'cabin-railroad-town';
     if (rand() > keep + 0.25) continue;
     const [w, d] = sizeOf(caps, model), front = side === 'N' ? 40 - 3 - 3 : 40 + 3 + 3;
-    buildings.push({ id: `home:${side}:${Math.round(x)}`, model, kind: 'home', x: r3(x + (rand() - 0.5) * 2), z: r3(side === 'N' ? front - d / 2 : front + d / 2), rot: side === 'N' ? 0 : Math.PI, size: [w, d], stageAtBuild: null, district: 'residential' });
+    const hx = r3(x + (rand() - 0.5) * 2), hz = r3(side === 'N' ? front - d / 2 : front + d / 2); if (taken(hx, hz, w, d)) continue;
+    buildings.push({ id: `home:${side}:${Math.round(x)}`, model, kind: 'home', x: hx, z: hz, rot: side === 'N' ? 0 : Math.PI, size: [w, d], stageAtBuild: null, district: 'residential' });
   }
-  for (const [id, x, zz, stage] of [['church', -128, 52, 'railroad-town'], ['school', -30, 52, 'city']]) { if (!reached[stage]) continue; const model = `${id}-${stage}`, [w, d] = sizeOf(caps, model); buildings.push({ id: `civic:${id}`, model, kind: 'civic', x, z: r3(zz + d / 2), rot: Math.PI, size: [w, d], stageAtBuild: stage, firstSeen: reached[stage], district: 'residential' }); }
   for (const [x, zz] of [[-150, 78], [-112, 86], [-60, 82], [-20, 90]]) { if (rand() < 0.35) continue; const [w, d] = sizeOf(caps, 'cabin-camp'); buildings.push({ id: `home:cabin:${x}`, model: 'cabin-camp', kind: 'home', x, z: r3(zz + d / 2), rot: Math.PI, size: [w, d], stageAtBuild: 'camp', district: 'residential' }); }
   // Station: the depot on the platform's south side, facing Main Street down the depot street.
-  { const [w, d] = sizeOf(caps, 'depot'); buildings.push({ id: 'station:depot', model: 'depot', kind: 'station', x: rail.depotX, z: r3(RAIL_Z + 1.6 + 2.6 + d / 2), rot: 0, size: [w, d], stageAtBuild: 'railroad-town', district: 'station' }); }
+  { const [w, d] = sizeOf(caps, 'depot'); buildings.push({ id: 'station:depot', model: 'depot', kind: 'station', x: rail.depotX, z: r3(RAIL_Z + DEPOT_FRONT - d / 2), rot: 0, size: [w, d], stageAtBuild: 'railroad-town', district: 'station' }); }
   // Industrial yard on the freight side: freight shed at the siding, foundry, ore bins and woodpile; servicing (water
   // tank, coal stage, water column) at the east end of the station, where an engine stands.
   const sidingZ = RAIL_Z - RAIL.spacing;
   const yard = [
-    { id: 'yard:freight-shed', model: 'freight-shed', x: -96, front: sidingZ - 3.4, district: 'freight' },
-    { id: 'yard:foundry', model: 'foundry-railroad-town', x: -58, front: -80, district: 'industrial' },
-    { id: 'yard:ore-bin-0', model: 'ore-bin', x: -48, front: -81, district: 'industrial' },
-    { id: 'yard:ore-bin-1', model: 'ore-bin', x: -46.8, front: -81, district: 'industrial' },
-    { id: 'yard:woodpile', model: 'woodpile', x: -70, front: -82, district: 'industrial' },
-    { id: 'service:coal-stage', model: 'coal-stage', x: -44, front: sidingZ - 3.2, district: 'servicing' },
-    { id: 'service:station-tank', model: 'station-tank', x: -14, front: sidingZ - 5, district: 'servicing' },
+    { id: 'yard:freight-shed', model: 'freight-shed', x: -96, front: YARD_FRONT, district: 'freight' },
+    { id: 'yard:foundry', model: 'foundry-railroad-town', x: -58, front: YARD_FRONT, district: 'industrial' },
+    { id: 'yard:ore-bin-0', model: 'ore-bin', x: -48, front: YARD_FRONT, district: 'industrial' },
+    { id: 'yard:ore-bin-1', model: 'ore-bin', x: -46.8, front: YARD_FRONT, district: 'industrial' },
+    { id: 'yard:woodpile', model: 'woodpile', x: -70, front: YARD_FRONT, district: 'industrial' },
   ];
-  for (const y of yard) { const [w, d] = sizeOf(caps, y.model); buildings.push({ ...y, kind: 'yard', z: r3(y.front - d / 2), rot: 0, size: [w, d], stageAtBuild: null }); }
-  { const [w, d] = sizeOf(caps, 'water-column'); buildings.push({ id: 'service:water-column', model: 'water-column', kind: 'yard', x: -40, z: r3(RAIL_Z + 2.4 + d / 2), rot: 0, size: [w, d], stageAtBuild: null, district: 'servicing' }); }
+  // the yard faces the yard track (rot pi: fronts north), backs to the siding
+  for (const y of yard) { const [w, d] = sizeOf(caps, y.model); buildings.push({ ...y, kind: 'yard', z: r3(y.front + d / 2), rot: Math.PI, size: [w, d], stageAtBuild: null }); }
+  // engine servicing stands by the track it serves: coal stage and water tank by the siding, the water column by the main
+  const service = [
+    { id: 'service:coal-stage', model: 'coal-stage', x: -44, front: sidingZ - 3.2 },
+    { id: 'service:station-tank', model: 'station-tank', x: -14, front: sidingZ - 5 },
+  ];
+  for (const y of service) { const [w, d] = sizeOf(caps, y.model); buildings.push({ ...y, kind: 'service', z: r3(y.front - d / 2), rot: 0, size: [w, d], stageAtBuild: null, district: 'servicing' }); }
+  { const [w, d] = sizeOf(caps, 'water-column'); buildings.push({ id: 'service:water-column', model: 'water-column', kind: 'service', x: -40, z: r3(RAIL_Z + 2.4 + d / 2), rot: 0, size: [w, d], stageAtBuild: null, district: 'servicing' }); }
   const areas = [
     { id: 'area:passenger', rect: [rail.platform[0], RAIL_Z + 1.4, rail.platform[1], RAIL_Z + 12] },
-    { id: 'area:freight', rect: [-110, sidingZ - 10, -82, sidingZ - 2.3] },
-    { id: 'area:servicing', rect: [-50, sidingZ - 9, -8, RAIL_Z + 4] },
+    { id: 'area:freight', rect: [-112, YARD_Z - 1.5, -82, sidingZ - 2.3] }, // the shed and the team track's end, where wagons stand
+    { id: 'area:servicing', rect: [-50, YARD_Z + 2.5, -8, RAIL_Z + 4] }, // to the yard track, where coal wagons unload
     { id: 'area:passing-siding', rect: [-156, sidingZ - 2.3, 7, RAIL_Z + 2.3] },
     { id: 'area:civic-square', rect: square },
-    { id: 'area:industrial', rect: [-75, -90, -40, -76] },
+    { id: 'area:industrial', rect: [-75, YARD_Z + 1.5, -40, YARD_FRONT + 7] },
   ];
   return { buildings, empty, areas, square, reached };
 }
@@ -255,7 +273,8 @@ function walksOf(buildings) {
 
 // ---- the plan -------------------------------------------------------------------------------------------------
 // snap: the sample snapshot; caps: the package's asset-capabilities.json `assets` (sizes); region: whose efforts.
-export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada' }) {
+// recorded: { effortId: stage } from the page's ledger; an effort found there keeps that stage (f9).
+export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada', recorded = null }) {
   const efforts = snap.efforts.filter(e => e.region === region);
   const asOf = new Date(Math.max(...efforts.flatMap(e => [e.createdAt, e.closedAt].filter(Boolean).map(Date.parse))) + 30 * 864e5).toISOString();
   const land = landOf(seed);
@@ -268,15 +287,15 @@ export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada
   const islands = [{ id: 'island', at: [islandAt[0], 150], r: [3.6, 12] }];
   const rail = railOf();
   const roads = roadsOf(rail, land.creek);
-  const lots = lotsOf(efforts, caps, seed, rail, asOf);
+  const lots = lotsOf(efforts, caps, seed, rail, asOf, recorded);
   const walks = walksOf(lots.buildings);
   const lines = [
     { id: 'river:main', kind: 'river', half: 7.5, halves: riverHalves, pts: riverPts },
     { id: 'river:creek', kind: 'river', half: 3.4, halves: land.creek.map((_, k, a) => r3(2.4 + 1.4 * k / (a.length - 1))), pts: land.creek.map(p => [r3(p[0]), r3(p[1])]) },
     { id: 'station:frontier', kind: 'rail', half: 1.5, station: 'frontier', pts: ptsOf(rail.main.station) },
-    { id: 'rail:west', kind: 'rail', half: 1.5, pts: ptsOf(rail.main.west), ends: [null, 'frontier'] },
-    { id: 'rail:east', kind: 'rail', half: 1.5, pts: ptsOf(rail.main.east), ends: ['frontier', null] },
-    { id: 'rail:siding', kind: 'rail', half: 1.5, pts: ptsOf(rail.siding), ends: ['frontier', 'frontier'] },
+    { id: 'rail:west', kind: 'rail', half: 1.5, pts: ptsOf(rail.main.west), ends: [null, 'frontier'], maxGrade: RAIL.held },
+    { id: 'rail:east', kind: 'rail', half: 1.5, pts: ptsOf(rail.main.east), ends: ['frontier', null], maxGrade: RAIL.held },
+    { id: 'rail:siding', kind: 'rail', half: 1.5, pts: ptsOf(rail.siding), ends: ['frontier', 'frontier'], maxGrade: RAIL.held },
     ...roads.lines,
   ];
   const station = { town: 'frontier', z: RAIL_Z, span: [STATION.x0, STATION.x1], platform: rail.platform, depotX: rail.depotX, buffers: [], switches: rail.switches, lines: ['rail:west', 'rail:east', 'rail:siding'] };
