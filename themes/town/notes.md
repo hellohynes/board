@@ -225,3 +225,10 @@
 - The water channel is positive inside water: dry distance is -d. The first bridge check read it the wrong way.
 - Skin attributes are stripped on load so merged figures build; figures stand still until slice 2.
 - Frames at 2560 on the pan probe: 96 to 97% within 16.7 ms, 0 over 33, 1,224 draws. f11 needs 99.5%; cut draws first in slice 2.
+
+## 2026-12-15 trunk revision 2 (option A)
+- Addendum 5's checks do not fit the S-route: only 60/60 m curves fit (points 11 m from the edge), and a square crossing on the S needs a river U-bend with about 1 m to the row 1 cabin pad. f4 approved option A (frontier plan, Rail geometry), so the proposal now draws that.
+- Trunk straight along z 49.2 edge to edge; ada-config-agent's branch joins beyond the east edge on 90 m curves, turnout on the trunk's straight 182 m past the edge. The river turns in the east column, crosses square at x 196 to 204, 5 m wet, and leaves by the east edge at z 8.2.
+- Whole-train sweep now checks neighbors' bodies (from the 2.0.1 models, couplers left out): at 22 m the inside corners of a freight car and a coach overlap 0.14 m; they clear from 34.2 m.
+- Today's river reaches the trunk's line in the west ring in every region; the generator's room-to-rail rule should hold it off once the trunk is rail. Check that after the build.
+- t1 relayed (round 7 answers): the ada and tools road-approach failures are fixed with the trunk build.

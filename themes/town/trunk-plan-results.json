@@ -1,0 +1,588 @@
+{
+ "option": "A",
+ "consist": [
+  "road-engine 6.2 m",
+  "coal-tender 2.8 m",
+  "freight-car 7.5 m",
+  "passenger-coach 7.5 m",
+  "freight-car 7.5 m",
+  "passenger-coach 7.5 m"
+ ],
+ "trainM": 39,
+ "rule": {
+  "R": 90,
+  "between": 8,
+  "straightPastEdge": 39,
+  "off": 50,
+  "wet": 5,
+  "riverHalf": 2.8,
+  "bed": 1.6,
+  "keepOff": 3,
+  "padClear": 3,
+  "standHead": 2
+ },
+ "regions": {
+  "ada": {
+   "bounds": [
+    -112,
+    -124,
+    224,
+    248
+   ],
+   "trunk": {
+    "z": 49.2,
+    "fromX": -162,
+    "toX": 456.2,
+    "curvesInMap": 0,
+    "lengthInMapM": 336
+   },
+   "stops": [
+    {
+     "town": "seat",
+     "platform": [
+      9,
+      27
+     ],
+     "straightWestToEdgeM": 121,
+     "straightEastToJunctionM": 379.2
+    },
+    {
+     "town": "ada-byron",
+     "platform": [
+      76,
+      94
+     ],
+     "straightWestToEdgeM": 188,
+     "straightEastToJunctionM": 312.2
+    }
+   ],
+   "branches": [
+    {
+     "town": "ada-config-agent",
+     "row": 1,
+     "edge": "east"
+    }
+   ],
+   "branchRuns": [
+    {
+     "town": "ada-config-agent",
+     "platform": [
+      76,
+      94
+     ],
+     "junction": {
+      "pointsX": 406.2,
+      "frogX": 395.3,
+      "heelX": 387.3,
+      "clearancePointX": 373.1,
+      "trunkStraightFromX": -162,
+      "trunkStraightToX": 456.2,
+      "R": 90,
+      "thetaDeg": 46.1,
+      "straightBetweenM": 8,
+      "branchStraightPastEdgeM": 39,
+      "pointsPastEdgeM": 182.2
+     },
+     "startFrame": "wholly on the trunk: head 417.2, rear 456.2, points 406.2",
+     "standing": "head 74.9, rear 113.9",
+     "inRun": {
+      "samples": 361,
+      "offTrack": 0,
+      "worstOverhang": 0.04,
+      "worstCoupler": 0.05,
+      "minBodyGap": 0.16,
+      "minBodyGapAt": "freight-car and passenger-coach",
+      "nearest": 9.81,
+      "nearestAt": "road-engine by ada-adacli:cabin"
+     },
+     "outRun": {
+      "samples": 361,
+      "offTrack": 0,
+      "worstOverhang": 0.04,
+      "worstCoupler": 0.05,
+      "minBodyGap": 0.16,
+      "minBodyGapAt": "freight-car and passenger-coach",
+      "nearest": 9.81,
+      "nearestAt": "passenger-coach by ada-adacli:cabin"
+     }
+    }
+   ],
+   "crossing": {
+    "at": [
+     202,
+     49.2
+    ],
+    "riverHitsTrunkAtCrossing": 1,
+    "riverHitsTrunkElsewhereToday": 2,
+    "offSquareDeg": 0,
+    "wetSpanM": 5,
+    "banksX": [
+     199.5,
+     204.5
+    ],
+    "offCenterM": 0,
+    "squaredRunEachSideM": 6.5,
+    "westBankToWestEdgeM": 311.5,
+    "eastBankToNearestCurveM": 201.7,
+    "riverLeavesCourseAtX": 136,
+    "southmostZ": 69.7,
+    "branchHits": 0,
+    "tightestBendM": 10.9,
+    "banksNearestBedKeepOffOrPadM": 0.7,
+    "exit": {
+     "before": [
+      224,
+      52.5
+     ],
+     "after": [
+      224,
+      8.2
+     ]
+    },
+    "todayTooCloseToTrunk": [
+     {
+      "x": [
+       -104.2,
+       -81.8
+      ],
+      "overlapM": 4.4
+     },
+     {
+      "x": [
+       56.3,
+       61.5
+      ],
+      "overlapM": 0.5
+     }
+    ],
+    "routesMoved": []
+   },
+   "levelCrossings": [
+    {
+     "id": "trail:2",
+     "kind": "trail",
+     "x": 55.2,
+     "angleDeg": 86.6
+    },
+    {
+     "id": "trail:3",
+     "kind": "trail",
+     "x": -0.5,
+     "angleDeg": 86.4
+    },
+    {
+     "id": "trail:4",
+     "kind": "trail",
+     "x": -0.5,
+     "angleDeg": 86.4
+    },
+    {
+     "id": "road:ada-byron|ada-react19",
+     "kind": "road",
+     "x": 55.6,
+     "angleDeg": 83.9
+    },
+    {
+     "id": "road:ada-config-agent|ada-onboarding",
+     "kind": "road",
+     "x": 55.6,
+     "angleDeg": 83.9
+    },
+    {
+     "id": "road:ada-config-agent|ada-mcp",
+     "kind": "road",
+     "x": 111.5,
+     "angleDeg": 83.1
+    }
+   ],
+   "branchLevelCrossings": [
+    {
+     "branch": "ada-config-agent",
+     "id": "road:ada-config-agent|ada-optimize",
+     "kind": "road",
+     "x": 111.9,
+     "angleDeg": 62.5
+    }
+   ],
+   "through": {
+    "samples": 388,
+    "offTrack": 0,
+    "worstOverhang": 0,
+    "worstCoupler": 0.03,
+    "minBodyGap": 0.26,
+    "minBodyGapAt": "freight-car and passenger-coach",
+    "nearest": 10.7,
+    "nearestAt": "road-engine by ada-mcp:cabin",
+    "firstFrame": "rear -162, head -123 (west edge -112)",
+    "lastFrame": "rear 225, head 264 (east edge 224)"
+   },
+   "ground": {
+    "naturalMaxGradePct": 25.5,
+    "formationMaxGradePct": 1.5,
+    "maxCutInsideM": 1.4,
+    "maxCutWithin30mOfEdgesM": 0.9,
+    "maxFillM": 2.4
+   }
+  },
+  "dialpad": {
+   "bounds": [
+    -112,
+    -124,
+    224,
+    248
+   ],
+   "trunk": {
+    "z": 49.2,
+    "fromX": -162,
+    "toX": 274,
+    "curvesInMap": 0,
+    "lengthInMapM": 336
+   },
+   "stops": [
+    {
+     "town": "seat",
+     "platform": [
+      19,
+      37
+     ],
+     "straightWestToEdgeM": 131,
+     "straightEastToJunctionM": null
+    },
+    {
+     "town": "dp-lint",
+     "platform": [
+      77,
+      95
+     ],
+     "straightWestToEdgeM": 189,
+     "straightEastToJunctionM": null
+    }
+   ],
+   "branches": [],
+   "branchRuns": [],
+   "crossing": {
+    "at": [
+     204,
+     49.2
+    ],
+    "riverHitsTrunkAtCrossing": 1,
+    "riverHitsTrunkElsewhereToday": 2,
+    "offSquareDeg": 0,
+    "wetSpanM": 5,
+    "banksX": [
+     201.5,
+     206.5
+    ],
+    "offCenterM": 0,
+    "squaredRunEachSideM": 6.5,
+    "westBankToWestEdgeM": 313.5,
+    "eastBankToNearestCurveM": null,
+    "riverLeavesCourseAtX": 144,
+    "southmostZ": 71.2,
+    "branchHits": 0,
+    "tightestBendM": 12.2,
+    "banksNearestBedKeepOffOrPadM": 0.7,
+    "exit": {
+     "before": [
+      224,
+      48
+     ],
+     "after": [
+      224,
+      8.2
+     ]
+    },
+    "todayTooCloseToTrunk": [
+     {
+      "x": [
+       -107.9,
+       -83.5
+      ],
+      "overlapM": 4.5
+     },
+     {
+      "x": [
+       -45.1,
+       -34
+      ],
+      "overlapM": 4.2
+     },
+     {
+      "x": [
+       129,
+       129
+      ],
+      "overlapM": 0.2
+     }
+    ],
+    "routesMoved": []
+   },
+   "levelCrossings": [
+    {
+     "id": "trail:2",
+     "kind": "trail",
+     "x": 55.7,
+     "angleDeg": 84.8
+    },
+    {
+     "id": "trail:3",
+     "kind": "trail",
+     "x": 0.8,
+     "angleDeg": 80.6
+    },
+    {
+     "id": "trail:4",
+     "kind": "trail",
+     "x": 0.8,
+     "angleDeg": 80.6
+    },
+    {
+     "id": "road:dp-combobox|dp-tooltip",
+     "kind": "road",
+     "x": -55.5,
+     "angleDeg": 80.8
+    },
+    {
+     "id": "road:dp-edit-hours|dp-lint",
+     "kind": "road",
+     "x": 55.6,
+     "angleDeg": 88.2
+    }
+   ],
+   "branchLevelCrossings": [],
+   "through": {
+    "samples": 388,
+    "offTrack": 0,
+    "worstOverhang": 0,
+    "worstCoupler": 0.03,
+    "minBodyGap": 0.26,
+    "minBodyGapAt": "freight-car and passenger-coach",
+    "nearest": 9.7,
+    "nearestAt": "road-engine by dp-casing:cabin",
+    "firstFrame": "rear -162, head -123 (west edge -112)",
+    "lastFrame": "rear 225, head 264 (east edge 224)"
+   },
+   "ground": {
+    "naturalMaxGradePct": 26.9,
+    "formationMaxGradePct": 1.5,
+    "maxCutInsideM": 1.3,
+    "maxCutWithin30mOfEdgesM": 1.2,
+    "maxFillM": 1.5
+   }
+  },
+  "tools": {
+   "bounds": [
+    -112,
+    -124,
+    224,
+    186
+   ],
+   "trunk": {
+    "z": 49.2,
+    "fromX": -162,
+    "toX": 274,
+    "curvesInMap": 0,
+    "lengthInMapM": 336
+   },
+   "stops": [
+    {
+     "town": "seat",
+     "platform": [
+      19,
+      37
+     ],
+     "straightWestToEdgeM": 131,
+     "straightEastToJunctionM": null
+    },
+    {
+     "town": "tl-board",
+     "platform": [
+      76,
+      94
+     ],
+     "straightWestToEdgeM": 188,
+     "straightEastToJunctionM": null
+    }
+   ],
+   "branches": [],
+   "branchRuns": [],
+   "crossing": {
+    "at": [
+     196,
+     49.2
+    ],
+    "riverHitsTrunkAtCrossing": 1,
+    "riverHitsTrunkElsewhereToday": 2,
+    "offSquareDeg": 0,
+    "wetSpanM": 5,
+    "banksX": [
+     193.5,
+     198.5
+    ],
+    "offCenterM": 0,
+    "squaredRunEachSideM": 6.5,
+    "westBankToWestEdgeM": 305.5,
+    "eastBankToNearestCurveM": null,
+    "riverLeavesCourseAtX": 132,
+    "southmostZ": 69.9,
+    "branchHits": 0,
+    "tightestBendM": 11.2,
+    "banksNearestBedKeepOffOrPadM": 0.7,
+    "exit": {
+     "before": [
+      224,
+      45.2
+     ],
+     "after": [
+      224,
+      8.2
+     ]
+    },
+    "todayTooCloseToTrunk": [
+     {
+      "x": [
+       -111.4,
+       -106.1
+      ],
+      "overlapM": 4.4
+     },
+     {
+      "x": [
+       -75.1,
+       -54.8
+      ],
+      "overlapM": 4.4
+     },
+     {
+      "x": [
+       -15,
+       -15
+      ],
+      "overlapM": 0.3
+     }
+    ],
+    "routesMoved": []
+   },
+   "levelCrossings": [
+    {
+     "id": "trail:2",
+     "kind": "trail",
+     "x": 55,
+     "angleDeg": 88.7
+    },
+    {
+     "id": "trail:3",
+     "kind": "trail",
+     "x": -0.7,
+     "angleDeg": 82.9
+    },
+    {
+     "id": "trail:4",
+     "kind": "trail",
+     "x": -0.7,
+     "angleDeg": 82.6
+    },
+    {
+     "id": "road:tl-board|tl-cos",
+     "kind": "road",
+     "x": 54.4,
+     "angleDeg": 88.9
+    },
+    {
+     "id": "road:tl-cos|tl-memory",
+     "kind": "road",
+     "x": 54.4,
+     "angleDeg": 88.9
+    },
+    {
+     "id": "road:tl-plugins|tl-skills",
+     "kind": "road",
+     "x": 111.9,
+     "angleDeg": 82.5
+    }
+   ],
+   "branchLevelCrossings": [],
+   "through": {
+    "samples": 388,
+    "offTrack": 0,
+    "worstOverhang": 0,
+    "worstCoupler": 0.03,
+    "minBodyGap": 0.26,
+    "minBodyGapAt": "freight-car and passenger-coach",
+    "nearest": 11.7,
+    "nearestAt": "road-engine by tl-character:cabin",
+    "firstFrame": "rear -162, head -123 (west edge -112)",
+    "lastFrame": "rear 225, head 264 (east edge 224)"
+   },
+   "ground": {
+    "naturalMaxGradePct": 25.7,
+    "formationMaxGradePct": 1.5,
+    "maxCutInsideM": 1,
+    "maxCutWithin30mOfEdgesM": 1.5,
+    "maxFillM": 1.2
+   }
+  }
+ },
+ "spurTest": {
+  "rows": [
+   {
+    "R": 22,
+    "overhang": 0.16,
+    "coupler": 0.16,
+    "bodyGap": -0.14,
+    "at": "passenger-coach and freight-car",
+    "offTrack": 0
+   },
+   {
+    "R": 25,
+    "overhang": 0.14,
+    "coupler": 0.14,
+    "bodyGap": -0.1,
+    "at": "freight-car and passenger-coach",
+    "offTrack": 0
+   },
+   {
+    "R": 30,
+    "overhang": 0.12,
+    "coupler": 0.12,
+    "bodyGap": -0.04,
+    "at": "freight-car and passenger-coach",
+    "offTrack": 0
+   },
+   {
+    "R": 35,
+    "overhang": 0.1,
+    "coupler": 0.1,
+    "bodyGap": 0,
+    "at": "freight-car and passenger-coach",
+    "offTrack": 0
+   },
+   {
+    "R": 40,
+    "overhang": 0.09,
+    "coupler": 0.09,
+    "bodyGap": 0.03,
+    "at": "freight-car and passenger-coach",
+    "offTrack": 0
+   },
+   {
+    "R": 60,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "at": "freight-car and passenger-coach",
+    "offTrack": 0
+   },
+   {
+    "R": 90,
+    "overhang": 0.04,
+    "coupler": 0.05,
+    "bodyGap": 0.16,
+    "at": "passenger-coach and freight-car",
+    "offTrack": 0
+   }
+  ],
+  "smallestRadiusBodiesClear": 34.2,
+  "pass22": false
+ }
+}
