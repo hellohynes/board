@@ -187,3 +187,8 @@
 - River 5.6 m (creek 3.6 m); at 4.4 m it read pale (paleShare 0.054). Groves base probability 0.45 to 0.7 so the closer view keeps tree cover over 11.5%.
 - Rail: RAIL_R 24 to 22 and the platform sits behind every switch, so a run from the depot never doubles back (it did at the seat: 179 degrees).
 - Default view at 1440: storefront frontage 46.6 to 57.2 px; plot margin 74 to 79 px.
+
+## 2026-12-14 round 6, E: trunk proposal written (trunk-line-proposal.md)
+- One trunk per region, west edge to east edge: along the seat row's track line (z 49.2), two 60 m curves with a 25 m straight between, out along row 1's track line (z 111.2). 358 m, 1.5% grade, one river crossing at (164, 80.2) in the empty east column.
+- The river's line swings about 22 m south there so the trunk crosses it square; otherwise the crossing falls on the curve (the B2 problem).
+- Five questions for Joshua, each with a recommendation. Drawings trunk-line-{ada,dialpad,tools}.png; planner tools/trunk-plan.mjs. Nothing built; B2 and the rail parts of B3 wait on approval.
