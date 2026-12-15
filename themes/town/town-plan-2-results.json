@@ -1,0 +1,1036 @@
+{
+ "rule": {
+  "train": 39,
+  "platform": 45,
+  "runOut": 3,
+  "after": 8,
+  "R": 60,
+  "curvePref": 90,
+  "curveRegion": 60,
+  "curveFloor": 40,
+  "frog": 0.12435499454676144,
+  "frogTangent": 8,
+  "spacing": 4.5,
+  "island": 8,
+  "offMap": 60,
+  "lineClear": 12,
+  "waterClear": 8,
+  "edgeClear": 6,
+  "block": [
+   46,
+   36
+  ],
+  "street": 10
+ },
+ "train": 39,
+ "marks": {
+  "u0": 53,
+  "uA": 126.47092979582594,
+  "uB": 126.47092979582594,
+  "xRun": 43.47092979582594,
+  "xL": 28.809230071517494,
+  "joins": [
+   {
+    "id": "P1",
+    "to": "P2",
+    "run": 124.5,
+    "straight": 57
+   },
+   {
+    "id": "G",
+    "to": "P3",
+    "run": 124.5,
+    "straight": 57
+   }
+  ]
+ },
+ "legStart": {
+  "north": [
+   -11,
+   60
+  ],
+  "west": [
+   -72.6,
+   -134.6
+  ],
+  "south": [
+   -156.2,
+   -73
+  ],
+  "east": [
+   53.9,
+   -126.6
+  ]
+ },
+ "turnouts": [
+  {
+   "id": "crossover, P2 end",
+   "at": [
+    -11,
+    7
+   ]
+  },
+  {
+   "id": "crossover, P3 end",
+   "at": [
+    -6.5,
+    -36.5
+   ]
+  },
+  {
+   "id": "P1 joins P2",
+   "at": [
+    -11,
+    -64.5
+   ]
+  },
+  {
+   "id": "goods road joins P3",
+   "at": [
+    -6.5,
+    -64.5
+   ]
+  },
+  {
+   "id": "west and south leg off P2",
+   "at": [
+    -11,
+    -66.5
+   ]
+  },
+  {
+   "id": "south leg off the west leg",
+   "at": [
+    -88.6,
+    -134.6
+   ]
+  },
+  {
+   "id": "loco shed siding off P1",
+   "at": [
+    -19,
+    13
+   ]
+  },
+  {
+   "id": "carriage shed siding off the loco siding",
+   "at": [
+    -23.5,
+    -32.5
+   ]
+  }
+ ],
+ "sweeps": [
+  {
+   "route": "P1:north",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P1:west",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P1:south",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:north",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0,
+    "coupler": 0.03,
+    "bodyGap": 0.26,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0,
+    "coupler": 0.03,
+    "bodyGap": 0.26,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:west",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:south",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:east",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P3:east",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "G:east",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "siding: loco shed",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "siding: carriage shed",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.1,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.1,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   }
+  }
+ ],
+ "beside": [
+  {
+   "standing": "P2",
+   "moving": "P1:north",
+   "nearestM": 5,
+   "at": "road-engine by P2 standing road-engine 0"
+  },
+  {
+   "standing": "P1",
+   "moving": "P2:west",
+   "nearestM": 5,
+   "at": "road-engine by P1 standing road-engine 0"
+  },
+  {
+   "standing": "P3",
+   "moving": "P2:east",
+   "nearestM": 1.5,
+   "at": "road-engine by P3 standing road-engine 0"
+  },
+  {
+   "standing": "P2",
+   "moving": "P3:east",
+   "nearestM": 1.5,
+   "at": "road-engine by P2 standing road-engine 0"
+  },
+  {
+   "standing": "P3",
+   "moving": "G:east",
+   "nearestM": 5,
+   "at": "road-engine by P3 standing road-engine 0"
+  },
+  {
+   "standing": "G",
+   "moving": "P3:east",
+   "nearestM": 5,
+   "at": "road-engine by G standing road-engine 0"
+  }
+ ],
+ "platformGap": [
+  {
+   "track": "P1",
+   "nearestPlatformM": 1
+  },
+  {
+   "track": "P2",
+   "nearestPlatformM": 1
+  },
+  {
+   "track": "P3",
+   "nearestPlatformM": 1
+  }
+ ],
+ "regions": {
+  "ada": {
+   "hoods": [
+    {
+     "id": "ada-byron",
+     "name": "byron",
+     "state": "active",
+     "buildings": 18,
+     "blocks": 2
+    },
+    {
+     "id": "ada-config-agent",
+     "name": "config-agent",
+     "state": "needs-you",
+     "buildings": 3,
+     "blocks": 1
+    },
+    {
+     "id": "ada-react19",
+     "name": "react19",
+     "state": "active",
+     "buildings": 3,
+     "blocks": 1
+    },
+    {
+     "id": "ada-harbourline",
+     "name": "harbourline",
+     "state": "stale",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-byron-review",
+     "name": "byron-review",
+     "state": "active",
+     "buildings": 3,
+     "blocks": 1
+    },
+    {
+     "id": "ada-teardown",
+     "name": "teardown",
+     "state": "closed",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-latency",
+     "name": "latency",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-onboarding",
+     "name": "onboarding",
+     "state": "proposed",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-mcp",
+     "name": "mcp",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-adacli",
+     "name": "adacli",
+     "state": "paused",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-optimize",
+     "name": "optimize",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "ada-docs",
+     "name": "docs",
+     "state": "proposed",
+     "buildings": 1,
+     "blocks": 1
+    }
+   ],
+   "region": "ada",
+   "legWater": [
+    {
+     "leg": "north",
+     "crossings": [
+      {
+       "at": [
+        -11,
+        -160
+       ],
+       "wetM": 4,
+       "water": "river:creek"
+      }
+     ]
+    },
+    {
+     "leg": "west",
+     "crossings": []
+    },
+    {
+     "leg": "south",
+     "crossings": []
+    },
+    {
+     "leg": "east",
+     "crossings": [
+      {
+       "at": [
+        103,
+        -127
+       ],
+       "wetM": 16.5,
+       "water": "river:main",
+       "riverHeadingDeg": 125
+      }
+     ]
+    }
+   ],
+   "levels": [],
+   "neighborhoods": 12,
+   "placedHoods": 12,
+   "blocksUsed": 13,
+   "spareBlocks": 1,
+   "spareOnCenterBank": 1,
+   "farthestBlockM": 181,
+   "acrossRiver": 0,
+   "townBox": [
+    -144,
+    -47,
+    70,
+    177
+   ],
+   "placed": [
+    {
+     "hood": "byron",
+     "key": "S2:0",
+     "buildings": 18,
+     "dM": 46
+    },
+    {
+     "hood": "byron",
+     "key": "S2:-1",
+     "buildings": 18,
+     "dM": 72
+    },
+    {
+     "hood": "config-agent",
+     "key": "S1:-1",
+     "buildings": 3,
+     "dM": 56
+    },
+    {
+     "hood": "react19",
+     "key": "N1:-1",
+     "buildings": 3,
+     "dM": 75
+    },
+    {
+     "hood": "harbourline",
+     "key": "N2:-1",
+     "buildings": 1,
+     "dM": 111
+    },
+    {
+     "hood": "byron-review",
+     "key": "N2:1",
+     "buildings": 3,
+     "dM": 111
+    },
+    {
+     "hood": "teardown",
+     "key": "S1:-2",
+     "buildings": 1,
+     "dM": 112
+    },
+    {
+     "hood": "latency",
+     "key": "S2:-2",
+     "buildings": 1,
+     "dM": 121
+    },
+    {
+     "hood": "onboarding",
+     "key": "N1:-2",
+     "buildings": 1,
+     "dM": 123
+    },
+    {
+     "hood": "mcp",
+     "key": "N2:-2",
+     "buildings": 1,
+     "dM": 148
+    },
+    {
+     "hood": "adacli",
+     "key": "N3:-1",
+     "buildings": 1,
+     "dM": 153
+    },
+    {
+     "hood": "optimize",
+     "key": "N3:1",
+     "buildings": 1,
+     "dM": 153
+    },
+    {
+     "hood": "docs",
+     "key": "N3:-2",
+     "buildings": 1,
+     "dM": 181
+    }
+   ]
+  },
+  "dialpad": {
+   "hoods": [
+    {
+     "id": "dp-lint",
+     "name": "lint",
+     "state": "needs-you",
+     "buildings": 2,
+     "blocks": 1
+    },
+    {
+     "id": "dp-messaging",
+     "name": "messaging",
+     "state": "active",
+     "buildings": 4,
+     "blocks": 1
+    },
+    {
+     "id": "dp-callbar",
+     "name": "callbar",
+     "state": "closed",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-tooltip",
+     "name": "tooltip",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-combobox",
+     "name": "combobox",
+     "state": "needs-you",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-resizable",
+     "name": "resizable",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-notify",
+     "name": "notify",
+     "state": "stale",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-kpis",
+     "name": "kpis",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-casing",
+     "name": "casing",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-live-data",
+     "name": "live-data",
+     "state": "stale",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-data-model",
+     "name": "data-model",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-studio",
+     "name": "studio",
+     "state": "paused",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-edit-hours",
+     "name": "edit-hours",
+     "state": "proposed",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "dp-tests",
+     "name": "tests",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    }
+   ],
+   "region": "dialpad",
+   "legWater": [
+    {
+     "leg": "north",
+     "crossings": [
+      {
+       "at": [
+        -11,
+        -160
+       ],
+       "wetM": 4,
+       "water": "river:creek"
+      }
+     ]
+    },
+    {
+     "leg": "west",
+     "crossings": []
+    },
+    {
+     "leg": "south",
+     "crossings": []
+    },
+    {
+     "leg": "east",
+     "crossings": [
+      {
+       "at": [
+        103,
+        -127
+       ],
+       "wetM": 16.5,
+       "water": "river:main",
+       "riverHeadingDeg": 125
+      }
+     ]
+    }
+   ],
+   "levels": [],
+   "neighborhoods": 14,
+   "placedHoods": 14,
+   "blocksUsed": 14,
+   "spareBlocks": 0,
+   "spareOnCenterBank": 0,
+   "farthestBlockM": 196,
+   "acrossRiver": 0,
+   "townBox": [
+    -144,
+    -93,
+    70,
+    177
+   ],
+   "placed": [
+    {
+     "hood": "lint",
+     "key": "S2:0",
+     "buildings": 2,
+     "dM": 46
+    },
+    {
+     "hood": "messaging",
+     "key": "S1:-1",
+     "buildings": 4,
+     "dM": 56
+    },
+    {
+     "hood": "callbar",
+     "key": "S2:-1",
+     "buildings": 1,
+     "dM": 72
+    },
+    {
+     "hood": "tooltip",
+     "key": "N1:-1",
+     "buildings": 1,
+     "dM": 75
+    },
+    {
+     "hood": "combobox",
+     "key": "N2:-1",
+     "buildings": 1,
+     "dM": 111
+    },
+    {
+     "hood": "resizable",
+     "key": "N2:1",
+     "buildings": 1,
+     "dM": 111
+    },
+    {
+     "hood": "notify",
+     "key": "S1:-2",
+     "buildings": 1,
+     "dM": 112
+    },
+    {
+     "hood": "kpis",
+     "key": "S2:-2",
+     "buildings": 1,
+     "dM": 121
+    },
+    {
+     "hood": "casing",
+     "key": "N1:-2",
+     "buildings": 1,
+     "dM": 123
+    },
+    {
+     "hood": "live-data",
+     "key": "N2:-2",
+     "buildings": 1,
+     "dM": 148
+    },
+    {
+     "hood": "data-model",
+     "key": "N3:-1",
+     "buildings": 1,
+     "dM": 153
+    },
+    {
+     "hood": "studio",
+     "key": "N3:1",
+     "buildings": 1,
+     "dM": 153
+    },
+    {
+     "hood": "edit-hours",
+     "key": "N3:-2",
+     "buildings": 1,
+     "dM": 181
+    },
+    {
+     "hood": "tests",
+     "key": "N4:1",
+     "buildings": 1,
+     "dM": 196
+    }
+   ]
+  },
+  "tools": {
+   "hoods": [
+    {
+     "id": "tl-board",
+     "name": "board",
+     "state": "active",
+     "buildings": 5,
+     "blocks": 1
+    },
+    {
+     "id": "tl-cos",
+     "name": "cos",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-skills",
+     "name": "skills",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-ryte",
+     "name": "ryte",
+     "state": "stale",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-character",
+     "name": "character",
+     "state": "paused",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-setup",
+     "name": "setup",
+     "state": "closed",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-callout",
+     "name": "callout",
+     "state": "paused",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-memory",
+     "name": "memory",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-plugins",
+     "name": "plugins",
+     "state": "active",
+     "buildings": 1,
+     "blocks": 1
+    },
+    {
+     "id": "tl-hc",
+     "name": "hc",
+     "state": "proposed",
+     "buildings": 1,
+     "blocks": 1
+    }
+   ],
+   "region": "tools",
+   "legWater": [
+    {
+     "leg": "north",
+     "crossings": [
+      {
+       "at": [
+        -11,
+        -160
+       ],
+       "wetM": 4,
+       "water": "river:creek"
+      }
+     ]
+    },
+    {
+     "leg": "west",
+     "crossings": []
+    },
+    {
+     "leg": "south",
+     "crossings": []
+    },
+    {
+     "leg": "east",
+     "crossings": [
+      {
+       "at": [
+        103,
+        -127
+       ],
+       "wetM": 16.5,
+       "water": "river:main",
+       "riverHeadingDeg": 125
+      }
+     ]
+    }
+   ],
+   "levels": [],
+   "neighborhoods": 10,
+   "placedHoods": 10,
+   "blocksUsed": 10,
+   "spareBlocks": 4,
+   "spareOnCenterBank": 4,
+   "farthestBlockM": 148,
+   "acrossRiver": 0,
+   "townBox": [
+    -144,
+    -1,
+    70,
+    177
+   ],
+   "placed": [
+    {
+     "hood": "board",
+     "key": "S2:0",
+     "buildings": 5,
+     "dM": 46
+    },
+    {
+     "hood": "cos",
+     "key": "S1:-1",
+     "buildings": 1,
+     "dM": 56
+    },
+    {
+     "hood": "skills",
+     "key": "S2:-1",
+     "buildings": 1,
+     "dM": 72
+    },
+    {
+     "hood": "ryte",
+     "key": "N1:-1",
+     "buildings": 1,
+     "dM": 75
+    },
+    {
+     "hood": "character",
+     "key": "N2:-1",
+     "buildings": 1,
+     "dM": 111
+    },
+    {
+     "hood": "setup",
+     "key": "N2:1",
+     "buildings": 1,
+     "dM": 111
+    },
+    {
+     "hood": "callout",
+     "key": "S1:-2",
+     "buildings": 1,
+     "dM": 112
+    },
+    {
+     "hood": "memory",
+     "key": "S2:-2",
+     "buildings": 1,
+     "dM": 121
+    },
+    {
+     "hood": "plugins",
+     "key": "N1:-2",
+     "buildings": 1,
+     "dM": 123
+    },
+    {
+     "hood": "hc",
+     "key": "N2:-2",
+     "buildings": 1,
+     "dM": 148
+    }
+   ]
+  }
+ }
+}

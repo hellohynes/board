@@ -4,7 +4,7 @@ For t1 to pass to the asset agent before slice 2 (f12). Folds in the asset agent
 
 ## TL;DR
 
-**Package 2.0.1 covers slice 1. Slice 1 needs no fallback for rail stock, station pieces, boardwalk modules, telegraph poles, scenery entrances or vegetation. Four requests stay open, and none blocks slice 1: modular bridge pieces, more industry, the wagon and stagecoach as separate models, and flag pivots. One new question is about how fast the 0.5 m wheels turn. The 2.1.0 schema is still a proposal.**
+**Package 2.0.1 covers slice 1. Slice 1 needs no fallback for rail stock, station pieces, boardwalk modules, telegraph poles, scenery entrances or vegetation. Four requests stay open, and none blocks slice 1: modular bridge pieces, more industry, the wagon and stagecoach as separate models, and flag pivots. One new question is about how fast the 0.5 m wheels turn. The 2.1.0 schema is still a proposal. Two new requests (items 7 and 8) are for the town structure (round 2): the Victorian head building Joshua asked for, and the terminal pieces.**
 
 - **Pinned:** `town-models-2.0.1.zip`, SHA-256 `58d55ca1d0240ec68b40e3421ac3e8f6f573f649f5d5eea52ce2370ac3371c66`. 140 models. The manifests stay on schema 2.0.0. I checked the hash on disk on 2026-12-14.
 - **Companion file:** `asset-capabilities.json` (release 2.0.1). It holds sizes in meters, sockets, truck pivots, wheel diameters, light slots, clips and triangle counts. Slice 1 reads it in place of a 2.1.0 schema.
@@ -62,6 +62,8 @@ Also in the package: scenery buildings with `attach:entrance` sockets (houses, c
 | 4 | wind | partial | Separate pivots on flags. Tree weights and the saloon's hanging sign pivot are in. | Flags stay still. |
 | 5 | schema | proposal | 2.1.0 as an additive extension: truck pivots, wheel data, sockets, light slots and wind pivots written into the schema. My draft for review: `manifest-2.1.0-draft.md`. | Read from the capability file. Keep 2.0.0 import working. |
 | 6 | (new) | not tracked | The wheel roll question under "Notes" below. | Turn wheels from the wheel data. |
+| 7 | (new) | not tracked; for the town structure (round 2), not slice 1 or 2 | The terminal's head building, from Joshua (2026-12-15): a Victorian main-street station like `~/notes/sessions/2026-12-15/town/refs/station-building-victorian.png`. Mansard roof with a clock tower and a flag, brick ground floor, green iron and glass canopies. Footprint about 36 x 15 m, facing Main Street, with the concourse and buffer stops on its track side. | The delivered `depot` (12 x 6 m). Nothing is built until Joshua approves the town structure. |
+| 8 | (new) | not tracked; for the town structure (round 2) | Terminal pieces: buffer stops, platform canopies in the same iron and glass as item 7 (for 45 m platforms), a one-road loco shed (about 8 x 26 m, first build), and a carriage shed (about 8 x 22 m, later). The goods shed can be the delivered `freight-shed` at first. | Code-built buffer stops; `platform-shelter` for canopies; no sheds. |
 
 ## Notes for the asset agent
 

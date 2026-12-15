@@ -245,3 +245,11 @@
 - tools/town-plan.mjs draws three layouts on the frontier sample's ground (region-sized site): A diamond with union depot in its angle and Main Street along the east-west line (recommended), B T-town, C junction with the north-south line north only.
 - Most efforts have no sub-efforts (ada 8 of 12, dialpad 12 of 14, tools 9 of 10), so a neighborhood is usually one building; whole 12-lot blocks per effort spread the town across the river. Half blocks for up to 6 buildings fit every region on one bank with spare blocks.
 - Every option's north-south line crosses today's sample creek; proposal brings the creek in from the east bank. B passes 10 m from the river bend, C's north leg 6 m from the river.
+
+## 2026-12-15 town structure round 2 (Addenda 9 and 10)
+- Joshua rejected A/B/C: "Train lines can't intersections like roads because trains may change directions." Addendum 10: the station is a terminal, "They dead end into the station and then head back out onto new lines." Each effort its own block, own stage, creek joins from the east bank, filler later.
+- tools/terminal-geom.mjs builds the head station from trunk-geom's path builder: 3 platform tracks and a goods road, one throat of 1:8 turnouts on 60 m closure curves, west/north/east/south lines curving in, sidings to the sheds. tools/town-plan-2.mjs sweeps and fits it; drawing town-structure-D.png.
+- An 8 m lateral (island platform) costs 71.5 m of throat at 1:8; 4.5 m costs 43.5 m. That, not the curves, sets the station's length. A through station needs about 325 m along one axis: no fit on the 336 x 372 m site.
+- Today's river is square only from z -110 to 0 (shaped for the frontier line at z -64). D crosses at z -127; the generator has to square it there.
+- One block per effort: ada 13 of 14 blocks, dialpad 14 of 14, tools 10 of 14 on the center's bank. Only after the block lattice gave the station its own column (Main Street east-west past the depot) did the regions fit; a lattice centered on the station axis put block columns across the corridor and fit 7.
+- Asset requests 7 and 8 added (Victorian head building, terminal pieces).
