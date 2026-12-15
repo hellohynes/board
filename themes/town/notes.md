@@ -268,3 +268,10 @@
 - Center's bank 17 to 13 blocks: ada 13 of 13, tools 10 of 13, dialpad 13 of 14 (dp-tests short; recommended: open the far bank for dialpad, answer 3's trigger).
 - Asset request 9 (12 m turntable). Review page: trunk-view/structure-4.html.
 - f11 ran once at 17:23Z (load 9.8 at start, 66 during): 64.5% under 16.7 ms, 181 over 33 ms, invalid; baseline not overwritten.
+
+## Round 5 (Addendum 14): build plan only, 2026-12-15
+
+- Wrote `town-build-plan-1.md`: 6 local commits, GEN_VERSION terrain-56 (stations along any axis), FRONTIER_VERSION frontier-6 (D3 planner) and frontier-7 (water). Nothing built.
+- Correction recorded: the crossing window is a planner edit (FRONTIER_VERSION); GEN_VERSION bumps for the north-south station (terrain-gen.js:268 pins station track along x only).
+- Found: riverOf squares the river to RAIL_Z and STREET.z, so the square stretch must be pinned at z -64 and -20 when D3 moves them; the frontier page has no region switch; D3 does not place ambient businesses, homes, church, school or yard.
+- Load at 13:27: 19.0 / 19.5 / 21.8 (14 cores).
