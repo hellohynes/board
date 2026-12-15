@@ -7,7 +7,7 @@
 // Plus RGBA textures over the same rectangle (see the texture pass below): water fields, flow, and three
 // inputs for the ground shader, which runs the baseline baker's color recipe.
 import { PLAT, TILE_M, LOTS, SITE_U, SITE_V, SITE_MID, M, modelTiles, streetEnds } from './region.js';
-export const GEN_VERSION = 'terrain-53';
+export const GEN_VERSION = 'terrain-55';
 export const WATER_LEVEL = -0.34;
 export const CHANNELS = 9;
 // Wheel lanes from a road's centerline (m): a street carries two lanes of ruts, as the baseline's main street
@@ -259,7 +259,7 @@ export function routeFormation(lines, stations, hAt, onPad = () => false) {
     const sm = raw.map((_, k) => { let t = 0, c = 0; for (let q = Math.max(0, k - win); q <= Math.min(n - 1, k + win); q++) { t += raw[q]; c++; } return t / c; });
     const pin = new Map(), railPin = new Set(), padPin = new Set();
     // A road meeting a line already graded (a road it runs beside, the rail it crosses) takes that line's level there.
-    if (!rail) P.forEach((p, k) => { if (onPad(p[0], p[1])) { pin.set(k, raw[k]); padPin.add(k); return; } const v = surfaceNear(p[0], p[1], 2.5); if (v !== undefined) { pin.set(k, v); if (railHit) railPin.add(k); } });
+    if (!rail) P.forEach((p, k) => { if (onPad(p[0], p[1], s[k] > 12 && s[n - 1] - s[k] > 12)) { pin.set(k, raw[k]); padPin.add(k); return; } const v = surfaceNear(p[0], p[1], 2.5); if (v !== undefined) { pin.set(k, v); if (railHit) railPin.add(k); } });
     // a road running beside another (sharing its corridor) that cannot reach a pad it also meets within the grade
     // leaves the other's surface there, and climbs from the pad at the grade instead
     for (const [k, v] of [...pin]) if (!padPin.has(k) && !railPin.has(k) && [...padPin].some(j => Math.abs(v - pin.get(j)) > G * Math.abs(s[k] - s[j]) + 0.02)) pin.delete(k);
@@ -651,7 +651,13 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
   // a cut through rises. Where two lines' grading meets, the nearer line's formation wins, and rail wins over a road. Water and its banks are
   // left to the bridges.
   const hAt = (x, z, c = 0) => { const a = clamp((x - x0) / cell, 0, W - 1.001), b = clamp((z - z0) / cell, 0, H - 1.001), i = Math.floor(a), j = Math.floor(b), fa = a - i, fb = b - j, q = (j * W + i) * CHANNELS + c; return mix(mix(data[q], data[q + CHANNELS], fa), mix(data[q + W * CHANNELS], data[q + (W + 1) * CHANNELS], fa), fb); };
-  const onPad = (x, z) => { const i = Math.round((x - x0) / cell), j = Math.round((z - z0) / cell); return i >= 0 && j >= 0 && i < W && j < H && plat[j * W + i] >= 0; };
+  // How far (x, z) lies inside its pad (pad index q), in meters. A road that only clips a pad's outer meter is not
+  // pinned to the pad there, and may grade that strip within its own flat band (round 7: tools' tl-cos|tl-memory
+  // clipped the tl-cos homestead pad's corner by 0.7 m, was pinned to it and climbed 13.6% to the shared bridge).
+  const PAD_RIM = 1;
+  const padInset = (x, z, q) => { const [a, b, c, d] = pads[q].map(v => v * TILE_M); return Math.min(x - a, c - x, z - b, d - z); };
+  // rim: false at a road's own ends (within 12 m), where it enters its town's pad and keeps the whole pad's level
+  const onPad = (x, z, rim = true) => { const i = Math.round((x - x0) / cell), j = Math.round((z - z0) / cell); if (i < 0 || j < 0 || i >= W || j >= H) return false; const q = plat[j * W + i]; return q >= 0 && (!rim || padInset(x, z, q) >= PAD_RIM); };
   const routes = routeFormation(lines, net.stations, hAt, onPad);
   // Roads first, then rail: rail's bed wins where the two meet (a road crossing the rail meets it at the rail's level).
   // Between them, the road bridges' approaches (roadApproaches), so a rail bed beside a bridge still wins.
@@ -660,16 +666,18 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     if (kind === 'approaches') { roadApproaches(); continue; }
     if (kind === 'crossings') { levelCrossingGrade(); continue; }
     const flatPts = [], fIdx = new Int32Array(N).fill(-1);
-    for (const r of routes) if (r.kind === kind) r.pts.forEach((p, k) => { const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell); flatPts.push([p[0], p[1], r.f[k], r.flat]); if (i >= 0 && j >= 0 && i < W && j < H) fIdx[j * W + i] = flatPts.length - 1; });
+    for (const r of routes) if (r.kind === kind) { const s = [0]; for (let k = 1; k < r.pts.length; k++) s.push(s[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1])); r.pts.forEach((p, k) => { const i = Math.round((p[0] - x0) / cell), j = Math.round((p[1] - z0) / cell); flatPts.push([p[0], p[1], r.f[k], r.flat, s[k] > 12 && s.at(-1) - s[k] > 12]); if (i >= 0 && j >= 0 && i < W && j < H) fIdx[j * W + i] = flatPts.length - 1; }); }
     if (!flatPts.length) continue;
     const eF = edt(fIdx, W, H), reach = RAIL_FLAT + 14;
     for (let k = 0; k < N; k++) {
-      if (eF.I[k] < 0 || Math.sqrt(eF.D[k]) * cell > reach + 2 || (kind === 'road' && plat[k] >= 0)) continue; // a road never regrades a town's or cabin's pad
+      if (eF.I[k] < 0 || Math.sqrt(eF.D[k]) * cell > reach + 2) continue;
       const i = k % W, j = (k - i) / W, x = X(i), z = Z(j), o = k * CHANNELS, d = data[o + 1];
+      if (kind === 'road' && plat[k] >= 0 && padInset(x, z, plat[k]) >= PAD_RIM) continue; // a road never regrades a town's or cabin's pad, except its outer meter (below)
       // the nearest formation point among the route points near this cell (the grid seed is the nearest node, not point)
-      let f = 0, flat = RAIL_FLAT, best = Infinity;
-      for (let q = Math.max(0, eF.I[k] - 3); q <= Math.min(flatPts.length - 1, eF.I[k] + 3); q++) { const r = flatPts[q], dd = Math.hypot(x - r[0], z - r[1]); if (dd < best) { best = dd; f = r[2]; flat = r[3]; } }
+      let f = 0, flat = RAIL_FLAT, best = Infinity, mid = false;
+      for (let q = Math.max(0, eF.I[k] - 3); q <= Math.min(flatPts.length - 1, eF.I[k] + 3); q++) { const r = flatPts[q], dd = Math.hypot(x - r[0], z - r[1]); if (dd < best) { best = dd; f = r[2]; flat = r[3]; mid = r[4]; } }
       if (kind === 'rail' && embG[k] > 0.5 && best > flat + 0.3) continue; // a rail bed's side slope leaves a road bridge's approach fill alone
+      if (kind === 'road' && plat[k] >= 0 && (best > flat || !mid || Math.sqrt(el.D[k]) * cell < PAD_RIM)) continue; // a pad's outer meter: only under the road itself, away from its ends and a meter clear of any lot
       const slope = Math.max(0, best - flat) * 0.5, keep = soft((-d - 0.5) / 1.5);
       data[o] = mix(data[o], clamp(data[o], f - slope, f + slope), keep);
     }
@@ -729,7 +737,10 @@ export function generateTerrain(layout, { cell = 1.5, tex = 1024 } = {}) {
     for (const c of net.crossings.filter(c => c.kind === 'road')) {
       const r = routes.find(r => r.id === c.line); if (!r) continue;
       const P = r.pts, sp = roadBridgeSpan(c, P, r.f, (x, z) => hAt(x, z, 1), pads.map(q => q.map(v => v * TILE_M)), lines.filter(l => l.kind === 'rail').flatMap(l => l.pts)), [ux, uz] = sp.u, { lev, S, e, ab } = sp, flat = r.flat, reachB = 14;
-      const step = Math.hypot(P[c.index][0] - P[c.index - 1][0], P[c.index][1] - P[c.index - 1][1]) || 1, fAt = along => r.f[clamp(Math.round(c.index + along / step), 0, P.length - 1)];
+      // the formation at a distance along the bridge's axis: the road point that far from the crossing along the road
+      // (by arc length; one segment's spacing near the crossing, 0.65 m in ada, read it up to 7 points too far out)
+      const arc = [0]; for (let k = 1; k < P.length; k++) arc.push(arc[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+      const fAt = along => { const v = arc[c.index] + along; let k = 1; while (k < P.length - 1 && arc[k] < v) k++; const t = clamp((v - arc[k - 1]) / ((arc[k] - arc[k - 1]) || 1)); return mix(r.f[k - 1], r.f[k], t); };
       // along the line: the road's formation out past the abutments, the spill slope from each abutment to the
       // water's edge, the waterline between the edges (only bank cells beside the channel are there)
       // past each abutment: the formation, with any hollow filled up to the lower of the deck and the highest
