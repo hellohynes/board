@@ -204,3 +204,9 @@
 ## 2026-12-14 round 6, C: world.banks after B3
 - The banks probe no longer skips samples within a crossing's span plus 8 m. With approaches in: 27 samples, 24 cut, brow share on cut banks 0.208 (target 0.4), mean face to grass 0.917. Without them (before): 9 samples, 8 cut, 0.375. Fails either way, so the bank strip mesh stays last.
 - The 15 new samples are mostly approach embankments, which B3 draws as grassy fill rather than a dark face. Question for Joshua: count a graded embankment as a cut bank (it then needs a brow), or class it with sand bars as not cut?
+
+## 2026-12-14 round 6, D: quiet frame run
+- Load average 7.3 before, 7.7 after (1 min; waited from 20, which was the system's file-event and Sophos scanners plus Chrome). Nothing else of mine ran.
+- 2560 x 1600 @1x: 1060 frames, mean 9.43 ms, p50 8.3, p95 16.7, p99 17.5, max 75.2, 4 over 20 ms, 768 draw calls, 2.35 M triangles. 1440 x 900: mean 9.12 / 9.30, p95 16.7, p99 17.8 / 18.0.
+- Frame times step in 8.33 ms refreshes, so p95 16.7 means at least 5% of frames miss one refresh. Not under 16.7 with headroom.
+- First cut: a per-frame budget for the dress chunk steps while panning (woods up to 7.1 ms, grass 6.3, plants 4.5 in one step, against an 8.3 ms frame): split them into pieces of 2 ms or less and build one piece a frame.
