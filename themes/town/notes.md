@@ -253,3 +253,10 @@
 - Today's river is square only from z -110 to 0 (shaped for the frontier line at z -64). D crosses at z -127; the generator has to square it there.
 - One block per effort: ada 13 of 14 blocks, dialpad 14 of 14, tools 10 of 14 on the center's bank. Only after the block lattice gave the station its own column (Main Street east-west past the depot) did the regions fit; a lattice centered on the station axis put block columns across the corridor and fit 7.
 - Asset requests 7 and 8 added (Victorian head building, terminal pieces).
+
+## 2026-12-15 town structure round 3 (Addenda 11 and 12)
+- Small fixes first (L1 shed conflict and engine release, L2+L4 streets and river crossing, L3 permanent claims, Q1 one delivery per message, P1 P2 Q3); report-town-checks.md. New tools: town-claims, town-streets, town-water, terminal-release, town-d2, each with tests that pass on D2 and fail on round 2.
+- D2: 153 m straight kept, buffer stops 30 m south (z 90), sheds are parallel sidings 8 m off P1 and G (no track through a shed), turntable behind the loco shed (an engine keeps its facing through any number of reversals). Release proven for both engines on every track with the other tracks occupied; siding points 18 m past a standing train's tail (round 2: 5 m).
+- 153 m plus 30 m south puts the west and east lines out the north edge, so no rail bridge in the map; the square river stretch would need buffer stops at z 177. Recorded as question 1 with A (as drawn) recommended.
+- Streets come before blocks; every lot walks to the square and takes deliveries off the forecourt. Three road bridges pass (31 to 32.5 m, under 6 degrees off square); far bank gives 3 blocks on a 4 m lane. Fit: ada 13 of 20, dialpad 14 of 20, tools 10 of 20.
+- Review page: trunk-view/structure-3.html. f11 gate still needs a calm-machine run.
