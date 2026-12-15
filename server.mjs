@@ -98,6 +98,7 @@ import { createSweeper } from './lib/sweeper.mjs';
 import { runOp, listOps } from './lib/ops.mjs';
 import { findMatches, findEfforts, survivorOf } from './lib/matches.mjs';
 import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
+import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -431,6 +432,9 @@ export async function startBoard(opts = {}) {
     // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
     const links = placement ? effortLinks(db, placement) : new Map();
     const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
+    // One card per effort, rolled up from its items (lib/rollup.mjs). The page reads `cards` until it draws these; effort_cols caches each card's column and since.
+    let effortCards = [];
+    if (withEffort && efforted) { try { effortCards = rollupFromCards(db, withEffort.cards); saveEffortCols(db, effortCards); } catch (e) { log('effort roll-up failed:', e.message); } }
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
     // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
@@ -446,7 +450,7 @@ export async function startBoard(opts = {}) {
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], model: useDb() ? modelPayload(db) : { efforts: [], tags: [] }, effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, effortCards, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], model: useDb() ? modelPayload(db) : { efforts: [], tags: [] }, effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.

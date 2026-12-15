@@ -42,7 +42,7 @@ test('the migration makes town its own top-level effort, parks paused streams an
   assert.equal(events(), n);
 });
 
-test('an agent cannot archive an item', () => {
+test('archiving an item is a person only, and undo restores it', () => {
   const db = seed();
   const r = runOp(db, { op: 'archive_item', args: { item: 'work' }, actorKind: 'agent', actor: 't2h9' });
   assert.equal(r.code, 'refused');
