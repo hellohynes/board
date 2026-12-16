@@ -55,6 +55,7 @@ import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, g
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
 import { loadPrLinks, withLinkedPrs } from './lib/prlinks.mjs';
+import { buildOrganize } from './lib/organize.mjs';
 import { buildEfforts, cardQueue, combinedQueue, effortOptions, reviewSession, unassignedCards } from './lib/efforts.mjs';
 import { effortLinks, hasEfforts, readPlacement } from './lib/effortlink.mjs';
 import { loadAliases } from './lib/effortalias.mjs';
@@ -1724,6 +1725,7 @@ export async function startBoard(opts = {}) {
       { const m = req.method === 'GET' && /^\/api\/documents\/(\d+)$/.exec(url.pathname);
         if (m) { const d = useDb() ? getDocument(db, m[1]) : null; return d ? json(res, 200, { document: d }) : json(res, 404, { ok: false, error: 'no document ' + m[1] }); } }
       if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
+      if (req.method === 'GET' && url.pathname === '/api/organize') return json(res, 200, useDb() ? { ok: true, ...buildOrganize(db, { file: opts.organizeFile }) } : { ok: false, error: 'the organize view needs the database store' }); // read only: the draft sorting is never stored
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
       if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
       if (req.method === 'POST' && url.pathname === '/api/look') return await handleLook(req, res);

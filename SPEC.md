@@ -329,6 +329,15 @@ Agents reach the board through a small set of MCP tools. The old names keep work
   - **What it writes.** An item gets the usual `archive` row with `by: chief` and the reason, so the Archived view shows `Archived by chief: <reason>`. An effort gets `state: archived`, `state_by: chief` and `state_reason`. One `op` event records the actor (the chief's address), `refs.by: chief` and the undo steps. The user's Undo (by seq) and Restore (`restore_item`, `restore_effort`) work on it as on the user's own archive. The same entry points: MCP `archive_effort { effort, reason, approved_by?, role, address }` and `archive_item { item, reason, approved_by?, role, address }`; CLI `node bin/op.mjs archive_effort '{"effort":"<id>","reason":"<why>"}' --role chief:dialpad --address t1 [--approved-by "<who>"]` (and `archive_item '{"item":"<id or code>",...}'`).
   - **Not checked.** The board cannot see a live terminal on a done item, and the stored PR state can be a refresh behind: both are the chief's to look at, and `approved_by` is the way past a stale not-done answer.
 
+## Organize view (read only)
+
+The Organize tab shows a suggested sorting of efforts into areas. `GET /api/organize` (`lib/organize.mjs`) reads `organize/draft-areas.json` (area order, which effort id sits in which area, extra tags) and the store, and writes nothing. The `efforts.area` column is not used: it means the login org.
+
+- An effort the file does not list lands in the last area (Unsorted); a listed id with no effort is skipped.
+- An effort with a parent is a milestone of that parent (the board-rebuild phases): listed in order under it, and its cards count toward the parent.
+- A live card is not archived, not done and not merged. Last activity is the newest `tasks.updated_at` of the effort's cards. Quiet means open with no card activity for 14 days (an open effort with no cards is quiet).
+- Unplaced cards are live cards with no effort. Each is listed under the effort whose id is its stream; the ones with no stream are the final list.
+
 ## Worktree sweeper
 
 Every git worktree and local branch the board can find either links to an effort or shows as **orphaned**, and the user clears them one at a time. The sweeper (`lib/sweeper.mjs`) is read only; the Remove button is the only thing that changes anything, per item, through the guard. Every removal, by any path, writes one event (see Removal events).

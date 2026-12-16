@@ -20,7 +20,7 @@ const shown = computed(() => {
   return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
-const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['streams', 'Streams'], ['archived', 'Archived']];
+const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['organize', 'Organize'], ['streams', 'Streams'], ['archived', 'Archived']];
 // DtTabGroup: manual activation (arrows move focus and wrap, Home/End, Enter or Space open the focused tab), roving tabindex.
 const onTabs = e => { if (e.selected && e.selected !== ui.page) emit('page', e.selected); };
 

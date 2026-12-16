@@ -1,0 +1,30 @@
+/* Organize: one section per area, a row per effort, the cards that sit in no effort listed under their stream. Read only. */
+@layer board {
+  .organize { position: relative; z-index: 0; isolation: isolate; flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: var(--dt-spacing-200); display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
+  .organize__note { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .organize__warn { margin: 0; color: var(--dt-color-foreground-critical); }
+  .ocounts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-200); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
+  .ocounts b { color: var(--dt-color-foreground-primary); font-variant-numeric: tabular-nums; }
+  .oarea__head .count { color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
+  .oarea__head { margin: 0 0 var(--dt-spacing-50); font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .orows, .ocards, .omiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .orows { gap: var(--dt-spacing-50); }
+  .orow { border: var(--dt-size-border-100) solid var(--dt-shell-color-border-default); border-radius: var(--dt-size-radius-400); background: var(--dt-color-surface-primary); padding: var(--dt-spacing-50) var(--dt-spacing-100); }
+  .orow__line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); }
+  .orow__title { font-weight: var(--dt-font-weight-semi-bold); }
+  .orow__id { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .orow__facts { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); margin-inline-start: auto; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); font-variant-numeric: tabular-nums; }
+  .otag { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--dt-size-radius-300); padding-inline: var(--dt-spacing-50); }
+  .otag--state { color: var(--dt-color-foreground-tertiary); }
+  .oquiet { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-warning); }
+  .orow__more { background: none; border: 0; padding: 0; font: inherit; font-size: var(--dt-font-size-100); color: var(--dt-color-link-primary-hover); cursor: pointer; text-decoration: underline; }
+  .orow__more:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .omiles { margin-block-start: var(--dt-spacing-50); padding-inline-start: var(--dt-spacing-100); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-subtle); list-style: decimal inside; }
+  .omile { display: list-item; padding-block: var(--dt-spacing-25); font-size: var(--dt-font-size-100); }
+  .omile > span { margin-inline-end: var(--dt-spacing-100); }
+  .omile .orow__facts { display: inline-flex; margin-inline-start: 0; }
+  .ocards { margin-block-start: var(--dt-spacing-50); }
+  .ocard { display: flex; align-items: baseline; gap: var(--dt-spacing-100); padding: var(--dt-spacing-25) 0; border-top: var(--dt-size-border-100) solid var(--dt-color-border-subtle); overflow-wrap: anywhere; }
+  .ocard:first-child { border-top: 0; }
+  .ocard .orow__id { margin-inline-start: auto; white-space: nowrap; }
+}
