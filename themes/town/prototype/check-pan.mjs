@@ -10,7 +10,7 @@ const exe = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_
 const browser = await chromium.launch({ executablePath: exe, headless: true, timeout: 20000, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 console.log(`browser pid ${browser.process?.()?.pid ?? 'n/a'}`);
 const kill = setTimeout(() => { console.log('hard timeout'); browser.close().finally(() => process.exit(2)); }, Number(process.env.CHECKPAN_TIMEOUT_MS || 180000));
-const EDGE_PX = 8, fails = [], errors = [];
+const EDGE_PX = 8, EAST_SHARE = 0.12, fails = [], errors = [];   // the east end block keeps 12% of the viewport width from the screen edge at the east limit
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -49,6 +49,7 @@ try {
     });
     console.log(JSON.stringify(r));
     for (const [k, e] of Object.entries(r.edges)) if (!(e.slackPx >= EDGE_PX)) fails.push(`${w}x${h} ${k}: ${e.building} has ${e.slackPx} px to the viewport edge, needs ${EDGE_PX}`);
+    for (const [k, e] of Object.entries(r.edges)) if (k.startsWith('east@') && !(e.slackPx >= EAST_SHARE * w)) fails.push(`${w}x${h} ${k}: ${e.building} has ${e.slackPx} px, needs ${Math.round(EAST_SHARE * w)} (12% of the width)`);
     for (const c of r.centered) if (!(c.worst.slack >= r.spare)) fails.push(`${w}x${h} zoom ${c.zoom}: centered ${c.worst.id} has ${c.worst.slack} px, needs ${r.spare}`);
   }
   if (errors.length) fails.push(`page errors: ${errors.join(' | ')}`);

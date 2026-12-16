@@ -8,7 +8,7 @@ import { selectParts, walkChecks, gaugeFailures, railSeparation, FRONTIER_PARTS 
 import { judge, failedChecks, networkPass, KNOWN_3D } from '../../themes/town/prototype/check-verdict.mjs';
 import { RAIL_OFFSETS } from '../scene/rail-gauge.js';
 import { planFrontier, frontierLayout, RAIL } from '../engine/frontier/plan.js';
-import { panLimits, buildingExtent } from '../engine/frontier/pan-limits.js';
+import { panLimits, buildingExtent, EAST_MARGIN } from '../engine/frontier/pan-limits.js';
 
 const proto = new URL('../../themes/town/prototype/', import.meta.url).pathname;
 const W = new URL('../', import.meta.url);
@@ -137,10 +137,12 @@ test('brick blocks: the same input gives the same plan, and a pack without them 
   assert.equal(brickRects(planFrontier({ snap, caps: old })).length, 0);
 });
 
-// ---- pan limits: the camera can reach past every building's far edge, and no side is narrower than before
-test('panLimits: every building edge is inside the limits by the margin, and the old box is kept', () => {
+// ---- pan limits: the camera can reach past every building's far edge (the east side stops EAST_MARGIN past it), and Denver keeps its box
+test('panLimits: the frontier\'s west, north and south reach every building by the margin; the east stops EAST_MARGIN past the east-most building; Denver keeps its old box', () => {
   const old = { x: [-88, 88], z: [-100, 100] }, lim = panLimits(plan, old), e = buildingExtent(plan);
-  assert.ok(lim.x[0] <= e.x[0] - e.margin && lim.x[1] >= e.x[1] + e.margin && lim.z[0] <= e.z[0] - e.margin && lim.z[1] >= e.z[1] + e.margin);
-  assert.ok(lim.x[0] <= old.x[0] && lim.x[1] >= old.x[1] && lim.z[0] <= old.z[0] && lim.z[1] >= old.z[1]);
+  assert.ok(lim.x[0] <= e.x[0] - e.margin && lim.z[0] <= e.z[0] - e.margin && lim.z[1] >= e.z[1] + e.margin);
+  assert.equal(lim.x[1], e.x[1] + EAST_MARGIN);
+  assert.ok(lim.x[0] <= old.x[0] && lim.z[0] <= old.z[0] && lim.z[1] >= old.z[1]);
   assert.ok(e.margin >= 10, `margin ${e.margin} covers the 15 m block's half diagonal`);
+  const d3 = panLimits({ ...plan, d3: true }, old); assert.ok(d3.x[1] >= old.x[1] && d3.x[1] >= e.x[1] + e.margin);
 });
