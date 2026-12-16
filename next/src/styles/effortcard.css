@@ -11,6 +11,12 @@
   .card--effort .prs__more:hover { text-decoration: underline; }
   .effort__driver { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); }
 
+  /* waiting effort cards list the items that wait on the person, so they run taller than the others */
+  .effort__waiting { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; font-size: var(--dt-font-size-100); }
+  .effort__waiting-item { display: flex; min-width: 0; padding-inline-start: var(--dt-spacing-200); position: relative; color: var(--dt-color-foreground-primary); }
+  .effort__waiting-item::before { content: ""; position: absolute; inset-inline-start: 0; inset-block-start: 0.55em; inline-size: var(--dt-spacing-100); block-size: var(--dt-spacing-100); border-radius: 50%; background: var(--dt-color-foreground-warning); }
+  .effort__waiting-more { padding-inline-start: var(--dt-spacing-200); color: var(--dt-color-foreground-tertiary); }
+
   /* the effort's drawer */
   .effort-drawer__code { display: flex; align-items: center; gap: var(--dt-spacing-100); margin-block-start: var(--dt-spacing-100); }
   .effort-drawer__state { display: flex; flex-direction: column; gap: var(--dt-spacing-200); }

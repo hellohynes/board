@@ -19,6 +19,13 @@ const t = computed(() => ageMs(props.card));
 const prs = computed(() => effortPrs(props.card, cardById.value, prsOf));
 const shownPrs = computed(() => prs.value.slice(0, MAX_EFFORT_PRS));
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
+// In the Waiting column the card is already waiting on the person, so the 'Awaiting you' badge says nothing new: show which items wait instead (titles, three at most; the drawer has the rest).
+const inWaiting = computed(() => props.card.col === 'waiting');
+const MAX_WAITING_ITEMS = 4;
+const waitingItems = computed(() => (inWaiting.value ? (props.card.itemIds || []).map((id) => cardById.value[id]).filter((c) => c && (c.col === 'waiting' || c.status === 'Awaiting you')) : []));
+const shownWaiting = computed(() => waitingItems.value.slice(0, MAX_WAITING_ITEMS));
+const moreWaiting = computed(() => waitingItems.value.length - shownWaiting.value.length);
+const showBadge = computed(() => !(inWaiting.value && props.card.status === 'Awaiting you'));
 </script>
 
 <template>
@@ -48,10 +55,14 @@ const morePrs = computed(() => prs.value.length - shownPrs.value.length);
           <button v-if="morePrs > 0" type="button" class="prs__more" :title="`${morePrs} more in the drawer`" @click="emit('open', card.id)">+{{ morePrs }}</button>
         </div>
         <p v-if="driver && card.col !== 'idle'" class="card__line effort__driver" :title="driver.title"><hl :text="driver.title" /></p>
+        <ul v-if="shownWaiting.length" class="effort__waiting" data-effort-waiting aria-label="Waiting on you">
+          <li v-for="w in shownWaiting" :key="w.id" class="effort__waiting-item" :title="w.title"><span class="clamp"><hl :text="w.title" /></span></li>
+          <li v-if="moreWaiting > 0" class="effort__waiting-more">+{{ moreWaiting }} more in the drawer</li>
+        </ul>
         <div class="card__row">
           <span v-if="isNew" class="new-mark">New</span>
           <span class="age" :data-ts="t || ''"><hl :text="waiting || (t ? rel(t) : '')" /></span>
-          <div class="card__row-right"><status-badge :status="card.status" /></div>
+          <div v-if="showBadge" class="card__row-right"><status-badge :status="card.status" /></div>
         </div>
       </div>
     </dt-box>
