@@ -34,37 +34,55 @@ test('check-frontier.mjs exits non-zero on an unknown or empty part and runs not
   assert.equal(statSync(results).mtimeMs, before, 'no results are written for a rejected selection');
 });
 
-// ---- walks: the real plan through the real rule (decks are the walk, modules join the gaps, 12 m clear)
+// ---- walks: the real plan through the real rule (the pack's boardwalk planner: decks are the walk, fills cover the gaps, 12 m clear)
 const walkPlan = () => ({ walks: structuredClone(plan.walks), empty: structuredClone(plan.empty), lines: plan.lines, numbers: plan.numbers });
 test('walkChecks: the planned Main Street walks pass every verify point, and the measurements are the plan\'s own', () => {
   const r = walkChecks(plan); assert.deepEqual(r.fails, []);
-  assert.equal(r.measured.clearRoadwayM, plan.numbers.street.clear); assert.equal(r.measured.maxOverlapM2, 0); assert.equal(r.measured.runGaps, 0); assert.equal(r.measured.doorsOnDecks, r.measured.decks);
+  assert.equal(r.measured.clearRoadwayM, plan.numbers.street.clear); assert.ok(r.measured.maxOverlapM2 < 0.01); assert.equal(r.measured.runGaps, 0); assert.equal(r.measured.doorsOnDecks, r.measured.decks);
+  assert.ok(r.measured.walkingDepthM.min >= 1.8 - 0.011 && r.measured.walkingDepthM.max <= 2.0 + 0.011, 'walking depth 1.8 to 2.0 m');
 });
-test('walkChecks: a missing joining module, an overlapping one, a narrowed roadway, and a walk on open frontage each fail', () => {
-  let p = walkPlan(); p.walks.modules.splice(p.walks.modules.findIndex(m => !m.end), 1);
-  assert.match(walkChecks(p).fails.join(), /no walk from x/);
-  p = walkPlan(); const g = p.walks.modules.find(m => !m.end); p.walks.modules.push({ ...g });
+test('walkChecks: a missing fill, an overlapping one, a narrowed roadway, and a walk on open frontage or an alley mouth each fail', () => {
+  let p = walkPlan(); p.walks.fills.splice(p.walks.fills.findIndex(f => f.kind === 'join'), 1);
+  assert.match(walkChecks(p).fails.join(), /m of walk at x/);
+  p = walkPlan(); p.walks.fills.push({ ...p.walks.fills.find(f => f.kind === 'join') });
   assert.match(walkChecks(p).fails.join(), /overlaps/);
   p = walkPlan(); for (const d of p.walks.decks) if (d.side === 'N') d.z = d.z.map(v => v + 0.5);
-  assert.match(walkChecks(p).fails.join(), /roadway|not on the street edge/);
-  p = walkPlan(); const e = p.empty[0], x = (e.rect[0] + e.rect[2]) / 2; p.walks.modules.push({ model: 'walk-straight', x, z: (e.rect[1] + e.rect[3]) / 2, rot: Math.PI / 2, side: e.side, gap: true });
+  assert.match(walkChecks(p).fails.join(), /roadway|street edge/);
+  p = walkPlan(); const e = p.empty[0]; p.walks.fills.push({ kind: 'join', side: e.side, x: (e.rect[0] + e.rect[2]) / 2, z: (e.rect[1] + e.rect[3]) / 2, width: 2, depth: 1.8, rot: e.side === 'N' ? 0 : Math.PI, brick: false });
   assert.match(walkChecks(p).fails.join(), /must stay open/);
+  p = walkPlan(); const mouth = plan.lines.find(l => l.id === 'track:alley-north').pts.find(q => q[1] === plan.walks.edge.N); p.walks.modules.push({ model: 'walk-steps', x: mouth[0], z: mouth[1] - 0.75, rot: Math.PI / 2, side: 'N', end: true });
+  assert.match(walkChecks(p).fails.join(), /alley-north mouth/);
 });
-test('walkChecks: planks along the street, and a door off its deck, fail', () => {
-  let p = walkPlan(); p.walks.modules.find(m => !m.end).rot = 0;
+test('walkChecks: planks along the street, steps descending toward the walk, a door off its deck, and a fill with no deck beside it fail', () => {
+  let p = walkPlan(); p.walks.fills.find(f => f.depth >= 0.1).rot += Math.PI / 2;
   assert.match(walkChecks(p).fails.join(), /planks must run across/);
+  p = walkPlan(); p.walks.modules[0].rot += Math.PI;
+  assert.match(walkChecks(p).fails.join(), /descends the wrong way/);
   p = walkPlan(); p.walks.decks[0].door = [p.walks.decks[0].x[1] + 3, p.walks.decks[0].z[0]];
   assert.match(walkChecks(p).fails.join(), /off its deck/);
+  p = walkPlan(); p.walks.fills.find(f => f.kind === 'join').x += 0.3;
+  assert.match(walkChecks(p).fails.join(), /does not match a joint|does not touch a deck/);
 });
 test('walkChecks: a wooden piece against a brick building\'s deck fails', () => {
-  const p = walkPlan(), b = p.walks.modules.find(m => m.model.startsWith('brick-')); assert.ok(b, 'the plan has brick walks');
-  b.model = b.end ? 'walk-steps' : 'walk-straight';
+  const p = walkPlan(), b = p.walks.fills.find(f => f.brick) || p.walks.modules.find(m => m.model.startsWith('brick-')); assert.ok(b, 'the plan has brick walks');
+  if (b.kind) b.brick = false; else b.model = 'walk-steps';
   assert.match(walkChecks(p).fails.join(), /touches the brick deck/);
 });
 test('walkChecks: no runs fails', () => assert.deepEqual(walkChecks({ walks: { runs: [] } }).fails, ['no walk runs']));
-test('decks.js still matches the active pack\'s models (run themes/town/tools/decks.mjs after a pack change)', () => {
-  const r = spawnSync('node', [`${new URL('../../themes/town/tools/decks.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });
+test('boardwalk.js still matches the active pack\'s helper (run themes/town/tools/boardwalk.mjs after a pack change)', () => {
+  const r = spawnSync('node', [`${new URL('../../themes/town/tools/boardwalk.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
+});
+test('the vendored planner reproduces the asset agent\'s recorded trial (boardwalk-checks.json): same joins, depths, curbs and clear roadway on both sides', async () => {
+  const dir = new URL(`assets/packs/${active.version}/`, W), rec = JSON.parse(readFileSync(new URL('boardwalk-checks.json', dir), 'utf8')), { planWalkRun } = await import('../engine/frontier/boardwalk.js');
+  const lots = [{ model: 'bank', x: -10.5 }, { model: 'brick-block-3-end', x: 0 }, { model: 'post-office-city', x: 10.5 }, { model: 'land-office-city', x: 16.5 }];   // the example in BOARDWALK.md
+  for (const t of rec.trialRuns) {
+    const r = planWalkRun({ assets: caps }, lots, { side: t.side, streetZ: -20, clear: rec.roadClearanceM, grade: 0, minDepth: 1.8 });
+    assert.equal(r.curb, t.curb);
+    assert.deepEqual(r.joints.map(j => [j.from, j.to, j.depth].map(v => +v.toFixed(3))), t.joins.map(j => [j.from, j.to, j.depth].map(v => +v.toFixed(3))), `${t.side} joints`);
+    assert.deepEqual(r.placements.map(p => +p.depth.toFixed(3)), t.depths, `${t.side} depths`);
+  }
+  for (const [id, piece] of Object.entries(rec.pieces)) { const a = caps[id]; assert.deepEqual(a.deckEdges, piece.sockets, `${id} sockets`); assert.equal(a.triangles, piece.triangles, `${id} triangles`); assert.deepEqual(a.sizeMeters, [1.5, 1.5], `${id} size`); }
 });
 
 // ---- gauge: measured from the renderer's own offsets
@@ -133,7 +151,7 @@ test('brick blocks: every blank +X wall meets a building, mid blocks have a bloc
 });
 test('brick blocks: the same input gives the same plan, and a pack without them gets none', () => {
   assert.deepEqual(planFrontier({ snap, caps }).buildings, plan.buildings);
-  const old = JSON.parse(readFileSync(new URL('assets/packs/2.0.1/asset-capabilities.json', W), 'utf8')).assets;
+  const old = Object.fromEntries(Object.entries(caps).filter(([id]) => !id.startsWith('brick-block')));   // a pack without the brick blocks
   assert.equal(brickRects(planFrontier({ snap, caps: old })).length, 0);
 });
 

@@ -16,6 +16,8 @@ import { makeKit, seeded } from '../kit/core.js';
 import { createCountry } from '../country.js';
 import { buildRegionPieces } from '../buildings.js';
 import { loadStorefronts, drawStorefronts } from '../storefronts.js';
+import { townLoader } from '../figures.js';
+import { makeWalkFill } from '../../engine/frontier/boardwalk.js';
 import { loadTreeKit, createTrees } from '../trees.js';
 import { ClearanceAudit } from '../clearance.js';
 import { drawDiag } from './diag.js';
@@ -72,10 +74,12 @@ async function start() {
   const models = [...new Set(plan.buildings.filter(b => b.model).map(b => b.model)
     .concat(plan.walks.modules.map(m => m.model).filter(m => !m.startsWith('brick-')), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
   const tModels = performance.now();
-  const [{ terrain, source, ms }, treeKit, kitModels] = await Promise.all([
+  const [{ terrain, source, ms }, treeKit, kitModels, walkTemplate] = await Promise.all([
     loadTerrain(layout, key, { workerUrl: new URL('./worker.js', import.meta.url).href, message: { plan: { snap, caps, recorded }, layout: LAYOUT } }),
     loadTreeKit(),
     loadStorefronts(models.map(m => fileOf(caps, m)), PACK).then(k => (S.modelsMs = Math.round(performance.now() - tModels), k)),
+    // the pack's straight walk, as loaded (its own materials): makeWalkFill cuts the infill boards from them
+    plan.walks.fills.length ? fetch(`${PACK}walk-straight.glb`).then(r => { if (!r.ok) throw new Error(`walk-straight.glb: ${r.status}`); return r.arrayBuffer(); }).then(buf => townLoader().parseAsync(buf, PACK)).then(g => g.scene) : null,
   ]);
   const group = new T.Group(); group.name = 'frontier'; scene.add(group);
   const sampler = makeSampler(terrain);
@@ -90,7 +94,7 @@ async function start() {
   const pieces = new T.Group(); pieces.name = 'pieces'; group.add(pieces);
   const g = ground.ground; g.routes = terrain.routes;
   const out = buildRegionPieces(pieces, layout, { ...snap, efforts: [], runs: [], agents: [], branches: [] }, g, audit, {});
-  const placed = placeModels(group, plan, caps, kitModels, g, audit);
+  const placed = placeModels(group, plan, caps, kitModels, g, audit, walkTemplate);
   for (const b of plan.buildings) if (b.kind === 'graybox') placed.boxes.push(b.rect);   // dressing keeps off the stand-ins too
   S.built = { out, placed, audit };
   // Reservations for optional dressing on a coarse grid (as on /town): a tree or stone never lands in another solid.
@@ -129,7 +133,7 @@ async function start() {
 // ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
 // grade), walk modules, survey tripods on surveyed lots, hitching rails, and the f5 still (two passing wagons and
 // pedestrians on Main Street). A footprint on uneven ground stands on the highest point with a foundation down.
-function placeModels(group, plan, caps, kitModels, ground, audit) {
+function placeModels(group, plan, caps, kitModels, ground, audit, walkTemplate) {
   const placements = [], boxes = [], misses = [], found = [];
   const maxG = ([x0, z0, x1, z1]) => { let m = -Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) m = Math.max(m, ground(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4)); return m; };
   const minG = ([x0, z0, x1, z1]) => { let m = Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) m = Math.min(m, ground(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4)); return m; };
@@ -143,7 +147,12 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
   };
   for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.mx ?? b.x, b.mz ?? b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces; a Main Street building stands where its deck meets the street edge (plan.js walksOf)
   for (const w of plan.walks.modules) if (!w.model.startsWith('brick-')) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
-  drawBrickWalks(group, plan.walks.modules, ground);   // brick walks beside brick buildings: the pack has wood walks only
+  // the walk between and in front of the decks: wooden fills are cut to length from the pack's boards at the ground's height
+  // there (buildings stand on the highest point of their footprint, so a fill does too); brick ones are drawn by drawBrickWalks
+  const fillRect = f => [f.x - f.width / 2, f.z - f.depth / 2, f.x + f.width / 2, f.z + f.depth / 2], onGround = f => { const r = fillRect(f), y = maxG(r), base = minG(r); if (y - base > 0.01) found.push([r, base, y]); return { ...f, y }; };
+  const woodFills = plan.walks.fills.filter(f => !f.brick).map(onGround);
+  if (woodFills.length) { const fill = makeWalkFill(T, walkTemplate, woodFills); fill.name = 'boardwalk fills'; group.add(fill); }
+  drawBrickWalks(group, plan.walks.modules, ground, plan.walks.fills.filter(f => f.brick));   // brick walks beside brick buildings: the pack has wood walks only
   for (const e of plan.empty) { // a surveyed lot: tripods at its two front corners
     const [x0, z0, x1, z1] = e.rect, zf = e.side === 'N' ? z1 - 0.6 : z0 + 0.6;
     put(`${e.id}:tripod:w`, 'survey-tripod', x0 + 0.6, zf, e.rot); put(`${e.id}:tripod:e`, 'survey-tripod', x1 - 0.6, zf, e.rot + 0.6);
@@ -159,7 +168,7 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
     // the bed's front 0.6 m behind the horses' rumps (1.5 m behind their centers), its tongue running up between them
     wagons.push({ id: `wagon:${dir > 0 ? 'east' : 'west'}`, at: [x - dir * (1.5 + 0.6 + 2.1), z], dir, length: 4.2, width: 1.9 });
   }
-  // people on the walks: each on the deck (or joining module) nearest the x it asks for
+  // people on the walks: each on the deck nearest the x it asks for
   const onWalk = (x, side) => (plan.walks.spots || []).filter(m => m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
   [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -40, 'N', -2.2]]
     .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });   // no walks, no people, in D3

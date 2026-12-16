@@ -1,16 +1,16 @@
 {
- "pack": "2.0.3",
- "at": "2026-12-16T04:15:58.819Z",
+ "pack": "2.0.4",
+ "at": "2026-12-16T05:26:46.823Z",
  "determinism": {
   "plan": [
-   "43becca7407c559a",
-   "43becca7407c559a"
+   "45a863041eb208e3",
+   "45a863041eb208e3"
   ],
   "terrain": [
-   "b6dcfb1e4ac5b57b",
-   "b6dcfb1e4ac5b57b"
+   "cd868b053637f566",
+   "cd868b053637f566"
   ],
-  "key": "frontier:1xrw7om:2247",
+  "key": "frontier:cs1bip:2339",
   "size": [
    225,
    249
@@ -121,7 +121,7 @@
   "loose": [],
   "destinations": [
    "street:depot ends at station:depot",
-   "track:alley-south ends at area:civic-square",
+   "track:alley-south ends at ambient:brick-block:S0:-98",
    "track:yard ends at area:freight"
   ],
   "levelCrossings": [
@@ -206,8 +206,31 @@
   "pass": true
  },
  "lots": {
-  "buildings": 55,
+  "buildings": 57,
   "surveyed": 2,
+  "walks": {
+   "clearRoadwayM": 12,
+   "runs": 5,
+   "decks": 22,
+   "joinFills": 13,
+   "apronFills": 14,
+   "steps": 8,
+   "maxOverlapM2": 0.002,
+   "runGaps": 0,
+   "doorsOnDecks": 22,
+   "walkingDepthM": {
+    "min": 1.8,
+    "max": 2,
+    "samples": 3822
+   },
+   "seams": {
+    "count": 103,
+    "min": 1.8,
+    "max": 2
+   },
+   "fillAreaM2": 96.58,
+   "deckAreaM2": 253.1
+  },
   "entrancesBlocked": 0,
   "noRoute": 0,
   "walkRuns": 5,

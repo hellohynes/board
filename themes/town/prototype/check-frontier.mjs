@@ -215,7 +215,7 @@ if (parts.includes('lots')) {
     if (!ok && b.kind !== 'service') noRoute.push(b.id); // engine servicing is reached from its track
   }
   for (const id of noRoute) fail('lots', `${id}: no route within 14 m of its door`);
-  // walks: building decks are the walk; joining modules leave no gap or overlap; 12 m clear; doors on decks; open frontage clear
+  // walks: building decks are the walk; fills leave no gap or overlap; 12 m clear; doors on decks; open frontage clear
   const wc = walkChecks(plan); for (const m of wc.fails) fail('lots', m); out.lots.walks = wc.measured;
   // no same model side by side along Main Street (a row of brick blocks is one design: mid blocks side by side)
   for (const side of ['N', 'S']) {
