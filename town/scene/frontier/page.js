@@ -8,6 +8,7 @@ import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js
 import { terrainKey, WATER_LEVEL } from '../../engine/terrain-gen.js';
 import { planFrontier, frontierLayout, FRONTIER_VERSION } from '../../engine/frontier/plan.js';
 import { planD3, D3_VERSION } from '../../engine/frontier/plan-d3.js';
+import { panLimits } from '../../engine/frontier/pan-limits.js';
 import { pickTheme, THEME_KEY } from '../../engine/frontier/themes/index.js';
 import { createWorld, applyTownGrade, ZOOM } from '../world.js';
 import { buildGround, loadTerrain, makeSampler } from '../ground.js';
@@ -107,7 +108,8 @@ async function start() {
 
   // camera: today's distance (f6); the default view frames Main Street and the depot
   const site = plan.site, pad = footprintRadius() + 4;
-  cam.setBounds({ x: [site.x0 + pad, site.x1 - pad], z: [site.z0 + pad, site.z1 - pad] });
+  S.panLimits = panLimits(plan, { x: [site.x0 + pad, site.x1 - pad], z: [site.z0 + pad, site.z1 - pad] });
+  cam.setBounds(S.panLimits);
   cam.setZoom(1); if (LAYOUT === 'd3') cam.centerOn(-11, 110, 0); else cam.centerOn(-62, -34, 0);
   S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
   country.fill(cam.focus.x, cam.focus.z, 900);
