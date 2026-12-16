@@ -19,6 +19,7 @@ import { loadStorefronts, drawStorefronts } from '../storefronts.js';
 import { loadTreeKit, createTrees } from '../trees.js';
 import { ClearanceAudit } from '../clearance.js';
 import { drawDiag } from './diag.js';
+import { drawBrickWalks } from './brick.js';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
@@ -69,7 +70,7 @@ async function start() {
   // terrain: generated in a worker that plans the sample again (the plan's built ground cannot be posted)
   const key = `${terrainKey(layout)}:${LAYOUT === 'd3' ? D3_VERSION : FRONTIER_VERSION}`;
   const models = [...new Set(plan.buildings.filter(b => b.model).map(b => b.model)
-    .concat(plan.walks.modules.map(m => m.model), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
+    .concat(plan.walks.modules.map(m => m.model).filter(m => !m.startsWith('brick-')), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
   const tModels = performance.now();
   const [{ terrain, source, ms }, treeKit, kitModels] = await Promise.all([
     loadTerrain(layout, key, { workerUrl: new URL('./worker.js', import.meta.url).href, message: { plan: { snap, caps, recorded }, layout: LAYOUT } }),
@@ -79,7 +80,9 @@ async function start() {
   const group = new T.Group(); group.name = 'frontier'; scene.add(group);
   const sampler = makeSampler(terrain);
   const kit = makeKit({ scene, parent: group, ground: sampler, rand: seeded(plan.seed >>> 0 || 1), waterY: WATER_LEVEL });
-  const ground = buildGround(group, terrain, { sun, clock, kit });
+  // the built-up ground: packed dirt inside the town's core rects, brick streets at the city stage (Denver keeps the plain ground)
+  const style = LAYOUT === 'd3' ? undefined : { pave: plan.stage === 'city' ? 1 : 0, coreAmt: { camp: 0.45, 'railroad-town': 0.8, city: 0.95 }[plan.stage] ?? 0, core: plan.core };
+  const ground = buildGround(group, terrain, { sun, clock, kit, style });
   S.terrain = { key, terrain, ground, source, ms, group };
 
   // rail, bridges, level crossings and switch stands: the shared pieces code, with no towns of its own
@@ -139,7 +142,8 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
     return { y, m };
   };
   for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.mx ?? b.x, b.mz ?? b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces; a Main Street building stands where its deck meets the street edge (plan.js walksOf)
-  for (const w of plan.walks.modules) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
+  for (const w of plan.walks.modules) if (!w.model.startsWith('brick-')) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
+  drawBrickWalks(group, plan.walks.modules, ground);   // brick walks beside brick buildings: the pack has wood walks only
   for (const e of plan.empty) { // a surveyed lot: tripods at its two front corners
     const [x0, z0, x1, z1] = e.rect, zf = e.side === 'N' ? z1 - 0.6 : z0 + 0.6;
     put(`${e.id}:tripod:w`, 'survey-tripod', x0 + 0.6, zf, e.rot); put(`${e.id}:tripod:e`, 'survey-tripod', x1 - 0.6, zf, e.rot + 0.6);

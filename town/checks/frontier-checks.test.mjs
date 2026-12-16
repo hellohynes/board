@@ -56,6 +56,11 @@ test('walkChecks: planks along the street, and a door off its deck, fail', () =>
   p = walkPlan(); p.walks.decks[0].door = [p.walks.decks[0].x[1] + 3, p.walks.decks[0].z[0]];
   assert.match(walkChecks(p).fails.join(), /off its deck/);
 });
+test('walkChecks: a wooden piece against a brick building\'s deck fails', () => {
+  const p = walkPlan(), b = p.walks.modules.find(m => m.model.startsWith('brick-')); assert.ok(b, 'the plan has brick walks');
+  b.model = b.end ? 'walk-steps' : 'walk-straight';
+  assert.match(walkChecks(p).fails.join(), /touches the brick deck/);
+});
 test('walkChecks: no runs fails', () => assert.deepEqual(walkChecks({ walks: { runs: [] } }).fails, ['no walk runs']));
 test('decks.js still matches the active pack\'s models (run themes/town/tools/decks.mjs after a pack change)', () => {
   const r = spawnSync('node', [`${new URL('../../themes/town/tools/decks.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });

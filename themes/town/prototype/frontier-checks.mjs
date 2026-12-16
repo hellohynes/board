@@ -51,6 +51,8 @@ export function walkChecks(plan) {
   // entrance access: the door stands on its own deck, and that deck reaches the street edge (checked above)
   let doors = 0;
   for (const d of decks) { if (!d.door) continue; doors++; const [x, z] = d.door; if (!(x >= d.x[0] - EPS && x <= d.x[1] + EPS && z >= Math.min(...d.z) - 0.06 && z <= Math.max(...d.z) + EPS)) fails.push(`${d.id}: door at ${x}, ${z} is off its deck`); }
+  // materials: a piece that touches a brick building's deck is brick (no wooden walk around a brick building)
+  for (const m of modules) for (const d of decks) if (d.brick && d.side === m.side && area([m.x - MODULE / 2 - 0.02, m.z - MODULE / 2, m.x + MODULE / 2 + 0.02, m.z + MODULE / 2], dr(d)) > 0.01 && !m.model.startsWith('brick-')) fails.push(`${m.model} at ${m.x} touches the brick deck of ${d.id}`);
   // open frontage stays open: surveyed lots, and the depot street between its curbs
   const open = [...plan.empty.map(e => ({ id: e.id, rect: e.rect })), ...plan.lines.filter(l => l.id === 'street:depot').map(l => ({ id: l.id, rect: [l.pts[0][0] - l.half, Math.min(...l.pts.map(p => p[1])), l.pts[0][0] + l.half, Math.max(...l.pts.map(p => p[1]))] }))];
   for (const s of surfaces) for (const o of open) if (area(s.rect, o.rect) > 0.01) fails.push(`${s.id} lies on ${o.id}, which must stay open`);

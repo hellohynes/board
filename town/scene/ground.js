@@ -43,6 +43,18 @@ float landField(vec2 p,uint seed){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);ivec2 c=
  return mix(mix(landLattice(c,seed),landLattice(c+ivec2(1,0),seed),f.x),mix(landLattice(c+ivec2(0,1),seed),landLattice(c+ivec2(1,1),seed),f.x),f.y);}
 float landSoft(float t){t=clamp(t,0.,1.);return t*t*(3.-2.*t);}
 vec3 landBlend(vec3 a,vec3 b,float t){return mix(a,b,clamp(t,0.,1.));}
+// The frontier town's built-up ground (style in buildGround): rects where grass gives way to packed dirt, and brick paving on
+// the streets at the city stage. All off (count 0, pave 0) for every other page, so they draw as before.
+uniform float uPave;uniform float uCoreAmt;uniform int uCoreN;uniform vec4 uCore[6];
+float landCore(vec2 p){float c=0.;for(int i=0;i<6;i++){if(i>=uCoreN)break;vec4 r=uCore[i];vec2 e=max(max(r.xy-p,p-r.zw),vec2(0.));c=max(c,1.-landSoft(length(e)/7.));}return c;}
+vec3 landBrick(vec2 q,float px){
+ vec2 cell=vec2(.40,.20),c=q/cell;float row=floor(c.y);c.x+=.5*mod(row,2.);vec2 f=fract(c),id=floor(c);
+ float e=min(min(f.x,1.-f.x)*cell.x,min(f.y,1.-f.y)*cell.y);
+ vec3 lo=vec3(98,62,50),hi=vec3(140,90,68),mortar=vec3(158,142,116);
+ vec3 col=landBlend(landBlend(lo,hi,landLattice(ivec2(id),41u)),mortar,1.-smoothstep(.016,.03,e));
+ vec3 avg=landBlend(landBlend(lo,hi,.5),mortar,.24);
+ return landBlend(col,avg,smoothstep(.09,.30,px));
+}
 `;
 const LAND_COLOR = `{
  vec2 q=vLandW.xz+1000.,fw=fwidth(vLandW.xz);float px=max(fw.x,fw.y);float x=vLandW.x,z=vLandW.z;
@@ -74,34 +86,43 @@ const LAND_COLOR = `{
  float trail=max(shoulderWear*(1.-.70*verge*landSoft((tuft*.57+.43*packed-.40)/.43)),narrowTrack*.70);
  float apron=(1.-landSoft((lot+.15-.92*tuft)/.93))*(.57+.43*rough);
  vec3 dirt=landBlend(vec3(107,87,64),vec3(157,131,92),.38*grit+.32*packed+.30*grain);
- rgb=landBlend(rgb,dirt,max(apron,trail));
+ // the built-up ground is packed dirt, with a few grass tufts left; the edge of town keeps its grass
+ float built=landCore(vLandW.xz)*uCoreAmt*(1.-.5*landSoft((tuft*.6+meadowN*.4-.56)*5.));
+ rgb=landBlend(rgb,dirt,max(max(apron,trail),built));
  float wheelOffset=abs(abs(lat-lane)-.71+.09*sin(x*.53+z*.37));
  // Ruts only on a road's own surface (inside its edge): past it, the lateral distance belongs to whichever road
  // is nearest, and ruts drawn there crossed the lot aprons as a web of lines. Where two roads meet (the lateral
  // distance or the lane jumps between texels, which drew jagged lines) no rut is drawn either.
  float rut=(1.-landSoft(wheelOffset/(.15+.07*packed)))*trail*(.58+.37*tuft)*(1.-landSoft((sgn0+.35)/.7))*(1.-landSoft(fwidth(lane)*6.))*(1.-landSoft((fwidth(lat)/max(px,.02)-1.6)/1.2));
  rgb=landBlend(rgb,vec3(85,69,51),rut*.77);
+ // city stage: a street (a wide lane, inside its edge) is brick paved, its wheel lanes worn dark
+ float paved=uPave*step(.9,lane)*(1.-landSoft((sgn0+.1)/.45));
+ rgb=landBlend(rgb,landBrick(q,px)*(1.-.22*(1.-landSoft(wheelOffset/.45))),paved);
  if(d>0.){rgb=landBlend(rgb,landBlend(vec3(102,116,100),vec3(150,151,116),rough),landSoft(d/(shelf+.15))*.7);rgb*=1.-.3*ford;if(ford>.25&&grain>.84)rgb=landBlend(rgb,vec3(128,122,104),ford*.6);}
- float fac=mix(.84+.15*broad+.13*rough+.10*grain,.90+.08*packed+.08*grit+.09*grain,trail);
+ float fac=mix(.84+.15*broad+.13*rough+.10*grain,.90+.08*packed+.08*grit+.09*grain,max(trail,max(built,paved)));
  rgb=min(vec3(255.),rgb*fac)/255.;landH=rgb.r;
  diffuseColor.rgb*=mix(pow(rgb*.9478673+.0521327,vec3(2.4)),rgb*.0773993808,vec3(lessThanEqual(rgb,vec3(.04045))));
  landContact=.53*exp(-lot*3.6);
 }
 `;
-function hookLand(material, textures) {
+const NO_STYLE = { pave: 0, coreAmt: 0, core: [] };
+function hookLand(material, textures, style = NO_STYLE) {
   material.onBeforeCompile = shader => {
     shader.uniforms.landA = { value: textures.landA }; shader.uniforms.landB = { value: textures.landB };
+    shader.uniforms.uPave = { value: style.pave }; shader.uniforms.uCoreAmt = { value: style.coreAmt }; shader.uniforms.uCoreN = { value: Math.min(6, style.core.length) };
+    shader.uniforms.uCore = { value: Array.from({ length: 6 }, (_, k) => new T.Vector4(...(style.core[k] || [0, 0, 0, 0]))) };
     shader.vertexShader = 'varying vec3 vLandW;\n' + shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader = LAND_PARS + shader.fragmentShader
       .replace('#include <bumpmap_pars_fragment>', shaderChunk('bumpmap_pars_fragment').replace('vec2 dHdxy_fwd() {', 'vec2 dHdxy_fwd() {\n\t\treturn bumpScale*vec2(dFdx(landH),dFdy(landH));'))
       .replace('#include <map_fragment>', LAND_COLOR + '#include <map_fragment>')
       .replace('#include <aomap_fragment>', shaderChunk('aomap_fragment').replace('texture2D( aoMap, vUv2 ).r', 'max(0.,texture2D( aoMap, vUv2 ).r-landContact*.88)'));
   };
-  material.customProgramCacheKey = () => 'town-land-1';
+  material.customProgramCacheKey = () => 'town-land-2';
 }
 const shaderChunk = name => T.ShaderChunk[name];
 
-export function buildGround(group, t, { sun, clock, kit }) {
+// style (the frontier page's): { pave: 1 at the city stage, coreAmt: how far the grass gives way, core: [[x0, z0, x1, z1], ...] }
+export function buildGround(group, t, { sun, clock, kit, style }) {
   const sizeX = t.x1 - t.x0, sizeZ = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, rect = [t.x0, t.z0, sizeX, sizeZ];
   const fieldsTex = dataTex(t.fields, t.tex), flowTex = dataTex(t.flow, t.tex), landA = dataTex(t.landA, t.tex), landB = dataTex(t.landB, t.tex), landC = dataTex(t.landC, t.tex);
   const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T.RGBAFormat); white.needsUpdate = true;
@@ -110,7 +131,7 @@ export function buildGround(group, t, { sun, clock, kit }) {
   for (let k = 0; k < v.count; k++) { const i = k % t.W, j = Math.floor(k / t.W); v.setY(k, t.data[(j * t.W + i) * CHANNELS]); uv.setXY(k, (v.getX(k) - t.x0) / sizeX, (v.getZ(k) - t.z0) / sizeZ); }
   geo.setAttribute('uv2', uv.clone()); geo.computeVertexNormals();
   const mat = makeLandMaterial({ map: white, ao: landC, bump: white });
-  hookLand(mat, { landA, landB });
+  hookLand(mat, { landA, landB }, style);
   const land = kit.mesh(geo, mat, true, true); land.name = 'Region terrain';
   const water = makeWater(kit, { hydro: fieldsTex, flowTex, sun, clock, waterY: WATER_LEVEL, rect, fordStyle: 1 });
   water.name = 'Rivers';
@@ -118,7 +139,7 @@ export function buildGround(group, t, { sun, clock, kit }) {
   // The far ridges stand on the region's own edge, which is higher than the baseline valley's.
   let edge = 0, n = 0; for (let i = 0; i < t.W; i++) for (const j of [0, t.H - 1]) { edge += t.data[(j * t.W + i) * CHANNELS]; n++; }
   const ridges = addHinterland(kit, mat, { rect, lift: Math.max(0, edge / n - 4) });
-  hookLand(ridges.material, { landA, landB }); // a material clone does not carry onBeforeCompile
+  hookLand(ridges.material, { landA, landB }, style); // a material clone does not carry onBeforeCompile
   return { land, water, ridges, ground, rect, textures: [fieldsTex, flowTex, landA, landB, landC, white] };
 }
 
