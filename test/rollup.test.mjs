@@ -42,10 +42,11 @@ test('an item in the stored Parked column that nobody paused needs a next step: 
   assert.equal(rollupEffort(open, [item('a', 'done')]).status, 'Nothing open');
 });
 
-test('a done, archived or merged effort has no card; a sub-effort is a section of its parent', () => {
+test('a closed effort stays in the Done column; an archived or merged one has no card; a sub-effort is a section of its parent', () => {
   const efforts = [{ id: 'p', title: 'P', state: 'open' }, { id: 'k', title: 'K', state: 'open', parent_id: 'p' }, { id: 'd', title: 'D', state: 'done' }, { id: 'm', title: 'M', state: 'merged', merged_into: 'p' }];
   const cards = rollupCards(efforts, [{ id: 'x', effortId: 'k', col: 'waiting' }, { id: 'y', effortId: 'p', col: 'building' }, { id: 'z', effortId: 'd', col: 'waiting' }]);
-  assert.deepEqual(cards.map(c => c.id), ['p']);
+  assert.deepEqual(cards.map(c => [c.id, c.col]), [['p', 'waiting'], ['d', 'done']], 'the closed effort is a card in Done, with its question not shown in Now');
+  assert.deepEqual(cards[1].nowItems, []);
   assert.equal(cards[0].col, 'waiting', "the parent counts its section's items");
   assert.deepEqual(cards[0].sections.map(s => [s.id, s.col]), [['k', 'waiting']]);
 });

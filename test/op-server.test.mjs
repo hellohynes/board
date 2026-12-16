@@ -67,3 +67,55 @@ test('operations are for the page only: no Origin or X-Board-Request header is r
     assert.equal((await state()).model.efforts.find(e => e.id === 'tooltip').state, 'open');
   } finally { await board.close(); }
 });
+
+// The page's one-click verbs: Park, Close and Archive act at once with no reason, and the toast's Undo reverses exactly that operation.
+test('park with no reason parks at once, and the answer carries the seq the toast undoes', async () => {
+  const { board, op, state, base } = await boot();
+  try {
+    const r = await (await op({ op: 'park_effort', args: { effort: 'tooltip' } })).json();
+    assert.equal(r.ok, true);
+    assert.equal((await state()).model.efforts.find(e => e.id === 'tooltip').state, 'parked');
+    const hist = await (await fetch(`${base}/api/ops?effort=tooltip`)).json();
+    assert.deepEqual([hist.ops[0].seq, hist.ops[0].op, hist.ops[0].reason, hist.ops[0].undoable], [r.seq, 'park_effort', null, true]);
+    assert.equal((await op({ op: 'undo', args: { seq: r.seq } })).status, 200);
+    assert.equal((await state()).model.efforts.find(e => e.id === 'tooltip').state, 'open');
+  } finally { await board.close(); }
+});
+
+// The efforts table's bulk bar: several operations, one transaction, one Undo for the whole batch.
+test('a bulk batch is all or nothing, and one undo reverses every operation in it', async () => {
+  const { board, op, state, base } = await boot();
+  try {
+    const batch = (ops) => fetch(`${base}/api/batch`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, 'x-board-request': '1' }, body: JSON.stringify({ ops }) });
+    const states = async () => Object.fromEntries((await state()).model.efforts.map(e => [e.id, e.state]));
+    const bad = await batch([{ op: 'park_effort', args: { effort: 'tooltip' } }, { op: 'park_effort', args: { effort: 'tooltip' } }]);
+    assert.equal(bad.status, 400, 'the second park is refused, so the batch is');
+    assert.deepEqual(await states(), { tooltip: 'open', board: 'open' }, 'a refused batch changes nothing');
+    const ok = await (await batch([{ op: 'park_effort', args: { effort: 'tooltip' } }, { op: 'close_effort', args: { effort: 'board' } }])).json();
+    assert.equal(ok.ok, true);
+    assert.deepEqual(await states(), { tooltip: 'parked', board: 'done' });
+    const undo = await (await op({ op: 'undo', args: { batch: ok.batch } })).json();
+    assert.equal(undo.ok, true);
+    assert.deepEqual(await states(), { tooltip: 'open', board: 'open' }, 'one undo reverses both');
+    assert.equal((await op({ op: 'undo', args: { batch: ok.batch } })).status, 404, 'a batch is undone once');
+  } finally { await board.close(); }
+});
+
+// Dropping a card on another merges them: the dragged item into the one it lands on, with the server's question when they sit on different efforts.
+test('a drop merge asks once when the items sit on different efforts, then merges and undoes by seq', async () => {
+  const { board, op, state } = await boot();
+  try {
+    const ids = async () => (await state()).board.cards.map(c => c.id).sort();
+    const first = await op({ op: 'merge_items', args: { item: 'c', into: 'a' } });
+    assert.equal(first.status, 409);
+    assert.equal((await first.json()).code, 'confirm');
+    assert.deepEqual(await ids(), ['a', 'b', 'c'], 'nothing merged before the answer');
+    const ok = await (await op({ op: 'merge_items', args: { item: 'c', into: 'a', confirm: true } })).json();
+    assert.equal(ok.ok, true);
+    assert.deepEqual(await ids(), ['a', 'b']);
+    assert.equal((await op({ op: 'undo', args: { seq: ok.seq } })).status, 200);
+    assert.deepEqual(await ids(), ['a', 'b', 'c']);
+    const same = await op({ op: 'merge_items', args: { item: 'b', into: 'a' } });
+    assert.equal(same.status, 200, 'two items on one effort merge without a question');
+  } finally { await board.close(); }
+});

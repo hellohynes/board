@@ -96,7 +96,7 @@ import { createRules } from './lib/rules.mjs';
 import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 import { createSweeper } from './lib/sweeper.mjs';
-import { runOp, listOps } from './lib/ops.mjs';
+import { runOp, runBatch, listOps } from './lib/ops.mjs';
 import { findMatches, findEfforts, survivorOf } from './lib/matches.mjs';
 import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
 import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
@@ -1234,6 +1234,16 @@ export async function startBoard(opts = {}) {
     log('op', b.op, r.itemId || r.effortId || '');
     return json(res, 200, r);
   }
+  // POST /api/batch { ops: [{ op, args }], confirm? }: several operations as a person, one transaction, one undo ({ op: 'undo', args: { batch } } on /api/op).
+  async function handleBatch(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const r = runBatch(db, { ops: b.ops, confirm: !!b.confirm, actorKind: 'human', actor: 'user' });
+    if (!r.ok) return json(res, OP_STATUS[r.code] || 400, r);
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('batch', `${r.results.length} ops`, r.batch);
+    return json(res, 200, r);
+  }
   // POST /api/command { text, run?, confirm? }: the command box (lib/command.mjs). Without run it only answers what the line would do (the preview, a list to pick
   // from, a search result, or "send it to the chief"); with run it runs the one operation as a person. Nothing is guessed.
   async function handleCommand(req, res) {
@@ -1665,6 +1675,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
       if (req.method === 'POST' && url.pathname === '/api/op') return await handleOp(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/batch') return await handleBatch(req, res);
       if (req.method === 'POST' && url.pathname === '/api/command') return await handleCommand(req, res);
       if (req.method === 'GET' && url.pathname === '/api/find') return handleFind(res, url);
       if (req.method === 'GET' && url.pathname === '/api/ops') return handleOps(res, url);
