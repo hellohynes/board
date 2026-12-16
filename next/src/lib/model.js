@@ -46,6 +46,12 @@ export async function runWithUndo(op, args, text) {
   if (r.ok) toast(text, r.seq ? { label: 'Undo', run: () => undoOp({ seq: r.seq }) } : null);
   return r;
 }
+// The Archive button's action for an effort: at once, with confirm (an effort with open items is archived too), one Undo. The Delete key runs this same function.
+export async function archiveEffort(effort) {
+  const r = await runWithUndo('archive_effort', { effort: effort.id, confirm: true }, `${effort.title} archived.`);
+  if (!r.ok) toast(r.error || 'That did not work.');
+  return r;
+}
 // Several operations as a person: one transaction, one toast, one Undo for the whole batch. A refusal changes nothing and says which operation failed.
 export async function runBatch(ops, text, confirm = false) {
   const r = await postJson('/api/batch', { ops, ...(confirm ? { confirm: true } : {}) });

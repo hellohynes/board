@@ -3,7 +3,7 @@
 // status (In review, Needs changes, Done ...) is the group heading, read-only: it comes from live evidence, not from a click.
 // Pause and the quick holds act at once. "Hold until a date" needs a date, so it opens a modal; nothing is swapped inside the menu.
 import { computed, ref } from 'vue';
-import { DtButton, DtDropdown, DtInput, DtListItem, DtListItemGroup, DtModal } from '@dialpad/dialtone-vue';
+import { DtButton, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtListItemGroup, DtModal } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
 import { dateToHold, statusMenu } from '../../lib/cardstatus.js';
 import { dateTime } from '../../lib/clock.js';
@@ -39,7 +39,7 @@ function holdDate() { if (!dateUntil.value) return; const until = dateUntil.valu
       </template>
       <template #list="{ close }">
         <dt-list-item-group :heading="heading" heading-class="d-py-50 d-px-100 d-c-default d-fc-tertiary d-label--sm" data-status-derived>
-          <dt-list-item v-for="item in menu.items" :key="item.id" role="menuitem" navigation-type="arrow-keys" :data-status-item="item.id" @click="choose(item, close)">{{ item.label }}</dt-list-item>
+          <dt-list-item v-for="item in menu.items" :key="item.id" role="menuitem" navigation-type="arrow-keys" :data-status-item="item.id" @click="choose(item, close)">{{ item.label }}<template v-if="item.id === 'archive'" #right><dt-keyboard-shortcut shortcut="Del" /></template></dt-list-item>
         </dt-list-item-group>
       </template>
     </dt-dropdown>
