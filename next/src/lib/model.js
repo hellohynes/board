@@ -2,6 +2,7 @@
 // operation through POST /api/op as a person. The server decides what is allowed; a refusal, a choice or a confirm comes back as { ok: false, code, error }.
 import { computed } from 'vue';
 import { postJson, reloadState, server, ui, activeCards } from '../store.js';
+import { toast } from './drawer.js';
 
 export const modelEfforts = computed(() => (server.value.model && server.value.model.efforts) || []);
 export const effortById = computed(() => Object.fromEntries(modelEfforts.value.map(e => [e.id, e])));
@@ -31,4 +32,23 @@ export async function fetchOps({ item = null, effort = null } = {}) {
   const q = new URLSearchParams(); if (item) q.set('item', item); if (effort) q.set('effort', effort);
   const j = await fetch('/api/ops?' + q).then(r => r.json()).catch(() => ({ ops: [] }));
   return j.ops || [];
+}
+
+// One-click verbs: run the operation at once, then a toast with one Undo that reverses exactly that operation (or, for a batch, all of them).
+// -> the answer, so a caller can show a refusal or a confirm.
+export async function undoOp({ seq = null, batch = null }) {
+  const r = await runOp('undo', batch ? { batch } : { seq });
+  toast(r.ok ? 'Undone.' : r.error || 'That could not be undone.');
+  return r;
+}
+export async function runWithUndo(op, args, text) {
+  const r = await runOp(op, args);
+  if (r.ok) toast(text, r.seq ? { label: 'Undo', run: () => undoOp({ seq: r.seq }) } : null);
+  return r;
+}
+// Several operations as a person: one transaction, one toast, one Undo for the whole batch. A refusal changes nothing and says which operation failed.
+export async function runBatch(ops, text, confirm = false) {
+  const r = await postJson('/api/batch', { ops, ...(confirm ? { confirm: true } : {}) });
+  if (r.ok) { ui.opsRev += 1; await reloadState(); toast(text, { label: 'Undo', run: () => undoOp({ batch: r.batch }) }); }
+  return r;
 }

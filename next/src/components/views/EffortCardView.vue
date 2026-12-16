@@ -3,11 +3,12 @@
 // Every button runs an operation through the server as a person (lib/model.js runOp). A refusal or a "confirm" comes back as words and is shown here.
 // An item opens its own drawer (the card the board always had); this one stays the effort's.
 import { computed, ref } from 'vue';
-import { DtButton, DtInput } from '@dialpad/dialtone-vue';
+import { DtButton } from '@dialpad/dialtone-vue';
 import { cardById, effortCardById, stages } from '../../store.js';
-import { runOp } from '../../lib/model.js';
+import { runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
 import { openCard, toast } from '../../lib/drawer.js';
+import ConfirmModal from '../menu/ConfirmModal.vue';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import CardMenu from '../drawer/CardMenu.vue';
 import HistorySection from '../drawer/HistorySection.vue';
@@ -24,19 +25,17 @@ const groups = computed(() => (ec.value ? groupItems(ec.value.itemIds, cardById.
 const sections = computed(() => (ec.value ? ec.value.sections.map(s => ({ ...s, groups: groupItems(s.itemIds, cardById.value) })) : []));
 const doneOpen = ref(false);
 
-// The lifecycle buttons. Park and Archive ask for a reason first (optional); Archive may ask once more when items are still open.
-const step = ref(''); // '' | park | archive
-const reason = ref(''), error = ref(''), busy = ref(false), confirm = ref(null);
+// The lifecycle buttons act at once and the toast carries an Undo. Archive is only for a closed effort and may ask once more when items are still open.
+const busy = ref(false), confirm = ref(null), error = ref('');
 const state = computed(() => (ec.value ? ec.value.state : ''));
-async function run(op, extra = {}, done) {
-  busy.value = true; error.value = ''; confirm.value = null;
-  const r = await runOp(op, { effort: ec.value.id, ...(reason.value.trim() ? { reason: reason.value.trim() } : {}), ...extra });
+async function run(op, text, extra = {}) {
+  busy.value = true; error.value = '';
+  const r = await runWithUndo(op, { effort: ec.value.id, ...extra }, text);
   busy.value = false;
-  if (r.ok) { step.value = ''; reason.value = ''; toast(done); return; }
-  if (r.code === 'confirm') { confirm.value = { op, message: r.error }; return; }
-  error.value = r.error || 'That did not work.';
+  if (r.ok) { confirm.value = null; return; }
+  if (r.code === 'confirm') { confirm.value = { op, text, message: r.error }; return; }
+  toast(r.error || 'That did not work.');
 }
-const ask = which => { step.value = step.value === which ? '' : which; error.value = ''; confirm.value = null; };
 </script>
 
 <template>
@@ -51,19 +50,12 @@ const ask = which => { step.value = step.value === which ? '' : which; error.val
     <section class="effort-drawer__state" aria-label="This effort">
       <p class="effort-drawer__line"><status-badge :status="ec.status" /> <span v-if="ec.badge">{{ ec.badge }}</span></p>
       <div class="effort-drawer__buttons" role="group" aria-label="Effort actions">
-        <dt-button v-if="state === 'open'" size="300" importance="outlined" kind="muted" data-effort-action="park" :disabled="busy" @click="ask('park')">Park…</dt-button>
-        <dt-button v-if="state === 'parked'" size="300" importance="outlined" kind="muted" data-effort-action="unpark" :disabled="busy" @click="run('unpark_effort', {}, `${ec.title} is open again.`)">Unpark</dt-button>
-        <dt-button v-if="['open', 'parked'].includes(state)" size="300" importance="outlined" kind="muted" data-effort-action="close" :disabled="busy" @click="run('close_effort', {}, `${ec.title} closed. Undo it from History.`)">Close</dt-button>
-        <dt-button size="300" importance="outlined" kind="muted" data-effort-action="archive" :disabled="busy" @click="ask('archive')">Archive…</dt-button>
+        <dt-button v-if="state === 'open'" size="300" importance="outlined" kind="muted" data-effort-action="park" :disabled="busy" @click="run('park_effort', `${ec.title} parked.`)">Park</dt-button>
+        <dt-button v-if="state === 'parked'" size="300" importance="outlined" kind="muted" data-effort-action="unpark" :disabled="busy" @click="run('unpark_effort', `${ec.title} is open again.`)">Unpark</dt-button>
+        <dt-button v-if="['open', 'parked'].includes(state)" size="300" importance="outlined" kind="muted" data-effort-action="close" :disabled="busy" @click="run('close_effort', `${ec.title} closed.`)">Close</dt-button>
+        <dt-button v-if="state === 'done'" size="300" importance="outlined" kind="muted" data-effort-action="archive" :disabled="busy" @click="run('archive_effort', `${ec.title} archived.`)">Archive</dt-button>
       </div>
-      <form v-if="step" class="effort-drawer__form" @submit.prevent="run(step === 'park' ? 'park_effort' : 'archive_effort', {}, `${ec.title} ${step === 'park' ? 'parked' : 'archived'}. Undo it from History.`)">
-        <dt-input v-model="reason" label="Reason (optional)" :description="step === 'park' ? 'Its items sit in Parked until you unpark it.' : 'Off the board for good. New work gets a new effort related to this one.'" />
-        <div class="effort-drawer__buttons"><dt-button type="submit" size="300" :disabled="busy" :data-submit="step">{{ step === 'park' ? 'Park' : 'Archive' }}</dt-button><dt-button type="button" size="300" importance="clear" kind="muted" @click="ask(step)">Cancel</dt-button></div>
-      </form>
-      <div v-if="confirm" class="effort-drawer__confirm" role="alert">
-        <p>{{ confirm.message }}</p>
-        <dt-button size="300" :disabled="busy" data-confirm="archive" @click="run(confirm.op, { confirm: true }, `${ec.title} archived. Undo it from History.`)">Archive anyway</dt-button>
-      </div>
+      <confirm-modal v-if="confirm" open title="Archive anyway?" :message="confirm ? confirm.message : ''" action="Archive" :busy="busy" @confirm="run(confirm.op, confirm.text, { confirm: true })" @close="confirm = null" />
       <p v-if="error" class="card-menu__error" role="alert">{{ error }}</p>
     </section>
 
