@@ -4,7 +4,7 @@
 // It is also the keyboard way to merge and move cards: tick rows, then act. A refusal changes nothing and says which row failed.
 import { computed, reactive, ref, watch } from 'vue';
 import { DtButton, DtCheckbox, DtInput } from '@dialpad/dialtone-vue';
-import { activeCards, stages } from '../../store.js';
+import { activeCards, effortCardById, stages } from '../../store.js';
 import { modelEfforts, runBatch } from '../../lib/model.js';
 import { toast } from '../../lib/drawer.js';
 import PickModal from '../menu/PickModal.vue';
@@ -19,13 +19,16 @@ const modal = ref(''), busy = ref(false), error = ref(''), pending = ref(null);
 
 const stageName = col => (stages.value.find(s => s.id === col) || {}).title || col;
 const count = computed(() => { const m = {}; for (const c of activeCards.value) if (c.effortId) m[c.effortId] = (m[c.effortId] || 0) + (c.col === 'done' ? 0 : 1); return m; });
+// Empty: an open or parked effort with nothing live in it (the server's roll-up flag). It has no card on the board; it is listed here, tagged Empty.
+const isEmpty = id => !!(effortCardById.value[id] && effortCardById.value[id].empty);
+const emptyIds = computed(() => modelEfforts.value.filter(e => ['open', 'parked'].includes(e.state) && isEmpty(e.id)).map(e => e.id));
 const effortTitle = id => (modelEfforts.value.find(e => e.id === id) || {}).title || '';
 const match = (hay) => { const ts = q.value.toLowerCase().split(/\s+/).filter(Boolean); const h = hay.join(' ').toLowerCase(); return ts.every(t => h.includes(t)); };
 
 const rows = computed(() => (props.scope === 'items'
   ? activeCards.value.filter(c => match([c.title, c.id, c.code, c.ref, effortTitle(c.effortId)])).map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '' }))
   : modelEfforts.value.filter(e => (showArchived.value || ['open', 'parked'].includes(e.state)) && match([e.title, e.id, e.area, ...e.tags]))
-    .map(e => ({ id: e.id, title: e.title, state: e.state === 'done' ? 'archived' : e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0 }))));
+    .map(e => ({ id: e.id, title: e.title, state: e.state === 'done' ? 'archived' : e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0, empty: isEmpty(e.id) }))));
 const ids = computed(() => rows.value.map(r => r.id));
 const chosen = computed(() => ids.value.filter(id => picked[id]));
 const all = computed(() => !!ids.value.length && chosen.value.length === ids.value.length);
@@ -56,6 +59,8 @@ async function run(list, text, confirm = false) {
 const open = which => { error.value = ''; modal.value = which; };
 const park = () => run(parkable.value.map(effort => ({ op: 'park_effort', args: { effort } })), `${n(parkable.value.length, 'effort', 'efforts')} parked.`);
 const archive = () => run(archivable.value.map(effort => ({ op: 'archive_effort', args: { effort, confirm: true } })), `${n(archivable.value.length, 'effort', 'efforts')} archived.`);
+// Archive empty efforts: every empty one in one batch, so one Undo puts them all back. The tick selection is not needed.
+const archiveEmpty = () => run(emptyIds.value.map(effort => ({ op: 'archive_effort', args: { effort, confirm: true } })), `${n(emptyIds.value.length, 'empty effort', 'empty efforts')} archived.`);
 const restore = () => run(restorable.value.map(effort => ({ op: 'restore_effort', args: { effort } })), `${n(restorable.value.length, 'effort', 'efforts')} restored.`);
 const mergeTo = o => run(chosen.value.map(id => (props.scope === 'items' ? { op: 'merge_items', args: { item: id, into: o.id } } : { op: 'merge_efforts', args: { effort: id, into: o.id } })), `${n(chosen.value.length, props.scope === 'items' ? 'item' : 'effort', props.scope === 'items' ? 'items' : 'efforts')} merged into ${o.label}.`);
 const moveTo = o => run(chosen.value.map(item => ({ op: 'move_item', args: { item, to: o.id } })), `${n(chosen.value.length, 'item', 'items')} moved to ${o.label}.`);
@@ -68,6 +73,7 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
     <div class="etable__tools">
       <dt-input v-model="q" class="etable__filter" label="Filter rows" :show-label="false" :placeholder="scope === 'items' ? 'Filter items by title, code or effort' : 'Filter efforts by title, tag or area'" />
       <dt-checkbox v-if="scope === 'efforts'" :model-value="showArchived" data-show-archived @update:model-value="showArchived = $event">Archived</dt-checkbox>
+      <dt-button v-if="scope === 'efforts' && emptyIds.length" size="200" importance="outlined" kind="muted" data-bulk="archive-empty" :disabled="busy" title="Archive every open or parked effort with nothing live in it. One Undo brings them all back." @click="archiveEmpty">Archive {{ emptyIds.length }} empty {{ emptyIds.length === 1 ? 'effort' : 'efforts' }}</dt-button>
     </div>
     <table class="etable" :data-scope="scope">
       <thead>
@@ -81,7 +87,7 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
       <tbody>
         <tr v-for="r in rows" :key="r.id" :data-row="r.id" :class="{ 'etable__row--on': picked[r.id] }">
           <td class="etable__check"><dt-checkbox :model-value="!!picked[r.id]" :data-etable-tick="r.id" @update:model-value="v => { if (v) picked[r.id] = true; else delete picked[r.id]; }"><span class="sr-only">Select {{ r.title }}</span></dt-checkbox></td>
-          <td class="etable__title"><button v-if="scope === 'items'" type="button" class="etask__open" @click="emit('open', r.id)">{{ r.title }}</button><template v-else>{{ r.title }}</template></td>
+          <td class="etable__title"><button v-if="scope === 'items'" type="button" class="etask__open" @click="emit('open', r.id)">{{ r.title }}</button><template v-else>{{ r.title }}<span v-if="r.empty" class="etable__empty" data-empty title="Nothing live in this effort, so it has no card on the board">Empty</span></template></td>
           <template v-if="scope === 'items'"><td>{{ r.effort }}</td><td>{{ r.where }}</td></template>
           <template v-else><td class="etable__state">{{ r.state }}</td><td>{{ r.area }}</td><td>{{ r.tags.join(', ') }}</td><td class="etable__n">{{ r.open }}</td></template>
         </tr>

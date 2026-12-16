@@ -67,7 +67,7 @@ async function run(op, text, extra = {}) {
         </li>
       </ul>
     </section>
-    <p v-if="!groups.length && !sections.length" class="muted effort-drawer__none">No items yet. An agent or you adds the first one.</p>
+    <p v-if="!groups.length && !sections.length" class="muted effort-drawer__none">Nothing in this effort yet. It has no card on the board until an agent or you adds an item.</p>
     <p v-if="ec.hiddenItems" class="muted effort-drawer__hidden">{{ ec.hiddenItems }} finished {{ ec.hiddenItems === 1 ? 'worker' : 'workers' }} hidden (a day after the terminal closed). They are still found by search.</p>
 
     <section v-for="s in sections" :key="s.id" class="effort-drawer__section" :data-section="s.id" :aria-label="s.title">
