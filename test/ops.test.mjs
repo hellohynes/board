@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../lib/db.mjs';
 import { findEfforts, findMatches } from '../lib/matches.mjs';
-import { listOps, runOp } from '../lib/ops.mjs';
+import { listOps, runBatch, runOp } from '../lib/ops.mjs';
 
 // Two efforts with items, one archived effort, and the keys search looks up. Built with SQL so the tests do not depend on the writers.
 function seed() {
@@ -130,4 +130,40 @@ test('undo reverses an operation from its history, and refuses when a later chan
   assert.equal(as(db, 'human', 'undo', { seq: park.seq }).code, 'conflict');
   assert.equal(row(db, 'efforts', 'town').state, 'open');
   assert.ok(m.ok);
+});
+
+// "Merge into a new effort": the page sends create_effort then merge_efforts into "$1.effortId" as one batch.
+const mergeNew = (db, title, sources = ['town', 'board'], kind = 'human') => runBatch(db, { actorKind: kind, actor: 'user', ops: [
+  { op: 'create_effort', args: { title, create_new: true } },
+  ...sources.map(effort => ({ op: 'merge_efforts', args: { effort, into: '$1.effortId' } })),
+] });
+
+test('create then merge ends with one live effort holding the items, and one undo takes it all back', () => {
+  const db = seed();
+  const r = mergeNew(db, 'Town and board');
+  assert.equal(r.ok, true);
+  const id = r.results[0].effortId;
+  assert.deepEqual(db.prepare("SELECT id FROM efforts WHERE state = 'open'").all().map(e => e.id), [id]);
+  for (const src of ['town', 'board']) assert.equal(row(db, 'efforts', src).merged_into, id);
+  assert.deepEqual(db.prepare('SELECT DISTINCT effort_id FROM tasks').all().map(t => t.effort_id), [id]);
+  assert.equal(runOp(db, { op: 'undo', args: { batch: r.batch }, actorKind: 'human', actor: 'user' }).ok, true);
+  assert.equal(row(db, 'efforts', id), undefined, 'the new effort is gone');
+  assert.equal(row(db, 'efforts', 'town').state, 'open');
+  assert.equal(row(db, 'tasks', 'todo-a').effort_id, 'town');
+});
+
+test('an empty title is refused and nothing is created or merged', () => {
+  const db = seed();
+  const snap = () => JSON.stringify([db.prepare('SELECT * FROM efforts ORDER BY id').all(), db.prepare('SELECT * FROM tasks ORDER BY id').all()]);
+  const before = snap();
+  const r = mergeNew(db, '   ');
+  assert.equal(r.ok, false); assert.equal(r.code, 'invalid');
+  assert.equal(snap(), before);
+});
+
+test('an agent cannot run the create-then-merge batch, and nothing is created', () => {
+  const db = seed();
+  const r = mergeNew(db, 'Sneaky', ['town'], 'agent');
+  assert.equal(r.ok, false); assert.equal(r.code, 'refused');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM efforts WHERE title = 'Sneaky'").get().n, 0);
 });

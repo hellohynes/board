@@ -66,6 +66,13 @@ const archive = () => run(archivable.value.map(effort => ({ op: 'archive_effort'
 const archiveEmpty = () => run(emptyIds.value.map(effort => ({ op: 'archive_effort', args: { effort, confirm: true } })), `${n(emptyIds.value.length, 'empty effort', 'empty efforts')} archived.`);
 const restore = () => run(restorable.value.map(effort => ({ op: 'restore_effort', args: { effort } })), `${n(restorable.value.length, 'effort', 'efforts')} restored.`);
 const mergeTo = o => run(chosen.value.map(id => (props.scope === 'items' ? { op: 'merge_items', args: { item: id, into: o.id } } : { op: 'merge_efforts', args: { effort: id, into: o.id } })), `${n(chosen.value.length, props.scope === 'items' ? 'item' : 'effort', props.scope === 'items' ? 'items' : 'efforts')} merged into ${o.label}.`);
+// "New effort...": the title is asked for, the effort is created (a person always may create a new one; the sources are going away) and the chosen efforts
+// merge into it, in one batch, so one Undo removes the new effort and brings the sources back. It takes the area the chosen efforts share.
+const sharedArea = () => { const a = new Set(chosen.value.map(id => (modelEfforts.value.find(e => e.id === id) || {}).area || '')); return a.size === 1 ? [...a][0] : ''; };
+const mergeToNew = title => run([
+  { op: 'create_effort', args: { title, create_new: true, ...(sharedArea() ? { area: sharedArea() } : {}) } },
+  ...chosen.value.map(id => ({ op: 'merge_efforts', args: { effort: id, into: '$1.effortId' } })),
+], `${n(chosen.value.length, 'effort', 'efforts')} merged into the new effort ${title}.`);
 const moveTo = o => run(chosen.value.map(item => ({ op: 'move_item', args: { item, to: o.id } })), `${n(chosen.value.length, 'item', 'items')} moved to ${o.label}.`);
 const area = a => run(chosen.value.map(effort => ({ op: 'set_area', args: { effort, area: a } })), `Area ${a.toLowerCase()} set on ${n(chosen.value.length, 'effort', 'efforts')}.`);
 const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort, tag: t } })), `Tag ${t.toLowerCase()} added to ${n(chosen.value.length, 'effort', 'efforts')}.`);
@@ -115,7 +122,8 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
       <dt-button size="200" importance="clear" kind="muted" data-bulk="clear" @click="tickAll(false)">Clear</dt-button>
     </div>
 
-    <pick-modal v-if="modal === 'merge'" open :title="scope === 'items' ? 'Merge into which item?' : 'Merge into which effort?'" label="Search" :options="targets" :busy="busy" :error="error" @pick="mergeTo" @close="modal = ''" />
+    <pick-modal v-if="modal === 'merge'" open :title="scope === 'items' ? 'Merge into which item?' : 'Merge into which effort?'" label="Search" :options="targets" :new-label="scope === 'efforts' ? 'New effort…' : ''" :busy="busy" :error="error" @pick="mergeTo" @new="error = ''; modal = 'merge-new'" @close="modal = ''" />
+    <text-modal v-if="modal === 'merge-new'" open title="Merge into a new effort" label="Title" description="The new effort takes every item, tag and link of the chosen efforts." action="Create and merge" :busy="busy" :error="error" @submit="mergeToNew" @close="modal = ''" />
     <pick-modal v-if="modal === 'move'" open title="Move to which effort?" label="Effort" :options="targets" :busy="busy" :error="error" @pick="moveTo" @close="modal = ''" />
     <text-modal v-if="modal === 'area'" open title="Set area" label="Area" description="One lowercase word, for example dialpad or ada." action="Set area" :busy="busy" :error="error" @submit="area" @close="modal = ''" />
     <text-modal v-if="modal === 'tag'" open title="Add tag" label="Tag" description="Free-form, for example dialtone." action="Add tag" :busy="busy" :error="error" @submit="tag" @close="modal = ''" />

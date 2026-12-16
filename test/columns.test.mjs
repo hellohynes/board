@@ -30,8 +30,10 @@ const row = (x, col, status, from) => { assert.equal(x.col, col); assert.equal(x
 test('PR table: every row of the column rules', () => {
   row(d([1]), 'done', 'Done', /PR #1 merged/);
   row(d([2]), 'done', 'Closed, not merged', /PR #2 closed/);
-  row(d([3]), 'building', 'Working', /draft/);
-  row(d([15]), 'building', 'Working', /draft/);                        // a draft is Building even with failing checks
+  row(d([3]), 'review', 'Draft, awaiting review', /draft with no agent working/);
+  row(d([15]), 'review', 'Draft, awaiting review');                    // failing checks do not make a draft Working
+  row(d([3], 't1'), 'building', 'Working', /agent is working/);        // a draft with an agent on the card stays Working
+  row(d([3], 't2'), 'review', 'Draft, awaiting review');               // an idle agent is not working
   row(d([4]), 'ready', 'Mergeable', /approved and mergeable/);
   row(d([14]), 'ready', 'Mergeable');                                  // no mergeState yet: mergeable=true counts as clean
   row(d([5]), 'needs', 'Changes requested', /changes requested by automated review/); assert.equal(d([5]).blockedBy, 'automated review'); assert.equal(d([5]).stale, undefined);
@@ -68,7 +70,8 @@ test('several PRs: all merged -> Done; any open decides; the furthest-behind ope
   row(d([16, 17]), 'ready', 'Approved, checks failing');
   row(d([4, 17, 16]), 'ready', 'Approved, checks failing');
   row(d([4, 7, 9]), 'needs', 'Conflicts');
-  row(d([3, 9]), 'building', 'Working');
+  row(d([3, 9], 't1'), 'building', 'Working');                        // a draft with its agent working is furthest behind
+  assert.equal(d([3, 9]).col, 'review', 'a draft and an open PR, nobody working: both are in review');
   assert.equal(d([99]).col, 'review', 'a PR with no live data but last seen open goes to review, never Done');
   const lastSeenMerged = deriveColumn({ ...card([99]), prs: [{ n: 99, repo: 'o/r', state: 'merged' }] }, live, NOW_MS);
   assert.equal(lastSeenMerged.col, 'done', 'unknown to live but last seen merged: finished and marked stale'); assert.equal(lastSeenMerged.stale, true);
@@ -373,7 +376,8 @@ test('Local review: a stored local-review card stays with its terminal working o
   // once a PR exists the normal PR rules win
   assert.equal(place(card({ prs: [{ n: 4, repo: 'o/r', state: 'open' }] })).col, 'ready', 'approved and clean');
   assert.equal(place(card({ prs: [{ n: 9, repo: 'o/r', state: 'open' }] })).col, 'review');
-  assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }] })).col, 'building', 'a draft PR');
+  assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }] })).col, 'building', 'a draft PR with its agent working');
+  assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }], terminal: 't2' })).col, 'review', 'a draft PR with a quiet agent');
   assert.equal(place(card({ prs: [{ n: 1, repo: 'o/r', state: 'open' }] })).col, 'done', 'a merged PR');
   assert.equal(place(card({ prs: [{ n: 99, repo: 'o/r', state: 'open' }] })).col, 'review', 'a PR live has not answered for, last seen open, is no longer local');
 });

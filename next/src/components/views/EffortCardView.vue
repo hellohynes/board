@@ -3,7 +3,7 @@
 // Every button runs an operation through the server as a person (lib/model.js runOp). A refusal or a "confirm" comes back as words and is shown here.
 // An item opens its own drawer (the card the board always had); this one stays the effort's.
 import { computed, ref } from 'vue';
-import { DtButton } from '@dialpad/dialtone-vue';
+import { DtButton, DtKeyboardShortcut } from '@dialpad/dialtone-vue';
 import { cardById, effortCardById, prsOf, stages } from '../../store.js';
 import { effortById, runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
@@ -65,7 +65,7 @@ async function run(op, text, extra = {}) {
       <div class="effort-drawer__buttons" role="group" aria-label="Effort actions">
         <dt-button v-if="state === 'open'" size="300" importance="outlined" kind="muted" data-effort-action="park" :disabled="busy" @click="run('park_effort', `${ec.title} parked.`)">Park</dt-button>
         <dt-button v-if="state === 'parked'" size="300" importance="outlined" kind="muted" data-effort-action="unpark" :disabled="busy" @click="run('unpark_effort', `${ec.title} is open again.`)">Unpark</dt-button>
-        <dt-button v-if="['open', 'parked'].includes(state)" size="300" importance="outlined" kind="muted" data-effort-action="archive" :disabled="busy" @click="run('archive_effort', `${ec.title} archived.`, { confirm: true })">Archive</dt-button>
+        <dt-button v-if="['open', 'parked'].includes(state)" size="300" importance="outlined" kind="muted" data-effort-action="archive" :disabled="busy" @click="run('archive_effort', `${ec.title} archived.`, { confirm: true })">Archive <dt-keyboard-shortcut class="effort-drawer__key" shortcut="Del" /></dt-button>
       </div>
       <p v-if="error" class="card-menu__error" role="alert">{{ error }}</p>
     </section>
