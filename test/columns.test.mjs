@@ -361,3 +361,35 @@ test('a PR named as work to do is not a blocker; one named as what the card wait
   assert.equal(by['blocked-pr'].col, 'blocked');
   assert.equal(by['plain-blocked'].status, 'Parked');
 });
+
+test('Local review: a stored local-review card stays with its terminal working or quiet, and only PR evidence moves it', () => {
+  const card = extra => ({ id: 'c1', col: 'local-review', status: 'Working', title: 'Built, not pushed', stream: 's', prs: [], terminal: 't1', ...extra });
+  const place = c => applyColumns([c], live, NOW_MS)[0];
+  const working = place(card());
+  assert.equal(working.col, 'local-review', 'a working terminal is not a reason to leave');
+  assert.equal(working.status, 'Local, not pushed');
+  assert.equal(place(card({ terminal: 't2' })).col, 'local-review', 'a quiet terminal does not park it either');
+  assert.equal(place(card({ terminal: null })).col, 'local-review');
+  // once a PR exists the normal PR rules win
+  assert.equal(place(card({ prs: [{ n: 4, repo: 'o/r', state: 'open' }] })).col, 'ready', 'approved and clean');
+  assert.equal(place(card({ prs: [{ n: 9, repo: 'o/r', state: 'open' }] })).col, 'review');
+  assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }] })).col, 'building', 'a draft PR');
+  assert.equal(place(card({ prs: [{ n: 1, repo: 'o/r', state: 'open' }] })).col, 'done', 'a merged PR');
+  assert.equal(place(card({ prs: [{ n: 99, repo: 'o/r', state: 'open' }] })).col, 'review', 'a PR live has not answered for, last seen open, is no longer local');
+});
+
+test('a live terminal registered through start_effort gets a card whatever its name; the naming rule still applies to the rest', async () => {
+  const terms = [{ address: 't9', name: 'claude', state: 'live' }, { address: 't8', name: 'worker-x', state: 'live' }, { address: 't7', name: 'shell', state: 'live' }];
+  const runner = async (cmd, args) => {
+    if (args[0] === 'ls') return { ok: true, stdout: JSON.stringify({ terminals: terms }) };
+    if (args[0] === 'get') return { ok: true, stdout: JSON.stringify({ name: terms.find(t => t.address === args[1]).name, state: 'live', status: { state: 'working' }, title: 'doing it', cwd: '/x' }) };
+    return { ok: false, error: 'no ' + args[0] };
+  };
+  const d = createDeriver({ getBoard: () => ({ cards: [] }), runner, sleep: async () => {}, jiraTokenFile: '/nonexistent', notificationsToken: 'tok', getRegisteredTerminals: () => new Map([['t9', 'skills']]) });
+  await d.refresh(true);
+  const seen = d.snapshot().terminals;
+  assert.deepEqual(seen.map(t => t.address).sort(), ['t8', 't9']);
+  const cards = agentCards(seen, [], [{ id: 'skills', name: 'Skills' }], Date.now());
+  assert.deepEqual(cards.map(c => [c.terminal, c.stream, c.col]).sort(), [['t8', 'other', 'building'], ['t9', 'skills', 'building']]);
+  assert.equal(cards.find(c => c.terminal === 't9').title, 'claude');
+});

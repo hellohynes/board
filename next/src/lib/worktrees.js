@@ -27,6 +27,7 @@ export function rowFacts(it) {
   const f = [];
   if (it.kind === 'worktree') f.push(it.missing ? 'folder gone' : it.dirty == null ? 'status unknown' : it.dirty === 0 ? 'clean' : plural(it.dirty, 'changed path'));
   f.push(it.unpushed == null ? 'pushed? unknown' : it.unpushed === 0 ? 'all pushed' : `${plural(it.unpushed, 'commit')} on no remote`);
+  if (it.mergedCommits) f.push(`${plural(it.mergedCommits.count, 'commit')} in merged PR${it.mergedCommits.prs.length === 1 ? '' : 's'} ${it.mergedCommits.prs.map(n => `#${n}`).join(', ')}`);
   if (it.aheadOfBase != null && it.aheadOfBase > 0) f.push(`${plural(it.aheadOfBase, 'commit')} ahead of ${it.base || 'base'}`);
   if (it.merged) f.push('on base');
   if (it.pr) f.push(`PR #${it.pr.n} ${it.pr.state}`);

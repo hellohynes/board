@@ -48,7 +48,7 @@ test('sweep plan: an effort card gets a link event (no card file), a card file g
   assert.deepEqual(one.items[0].event.refs, { pr: 'AdaSupport/monorepo#16416', jira: 'LOOP-4819', stream: 'ada-config-agent' });
   const dup = dec('chat-record-take-2', 'Second take (LOOP-4819)', { stream: 'ada-other' });
   const amb = planSeed({ prs: [prs[2]], boardCards: [], fileCards, streams: [], streamCards: false, effortCards: [plan, dup] });
-  assert.equal(amb.items.length, 1); assert.ok(amb.items[0].card, 'its own card'); assert.equal(amb.items[0].card.id, 'pr-monorepo-16501');
+  assert.equal(amb.items.length, 1); assert.ok(amb.items[0].card, 'its own card'); assert.equal(amb.items[0].card.id, 'pr-adasupport-monorepo-16501');
 });
 
 test('a PR already linked by an event is not linked again on the next sweep', () => {

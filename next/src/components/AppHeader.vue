@@ -3,7 +3,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
 import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { activeCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
+import { laneCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
@@ -11,12 +11,12 @@ import SearchResults from './SearchResults.vue';
 import '../styles/header.css';
 
 defineProps({ settingsReady: { type: Boolean, default: false }, effortReady: { type: Boolean, default: false } });
-const emit = defineEmits(['page', 'settings', 'effort']);
+const emit = defineEmits(['page', 'settings', 'effort', 'command']);
 const raw = ref('');
 const onSearch = v => { raw.value = v; ui.q = String(v).trim().toLowerCase(); };
 
 const shown = computed(() => {
-  const all = activeCards.value.length;
+  const all = laneCards.value.length;
   return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
@@ -73,6 +73,7 @@ watch(() => fresh.value.needButton, (now, was) => {
       </dt-button>
     </div>
     <span class="waiting-count"><dt-badge type="warning" aria-live="polite"><span id="waiting-count">{{ nowQueueCount }}</span><span class="wc-word">&nbsp;waiting</span></dt-badge></span>
+    <dt-button id="command-btn" kind="muted" importance="clear" size="200" aria-label="Command box" :aria-expanded="String(ui.cmdOpen)" aria-controls="command-bar" title="Command box (press :)" @click="emit('command')">Command</dt-button>
     <dt-button id="settings-btn" kind="muted" importance="clear" size="200" aria-label="Settings" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'settings')" :disabled="!settingsReady" :title="settingsReady ? undefined : 'Settings are not ported yet'" @click="emit('settings', $event.currentTarget)"><template #startIcon><dt-icon-settings size="200" /></template></dt-button>
     <dt-tooltip placement="bottom-end">
       <template #anchor>

@@ -34,14 +34,20 @@ test('post_update carries a report: title, verdict and body markdown become one 
   assert.match(doc.summary, /^\*\*[^\n]*Step 5 verification/); assert.match(doc.summary, /partial/i);
 });
 
-test('a verdict of pass is a record and does not ask the user for anything; partial and fail show as Needs you', async () => {
+test('a verdict of pass is a record on the effort with no card; partial and fail make a question that shows as Needs you', async () => {
   const w = world();
+  const cardsBefore = w.db.prepare('SELECT COUNT(*) n FROM tasks').get().n;
+  const pass = await tool(w, 'post_update', { effort: 'rebuild', title: 'Check pass', verdict: 'pass', body: BODY });
+  assert.equal(pass.error, false, pass.text);
+  assert.equal(w.db.prepare('SELECT COUNT(*) n FROM tasks').get().n, cardsBefore, 'a pass makes no card');
+  assert.equal(w.db.prepare("SELECT COUNT(*) n FROM reports WHERE verdict = 'pass'").get().n, 1, 'it is still searchable');
+  assert.equal(w.db.prepare("SELECT COUNT(*) n FROM events WHERE stream_id = 'rebuild' AND facts LIKE 'Report (pass)%'").get().n, 1, 'and it is one event on the effort');
   const open = async verdict => {
     const id = cardId(await tool(w, 'post_update', { effort: 'rebuild', title: `Check ${verdict}`, verdict, body: BODY }));
     const { date, folder } = folderOf(w, id);
+    assert.equal(w.db.prepare('SELECT item_kind k FROM tasks WHERE id = ?').get(id).k, 'question');
     return readFolder(w.sessions, date, folder, {}).card.decision.open;
   };
-  assert.deepEqual(await open('pass'), []);
   assert.deepEqual(await open('partial'), ['next']);
   assert.deepEqual(await open('fail'), ['next']);
 });
@@ -54,13 +60,14 @@ test('search_history finds a report by words in its body, not only its title, an
   assert.match((await tool(w, 'search_history', { query: 'zebra' })).text, /reports \(0\)/);
 });
 
-test('the same report posted twice is one card; a different body is another', async () => {
+test('the same report posted twice is one report; a different body is another', async () => {
   const w = world();
+  const idOf = res => /(report:[\w-]+\/\w+)/.exec(res.text)[1];
   const a = await tool(w, 'post_update', { effort: 'rebuild', title: 'T', verdict: 'pass', body: BODY });
   const b = await tool(w, 'post_update', { effort: 'rebuild', title: 'T', verdict: 'pass', body: BODY });
-  assert.equal(cardId(a), cardId(b)); assert.match(b.text, /already/);
+  assert.equal(idOf(a), idOf(b)); assert.match(b.text, /already/);
   const c = await tool(w, 'post_update', { effort: 'rebuild', title: 'T', verdict: 'pass', body: BODY + '\n- more' });
-  assert.notEqual(cardId(c), cardId(a));
+  assert.notEqual(idOf(c), idOf(a));
   assert.equal(w.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n, 2);
 });
 

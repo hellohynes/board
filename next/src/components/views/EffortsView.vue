@@ -7,17 +7,20 @@
 // "Ask for an update" only prefills the chat composer for that stream's lead: nothing is sent here.
 // The list comes from the server's store read (GET /api/state `efforts`), so this view never calls
 // GitHub, Jira or a terminal itself.
-import { computed, reactive } from 'vue';
-import { DtButton, DtCheckbox, DtSelectMenu } from '@dialpad/dialtone-vue';
+import { computed, reactive, ref } from 'vue';
+import { DtButton, DtCheckbox, DtSegmentedControl, DtSegmentedControlItem, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown, DtIconChevronUp } from '@dialpad/dialtone-icons/vue';
 import { rel, server } from '../../store.js';
 import { chatDrafts } from '../../lib/draftsSync.js';
 import { archiveCardsBulk, assignEffort, assignEffortBulk, setArchived } from '../../lib/drawer.js';
 import { acceptItems, allTicked, archiveBatches, askUpdateText, assignOptions, countMarks, effortDetailId, groupRows, isExpanded, pathText, subEffortText, tickAll, tickedRows, toggleExpanded } from '../../lib/efforts.js';
 import WorktreesList from './WorktreesList.vue';
+import EffortsTable from './EffortsTable.vue';
 import './efforts.css';
 
 const emit = defineEmits(['open', 'chat']);
+// List (the grouped view) or Table (a row per effort or item with checkboxes and bulk actions).
+const mode = ref('list'); // list | efforts | items
 const expanded = reactive({});
 const efforts = computed(() => server.value.efforts || []);
 // The review session: the review cards today's sitting should cover (see reviewSession in lib/efforts.mjs).
@@ -59,6 +62,15 @@ function ask(e, el) {
 
 <template>
   <main id="efforts" class="efforts" aria-label="Efforts">
+    <div class="efforts__mode">
+      <dt-segmented-control v-model="mode" aria-label="Efforts view" size="300">
+        <dt-segmented-control-item value="list" label="List" data-mode="list">List</dt-segmented-control-item>
+        <dt-segmented-control-item value="efforts" label="Efforts table" data-mode="efforts">Efforts table</dt-segmented-control-item>
+        <dt-segmented-control-item value="items" label="Items table" data-mode="items">Items table</dt-segmented-control-item>
+      </dt-segmented-control>
+    </div>
+    <efforts-table v-if="mode !== 'list'" :scope="mode" @open="emit('open', $event)" />
+    <template v-else>
     <section v-if="reviewSession.length" class="rsession" aria-label="Review session">
       <h2 class="rsession__title">Review session</h2>
       <ul class="rsession__list">
@@ -181,5 +193,6 @@ function ask(e, el) {
       </li>
     </ul>
     <worktrees-list />
+    </template>
   </main>
 </template>

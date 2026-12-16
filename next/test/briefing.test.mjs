@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  agendaBullets, capFirst, cardIdFromHref, cellTitle, dateLine, dayViewUrl, flagFrom, greeting, gridWeeks, holdingIdOf, initials, levelFor,
+  agendaBullets, capFirst, capRows, cardIdFromHref, cellTitle, createOrderKeeper, dateLine, dayViewUrl, flagFrom, greeting, gridWeeks, holdingIdOf, initials, isMarked, levelFor,
   meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, sourceLines,
 } from '../src/lib/briefing.js';
 
@@ -228,4 +228,34 @@ test('sourceLines: a source being refreshed says so and keeps the age of what is
   const lines = Object.fromEntries(sourceLines(table, now, 'America/New_York', [{ source: 'calendar', state: 'running' }, { source: 'slack', state: 'queued' }]).map(l => [l.source, l]));
   assert.equal(lines.calendar.text, 'Refreshing calendar… (shown: 40 min ago)'); assert.equal(lines.calendar.refreshing, true);
   assert.equal(lines.slack.text, 'Waiting to refresh (shown: 40 min ago)');
+});
+
+test('row order: a poll never moves a row, opening the panel ranks again; new rows arrive at the end, a returning row too', () => {
+  const sec = ids => ({ sections: [{ id: 'people', rows: ids.map(id => row(id)) }] });
+  const ids = b => b.sections[0].rows.map(r => r.id);
+  const keeper = createOrderKeeper();
+  assert.deepEqual(ids(keeper.merge(sec(['a', 'b', 'c']))), ['a', 'b', 'c'], 'the first read after opening takes the server order');
+  assert.deepEqual(ids(keeper.merge(sec(['c', 'b', 'a', 'd']))), ['a', 'b', 'c', 'd'], 'a poll keeps the order and puts the new row last');
+  assert.deepEqual(ids(keeper.merge(sec(['c', 'a', 'd']))), ['a', 'c', 'd'], 'a row that left is dropped, the rest stay');
+  assert.deepEqual(ids(keeper.merge(sec(['b', 'd', 'a', 'c']))), ['a', 'c', 'd', 'b'], 'a row that came back arrives at the end');
+  keeper.reset();
+  assert.deepEqual(ids(keeper.merge(sec(['c', 'b', 'a', 'd']))), ['c', 'b', 'a', 'd'], 'opening the panel again re-ranks');
+});
+
+test('a row marked as read is hidden until a message newer than the one seen arrives', () => {
+  const r = { id: 'person_1', latestAt: '2026-12-09T13:00:00.000Z' };
+  const marks = { person_1: Date.parse('2026-12-09T13:00:00.000Z') };
+  assert.equal(isMarked(r, marks), true);
+  assert.equal(isMarked({ ...r, latestAt: '2026-12-09T13:00:01.000Z' }, marks), false, 'newer message: the row is back');
+  assert.equal(isMarked({ id: 'person_2', latestAt: r.latestAt }, marks), false, 'another row is not marked');
+  assert.equal(isMarked(r, {}), false);
+  assert.equal(isMarked({ id: 'person_1', latestAt: null }, marks), true, 'a row with no message time stays out once marked');
+});
+
+test('the Queue shows eight rows and folds the rest; opening it shows them all', () => {
+  const rows = Array.from({ length: 11 }, (_, i) => row(`r${i}`));
+  assert.deepEqual([capRows(rows).rows.length, capRows(rows).hidden], [8, 3]);
+  assert.deepEqual(capRows(rows).rows.map(r => r.id), rows.slice(0, 8).map(r => r.id), 'the first eight, in order');
+  assert.deepEqual([capRows(rows, 8, true).rows.length, capRows(rows, 8, true).hidden], [11, 0]);
+  assert.deepEqual([capRows(rows.slice(0, 8)).rows.length, capRows(rows.slice(0, 8)).hidden], [8, 0], 'exactly eight: nothing to fold');
 });

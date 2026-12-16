@@ -71,16 +71,16 @@ function world({ rulesOpts = {}, streamFile = true } = {}) {
   return { base, primary, streams, root, bin, db, rules, card, merged, worktree, clock, lines, hcCalls, terminals, q, stream: () => readFileSync(join(streams, 'widgets.md'), 'utf8') };
 }
 
-test('a merged PR archives its card by rule, queues cleanup, removes the clean worktree and branch, and writes the stream line', async () => {
+test('a merged PR marks its item done by rule and archives nothing, queues cleanup, removes the clean worktree and branch, and writes the stream line', async () => {
   const w = world();
   w.card(); w.merged();
   const dir = w.worktree();
   await w.rules.onPrMerged('acme/widgets#7');
   await w.rules.idle();
 
-  const arch = w.q('SELECT by, reason FROM archive WHERE task_id = ?', 'c1');
-  assert.deepEqual(arch, [{ by: 'rule', reason: 'PR merged: acme/widgets#7' }]);
-  assert.ok(w.q('SELECT archived_at FROM tasks WHERE id = ?', 'c1')[0].archived_at);
+  assert.equal(w.q('SELECT COUNT(*) n FROM archive')[0].n, 0, 'archive is the user\'s: a rule never archives');
+  const done = w.q('SELECT archived_at, done_at, done_by FROM tasks WHERE id = ?', 'c1')[0];
+  assert.equal(done.archived_at, null); assert.ok(done.done_at); assert.equal(done.done_by, 'rule:archive-on-merge');
   const ev = w.q("SELECT kind, actor, refs, facts FROM events WHERE task_id = 'c1' AND kind = 'card_resolved'");
   assert.equal(ev.length, 1); assert.equal(ev[0].actor, 'rule'); assert.equal(JSON.parse(ev[0].refs).rule, 'archive-on-merge');
   assert.match(ev[0].facts, /PR merged: acme\/widgets#7/);
@@ -102,7 +102,7 @@ test('a merged PR archives its card by rule, queues cleanup, removes the clean w
   assert.deepEqual(parseStreamFile(w.stream()).stream.done, [lines[at + 1]]);
 });
 
-test('a refused cleanup leaves the dirty worktree, restores the card to Needs you, and a retry after the fix finishes and archives again', async () => {
+test('a refused cleanup leaves the dirty worktree, keeps the card in Needs you, and a retry after the fix finishes without a second cleanup', async () => {
   const w = world();
   w.card(); w.merged();
   const dir = w.worktree('feat-a', { dirty: true });
@@ -113,7 +113,7 @@ test('a refused cleanup leaves the dirty worktree, restores the card to Needs yo
   assert.equal(wt.status, 'refused'); assert.match(wt.detail, /uncommitted or untracked changes.*scratch\.txt/);
   assert.equal(br.status, 'queued', 'the branch job waits behind the refusal');
   assert.ok(existsSync(dir), 'nothing was removed');
-  assert.equal(w.q('SELECT archived_at FROM tasks WHERE id = ?', 'c1')[0].archived_at, null, 'the card is back from the archive');
+  assert.equal(w.q('SELECT archived_at FROM tasks WHERE id = ?', 'c1')[0].archived_at, null, 'the card was never archived');
   assert.equal(w.q('SELECT COUNT(*) n FROM archive')[0].n, 0);
   const needs = w.q("SELECT actor, facts FROM events WHERE task_id = 'c1' AND facts LIKE 'Needs you:%'");
   assert.equal(needs.length, 1); assert.equal(needs[0].actor, 'rule'); assert.match(needs[0].facts, /^Needs you: cleanup blocked: .*scratch\.txt/);
@@ -137,8 +137,8 @@ test('a refused cleanup leaves the dirty worktree, restores the card to Needs yo
   w.rules.retry(wt.id); await w.rules.idle();
   assert.deepEqual(w.q('SELECT kind, status FROM jobs ORDER BY id'), [{ kind: 'worktree', status: 'done' }, { kind: 'branch', status: 'done' }]);
   assert.ok(!existsSync(dir));
-  assert.deepEqual(w.q('SELECT by, reason FROM archive'), [{ by: 'rule', reason: 'PR merged: acme/widgets#7' }], 'archived again once the worktree is gone');
-  assert.equal(w.q("SELECT COUNT(*) n FROM jobs WHERE kind = 'worktree'")[0].n, 1, 'the re-archive did not queue a second cleanup');
+  assert.equal(w.q('SELECT COUNT(*) n FROM archive')[0].n, 0, 'still nothing archived once the worktree is gone');
+  assert.equal(w.q("SELECT COUNT(*) n FROM jobs WHERE kind = 'worktree'")[0].n, 1, 'the retry did not queue a second cleanup');
   assert.equal(w.stream().split('\n').filter(l => l.startsWith('Done ')).length, 1, 'one stream line, not one per archive');
   assert.match(w.rules.retry(wt.id).error, /only a refused or failed job/);
 });
@@ -207,7 +207,7 @@ test('dry run logs what each rule would do and writes no archive, jobs, events o
   assert.equal(w.q("SELECT COUNT(*) n FROM events WHERE actor = 'rule'")[0].n, 0);
   assert.equal(w.stream(), before);
   assert.ok(!existsSync(process.env.FAKE_LOG));
-  assert.ok(w.lines.some(l => /rules \(dry run\): would archive c1/.test(l)), w.lines.join('\n'));
+  assert.ok(w.lines.some(l => /rules \(dry run\): would mark c1 done/.test(l)), w.lines.join('\n'));
   assert.ok(w.lines.some(l => /would add to streams\/widgets\.md: Done .*Widget polish; done/.test(l)));
 });
 
@@ -270,7 +270,7 @@ const view = state => ({ state, reviewDecision: '', url: 'https://github.com/acm
 const call = (port, path, method = 'GET', body) => fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}`, 'x-board-request': '1' }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, ...(await r.json()) }));
 const until = async (fn, ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('timed out'); await new Promise(r => setTimeout(r, 40)); } };
 
-test('through the server: gh says the PR merged, the card is archived by the rule, the dirty worktree refuses, and POST /api/jobs/<id>/retry finishes it', async () => {
+test('through the server: gh says the PR merged, the item is marked done by the rule, the dirty worktree refuses, and POST /api/jobs/<id>/retry finishes it', async () => {
   const w = world();
   const dir = w.worktree('feat/x', { dirty: true });
   const root = join(w.base, 'board'); mkdirSync(join(root, 'cards'), { recursive: true }); mkdirSync(join(root, 'inbox'), { recursive: true }); mkdirSync(join(root, 'sessions'), { recursive: true });
@@ -296,15 +296,15 @@ test('through the server: gh says the PR merged, the card is archived by the rul
     const blocked = await until(async () => (await call(board.port, '/api/jobs?card=c1')).jobs.find(j => j.kind === 'worktree' && j.status === 'refused'));
     assert.match(blocked.detail, /scratch\.txt/);
     const card = (await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1');
-    assert.equal(card.archived, undefined, 'restored by the refusal');
+    assert.equal(card.archived, undefined, 'never archived');
     assert.equal(card.col, 'waiting'); assert.equal(card.status, 'Cleanup blocked');
     assert.ok(card.moves.every(m => m.by === 'rule') && card.moves.length >= 2);
 
     unlinkSync(join(dir, 'scratch.txt'));
     const r = await call(board.port, `/api/jobs/${blocked.id}/retry`, 'POST');
     assert.equal(r.status, 200); assert.equal(r.job.id, blocked.id);
-    const done = await until(async () => { const s = (await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1'); return s.archived && s; });
-    assert.equal(done.archived.by, 'rule'); assert.equal(done.archived.reason, 'PR merged: acme/widgets#7');
+    await until(async () => (await call(board.port, '/api/jobs?card=c1')).jobs.filter(j => j.kind === 'worktree').every(j => j.status === 'done'));
+    assert.equal((await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1').archived, undefined, 'a rule never archives');
     assert.ok(!existsSync(dir));
     assert.equal((await call(board.port, '/api/jobs/99999/retry', 'POST')).status, 400);
 

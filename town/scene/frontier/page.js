@@ -11,6 +11,7 @@ import { planD3, D3_VERSION } from '../../engine/frontier/plan-d3.js';
 import { panLimits } from '../../engine/frontier/pan-limits.js';
 import { pickTheme, THEME_KEY } from '../../engine/frontier/themes/index.js';
 import { createWorld, applyTownGrade, ZOOM } from '../world.js';
+import { MIN_ZOOM, stepYaw, dragYaw } from '../orbit.js';
 import { buildGround, loadTerrain, makeSampler } from '../ground.js';
 import { makeKit, seeded } from '../kit/core.js';
 import { createCountry } from '../country.js';
@@ -25,7 +26,8 @@ import { drawBrickWalks } from './brick.js';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
-const { renderer, scene, sun, cam } = createWorld(canvas);
+// the camera here turns about its focus and zooms out to fit a whole town (orbit.js); /town's camera does neither
+const { renderer, scene, sun, cam } = createWorld(canvas, { orbit: true, zoomMin: MIN_ZOOM });
 const clock = { value: 0 };
 const logLines = [];
 function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  ${text}`); logLines.length = Math.min(logLines.length, 60); logEl.textContent = logLines.join('\n'); }
@@ -34,6 +36,7 @@ window.townReview = { S, cam, scene, renderer, clock, ready: false, frontier: tr
 const hashOpts = () => new URLSearchParams(location.hash.slice(1));
 // #layout=d3 shows the terminal layout (station 80 m south, graybox stand-ins); without it the page is today's frontier town
 const LAYOUT = hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier';
+const D3_FRAME = [-9, 126];
 // the theme: #theme= first, then the one remembered in this browser (Denver is the only one for now)
 const THEME = (() => { let stored = null; try { stored = localStorage.getItem(THEME_KEY); } catch { /* private mode */ } const t = pickTheme(location.hash, stored); if (t.remember) try { localStorage.setItem(THEME_KEY, t.theme.id); } catch { /* private mode: this visit only */ } return t; })();
 const themeChanged = () => { const asked = hashOpts().get('theme'); return asked !== null && asked !== THEME.theme.id && asked !== THEME.unknown; };
@@ -117,9 +120,10 @@ async function start() {
   const site = plan.site, pad = footprintRadius() + 4;
   S.panLimits = panLimits(plan, { x: [site.x0 + pad, site.x1 - pad], z: [site.z0 + pad, site.z1 - pad] });
   cam.setBounds(S.panLimits);
-  cam.setZoom(1); if (LAYOUT === 'd3') cam.centerOn(-11, 110, 0); else cam.centerOn(-62, -34, 0);
+  // the default frame: Main Street and the depot; in D3 the station end (head, concourse, platforms, goods shed all on screen), the yard end is a pan or a zoom out away
+  cam.setZoom(1); if (LAYOUT === 'd3') cam.centerOn(...D3_FRAME, 0); else cam.centerOn(-62, -34, 0);
   S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
-  country.fill(cam.focus.x, cam.focus.z, 900);
+  country.fill(cam.focus.x, cam.focus.z, 900, viewBox());
   try { S.terrain.clearance = audit.finish(); } catch (err) { S.terrain.clearance = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
   applyTownGrade(scene, ground.water);
   S.diag = drawDiag(group, plan, layout, g, placed);
@@ -214,6 +218,23 @@ function footprintRadius() {
   return r;
 }
 
+// The ground the screen shows, as a box around the focus (the country builds what the view holds, turned or zoomed out).
+const viewRay = new T.Raycaster(), viewPoint = new T.Vector3();
+function viewBox() {
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), -cam.focus.y), box = { x0: 0, x1: 0, z0: 0, z1: 0 };
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    viewRay.setFromCamera({ x: sx, y: sy }, cam.camera);
+    if (!viewRay.ray.intersectPlane(plane, viewPoint)) continue;
+    box.x0 = Math.min(box.x0, viewPoint.x - cam.focus.x); box.x1 = Math.max(box.x1, viewPoint.x - cam.focus.x);
+    box.z0 = Math.min(box.z0, viewPoint.z - cam.focus.z); box.z1 = Math.max(box.z1, viewPoint.z - cam.focus.z);
+  }
+  return box;
+}
+// the reset button shows only while the view is turned
+const northBtn = $('#north');
+northBtn.addEventListener('click', () => { cam.resetNorth(); canvas.focus(); });
+cam.onChange(() => { northBtn.hidden = cam.yaw === 0; });
+
 // ---- views: the town (default), the diagnostic overlay, the overview from above
 let overview = null;
 function applyView() {
@@ -245,9 +266,11 @@ function pickAt(cx, cy) {
 }
 window.townReview.pickAt = pickAt;
 let down = null;
-canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+// right-drag (or shift-drag) turns the view about the focus, left-drag pans; Q and E turn it a step, N puts it back north-up
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, turn: e.button === 2 || e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => {
-  if (down) { if (!overview) cam.pan(e.clientX - down.x, e.clientY - down.y); down.x = e.clientX; down.y = e.clientY; tip.hidden = true; return; }
+  if (down) { if (!overview) { if (down.turn) cam.setYaw(dragYaw(cam.yaw, e.clientX - down.x)); else cam.pan(e.clientX - down.x, e.clientY - down.y); } down.x = e.clientX; down.y = e.clientY; tip.hidden = true; return; }
   const b = pickAt(e.clientX, e.clientY);
   tip.hidden = !b; if (b) {
     const rec = b.effort && S.ledger[b.effort];
@@ -260,8 +283,12 @@ canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (!overview) cam.zoomBy(Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * 0.0014)); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.key === 'd' && !e.metaKey && !e.ctrlKey && !e.altKey) { $('#debug').hidden = !$('#debug').hidden; return; }
+  const live = !overview && (document.activeElement === canvas || document.activeElement === document.body) && !e.metaKey && !e.ctrlKey && !e.altKey;
+  const turn = e.key === 'q' || e.key === 'Q' ? -1 : e.key === 'e' || e.key === 'E' ? 1 : e.shiftKey && e.key === 'ArrowLeft' ? -1 : e.shiftKey && e.key === 'ArrowRight' ? 1 : 0;
+  if (live && turn) { e.preventDefault(); cam.setYaw(stepYaw(cam.yaw, turn)); return; }
+  if (live && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); cam.resetNorth(); return; }
   const off = { ArrowLeft: [36, 0], ArrowRight: [-36, 0], ArrowUp: [0, 36], ArrowDown: [0, -36] }[e.key];
-  if (off && !overview && (document.activeElement === canvas || document.activeElement === document.body)) { e.preventDefault(); cam.pan(...off); }
+  if (off && live) { e.preventDefault(); cam.pan(...off); }
 });
 
 // ---- frame loop
@@ -271,7 +298,7 @@ function frame(now) {
   if (document.hidden) return;
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; clock.value += dt;
   if (S.frameTimes) S.frameTimes.push(dt * 1000);
-  if (S.terrain?.country && !overview) { S.terrain.country.update(cam.focus.x, cam.focus.z, 2); S.terrain.trees.update(cam.focus.x, cam.focus.z); }
+  if (S.terrain?.country && !overview) { S.terrain.country.update(cam.focus.x, cam.focus.z, 2, viewBox()); S.terrain.trees.setYaw(cam.yaw); S.terrain.trees.update(cam.focus.x, cam.focus.z, false, cam.yaw); }
   if (overview) { const fog = scene.fog; scene.fog = null; renderer.render(scene, overview); scene.fog = fog; } // the overview sees the whole site
   else renderer.render(scene, cam.camera);
   frames++; if (now - fpsAt > 1000) { S.fps = frames; frames = 0; fpsAt = now; renderStats(); }
@@ -287,7 +314,7 @@ function renderStats() {
     `clearance ${JSON.stringify(S.terrain.clearance)}`,
     `theme ${THEME.theme.id}${THEME.unknown ? ` (no theme "${THEME.unknown}")` : ''}`,
     ...(S.plan.d3 ? [`layout D3 ${S.plan.version}`, ...S.plan.openFailures.map(f => `open: ${f.text}`), `graybox: ${S.plan.buildings.filter(b => b.kind === 'graybox').map(b => b.id.replace('graybox:', '')).join(', ')}`] : []),
-    `zoom ${cam.k.toFixed(3)} (${cam.distance.toFixed(1)} m) · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)}`,
+    `zoom ${cam.k.toFixed(3)} (${cam.distance.toFixed(1)} m) · turn ${(cam.yaw * 180 / Math.PI).toFixed(0)}° · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)}`,
   ].join('\n');
 }
 

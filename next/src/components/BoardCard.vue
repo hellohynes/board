@@ -4,13 +4,15 @@
 import { computed } from 'vue';
 import { DtBadge, DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch, DtIconMessage } from '@dialpad/dialtone-icons/vue';
-import { ageMs, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
+import { ageMs, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
 import { clock } from '../lib/clock.js';
 import { setArchived } from '../lib/drawer.js';
+import { drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
 import Hl from './Hl.vue';
 import { COL_STATUS } from '../lib/columns.js';
 import { TYPE_LABEL, waitType } from '../lib/effortcards.js';
 import StatusBadge from './StatusBadge.vue';
+import CardMenu from './drawer/CardMenu.vue';
 import PrChip from './PrChip.vue';
 
 const props = defineProps({
@@ -44,6 +46,8 @@ const summary = computed(() => {
 // The two PRs that matter most: open ones before merged or closed ones, in their own order.
 const shownPrs = computed(() => [...prs.value].sort((a, b) => rank(a) - rank(b)).slice(0, 2));
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
+// A card no effort holds is drawn on its own in its column; it says so, and its drawer places it (once the board has efforts at all).
+const noEffort = computed(() => !props.card.effortId && effortCards.value.length > 0);
 const rank = p => (['merged', 'closed'].includes(p.state) ? 1 : 0);
 // The stream name filters the board to that stream, like the stream filter in the header.
 function filterStream() {
@@ -56,9 +60,11 @@ function filterStream() {
   <li>
     <dt-box
       as="article" class="card" :data-id="card.id" position="relative" surface="primary-opaque" border-color="default" border-width="100"
-      :class="{ 'card--selected': ui.sel === card.id, 'card--answered': answered, 'card--responding': card.respond, 'card--newreply': newReply }"
+      draggable="true" @dragstart="dragStart(card, $event)" @dragend="dragEnd" @dragover="dragOver(card, $event)" @dragleave="dragLeave(card)" @drop="drop(card, $event)"
+      :class="{ 'card--drop': drag.over === card.id, 'card--dragging': drag.id === card.id, 'card--selected': ui.sel === card.id, 'card--answered': answered, 'card--responding': card.respond, 'card--newreply': newReply }"
     >
       <dt-button class="card__archive" importance="clear" kind="muted" size="100" :data-archive="card.id" :aria-label="`Archive: ${card.title}`" title="Archive (not moving forward with this)" @click.stop="setArchived(card.id, true)"><template #startIcon><dt-icon-archive size="200" /></template></dt-button>
+      <span class="card__menu"><card-menu :card="card" @history="emit('open', card.id)" /></span>
       <div class="card__head">
         <h3 class="card__title">
           <button class="card__open" type="button" :data-open="card.id" @click="emit('open', card.id)"><span class="clamp"><hl :text="card.title" /></span></button>
@@ -74,6 +80,8 @@ function filterStream() {
             <span v-else class="branch" :title="card.branch"><dt-icon-branch size="200" /> <hl :text="card.branch" /></span>
           </template>
         </div>
+        <p v-if="noEffort" class="card__noeffort-row"><span class="card__noeffort" data-no-effort title="No effort holds this card yet. Open it to place it on one.">No effort yet</span></p>
+        <ul v-if="card.effortTags && card.effortTags.length" class="card__tags" aria-label="Tags"><li v-for="t in card.effortTags" :key="t" class="card__tag" :data-tag="t">{{ t }}</li></ul>
         <div v-if="card.ref && card.branch" class="card__meta"><dt-icon-branch size="200" /><span class="branch"><hl :text="card.branch" /></span></div>
       </div>
       <div class="card__body">

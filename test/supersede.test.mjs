@@ -49,3 +49,16 @@ test('a superseded card never becomes an item', () => {
   assert.deepEqual(ids, ['onboarding-rev4'], 'only the newest round is on the panel');
   db.close();
 });
+
+test('cards for different PR numbers or ticket keys never supersede each other', () => {
+  assert.equal(roundBase('pr-ada-17140'), 'pr-ada-17140');
+  assert.equal(roundBase('pr-design-12'), 'pr-design-12');
+  assert.equal(roundBase('ddt-1234'), 'ddt-1234');
+  assert.equal(roundBase('decision:2026-12-08/dp-12'), 'decision:2026-12-08/dp-12');
+  assert.equal(roundBase('onboarding-2'), 'onboarding', 'a trailing small number on a plain id is still a round');
+  const card = (id, at) => ({ id, stream: 'ada', title: id, at });
+  const out = supersededCards([card('pr-ada-17140', '2026-12-10T10:00:00Z'), card('pr-ada-17150', '2026-12-10T11:00:00Z'), card('pr-ada-17160', '2026-12-10T12:00:00Z'), card('pr-ada-17194', '2026-12-10T13:00:00Z'), card('pr-design-12', '2026-12-10T09:00:00Z'), card('pr-design-13', '2026-12-10T09:30:00Z')]);
+  assert.deepEqual(out, []);
+  const rounds = supersededCards([card('pr-ada-17140-r1', '2026-12-10T10:00:00Z'), card('pr-ada-17140-r2', '2026-12-10T11:00:00Z')]);
+  assert.deepEqual(rounds.map(s => [s.id, s.byId]), [['pr-ada-17140-r1', 'pr-ada-17140-r2']], 'a named round marker still collapses');
+});

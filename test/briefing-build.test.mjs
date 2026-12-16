@@ -74,7 +74,7 @@ test('Needs you sums the open questions of an effort\'s current decision cards, 
   assert.equal(row().subject, 'config agent', 'answered cards ask nothing: the next row is another kind');
 });
 
-test('Needs you is capped at five and says how many it left out; a branch item for a PR the GitHub rows already cover is not listed twice', () => {
+test('Needs you carries every row up to its payload cap (the page shows eight and folds the rest) and says how many it left out; a branch item for a PR the GitHub rows already cover is not listed twice', () => {
   const state = fixtureState(), inputs = fixtureInputs();
   for (let i = 0; i < 6; i += 1) {
     const id = `extra-${i}`;
@@ -85,8 +85,9 @@ test('Needs you is capped at five and says how many it left out; a branch item f
   }
   inputs.github.data.reviewThreads.push({ org: 'dialpad', repo: 'dialpad/dialtone', number: 1800, title: 'Resize neighbor panels', url: 'https://github.com/dialpad/dialtone/pull/1800', threadUrl: 'https://github.com/dialpad/dialtone/pull/1800#discussion_r5', author: 'francisrupert', authorIsBot: false, text: 'A fixed panel ends the search.', createdAt: '2026-12-07T12:00:00Z', path: null, isResolved: false, isOutdated: false });
   const b = fixtureBuild({ state, inputs }), s = section(b, 'needs_you');
-  assert.equal(s.rows.length, 5);
-  assert.equal(s.more, 6, 'five groups in the fixture plus six efforts with a task: eleven rows, five shown');
+  assert.equal(s.rows.length, 11, 'five groups in the fixture plus six efforts with a task: all eleven are in the payload');
+  assert.equal(s.more, 0);
+  assert.equal(b.limits.needs_you_shown, 8, 'the page shows this many Queue rows before it folds the rest');
   assert.equal(JSON.stringify(b).includes('Board queue item'), false, 'the branch item for PR 1800 is covered by the GitHub thread');
   assert.match(b.headline.text, /11 things need you/);
 });
@@ -490,4 +491,19 @@ test('People: Slack and Linear rows get an app link when the app is known, and k
   assert.equal(peopleRows(inputs).find(r => r.subject === 'Pablo Delfino').appHref, undefined, 'no team id: web link only');
   assert.ok(section(withTeam, 'people').rows.some(r => (r.appHref || '').startsWith('linear://')), 'a Linear mention opens Linear');
   assert.deepEqual(validateBriefing(withTeam), []);
+});
+
+test('Needs your response: a row marked as read stays out, and comes back only when that person writes something newer', () => {
+  const all = section(fixtureBuild(), 'people').rows, ana = all.find(r => r.subject === 'Ana Lee');
+  assert.equal(ana.latestAt, '2026-12-09T13:00:00.000Z');
+  assert.match(ana.message, /GA checklist/, 'the row carries what she wrote, whole');
+  const read = { [ana.id]: Date.parse(ana.latestAt) };
+  assert.deepEqual(ids(section(fixtureBuild({ read }), 'people')), ids({ rows: all }).filter(id => id !== ana.id), 'only the marked row leaves; the order of the rest is the builder\'s');
+  const inputs = fixtureInputs();
+  inputs.slack.data.items.push(slackItem('Ana Lee', 5, { ts: '2026-12-09T14:00:00Z', text: 'Any news on the checklist?' }));
+  const back = section(fixtureBuild({ inputs, read }), 'people').rows.find(r => r.id === ana.id);
+  assert.ok(back, 'a newer message brings the row back');
+  assert.equal(back.latestAt, '2026-12-09T14:00:00.000Z');
+  assert.equal(back.message, 'Any news on the checklist?');
+  assert.ok(!section(fixtureBuild({ inputs, read: { [ana.id]: Date.parse(back.latestAt) } }), 'people').rows.some(r => r.id === ana.id), 'marked again up to the new message: gone again');
 });

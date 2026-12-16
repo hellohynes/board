@@ -62,10 +62,10 @@ test('sweep plan: merged PRs with no card get a Done card with text from the tit
   const fileCards = [{ id: 'dm-main', col: 'review', stream: 'dm', prs: [{ n: 99, repo: 'dialpad/design', state: 'open' }] }, { id: 'covered', col: 'done', stream: 'other', prs: [{ n: 13, repo: 'dialpad/design', state: 'merged' }] }];
   const plan = planSeed({ prs, boardCards: [], fileCards, streams, streamCards: false });
   const by = Object.fromEntries(plan.items.map(i => [i.attach ? 'attach:' + i.attach.pr.n : i.card.id, i]));
-  assert.deepEqual(Object.keys(by).sort(), ['attach:11', 'pr-design-10', 'pr-design-12']);
-  const c = by['pr-design-10'].card; assert.equal(c.col, 'done'); assert.equal(c.status, 'Done'); assert.deepEqual(c.prs, [{ n: 10, repo: 'dialpad/design', state: 'merged' }]); assert.equal(c.title, 'Do thing 10'); assert.equal(c.line, 'Merged 2026-11-24'); assert.equal(c.updatedAt, '2026-11-24T10:00:00Z');
-  assert.equal(by['attach:11'].attach.cardId, 'dm-main'); assert.equal(by['pr-design-12'].card.col, 'review');
-  assert.deepEqual(plan.skipped.map(s => s[0]), ['pr-design-13']);
+  assert.deepEqual(Object.keys(by).sort(), ['attach:11', 'pr-dialpad-design-10', 'pr-dialpad-design-12']);
+  const c = by['pr-dialpad-design-10'].card; assert.equal(c.col, 'done'); assert.equal(c.status, 'Done'); assert.deepEqual(c.prs, [{ n: 10, repo: 'dialpad/design', state: 'merged' }]); assert.equal(c.title, 'Do thing 10'); assert.equal(c.line, 'Merged 2026-11-24'); assert.equal(c.updatedAt, '2026-11-24T10:00:00Z');
+  assert.equal(by['attach:11'].attach.cardId, 'dm-main'); assert.equal(by['pr-dialpad-design-12'].card.col, 'review');
+  assert.deepEqual(plan.skipped.map(s => s[0]), ['pr-dialpad-design-13']);
 });
 test('sweep apply: a swept merged card is written without spending a model call, the attach adds the PR to the card file, and a second sweep adds nothing', async () => {
   const { dir, streams } = board(); const m = fake();
@@ -75,7 +75,7 @@ test('sweep apply: a swept merged card is written without spending a model call,
   const plan = () => planSeed({ prs, boardCards: [], fileCards: [...gatherContext({ dir, streamsDir: streams }).files.values()].map(f => f.card), streams: streamsList, streamCards: false });
   assert.equal(applySeed(dir, plan().items, new Date(T0), { streamsDir: streams }), 2);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'cards', 'dm-main.json'), 'utf8')).prs.map(p => [p.n, p.state]), [[99, 'open'], [11, 'merged']]);
-  assert.equal(JSON.parse(readFileSync(join(dir, 'cards', 'pr-design-10.json'), 'utf8')).col, 'done');
+  assert.equal(JSON.parse(readFileSync(join(dir, 'cards', 'pr-dialpad-design-10.json'), 'utf8')).col, 'done');
   const r = await run(dir, streams, m, T0 + 60e3); assert.deepEqual(r.called, ['dm-main'], 'only the card that gained a PR is rewritten; the swept merged card keeps its title text');
   assert.equal(plan().items.length, 0); assert.equal(applySeed(dir, plan().items, new Date(T0), { streamsDir: streams }), 0);
 });

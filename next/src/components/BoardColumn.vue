@@ -6,7 +6,7 @@
 import { computed } from 'vue';
 import { DtCollapsible, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
-import { activeCards, ageMs, colOpen, colWidth, filtering, server, streamById, toggleCol, ui, visible } from '../store.js';
+import { laneCards, ageMs, colOpen, colWidth, filtering, server, streamById, toggleCol, ui, visible } from '../store.js';
 import { SORTS, enteredAt, sortLane } from '../lib/lanesort.js';
 import { setSort, sortOf } from '../lib/lanes.js';
 import { laneShowsType } from '../lib/effortcards.js';
@@ -19,7 +19,7 @@ const emit = defineEmits(['open']);
 
 const open = computed(() => colOpen(props.col));
 const mode = computed(() => sortOf(props.col.id));
-const list = computed(() => activeCards.value.filter(c => c.col === props.col.id && visible(c)));
+const list = computed(() => laneCards.value.filter(c => c.col === props.col.id && visible(c)));
 // Cards waiting on you: the card queue's rows, plus any card whose own state says it awaits you.
 const mine = computed(() => new Set((server.value.cardQueue || []).map(r => r.cardId)));
 const needsMe = c => mine.value.has(c.id) || c.status === 'Awaiting you';

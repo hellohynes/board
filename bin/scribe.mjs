@@ -32,7 +32,7 @@ const money = c => (c == null ? 'n/a' : '$' + c.toFixed(5));
 
 // The sweep lives in lib/prsweep.mjs, so the server runs the same code on its timer.
 // With the store every write is a database row; the files (cards/, events.jsonl) are copies that follow once a pass is done.
-const flush = () => { if (storeDb) flushMirrors(storeDb, { dir }); };
+const flush = () => { if (storeDb) for (const f of flushMirrors(storeDb, { dir }).failed) log(`mirror ${f.kind} not written: ${f.error}`); };
 const sweep = async ({ dry = false } = {}) => { try { return await sweepPrs({ dir, streamsDir, db: storeDb, log, dry }); } finally { flush(); } };
 
 async function seed() {

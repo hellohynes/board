@@ -38,3 +38,12 @@ test('with no queue PRs the order is open first, known-merged last', async () =>
   await d.refresh(true);
   assert.deepEqual(g.order, [1, 3, 4, 2]);
 });
+
+test('every PR of a card in In review or Needs changes is fetched before the others, so a merged one leaves the column', async () => {
+  const board = [{ id: 'a', col: 'building', prs: [{ repo: 'o/r', n: 1 }, { repo: 'o/r', n: 2 }] }, { id: 'b', col: 'review', prs: [{ repo: 'o/r', n: 3 }] }, { id: 'c', col: 'needs', prs: [{ repo: 'o/r', n: 4 }] }];
+  const g = fake({ 3: 'MERGED' });
+  const d = createDeriver({ getBoard: () => ({ cards: board }), runner: g.fn, sleep: async () => {}, jiraTokenFile: '/nonexistent', notificationsToken: 'tok' });
+  await d.refresh(true);
+  assert.deepEqual(g.order.slice(0, 2).sort(), [3, 4], 'the review and needs-changes PRs come first');
+  assert.equal(d.snapshot().prs['o/r#3'].state, 'merged');
+});

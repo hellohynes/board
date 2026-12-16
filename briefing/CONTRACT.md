@@ -155,14 +155,14 @@ The builder is a pure function over the same objects `statePayload()` in server.
   "holding": [ { "id": "...", "text": "...", "createdAt": "...", "returnsWhen": { "type": "meeting | date | effort | none", "label": "when you meet Ana Lee", "person": "name or null", "date": "date or null", "effortId": "id or null" }, "status": "holding | due | done" } ],
   "topicMap": { "...": "the merged topic map" },
   "sourceTable": [ { "source": "calendar", "org": "dialpad", "status": "connected | not_connected | error", "fetchedAt": "...", "fetched": "11 events", "errors": [] } ],
-  "limits": { "needs_you": 5, "people": 6, "pushing": 5, "agenda_per_meeting": 4, "noReplyNeeded": 2 }
+  "limits": { "needs_you": 40, "needs_you_shown": 8, "people": 6, "pushing": 5, "agenda_per_meeting": 4, "noReplyNeeded": 2 }
 }
 ```
 - The sections array has exactly the seven entries above in that order; the input box is a page element, not a section.
 - A section whose sources are all `not_connected` has `status: "not_connected"`, `notConnected` listing them, and no rows. A connected section with nothing says `status: "empty"` and `emptyLine`.
 - Every row has at least one entry in `sources` with a `rule`. The rule text is how the user audits why a line exists.
 - Rows never lead with an id or terminal name. `refs` holds those.
-- Hard limits: needs_you 5, people 6, pushing 5, agenda bullets per meeting 4, at most 2 people rows with `noReplyNeeded: true`. No bot authors anywhere.
+- Hard limits: needs_you 40 rows in the payload (the page shows `needs_you_shown`, 8, and folds the rest behind "Show more"), people 6, pushing 5, agenda bullets per meeting 4, at most 2 people rows with `noReplyNeeded: true`. No bot authors anywhere.
 - Rebuilds are deterministic for the same inputs. Row `id` is stable (hash of the system + source id), so the page can keep a row where it is.
 
 ## 5. Holding: `~/notes/holding/holding.json`
@@ -177,6 +177,8 @@ The file is written only by the server's input handler (atomic write: temp file 
 - `GET /api/topics` -> `{ topics: [{ id, name, kind, parent, signals, counts: { kind: n }, rules: [{ kind, value }] }] }`: every area and project with its rules.
 - `POST /api/topics/rule` `{ topic: "project:resizable", kind: "ticket", value: "DLT-4050", remove?: true }` (same Origin + X-Board-Request gate) adds or removes one rule on an existing topic, checks the whole rule set (a bad rule is a 400 with `problems`), then files every signal again in the same request -> `{ ok, topic, kind, value, changed, refiled: { signals, filed, unfiled } }`.
 - `POST /api/briefing/input` `{ text }` (same Origin + X-Board-Request gate as every state-changing call) -> `{ ok, routedTo: "holding" | "effort", holdingId?, effortId? }`. A note that names an effort (topic map match) is posted as a comment on that effort's card through the existing comment path (the agent reads it); everything else goes to Holding with `returnsWhen` parsed from the text ("when I meet Ana", "on Friday", "after config agent decisions are answered", else `none`).
+- `POST /api/briefing/read` `{ id, latestAt }` (same gate) -> `{ ok, id, seenAt }`. The user read a Needs-your-response row (`people` section, ids `person_<10 hex>` only). `latestAt` is the newest message time the page showed (`null`: now). The board keeps `{ id, seen }` in the table `briefing_read`; `buildBriefing({ read })` leaves a marked row out until its newest message is later than `seen`. A person row carries `latestAt` (ISO, or null) and `message` (what they wrote, whole, up to 1200 characters); a Queue row (`needs_you`) carries `count` ("4 decisions").
+- Sections sent to the page: `GET /api/briefing` sends `schedule`, `needs_you` and `people`, in that order (`lib/briefing/enabled.mjs`). The builder still builds all seven and `validateBriefing` still checks all seven; set `BOARD_BRIEFING_SECTIONS` (a comma list, or `all`) to send others again. The page names `needs_you` "Queue" and `people` "Needs your response".
 - `POST /api/briefing/holding/:id/done` -> marks done.
 - Nothing in these routes sends to any outside system.
 

@@ -9,12 +9,16 @@ import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, ove
 import { installAttachmentListeners } from './lib/attachments.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
+import './styles/cardmenu.css';
+import './styles/effortcard.css';
 import AppHeader from './components/AppHeader.vue';
 import BoardView from './components/BoardView.vue';
 import NowPanel from './components/NowPanel.vue';
+import CommandBar from './components/CommandBar.vue';
 import DrawerShell from './components/drawer/DrawerShell.vue';
 import CardDrawer from './components/drawer/CardDrawer.vue';
 import ToastHost from './components/drawer/ToastHost.vue';
+import DropMergeModal from './components/menu/DropMergeModal.vue';
 import NoticeHost from './components/NoticeHost.vue';
 import Lightbox from './components/lightbox/Lightbox.vue';
 
@@ -55,7 +59,10 @@ function onEscape(e) {
 }
 const slash = e => {
   const tag = (e.target.tagName || '').toLowerCase();
-  if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') { e.preventDefault(); document.getElementById('search')?.focus(); }
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if (e.key === '/' && !typing) { e.preventDefault(); document.getElementById('search')?.focus(); }
+  // ":" opens the command box (the search box keeps "/")
+  else if (e.key === ':' && !typing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ui.cmdOpen = true; document.getElementById('command-text')?.focus(); }
 };
 // Cmd (or Ctrl) + Shift + K starts a new effort from anywhere; if it is already open, it just goes to its text field.
 const newEffort = e => {
@@ -78,7 +85,8 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
 
 <template>
   <div id="app-shell" class="app">
-    <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" />
+    <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" @command="ui.cmdOpen = !ui.cmdOpen" />
+    <command-bar />
     <div id="work" class="work" :data-mode="ui.mode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
       <now-panel v-if="ui.nowOpen" />
       <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
@@ -88,11 +96,12 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
       </div>
       <drawer-shell v-if="ui.view" :chat="ui.view.type === 'chat'">
         <card-drawer v-if="card" :key="card.id" :card="card" />
-        <component :is="other" v-else-if="other" />
+        <component :is="other" v-else-if="other" :id="ui.view.type === 'effortcard' ? ui.view.id : undefined" />
       </drawer-shell>
       <div class="corner-host">
         <notice-host />
         <toast-host />
+        <drop-merge-modal />
       </div>
     </div>
     <footer v-if="foot.text || health.items.length" id="foot" class="foot" :class="{ 'foot--warn': foot.warn || health.warn }" aria-label="Board health">

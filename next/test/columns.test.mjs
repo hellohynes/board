@@ -5,7 +5,7 @@ import { COLS, stageCols } from '../src/lib/columns.js';
 test('the board falls back to the hand columns when the server sends no stages', () => {
   assert.deepEqual(stageCols(null), COLS);
   assert.deepEqual(stageCols([]), COLS);
-  assert.equal(stageCols(undefined).length, 10);
+  assert.equal(stageCols(undefined).length, 11);
 });
 
 test('server stages become columns ordered by sort, with the kind color and Done closed by default', () => {

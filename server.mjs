@@ -1,7 +1,7 @@
 // Board server: serves the page, watches board.json, derives live.json, pushes updates over SSE, and takes answers back.
 // Bound to 127.0.0.1 only. Config by environment: BOARD_PORT (4177), BOARD_DIR, BOARD_CHIEF (hc address, default t1) and BOARD_ADA_CHIEF (default t19b), which only seed the agent registry (lib/agents.mjs: it decides who holds each chief role),
 // BOARD_SESSIONS (default ~/notes/sessions: where decision folders are scanned), BOARD_STREAMS (default ~/notes/memory/streams), BOARD_NO_DERIVE=1 (tests: no gh/jira/hc calls),
-// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
+// BOARD_NO_SCRIBE=1 (do not run the card scribe in this process), opts.holding (the holding list file, default ~/notes/holding/holding.json), opts.briefingSections (the sections GET /api/briefing sends, in order; null sends all seven; default schedule, needs_you, people; BOARD_BRIEFING_SECTIONS, a comma list or "all", sets it in production), opts.briefingRefresh (a function called with { dir, db } every opts.briefingRefreshMs, default 15 minutes, to refetch the briefing inputs into the store; default off), opts.connectorRun (runConnectors: refreshes the stale connector-only sources in the background when the Now panel opens and on POST /api/briefing/refresh; default off, BOARD_CONNECTOR_REFRESH=0 keeps it off in production), opts.connectorDirect (true: calendar and confluence are read from their APIs on open, with no model run; the headless run is only the fallback when the login is the problem), opts.directPoll + opts.directPollSources (a function ({ db, dir, only }) and [{ source, everyMs, firstMs }]: a cheap background read of the direct sources, one timer per source, never overlapping itself or a headless run of the same source, no model; production turns it off with BOARD_DIRECT_POLL=0), opts.connectorRefresh (the same sources on a timer opts.connectorRefreshMs, default 5 minutes, first after opts.connectorRefreshFirstMs; default off, production turns it on only with BOARD_CONNECTOR_INTERVALS or BOARD_CONNECTOR_REFRESH=timer), BOARD_NO_BUILD=1 (do not rebuild the page on start), BOARD_STORE=sqlite (read from the SQLite store at BOARD_DB, default <BOARD_DIR>/board.db).
 // In store mode (board.db beside the board, or BOARD_STORE=sqlite) the database is the only source: every write goes to it first and board.json, replies.json,
 // archive.json, events.jsonl, cards/, inbox/ and each decision folder's answer files are read-only copies written from it (lib/mirrors.mjs). Without a store
 // (BOARD_STORE=files, or no board.db) the files are the source, as before. Decision folders and stream markdown written by outside tools are read as input, once, by content hash.
@@ -50,6 +50,7 @@ import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaus
 import { applyHold } from './lib/hold.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
+import { listDocuments, getDocument } from './lib/documents.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
@@ -68,7 +69,7 @@ import { sweepStuckStarts, STUCK_START_MS } from './lib/stuckstart.mjs';
 import { sweepReportInbox } from './lib/reportinbox.mjs';
 import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
-import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
+import { routeFor, effortRouteFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
 import { updateBranchFromPr, liveGate, prRefOf, queuePrKeys } from './lib/branches.mjs';
 import { LATENCY_FILE, appendEntry, readEntries, summarize } from './lib/gh-latency.mjs';
@@ -83,16 +84,23 @@ import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
 import { readInputs, inputsRev, searchSignals, readConnectorRuns } from './lib/briefing/store.mjs';
 import { selectOnOpen } from './lib/briefing/connectors/index.mjs';
 import { REF_KINDS } from './lib/briefing/refs.mjs';
+import { displayBriefing, parseSections } from './lib/briefing/enabled.mjs';
+import { markRead, readMarks } from './lib/briefing/read.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
-import { holderOf, addressesOf, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
+import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
 import { createRules } from './lib/rules.mjs';
 import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 import { createSweeper } from './lib/sweeper.mjs';
+import { runOp, runBatch, listOps } from './lib/ops.mjs';
+import { findMatches, findEfforts, resolveEffort, survivorOf } from './lib/matches.mjs';
+import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
+import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
+import { planCommand, runCommand } from './lib/command.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -172,21 +180,26 @@ export async function startBoard(opts = {}) {
     const h = holderOf(regDb, role); if (address && (!h || h.address !== address)) registerHolder(regDb, { role, address, name: 'set at start' });
   }
   const holderAddress = role => (holderOf(regDb, role) || {}).address;
+  const effortRoute = e => effortRouteFor(e, { leadHeld: !!holderOf(regDb, 'lead:' + e.id), chiefRole: reportsTo(regDb, 'lead:' + e.id) });
   const chiefCtx = () => ({ chief: holderAddress('chief:dialpad') || CHIEF, adaChief: holderAddress('chief:ada') || ADA_CHIEF, adaChiefs: addressesOf(regDb, 'chief:ada') });
   const isHeld = r => !!(r.delivery && r.delivery.status === 'held');
   const agentsApi = createAgentsApi({ getDb: () => regDb, heldRoles: () => S.inbox.filter(isHeld).map(r => r.delivery.role || r.role).filter(Boolean), releaseHeld: () => releaseHeld() });
 
   // ---- MCP over Streamable HTTP at /mcp: the board's tools and skills, with the SDK's localhost Host/Origin checks in front.
-  // In store mode the board's connection is reused; otherwise the store is opened (when it exists) just for MCP.
+  // Reads (board_query included) always use their own read-only connection, as stdio MCP does: the query tool's word check alone lets
+  // "WITH ... DELETE" through. In store mode the board's connection is the writer (call log, write tools); otherwise the store is opened just for MCP.
   let skills = null;
   try { skills = await loadSkills(join(HERE, 'skills'), { onWarning: w => log('skills:', w.path, w.message) }); }
   catch (e) { log('skills not loaded:', e.message); }
-  let mcpDb = db, mcpRw = db;
+  let mcpDb = null, mcpRw = db;
   const mcpOwn = [];
-  if (!mcpDb && existsSync(DB_FILE)) {
-    try { mcpDb = openReadOnly(DB_FILE); mcpRw = openDb(DB_FILE); mcpOwn.push(mcpDb, mcpRw); }
-    catch (e) { log('MCP store cannot be read:', e.message); mcpDb = mcpRw = null; }
+  if (existsSync(DB_FILE)) {
+    try {
+      mcpDb = openReadOnly(DB_FILE); mcpOwn.push(mcpDb);
+      if (!mcpRw) { mcpRw = openDb(DB_FILE); mcpOwn.push(mcpRw); }
+    } catch (e) { log('MCP store cannot be read:', e.message); for (const c of mcpOwn.splice(0)) { try { c.close(); } catch (e2) { /* already closed */ } } mcpDb = null; mcpRw = db; }
   }
+  if (!mcpDb) mcpRw = null; // no readable store: MCP says so instead of answering from a writer
   // Board-started agents (lib/spawn.mjs): headless claude workers the board launches, watches and wakes. opts.spawn replaces its parts in tests (home, herdrRoot, env, pollMs, killAfterMs).
   const spawner = createSpawner({ getDb: () => (useDb() ? db : null), dir: DIR, sessions: SESSIONS, log, mcpUrl: () => (boundPort ? `http://127.0.0.1:${boundPort}/mcp` : null), onChange: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } }, ...(opts.spawn || {}) });
   const mcpHandler = createMcpHandler(() => boardMcpServer({ db: mcpDb, rw: mcpRw, dir: DIR, sessions: SESSIONS, store: useDb(), skills, agents: agentsApi, spawner, log, onWrite: () => { if (useDb()) { deriveItems(db); afterWrite(reloadAll); } } }));
@@ -261,8 +274,10 @@ export async function startBoard(opts = {}) {
   }
   rescanDecisions();
   const OTHER = { id: 'other', group: 'Dialpad', name: 'Other', description: 'Cards and agents that match no stream.', noFile: true };
+  let boardBuilds = 0; // how many times the merged board was built: a bulk request must cost one
   function mergedBoard() {
     if (!S.board) return null;
+    boardBuilds += 1;
     const streams = baseStreams().slice();
     if (S.decisions.cards.some(c => c.stream === 'other') && !streams.some(s => s.id === 'other')) streams.push(OTHER);
     const ids = new Set(streams.map(s => s.id));
@@ -298,10 +313,11 @@ export async function startBoard(opts = {}) {
     // A superseded card that is not a decision round is still dropped, as before.
     const timed = withLinkedPrs(collapseEfforts(shown), links, live).filter(c => c.collapsedInto || !supIds.has(c.id)).map(c => withCardTimes(c, times.get(c.id)));
     // Columns are only trusted once live data has loaded: before that, PR and terminal evidence is missing and cards sit in their stored column.
-    const since = useDb() && S.derived ? trackColSince(db, timed) : new Map();
-    return { ...S.board, streams, superseded, cards: timed.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
+    const modeled = useDb() && modelInUse(db) ? applyModelToCards(db, timed, (links => id => links.get(id))(hasEfforts(db) ? effortLinks(db) : new Map())) : timed; // merged items are hidden; items of an archived effort are off the columns; a parked effort's sit in Parked
+    const since = useDb() && S.derived ? trackColSince(db, modeled) : new Map();
+    return { ...S.board, streams, superseded, cards: modeled.map(c => { const r = routeFor(c, rctx); return { ...c, ...(since.has(c.id) ? { colSince: since.get(c.id) } : {}), review: isReviewCard(c), umbrella: isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamName.get(c.stream) : null), route: { owner: r.owner, role: r.role, label: r.label, note: r.note } }; }) };
   }
-  const allCards = () => (mergedBoard() ? mergedBoard().cards : []);
+  const allCards = () => { const b = mergedBoard(); return b ? b.cards : []; };
   // live PR / Jira / agent state is derived for every card that is not auto-built: board.json cards and cards/ files
   // Linear is read from the keychain key (never a file); with no key the source is simply unavailable.
   const linearClient = opts.linearClient ?? (NO_DERIVE ? null : (() => { const key = opts.linearKey ?? linearKey(); return key ? createLinearClient({ key }) : null; })());
@@ -331,7 +347,15 @@ export async function startBoard(opts = {}) {
     getBoard: () => S.board && { ...S.board, cards: mergeCardFiles(S.board.cards, [...S.cardFiles.cards.values()]) },
     linearClient,
     // The reconcile fetches the PRs behind the queue's rows first (see createDeriver).
-    getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: allCards() }); } catch (e) { return []; } },
+    // Terminals that registered through start_effort (a worktree-reporting worker or a lead) get a card whatever their name is; the chiefs do not.
+    getRegisteredTerminals: () => {
+      if (!useDb()) return new Map();
+      const m = new Map();
+      for (const r of db.prepare("SELECT address, substr(role, 6) AS effort FROM agents WHERE status = 'active' AND role LIKE 'lead:%' AND COALESCE(note, '') <> 'seeded'").all()) m.set(r.address, r.effort);
+      for (const r of db.prepare('SELECT terminal, effort_id FROM effort_worktrees WHERE terminal IS NOT NULL ORDER BY created_at').all()) m.set(r.terminal, r.effort_id);
+      return m;
+    },
+    getPriorityPrs: () => { try { const st = statePayload(); return queuePrKeys({ queue: st.queue || [], items: st.items || [], cards: (st.board && st.board.cards) || [] }); } catch (e) { return []; } },
     loadFinalPrs: () => (useDb() ? db.prepare('SELECT key, state, value FROM pr_final').all().map(r => ({ key: r.key, state: r.state, value: (() => { try { return JSON.parse(r.value || '{}'); } catch { return {}; } })() })) : []),
     // A PR reaching merged for the first time is the rule engine's trigger. The branch name is kept from the earlier record when the new one has none.
     saveFinalPr: (key, value) => {
@@ -411,6 +435,11 @@ export async function startBoard(opts = {}) {
     // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
     const links = placement ? effortLinks(db, placement) : new Map();
     const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
+    // One card per effort, rolled up from its items (lib/rollup.mjs). The page reads `cards` until it draws these; effort_cols caches each card's column and since.
+    let effortCards = [];
+    if (withEffort && efforted) { try { effortCards = rollupFromCards(db, withEffort.cards); saveEffortCols(db, effortCards); } catch (e) { log('effort roll-up failed:', e.message); } }
+    // An effort's drawer has a comment form like a card's: where it goes (route) and its thread (replies stored under effort:<id>, as reply.mjs writes them).
+    effortCards = effortCards.map(ec => ({ ...ec, route: effortRoute(ec), comments: S.replies['effort:' + ec.id] || [] }));
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
     // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
@@ -426,12 +455,13 @@ export async function startBoard(opts = {}) {
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, effortCards, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], model: useDb() ? modelPayload(db) : { efforts: [], tags: [] }, effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
   function searchPayload(raw, limit = 8) {
-    const terms = String(raw || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+    // "pr1856", "pr-1856" and "#1856" are the number the log writes as "PR 1856" or "#1856": search for the number.
+    const terms = String(raw || '').toLowerCase().split(/\s+/).filter(Boolean).map(t => t.replace(/^(?:pr-?|#)(\d+)$/, '$1')).slice(0, 8);
     if (!terms.length) return { events: [] };
     const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
     if (useDb()) {
@@ -728,8 +758,17 @@ export async function startBoard(opts = {}) {
   const byClient = new Map(); // clientId -> { rec, file, role }; rebuilt from the inbox so a retry after a restart does not write twice. role is filled in when first needed (entryRole)
   for (const r of S.inbox) if (r.clientId) byClient.set(r.clientId, { rec: r, file: useDb() ? null : r._file });
   // A card id, or its short code in any case. An id wins; a code nobody has gives no card, and unknownCard says which it was.
-  const cardById = ref => { const cs = allCards(), c = cs.find(x => x.id === ref); if (c || !looksLikeCode(ref)) return c; const r = resolveCardRef(regDb, ref); return r.id ? cs.find(x => x.id === r.id) : undefined; };
-  const unknownCard = ref => { const r = looksLikeCode(ref) && !cardById(ref) ? resolveCardRef(regDb, ref) : {}; return r.error || 'unknown card'; };
+  // One build of the board, indexed by long id. A bulk request takes one index and resolves every id or code against it: building the board per card cost two builds each.
+  function cardIndex() {
+    const byId = new Map();
+    for (const c of allCards()) if (!byId.has(c.id)) byId.set(c.id, c);
+    const survivor = id => (useDb() ? byId.get(survivorOf(db, 'tasks', id)) : undefined); // a merged item's id or code opens the item it was merged into
+    const find = ref => { const c = byId.get(ref); if (c) return c; if (!looksLikeCode(ref)) return survivor(ref); const r = resolveCardRef(regDb, ref); return r.id ? byId.get(r.id) || survivor(r.id) : undefined; };
+    const unknown = ref => { const r = looksLikeCode(ref) && !find(ref) ? resolveCardRef(regDb, ref) : {}; return r.error || 'unknown card'; };
+    return { find, unknown };
+  }
+  const cardById = ref => cardIndex().find(ref);
+  const unknownCard = ref => cardIndex().unknown(ref);
   const routeCtx = () => ({ streams: (mergedBoard() || { streams: [] }).streams, parents: (S.derived && S.derived.parents) || {}, ...chiefCtx() });
   const streamOf = c => (mergedBoard() || { streams: [] }).streams.find(s => s.id === c.stream);
   const roleLabel = role => (role === 'chief:ada' ? ADA_LABEL : DIALPAD_LABEL);
@@ -831,6 +870,14 @@ export async function startBoard(opts = {}) {
       }
       if (to === 'ada-chief') role = 'chief:ada';
       else if (st) role = 'lead:' + st.id; // a lead with no live holder falls back to its own chief when the send is typed
+    } else if (kind === 'comment' && String(b.cardId || '').startsWith('effort:')) {
+      // A comment from an effort's drawer: to the effort's lead, or its chief when no lead is live (lib/route.mjs effortRouteFor).
+      const ref = String(b.cardId).slice('effort:'.length), id = useDb() ? resolveEffort(db, ref) : null;
+      const e = id && db.prepare('SELECT id, title, stream_id, state FROM efforts WHERE id = ?').get(id);
+      if (!e) return reply(400, { ok: false, error: `no effort "${ref.slice(0, 60)}"` });
+      if (!['open', 'parked'].includes(e.state)) return reply(400, { ok: false, error: `effort ${e.id} is ${e.state === 'done' ? 'archived' : e.state}; restore it first` });
+      rec.card = { id: 'effort:' + e.id, title: e.title, stream: e.stream_id || e.id, streamName: e.title };
+      rec.lead = ''; role = effortRoute(e).role;
     } else {
       const card = cardById(String(b.cardId || ''));
       if (!card) return reply(400, { ok: false, error: unknownCard(b.cardId) });
@@ -1040,8 +1087,8 @@ export async function startBoard(opts = {}) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     if (!Array.isArray(b.cardIds) || !b.cardIds.length) return json(res, 400, { ok: false, error: 'cardIds must be a non-empty list' });
     if (b.cardIds.length > BULK_MAX) return json(res, 400, { ok: false, error: `at most ${BULK_MAX} cards at a time` });
-    const cards = [], unknown = [];
-    for (const ref of b.cardIds) { const c = cardById(String(ref || '')); if (c) { if (!cards.some(x => x.id === c.id)) cards.push(c); } else unknown.push(String(ref || '')); }
+    const cards = [], unknown = [], lookup = cardIndex(), seen = new Set();
+    for (const ref of b.cardIds) { const c = lookup.find(String(ref || '')); if (c) { if (!seen.has(c.id)) { seen.add(c.id); cards.push(c); } } else unknown.push(String(ref || '')); }
     if (unknown.length) return json(res, 400, { ok: false, error: `unknown card: ${unknown.join(', ')}`, unknown });
     const archived = [];
     for (const c of cards) {
@@ -1184,6 +1231,59 @@ export async function startBoard(opts = {}) {
     log(r.held ? 'held until ' + r.until : 'hold cleared', card.id);
     return json(res, 200, { ok: true, cardId: card.id, held: r.held, until: r.until, reason: r.reason });
   }
+  // ---- the board model's operations (lib/ops.mjs): POST /api/op { op, args } is a person on the page (actor kind human; the board's Origin and X-Board-Request gate
+  // is what says so). Scripts and agents reach the same layer as agents (bin/op.mjs). A refusal writes nothing: 403 not allowed, 409 the caller must choose or confirm.
+  const OP_STATUS = { refused: 403, choose: 409, confirm: 409, conflict: 409, not_found: 404, invalid: 400 };
+  async function handleOp(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const args = b.args && typeof b.args === 'object' ? { ...b.args } : {};
+    // Cards are named by id or short code on the page; resolve a card or an effort through the board's own lookups first.
+    for (const k of ['item', 'into']) if (args[k] && b.op !== 'merge_efforts') { const c = cardById(String(args[k])); if (c) args[k] = c.id; }
+    const r = runOp(db, { op: b.op, args, actorKind: 'human', actor: 'user' });
+    if (!r.ok) return json(res, OP_STATUS[r.code] || 400, r);
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('op', b.op, r.itemId || r.effortId || '');
+    return json(res, 200, r);
+  }
+  // POST /api/batch { ops: [{ op, args }], confirm? }: several operations as a person, one transaction, one undo ({ op: 'undo', args: { batch } } on /api/op).
+  async function handleBatch(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const r = runBatch(db, { ops: b.ops, confirm: !!b.confirm, actorKind: 'human', actor: 'user' });
+    if (!r.ok) return json(res, OP_STATUS[r.code] || 400, r);
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('batch', `${r.results.length} ops`, r.batch);
+    return json(res, 200, r);
+  }
+  // POST /api/command { text, run?, confirm? }: the command box (lib/command.mjs). Without run it only answers what the line would do (the preview, a list to pick
+  // from, a search result, or "send it to the chief"); with run it runs the one operation as a person. Nothing is guessed.
+  async function handleCommand(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const text = String(b.text || '');
+    if (!b.run) return json(res, 200, { ok: true, plan: planCommand(db, text) });
+    const r = runCommand(db, text, { confirm: !!b.confirm });
+    if (r.kind === 'result' && r.ok) { afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); }); log('command', r.op, r.itemId || r.effortId || ''); }
+    return json(res, r.ok === false && r.code ? OP_STATUS[r.code] || 400 : 200, r);
+  }
+  // GET /api/find?q=<text>&pr=&ticket=&branch=&folder=&terminal=&title=: the matches before creating (exact and similar, archived and merged included),
+  // and the efforts a person can pick by text (archived ones too, so a new effort can point back at them).
+  function handleFind(res, url) {
+    if (!useDb()) return storeOnly(res);
+    const p = url.searchParams, q = {};
+    for (const k of ['pr', 'ticket', 'branch', 'folder', 'terminal', 'run', 'title', 'effort', 'code']) if (p.get(k)) q[k] = p.get(k);
+    const exclude = p.getAll('exclude');
+    return json(res, 200, { ok: true, matches: Object.keys(q).length ? findMatches(db, q) : { exact: [], similar: [] }, efforts: findEfforts(db, p.get('q') || '', { includeArchived: p.get('archived') !== '0', exclude, limit: Number(p.get('limit')) || 12 }) });
+  }
+  // GET /api/ops?effort=<id>|item=<id>: the history of an effort or an item, newest first, each with whether Undo still applies.
+  function handleOps(res, url) {
+    if (!useDb()) return storeOnly(res);
+    const p = url.searchParams;
+    let item = p.get('item');
+    if (item) { const c = cardById(item); if (c) item = c.id; }
+    return json(res, 200, { ok: true, ops: listOps(db, { effort: p.get('effort'), item, limit: Math.min(Number(p.get('limit')) || 50, 200) }) });
+  }
   // Assign: the human places a card on an effort (POST /api/effort-assign { cardId, effortId }; an alias id is accepted and the canonical id stored).
   // There is no MCP tool for this: agents report facts, and the Unassigned list on the Efforts tab is yours.
   async function handleEffortAssign(req, res) {
@@ -1205,10 +1305,13 @@ export async function startBoard(opts = {}) {
     let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
     if (!Array.isArray(b.items) || !b.items.length) return json(res, 400, { ok: false, error: 'items must be a non-empty list of { cardId, effortId }' });
     if (b.items.length > BULK_MAX) return json(res, 400, { ok: false, error: `at most ${BULK_MAX} cards at a time` });
-    const items = [], errors = [];
+    const items = [], errors = [], lookup = cardIndex();
     for (const it of b.items) {
-      const card = it && cardById(String(it.cardId || ''));
-      if (!card) { errors.push({ cardId: String((it && it.cardId) || ''), error: unknownCard(it && it.cardId) }); continue; }
+      const card = it && lookup.find(String(it.cardId || ''));
+      if (!card) { errors.push({ cardId: String((it && it.cardId) || ''), error: lookup.unknown(it && it.cardId) }); continue; }
+      // The same card named twice (by id and by code) is one placement; two different efforts for it is a mistake the user should see.
+      const dup = items.find(x => x.id === card.id);
+      if (dup) { if (dup.effortId !== it.effortId) errors.push({ cardId: String(it.cardId), error: `named twice with different efforts (${dup.effortId}, ${it.effortId})` }); continue; }
       items.push({ id: card.id, effortId: it.effortId });
     }
     if (errors.length) return json(res, 400, { ok: false, error: errors.map(e => `${e.cardId}: ${e.error}`).join('; '), errors });
@@ -1369,13 +1472,33 @@ export async function startBoard(opts = {}) {
     if (process.env.BOARD_SLACK_TEAMS) return parseSlackTeams(process.env.BOARD_SLACK_TEAMS);
     try { const r = briefingDb && briefingDb.prepare("SELECT value FROM meta WHERE key = 'slack_teams'").get(); return r ? parseSlackTeams(r.value) : {}; } catch (e) { return {}; }
   }
+  // The sections the panel shows (lib/briefing/enabled.mjs): the builder builds all seven, the payload carries these. opts.briefingSections (a list, or null for all) wins over BOARD_BRIEFING_SECTIONS.
+  const shownSections = opts.briefingSections !== undefined ? opts.briefingSections : parseSections(process.env.BOARD_BRIEFING_SECTIONS);
+  const readMarkMap = () => { if (briefingDb) try { return readMarks(briefingDb); } catch (e) { log('briefing read marks not read:', e.message); } return {}; };
   function briefingPayload() {
     const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
-    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return { ...briefingCache.value, refreshing: refreshingList() };
+    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return { ...displayBriefing(briefingCache.value, shownSections), refreshing: refreshingList() };
     const now = briefingNow(), state = withFinalPrs(statePayload());
-    const value = buildBriefing({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), runs: connectorRuns() });
+    const value = buildBriefing({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), runs: connectorRuns(), read: readMarkMap() });
     briefingCache = { key, at: Date.now(), value };
-    return { ...value, refreshing: refreshingList() };
+    return { ...displayBriefing(value, shownSections), refreshing: refreshingList() };
+  }
+  // POST /api/briefing/read { id, latestAt }: the user read a Needs-your-response row. latestAt is the newest message time the page showed
+  // (null for a row with none); the row stays out until something newer arrives. Only person rows can be marked.
+  async function handleBriefingRead(req, res) {
+    if (!briefingDb) return json(res, 503, { ok: false, error: 'the board store is not available' });
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const id = typeof (b && b.id) === 'string' ? b.id : '';
+    if (!/^person_[0-9a-f]{10}$/.test(id)) return json(res, 400, { ok: false, error: 'only a Needs-your-response row can be marked as read' });
+    const nowMs = briefingNow().getTime();
+    let seen = nowMs;
+    if (b.latestAt != null) {
+      seen = Date.parse(b.latestAt);
+      if (typeof b.latestAt !== 'string' || Number.isNaN(seen) || seen > nowMs + 864e5) return json(res, 400, { ok: false, error: 'latestAt must be a time that is not in the future' });
+    }
+    try { markRead(briefingDb, id, seen, nowMs); } catch (e) { log('briefing mark as read failed:', e.message); return json(res, 500, { ok: false, error: 'could not save it' }); }
+    briefingCache = null;
+    return json(res, 200, { ok: true, id, seenAt: new Date(seen).toISOString() });
   }
   // The card a note about an effort is posted on: the effort's umbrella card, else the card named like the effort. None -> Holding.
   function effortCardFor(topic) {
@@ -1543,9 +1666,19 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/topics/rule') return await handleTopicRule(req, res);
       if (req.method === 'POST' && url.pathname === '/api/briefing/input') return await handleBriefingInput(req, res);
       if (req.method === 'POST' && url.pathname === '/api/briefing/refresh') return handleBriefingRefresh(res, url);
+      if (req.method === 'POST' && url.pathname === '/api/briefing/read') return await handleBriefingRead(req, res);
       { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
+      // Documents (lib/documents.mjs): GET /api/documents?card=<id or code>[&kind&day&stream&limit] lists current versions without bodies; GET /api/documents/<id> is one with its body.
+      if (req.method === 'GET' && url.pathname === '/api/documents') {
+        if (!useDb()) return json(res, 200, { documents: [] });
+        const q = k => url.searchParams.get(k) || null, ref = q('card') ? resolveCardRef(db, q('card')) : {};
+        if (ref.error) return json(res, 404, { ok: false, error: ref.error });
+        return json(res, 200, { documents: listDocuments(db, { kind: q('kind'), day: q('day'), stream: q('stream'), card: ref.id || null, limit: Number(q('limit')) || 50 }) });
+      }
+      { const m = req.method === 'GET' && /^\/api\/documents\/(\d+)$/.exec(url.pathname);
+        if (m) { const d = useDb() ? getDocument(db, m[1]) : null; return d ? json(res, 200, { document: d }) : json(res, 404, { ok: false, error: 'no document ' + m[1] }); } }
       if (req.method === 'GET' && url.pathname === '/api/efforts') return json(res, 200, { efforts: useDb() ? buildEfforts(db) : [] });
       if (req.method === 'POST' && url.pathname === '/api/items') return await handleItems(req, res);
       if (req.method === 'POST' && url.pathname === '/api/items/release') return await handleRelease(req, res);
@@ -1553,6 +1686,11 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/pause') return await handlePause(req, res);
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/op') return await handleOp(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/batch') return await handleBatch(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/command') return await handleCommand(req, res);
+      if (req.method === 'GET' && url.pathname === '/api/find') return handleFind(res, url);
+      if (req.method === 'GET' && url.pathname === '/api/ops') return handleOps(res, url);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign') return await handleEffortAssign(req, res);
       if (req.method === 'POST' && url.pathname === '/api/effort-assign-bulk') return await handleEffortAssignBulk(req, res);
       if (url.pathname === '/api/worktrees' || url.pathname === '/api/worktrees/scan' || url.pathname === '/api/worktrees/remove') return await handleWorktrees(req, res, url);
@@ -1605,7 +1743,7 @@ export async function startBoard(opts = {}) {
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     spawner.start(); // reconciles runs that ended while the board was down, then watches the running ones
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, mirrors, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, boardBuilds: () => boardBuilds, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

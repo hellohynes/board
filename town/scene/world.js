@@ -2,6 +2,7 @@
 // tilt 50, azimuth 32, ACES filmic at 0.88, the warm sun, hemisphere fill and outdoor reflection field.
 import * as T from '../vendor/three/three.module.js';
 import { configureRenderer, setSky, addLights } from './kit/lighting.js';
+import { wrapYaw } from './orbit.js';
 
 export const LENS = 30, TILT = 50, AZIMUTH = 32;
 // FRAME: how much farther back than the baseline's camera (66 m) the region camera sits, so that at zoom 1 one whole
@@ -12,7 +13,9 @@ export const LENS = 30, TILT = 50, AZIMUTH = 32;
 export const FRAME = 2.27, NEAR_M = 75, ZOOM = [0.9, 2.42];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function createWorld(canvas) {
+// options: orbit (the camera may turn about the focus; off for /town, whose camera never turns) and zoomMin (a floor below
+// ZOOM[0]; the frontier page zooms out far enough to fit a whole town). The fog and the clip planes follow the dolly below ZOOM[0].
+export function createWorld(canvas, { orbit = false, zoomMin = ZOOM[0] } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   configureRenderer(renderer);
   const scene = new T.Scene(); setSky(scene);
@@ -27,11 +30,19 @@ export function createWorld(canvas) {
   sunOffset.multiplyScalar(FRAME); Object.assign(sun.shadow.camera, { far: 95 * FRAME });
   let boxW = 70 * FRAME;
 
-  // ---- camera: fixed angle, pan in the ground plane, bounded zoom. Orientation never changes.
+  // ---- camera: fixed tilt and lens, pan in the ground plane, bounded zoom. Orientation changes only when orbit is on: a yaw
+  // about the vertical axis through the focus (turn right is positive), nothing else.
   const camera = new T.PerspectiveCamera(LENS, 1, 0.5, 700);
   const elevation = TILT * Math.PI / 180, azimuth = AZIMUTH * Math.PI / 180;
-  const forward = new T.Vector3(Math.sin(azimuth), 0, Math.cos(azimuth)), right = new T.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
-  const view = forward.clone().multiplyScalar(Math.cos(elevation)); view.y = Math.sin(elevation);
+  const forward = new T.Vector3(), right = new T.Vector3(), view = new T.Vector3();   // updated in place when the yaw changes
+  let yaw = 0;
+  function aim() {
+    const az = azimuth - yaw;
+    forward.set(Math.sin(az), 0, Math.cos(az)); right.set(Math.cos(az), 0, -Math.sin(az));
+    view.copy(forward).multiplyScalar(Math.cos(elevation)); view.y = Math.sin(elevation);
+  }
+  aim();
+  const zoomFloor = Math.min(zoomMin, ZOOM[0]);
   const focus = new T.Vector3();
   let distance = 66, base = 66, k = 1, bounds = { x: [-1e9, 1e9], z: [-1e9, 1e9] };
   const listeners = new Set();
@@ -51,8 +62,11 @@ export function createWorld(canvas) {
   }
   // Fog stays where it was at zoom 1 (it hides the generated ground's edge), whatever the dolly.
   function dolly(z) {
-    k = clamp(z, ZOOM[0], ZOOM[1]); distance = base / k; camera.userData.k = k;
-    scene.fog.near = base + 19 * FRAME; scene.fog.far = base + 97 * FRAME; fitShadow(); update();
+    k = clamp(z, zoomFloor, ZOOM[1]); distance = base / k; camera.userData.k = k;
+    // Below the shared floor the fog, the clip planes and the shadow depth scale with the dolly, so a wide view is the same view farther away.
+    const s = Math.max(1, ZOOM[0] / k);
+    scene.fog.near = (base + 19 * FRAME) * s; scene.fog.far = (base + 97 * FRAME) * s; camera.far = 700 * s; camera.updateProjectionMatrix(); sun.shadow.camera.far = 95 * FRAME * s;
+    fitShadow(); update();
   }
   // The view's ground in the sun's frame, relative to the focus (see the shadow note above).
   function fitShadow() {
@@ -70,7 +84,7 @@ export function createWorld(canvas) {
     boxW = Math.max(Math.ceil(x1) - Math.floor(x0), Math.ceil(y1) - Math.floor(y0)); sun.shadow.camera.updateProjectionMatrix();
   }
   const cam = {
-    camera, focus, forward, right, get distance() { return distance; }, get shadowBox() { const c = sun.shadow.camera; return { w: c.right - c.left, h: c.top - c.bottom, map: SHADOW_MAP }; },
+    camera, focus, forward, right, get distance() { return distance; }, get yaw() { return yaw; }, orbit, get shadowBox() { const c = sun.shadow.camera; return { w: c.right - c.left, h: c.top - c.bottom, map: SHADOW_MAP }; },
     setBounds(b) { bounds = b; update(); },
     // Screen-pixel pan, as in the baseline: drag right moves the land right.
     pan(dx, dy) {
@@ -78,16 +92,20 @@ export function createWorld(canvas) {
       focus.addScaledVector(right, -dx * span); focus.addScaledVector(forward, -dy * span / Math.sin(elevation)); update();
     },
     centerOn(x, z, y = focus.y) { focus.set(x, y, z); update(); },
-    get k() { return k; }, get zoomRange() { return ZOOM.slice(); },
+    // Turn the view about the focus (orbit pages only): the yaw wraps to (-180, 180] degrees, tilt, lens, distance and focus stay.
+    setYaw(a) { if (!orbit) return; yaw = wrapYaw(a); aim(); fitShadow(); update(); },
+    rotateBy(d) { cam.setYaw(yaw + d); },
+    resetNorth() { cam.setYaw(0); },
+    get k() { return k; }, get zoomRange() { return [zoomFloor, ZOOM[1]]; },
     zoomBy(f) { dolly(k * f); },
     setZoom(z) { dolly(z); },
     // Where the camera would stand at zoom z (for the ground-edge reach), without moving it.
-    distanceAt(z) { return base / clamp(z, ZOOM[0], ZOOM[1]); },
+    distanceAt(z) { return base / clamp(z, zoomFloor, ZOOM[1]); },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     // Read back the angles from the camera itself (for the camera check).
     angles() {
       const d = new T.Vector3(); camera.getWorldDirection(d);
-      return { lens: camera.fov, tilt: Math.asin(-d.y) * 180 / Math.PI, azimuth: Math.atan2(-d.x, -d.z) * 180 / Math.PI, zoom: k, distance, roll: camera.up.y };
+      return { lens: camera.fov, tilt: Math.asin(-d.y) * 180 / Math.PI, azimuth: Math.atan2(-d.x, -d.z) * 180 / Math.PI, zoom: k, distance, roll: camera.up.y, yaw };
     },
   };
   addEventListener('resize', resize); resize();

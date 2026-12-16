@@ -53,7 +53,7 @@ export function keepAnswer(c, id) { delete decUi.reopen[c.id + '/' + id]; const 
 // ---------- who gets a send ----------
 // The server decides (Ada cards go to the Ada chief) and says so when it cannot tell.
 export const routeLabel = c => (c.route ? c.route.label : 'the chief of staff');
-export const leadName = c => { const s = streamById.value[c.stream]; return s && s.lead ? s.lead.name : ((s || {}).name || c.stream) + ' lead'; };
+export const leadName = c => { if (c.about) return c.about; const s = streamById.value[c.stream]; return s && s.lead ? s.lead.name : ((s || {}).name || c.stream) + ' lead'; };
 export const targetLabel = m => m.deliveredTo || (m.kind === 'chat' ? (m.to && m.to.label) || 'the chief of staff' : 'the chief of staff');
 export const colTitle = id => { const c = COLS.find(x => x.id === id); return c ? c.title : id; };
 

@@ -46,3 +46,9 @@ test('the content-in-main label shows for yes and unknown and stays quiet for no
   assert.equal(contentNote(item({ contentInMain: { state: 'no', evidence: 'x' } })), '');
   assert.equal(contentNote(item({ contentInMain: null })), '');
 });
+
+test('a row says how many commits are in merged PRs, and which', () => {
+  assert.ok(rowFacts(item({ unpushed: 0, mergedCommits: { count: 2, prs: [7, 9] } })).includes('2 commits in merged PRs #7, #9'));
+  assert.ok(rowFacts(item({ unpushed: 1, mergedCommits: { count: 1, prs: [7] } })).includes('1 commit in merged PR #7'));
+  assert.ok(!rowFacts(item({ unpushed: 0 })).some(f => /merged PR/.test(f)));
+});

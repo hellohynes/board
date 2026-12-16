@@ -1,12 +1,12 @@
 <script setup>
 // The briefing, as the body of the Now panel (briefing/SPEC.md): a written note from a chief of staff. It draws what GET /api/briefing sends and
-// keeps the reader's place: rows already shown never move, gone rows drop, new rows arrive at the end of their section.
-// The only things it can do are tell the briefing something and mark a Holding item done; nothing goes to an outside system.
+// keeps the reader's place: rows already shown never move while the panel is open, gone rows fade out, new rows fade in at the end of their section.
+// A Needs-your-response row can be marked as read (the board keeps it out until something newer arrives); nothing goes to an outside system.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { DtButton, DtInput, DtLink, DtText } from '@dialpad/dialtone-vue';
 import { ui } from '../../store.js';
-import { dateLine, dayViewUrl, greeting, hourOf, sectionNote, sourceLines } from '../../lib/briefing.js';
-import { briefing, markHoldingDone, sendInput, watchBriefing } from '../../lib/briefingStore.js';
+import { QUEUE_SHOWN, capRows, dateLine, dayViewUrl, greeting, hourOf, isMarked, sectionNote, sectionTitle, sourceLines } from '../../lib/briefing.js';
+import { briefing, markHoldingDone, markRead, sendInput, watchBriefing } from '../../lib/briefingStore.js';
 import BriefingGrid from './BriefingGrid.vue';
 import BriefingRow from './BriefingRow.vue';
 import './briefing.css';
@@ -14,10 +14,16 @@ import './briefing.css';
 const emit = defineEmits(['open']);
 const text = ref('');
 const data = computed(() => briefing.data);
-const sections = computed(() => (data.value ? data.value.sections : []).map(s => ({ ...s, note: sectionNote(s) })));
+const limits = computed(() => (data.value && data.value.limits) || {});
+// The Queue folds past its first rows; a row the reader just marked as read is already out of its list.
+const queueAll = ref(false);
+const sections = computed(() => (data.value ? data.value.sections : []).map(s => {
+  const rows = s.id === 'people' ? s.rows.filter(r => !isMarked(r, briefing.marked)) : s.rows;
+  const capped = s.id === 'needs_you' ? capRows(rows, limits.value.needs_you_shown || QUEUE_SHOWN, queueAll.value) : { rows, hidden: 0 };
+  return { ...s, title: sectionTitle(s), rows: capped.rows, folded: capped.hidden, note: sectionNote({ ...s, rows }) };
+}));
 const orgs = computed(() => (data.value && data.value.lastTwoWeeks ? data.value.lastTwoWeeks.orgs || [] : []));
 const sources = computed(() => sourceLines(data.value ? data.value.sourceTable : [], ui.now, data.value ? data.value.tz : undefined, data.value ? data.value.refreshing : []));
-const limits = computed(() => (data.value && data.value.limits) || {});
 // The reader's own clock and zone: the date line and the greeting follow it and tick with the page.
 const hello = computed(() => greeting(hourOf(ui.now), data.value && data.value.user && data.value.user.firstName));
 const today = computed(() => dateLine(ui.now));
@@ -53,12 +59,13 @@ onUnmounted(() => { if (stop) stop(); });
         </div>
         <dt-text v-else-if="s.note.kind !== 'rows'" as="p" variant="body-md" tone="secondary" class="briefing__note">{{ s.note.text }}</dt-text>
 
-        <ul v-if="s.rows.length && !(s.id === 'last_two_weeks' && orgs.length)" class="briefing__rows" :class="`briefing__rows--${s.id}`">
+        <transition-group v-if="s.rows.length && !(s.id === 'last_two_weeks' && orgs.length)" tag="ul" name="brow" class="briefing__rows" :class="`briefing__rows--${s.id}`">
           <briefing-row
             v-for="r in s.rows" :key="r.id" :row="r" :section-id="s.id" :now="data.generatedAt" :tz="data.tz" :limit="limits.agenda_per_meeting || 4"
-            @open="id => emit('open', id)" @done="markHoldingDone"
+            @open="id => emit('open', id)" @done="markHoldingDone" @read="markRead"
           />
-        </ul>
+        </transition-group>
+        <dt-button v-if="s.id === 'needs_you' && (s.folded || queueAll)" class="briefing__fold" importance="clear" kind="muted" size="100" :aria-expanded="String(queueAll)" @click="queueAll = !queueAll">{{ queueAll ? 'Show fewer' : `Show ${s.folded} more` }}</dt-button>
       </section>
     </template>
 
