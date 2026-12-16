@@ -188,7 +188,7 @@ export function planD3({ seed = 20261214, snap = null, caps = null } = {}) {
     version: D3_VERSION, seed, region: 'ada', asOf: null, site: SITE, numbers: { rail: RAIL, street: STREET, d3: D3 },
     land: { troughX: [SITE.z0, -105, -20, 5, 92, SITE.z1].map(z => [r3(land.troughX(z)), z]), riverRaw: river.raw.map(p => [r3(p[0]), p[1]]), squared: river.squared, creek: land.creek },
     lines, islands, station, rail: { switches, platform: station.platform, depotX: X, tracks: Object.fromEntries(Object.entries(tracks).map(([k, v]) => [k, v])), marks: M, turntable: tt },
-    corridors: [], areas: [], buildings, empty: [], walks: { runs: [], modules: [] }, pads, padRects: pads.map(r => r.map(v => v / TILE_M)), padLevels,
+    corridors: [], areas: [], buildings, empty: [], walks: { runs: [], modules: [], decks: [], spots: [], edge: null }, pads, padRects: pads.map(r => r.map(v => v / TILE_M)), padLevels,
     baseLand: land.base, openFailures, d3: true,
   };
 }

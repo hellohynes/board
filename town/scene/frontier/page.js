@@ -160,7 +160,7 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
     wagons.push({ id: `wagon:${dir > 0 ? 'east' : 'west'}`, at: [x - dir * (1.5 + 0.6 + 2.1), z], dir, length: 4.2, width: 1.9 });
   }
   // people on the walks: each on the deck (or joining module) nearest the x it asks for
-  const onWalk = (x, side) => plan.walks.spots.filter(m => m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
+  const onWalk = (x, side) => (plan.walks.spots || []).filter(m => m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
   [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -40, 'N', -2.2]]
     .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });   // no walks, no people, in D3
   // foundations and the fallback wagons (no standalone wagon export yet: a code-built box wagon)
