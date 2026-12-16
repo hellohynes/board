@@ -55,7 +55,7 @@ try {
     const { page, errors } = await open(ctx, '');
     const r = await page.evaluate(() => { const t = window.townReview; return { layout: t.layoutName, version: t.plan.version, buildings: t.plan.buildings.length, grayboxes: t.pieces.grayboxes.length, bufferStops: t.pieces.bufferStops.length }; });
     out.today = { ...r, errors };
-    if (r.layout !== 'frontier' || r.version !== 'frontier-5') fail(`today's page changed (${r.layout} ${r.version})`);
+    if (r.layout !== 'frontier' || r.version !== 'frontier-6') fail(`today's page changed (${r.layout} ${r.version})`);
     if (r.grayboxes) fail('today\'s page draws graybox boxes');
     if (errors.length) fail(`today's page errors: ${errors.join(' | ')}`);
     await page.close();
