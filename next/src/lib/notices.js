@@ -32,7 +32,7 @@ export const noticeList = computed(() => {
   // The past-year chart could not be read: the 14-day grids stay. One notice per failure streak (its id carries when the chart was last read).
   if (briefing.watching && briefing.data && briefing.data.year && briefing.data.year.error) {
     const y = briefing.data.year;
-    list.push({ key: 'year', id: `year:${y.asOf || 'never'}`, kind: 'warning', alert: false, title: 'GitHub: the year chart could not be read', message: y.weeks && y.weeks.length ? 'Showing the last good chart and the last two weeks.' : 'Showing the last two weeks only.', details: [y.error], retry: 'refresh' });
+    list.push({ key: 'year', id: `year:${y.asOf || 'never'}`, kind: 'warning', alert: false, title: 'GitHub: the year chart could not be read', message: y.weeks && y.weeks.length ? 'Showing the last good chart.' : 'The rest of the panel is not affected.', details: [y.error], retry: 'refresh' });
   }
   // The written summary could not be written: the template headline shows meanwhile. One notice per failed run (its id carries the facts' hash).
   if (briefing.watching && briefing.data && briefing.data.failed) list.push({ key: 'summary', id: `summary:${briefing.data.failed.hash}`, kind: 'warning', alert: false, title: 'The summary could not be written', message: 'Showing the standard headline instead.', details: briefing.data.failed.reason ? [briefing.data.failed.reason] : [], retry: 'summary' });
