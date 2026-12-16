@@ -117,7 +117,6 @@
   .bgrid__cell { position: relative; box-sizing: border-box; inline-size: var(--bgrid-cell); block-size: var(--bgrid-cell); margin: 0; padding: 0; border-radius: var(--dt-size-radius-200); background: var(--dt-color-surface-moderate); }
   .bgrid__cell--out { background: none; }
   /* Past year: 53 week columns that share the figure's width, square cells (so the chart fits the panel at any width), Sunday on top. */
-  .briefing__year { margin-block-start: var(--dt-spacing-400); }
   .bgrid--year { --bgrid-gap: 2px; }
   .bgrid--year .bgrid__cells { grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); }
   .bgrid--year .bgrid__cell { inline-size: auto; block-size: auto; aspect-ratio: 1; border-radius: var(--dt-size-radius-100); }

@@ -73,8 +73,10 @@ reading. Lines drop when they're done, and new ones arrive in their section.
    authored plus tickets I closed, per day, with one total line under it.
    - GitHub search (author:me, merged, by day), Linear completed issues, Jira
      resolved issues.
-   - Below the org grids, one past-year chart of the work account's GitHub
-     contributions (hynes-dialpad only; the personal account is not shown):
+   - One past-year chart of the work account's GitHub contributions
+     (hynes-dialpad only; the personal account is not shown). It is its own
+     part of the panel, above Sources, and shows whether or not the Last two
+     weeks section is on:
      53 week columns, Sunday on top, the last column ending today, hover a day
      for its date and count. One GraphQL call, `contributionsCollection
      .contributionCalendar`, read at most once a day. Shades come from fixed

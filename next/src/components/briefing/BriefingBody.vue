@@ -25,7 +25,7 @@ const sections = computed(() => (data.value ? data.value.sections : []).map(s =>
   return { ...s, title: sectionTitle(s), rows: capped.rows, folded: capped.hidden, note: sectionNote({ ...s, rows }) };
 }));
 const orgs = computed(() => (data.value && data.value.lastTwoWeeks ? data.value.lastTwoWeeks.orgs || [] : []));
-// The past-year chart: shown whenever the server has a grid for it; a failed read leaves the 14-day grids as they are (and raises a notice).
+// The past-year chart: shown whenever the server has a grid for it, whatever sections are on; a failed read leaves the 14-day grids as they are (and raises a notice).
 const year = computed(() => (data.value && data.value.year && data.value.year.weeks && data.value.year.weeks.length ? data.value.year : null));
 const sources = computed(() => sourceLines(data.value ? data.value.sourceTable : [], ui.now, data.value ? data.value.tz : undefined, data.value ? data.value.refreshing : []));
 // The reader's own clock and zone: the date line and the greeting follow it and tick with the page.
@@ -74,7 +74,6 @@ onUnmounted(() => { if (stop) stop(); });
           <briefing-grid v-for="o in orgs" :key="o.org" :org="o" />
         </div>
         <dt-text v-else-if="s.note.kind !== 'rows'" as="p" variant="body-md" tone="secondary" class="briefing__note">{{ s.note.text }}</dt-text>
-        <div v-if="s.id === 'last_two_weeks' && year" class="briefing__year"><briefing-grid :year="year" /></div>
 
         <transition-group v-if="s.rows.length && !(s.id === 'last_two_weeks' && orgs.length)" tag="ul" name="brow" class="briefing__rows" :class="`briefing__rows--${s.id}`">
           <briefing-row
@@ -85,6 +84,12 @@ onUnmounted(() => { if (stop) stop(); });
         <dt-button v-if="s.id === 'needs_you' && (s.folded || queueAll)" class="briefing__fold" importance="clear" kind="muted" size="100" :aria-expanded="String(queueAll)" @click="queueAll = !queueAll">{{ queueAll ? 'Show fewer' : `Show ${s.folded} more` }}</dt-button>
       </section>
     </template>
+
+    <!-- The past-year chart is its own part of the panel, not a section: the sections the panel shows are a setting, and this one always shows when the server has it. -->
+    <section v-if="data && year" class="briefing__section briefing__year" aria-label="GitHub, past year">
+      <h3 class="briefing__h">GitHub, past year</h3>
+      <briefing-grid :year="year" />
+    </section>
 
     <section v-if="data" class="briefing__section briefing__sources" aria-label="Sources">
       <h3 class="briefing__h">Sources</h3>

@@ -15,7 +15,6 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 <template>
   <figure v-if="year" class="bgrid bgrid--year" data-chart="year">
-    <dt-text as="figcaption" variant="body-md" tone="secondary" class="bgrid__label">Past year</dt-text>
     <ol class="bgrid__cells" aria-label="GitHub contributions by day, past year">
       <template v-for="(week, w) in yearWeeks" :key="w">
         <li v-for="(cell, r) in week" :key="r" class="bgrid__cell" :class="{ 'bgrid__cell--out': !cell }" :data-level="cell ? cell.level : undefined" :data-date="cell ? cell.date : undefined" :title="cell ? yearCellTitle(cell) : undefined" :aria-hidden="cell ? undefined : 'true'">
