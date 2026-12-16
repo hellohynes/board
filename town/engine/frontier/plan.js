@@ -141,7 +141,12 @@ const stageModel = (family, stage, alt) => {
   const base = stage === 'camp' ? `${family}-camp` : stage === 'city' ? `${family}-city` : family;
   return alt && stage !== 'camp' ? `${base}-annex-row` : base;
 };
-const BRICK_MID = 'brick-block-3-mid', BRICK_END = 'brick-block-3-end', BRICK = [BRICK_MID, BRICK_END], BRICK_MAX = 2;   // blocks in one row
+const BRICK_MID = 'brick-block-3-mid', BRICK_END = 'brick-block-3-end', BRICK = [BRICK_MID, BRICK_END], BRICK_MAX = 4;   // blocks in one row
+// One era along Main Street (Joshua, 2026-12-15: a town grows up together, wood and brick must not alternate). At the city
+// stage the middle of the street, within ERA_RADIUS of the depot street, is held for brick block rows and the wooden lots
+// build outward of it; brick appears nowhere else. A held stretch is used only where a row's blank wall can meet a building
+// (its blank-wall end is inside a stretch of frontage, so a wooden lot will stand there, or against the telegraph office).
+export const ERA_RADIUS = 45;
 const sizeOf = (caps, id) => caps?.[id]?.sizeMeters || [6, 9];
 // The town's stage on a date (f9): the stage rule (region.js stageOf) over the efforts that existed then, each effort's
 // merged PRs counted as accrued evenly from its start to the snapshot, a sub-effort closed if closed by then.
@@ -157,7 +162,7 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
   // recorded: stages the page saw when each building first appeared (f9: kept across reloads and reopenings).
   const stageAt = date => stageOnDate(efforts, date, asOf);
   // Main Street frontage, both sides, west to east, less the civic square, the depot street and alley openings
-  const sides = { N: [[-146, rail.depotX - 4.5], [rail.depotX + 4.5, 12]], S: [[-96, 12]] };
+  const TELEGRAPH_X = -101, sides = { N: [[-146, rail.depotX - 4.5], [rail.depotX + 4.5, 12]], S: [[-98, 12]] };   // the south frontage starts at the telegraph office's east wall
   const cursor = { N: [...sides.N.map(r => r.slice())], S: [...sides.S.map(r => r.slice())] };
   // Fill from the depot street outward: each lot takes the free frontage nearest the town's center on its side.
   const center = rail.depotX;
@@ -171,7 +176,9 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
     if (best.end === 0) best.r[1] = best.x0 - gap; else best.r[0] = best.x1 + gap;
     return [best.x0, best.x1];
   };
-  const place = (o, side) => {
+  // a side with no room left gives the lot to the other side, so no effort or business is dropped
+  const place = (o, side) => placeOn(o, side) || placeOn(o, side === 'N' ? 'S' : 'N');
+  const placeOn = (o, side) => {
     const [w, d] = sizeOf(caps, o.model), span = take(side, w, o.gap || 0); if (!span) return false;
     const x = (span[0] + span[1]) / 2, cz = side === 'N' ? frontN - d / 2 : frontS + d / 2;
     buildings.push({ ...o, x: r3(x), z: r3(cz), rot: side === 'N' ? 0 : Math.PI, size: [w, d], side, front: side === 'N' ? frontN : frontS, district: 'main' });
@@ -181,33 +188,44 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
   // nor the same model variant side by side (alternate elevations take turns).
   const sorted = efforts.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const lastFam = { N: null, S: null }; let alt = 0;
+  // The day the town first reached each stage (scanning day by day from the first effort to the snapshot).
+  const reached = { camp: sorted[0].createdAt };
+  for (let t = Date.parse(sorted[0].createdAt); t <= Date.parse(asOf); t += 864e5) { const st = stageAt(new Date(t).toISOString()); if (!reached[st]) reached[st] = new Date(t).toISOString(); }
+  // the city-stage era rule: hold the middle of the street for brick rows (see ERA_RADIUS)
+  const held = { N: [], S: [] }, bricks = !!reached.city && BRICK.every(m => caps?.[m]), [bw] = sizeOf(caps, BRICK_END);
+  if (bricks) for (const side of ['N', 'S']) {
+    const rest = [];
+    for (const r of cursor[side]) {
+      const a = Math.max(r[0], center - ERA_RADIUS), b = Math.min(r[1], center + ERA_RADIUS);
+      const anchored = side === 'N' ? b < r[1] - 0.01 : a > r[0] + 0.01 || r[0] === sides.S[0][0];
+      if (b - a >= bw - 1e-6 && anchored) { held[side].push([a, b]); if (a > r[0]) rest.push([r[0], a]); if (b < r[1]) rest.push([b, r[1]]); } else rest.push(r);
+    }
+    cursor[side] = rest;
+  }
   sorted.forEach((e, n) => {
     const side = n % 2 ? 'S' : 'N';
     let k = hash32(`${e.id}:storefront`) % FAMILIES.length; while (FAMILIES[k] === lastFam[side]) k = (k + 1) % FAMILIES.length;
     const family = FAMILIES[k], stage = recorded?.[e.id] || stageAt(e.createdAt), model = stageModel(family, stage, (alt++ % 3) === 2);
     lastFam[side] = family;
     // a proposed effort has its lot surveyed and staked, no building yet
-    if (e.state === 'proposed') { const [w, d] = sizeOf(caps, model), span = take(side, w); if (span) empty.push({ id: `lot:${e.id}`, effort: e.id, x: r3((span[0] + span[1]) / 2), z: r3(side === 'N' ? frontN - d / 2 : frontS + d / 2), size: [w, d], rot: side === 'N' ? 0 : Math.PI, side, model, stageAtBuild: null }); return; }
+    if (e.state === 'proposed') { const [w, d] = sizeOf(caps, model), side2 = side, span = take(side, w); if (span) empty.push({ id: `lot:${e.id}`, effort: e.id, x: r3((span[0] + span[1]) / 2), z: r3(side === 'N' ? frontN - d / 2 : frontS + d / 2), size: [w, d], rot: side === 'N' ? 0 : Math.PI, side, model, stageAtBuild: null }); return; }
     place({ id: `effort:${e.id}`, effort: e.id, kind: 'effort', family, model, stageAtBuild: stage, firstSeen: e.createdAt, gap: 0 }, side);
   });
   // Ambient Main Street businesses (never effort markers, never cue colors). They appear at the approved thresholds;
   // their stage is the town's on the day they appear (the date the town reached that many efforts).
-  // The day the town first reached each stage (scanning day by day from the first effort to the snapshot).
-  const reached = { camp: sorted[0].createdAt };
-  for (let t = Date.parse(sorted[0].createdAt); t <= Date.parse(asOf); t += 864e5) { const st = stageAt(new Date(t).toISOString()); if (!reached[st]) reached[st] = new Date(t).toISOString(); }
   for (const [type, stage, side] of [['general-store', 'camp', 'N'], ['saloon', 'camp', 'S'], ['hotel', 'railroad-town', 'S'], ['livery-stable', 'railroad-town', 'S'], ['theater', 'city', 'N'], ['boarding-house', 'city', 'N']]) {
     if (!reached[stage]) continue; // the town never got there
     const model = caps?.[`${type}-${stage}`] ? `${type}-${stage}` : `${type}-railroad-town`;
     place({ id: `ambient:${type}`, kind: 'ambient', model, stageAtBuild: stage, firstSeen: reached[stage], gap: 1.5 }, side);
   }
-  // Brick block rows (pack 2.0.3, city era): the frontage still free after the businesses above. The block's +X wall is
-  // blank (a party wall), so it has to meet a building, never the street or an open gap: +X points east on the north
-  // side (rot 0) and west on the south side (rot pi), so a row starts at the end of a free range that touches a building
-  // and grows away from it. Blocks that have a block after them are mid (blank both sides); the last is the end block.
-  if (reached.city && BRICK.every(m => caps?.[m])) {
-    const [w, d] = sizeOf(caps, BRICK_END);
-    for (const side of ['N', 'S']) for (const r of cursor[side]) {
-      const touch = side === 'N' ? r[1] : r[0], mainSide = buildings.filter(b => b.side === side && b.district === 'main');
+  // Brick block rows (pack 2.0.3, city era): the held middle of the street. The block's +X wall is blank (a party wall), so
+  // it has to meet a building, never the street or an open gap: +X points east on the north side (rot 0) and west on the
+  // south side (rot pi), so a row starts at the end of a held stretch that touches a building and grows away from it.
+  // Blocks that have a block after them are mid (blank both sides); the last is the end block.
+  if (bricks) {
+    const [w, d] = sizeOf(caps, BRICK_END), [tw] = sizeOf(caps, stageModel('telegraph-office', 'camp')), telegraph = { side: 'S', x: TELEGRAPH_X, size: [tw] };
+    for (const side of ['N', 'S']) for (const r of held[side]) {
+      const touch = side === 'N' ? r[1] : r[0], mainSide = [...buildings.filter(b => b.side === side && b.district === 'main'), ...(side === 'S' ? [telegraph] : [])];
       if (!mainSide.some(b => Math.abs((side === 'N' ? b.x - b.size[0] / 2 : b.x + b.size[0] / 2) - touch) < 1.6)) continue;
       const n = Math.min(BRICK_MAX, Math.floor((r[1] - r[0] + 1e-6) / w));
       for (let k = 0; k < n; k++) {
@@ -215,7 +233,6 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
         buildings.push({ id: `ambient:brick-block:${side}${k}:${Math.round(x0)}`, kind: 'ambient', model: k < n - 1 ? BRICK_MID : BRICK_END, stageAtBuild: 'city', firstSeen: reached.city,
           x: r3(x0 + w / 2), z: r3(side === 'N' ? frontN - d / 2 : frontS + d / 2), rot: side === 'N' ? 0 : Math.PI, size: [w, d], side, front: side === 'N' ? frontN : frontS, district: 'main' });
       }
-      if (side === 'N') r[1] -= n * w; else r[0] += n * w;
     }
   }
   // Civic square (south side, west end): open ground; town hall on its far side, courthouse on its west side,
@@ -223,7 +240,7 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
   const square = [-128, frontS, -98, frontS + 25];
   const civic = [
     { id: 'civic:town-hall', model: 'town-hall', x: -113, rot: Math.PI, front: square[3] },
-    { id: 'civic:telegraph-office', model: stageModel('telegraph-office', 'camp'), x: -101, rot: Math.PI, front: frontS, stage: 'camp' },
+    { id: 'civic:telegraph-office', model: stageModel('telegraph-office', 'camp'), x: TELEGRAPH_X, rot: Math.PI, front: frontS, stage: 'camp', side: 'S' },
   ];
   // town hall and courthouse come in one version; the telegraph office opened with the town, so it is camp era
   for (const c of civic) { const [w, d] = sizeOf(caps, c.model); buildings.push({ ...c, kind: 'civic', z: r3(c.front + d / 2), size: [w, d], stageAtBuild: c.stage || null, firstSeen: sorted[0].createdAt, district: 'civic' }); }
@@ -337,7 +354,7 @@ export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada
   const rail = railOf();
   const roads = roadsOf(rail, land.creek);
   const lots = lotsOf(efforts, caps, seed, rail, asOf, recorded);
-  const opens = [...lots.empty.map(e => [e.x - e.size[0] / 2, e.z - e.size[1] / 2, e.x + e.size[0] / 2, e.z + e.size[1] / 2]), [rail.depotX - 3, -1e9, rail.depotX + 3, 1e9]];
+  const opens = [...lots.empty.map(e => [e.x - e.size[0] / 2, e.z - e.size[1] / 2, e.x + e.size[0] / 2, e.z + e.size[1] / 2]), [rail.depotX - 3, RAIL_Z, rail.depotX + 3, STREET.z - STREET.clear / 2]];   // the depot street, from the rail to Main Street's north edge
   const walks = walksOf(lots.buildings, opens);
   const lines = [
     { id: 'river:main', kind: 'river', half: 7.5, halves: riverHalves, pts: riverPts },

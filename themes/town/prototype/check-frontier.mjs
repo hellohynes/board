@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { selectParts, walkChecks, gaugeFailures, railSeparation } from './frontier-checks.mjs';
 const W = new URL('../../../town/', import.meta.url);
-const { planFrontier, frontierLayout, RAIL, STATION, SITE } = await import(new URL('engine/frontier/plan.js', W));
+const { planFrontier, frontierLayout, RAIL, STATION, SITE, isBrick } = await import(new URL('engine/frontier/plan.js', W));
 const TG = await import(new URL('engine/terrain-gen.js', W));
 const snap = JSON.parse(readFileSync(new URL('data/sample.json', W), 'utf8'));
 const active = JSON.parse(readFileSync(new URL('assets/packs/active.json', W), 'utf8'));
@@ -217,10 +217,10 @@ if (parts.includes('lots')) {
   for (const id of noRoute) fail('lots', `${id}: no route within 14 m of its door`);
   // walks: building decks are the walk; joining modules leave no gap or overlap; 12 m clear; doors on decks; open frontage clear
   const wc = walkChecks(plan); for (const m of wc.fails) fail('lots', m); out.lots.walks = wc.measured;
-  // no same model side by side along Main Street
+  // no same model side by side along Main Street (a row of brick blocks is one design: mid blocks side by side)
   for (const side of ['N', 'S']) {
     const row = plan.buildings.filter(b => b.district === 'main' && b.side === side).sort((a, b) => a.x - b.x);
-    for (let i = 1; i < row.length; i++) if (row[i].model === row[i - 1].model && row[i].rect[0] - row[i - 1].rect[2] < 3) fail('lots', `${row[i - 1].id} and ${row[i].id} share ${row[i].model}`);
+    for (let i = 1; i < row.length; i++) if (row[i].model === row[i - 1].model && !isBrick(row[i].model) && row[i].rect[0] - row[i - 1].rect[2] < 3) fail('lots', `${row[i - 1].id} and ${row[i].id} share ${row[i].model}`);
   }
   // wagons reach the freight areas: a road or track within 6 m
   for (const a of plan.areas.filter(a => /freight|industrial|servicing/.test(a.id))) {
