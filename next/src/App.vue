@@ -18,6 +18,7 @@ import CommandBar from './components/CommandBar.vue';
 import DrawerShell from './components/drawer/DrawerShell.vue';
 import CardDrawer from './components/drawer/CardDrawer.vue';
 import ToastHost from './components/drawer/ToastHost.vue';
+import DropMergeModal from './components/menu/DropMergeModal.vue';
 import NoticeHost from './components/NoticeHost.vue';
 import Lightbox from './components/lightbox/Lightbox.vue';
 
@@ -100,6 +101,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
       <div class="corner-host">
         <notice-host />
         <toast-host />
+        <drop-merge-modal />
       </div>
     </div>
     <footer v-if="foot.text || health.items.length" id="foot" class="foot" :class="{ 'foot--warn': foot.warn || health.warn }" aria-label="Board health">
