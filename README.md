@@ -153,6 +153,7 @@ The entry is a `curl` with a 2 second limit that always exits 0, so a stopped bo
 | `raise_decision` | New name of `board_ask`; asks the user something in one call: no `card` creates a decision card, `card` opens a new round (CLI: `bin/ask-new.mjs`) |
 | `search_history` | New name of `board_search` |
 | `spawn_agent` | Start a headless worker (profile `worker`, `worker-light` or `worker-review`) on an effort, from a repo and branch or a worktree; a chief or the effort's lead only |
+| `archive_effort`, `archive_item` | Archive done work; a registered chief of staff only (role and address must match its registration), with a reason; `approved_by` records the user's word for something not done yet. Shown in the Archived view as archived by chief; the user can Undo or Restore |
 | `board_runs` | The runs the board started, or one in full |
 | `stop_agent` | Stop a run the board started |
 | `board_calls` | The call log: every MCP and script call, by tool and time |
