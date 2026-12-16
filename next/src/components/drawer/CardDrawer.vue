@@ -3,7 +3,7 @@
 // then the conversation and comment form. The caller keys it by card id, so opening another card starts clean (drafts are in the store).
 import { computed, onMounted } from 'vue';
 import { DtBadge, DtButton } from '@dialpad/dialtone-vue';
-import { postJson, streamById } from '../../store.js';
+import { effortCards, postJson, streamById } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
 import { setArchived, setHold, setLater } from '../../lib/drawer.js';
 import { cardSub } from '../../lib/cardstatus.js';
@@ -17,6 +17,7 @@ import DecisionQuick from './DecisionQuick.vue';
 import WaitingBody from './WaitingBody.vue';
 import OtherBody from './OtherBody.vue';
 import CommentsSection from './CommentsSection.vue';
+import PlaceEffort from './PlaceEffort.vue';
 import DocumentsList from './DocumentsList.vue';
 import CardCode from './CardCode.vue';
 import CardMenu from './CardMenu.vue';
@@ -35,6 +36,8 @@ const body = computed(() => {
   return (c.value.was ? c.value.was.col : c.value.col) === 'waiting' && c.value.drawer && c.value.drawer.options && c.value.drawer.options.length ? WaitingBody : OtherBody;
 });
 const where = computed(() => (c.value.pin ? `This card is pinned, so it stays in ${colTitle(c.value.col)}.` : c.value.was ? `It goes back to ${colTitle(c.value.was.col)} when the chief replies.` : ''));
+// A live card no effort holds is drawn on its own (marked No effort yet); its drawer places it. Only once the board has efforts at all.
+const unplaced = computed(() => !c.value.effortId && !c.value.archived && !c.value.collapsedInto && c.value.col !== 'done' && effortCards.value.length > 0);
 const toHistory = () => document.getElementById('card-history')?.scrollIntoView({ block: 'start' });
 // Opening a decision card is one card_opened event; the server ignores a second post for the same open.
 onMounted(() => {
@@ -78,6 +81,7 @@ onMounted(() => {
     <blockquote v-if="c.respond.kind === 'comment' && c.respond.text" class="resp-banner__q"><markdown :text="c.respond.text" /></blockquote>
     <p class="muted"><hl :text="`${where} No reply from the chief yet.`.trim()" /></p>
   </section>
+  <place-effort v-if="unplaced" :card="c" />
   <rule-notes :card="c" />
   <p v-if="c.scribed" class="muted scribe-note"><hl :text="`Card text written automatically ${stamp(c.scribed.at)} from the recorded facts.`" /></p>
   <component :is="body" :card="c" />

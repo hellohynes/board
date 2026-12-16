@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import { DtBadge, DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch, DtIconMessage } from '@dialpad/dialtone-icons/vue';
-import { ageMs, decProgress, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
+import { ageMs, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
 import { clock } from '../lib/clock.js';
 import { setArchived } from '../lib/drawer.js';
 import { drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
@@ -46,6 +46,8 @@ const summary = computed(() => {
 // The two PRs that matter most: open ones before merged or closed ones, in their own order.
 const shownPrs = computed(() => [...prs.value].sort((a, b) => rank(a) - rank(b)).slice(0, 2));
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
+// A card no effort holds is drawn on its own in its column; it says so, and its drawer places it (once the board has efforts at all).
+const noEffort = computed(() => !props.card.effortId && effortCards.value.length > 0);
 const rank = p => (['merged', 'closed'].includes(p.state) ? 1 : 0);
 // The stream name filters the board to that stream, like the stream filter in the header.
 function filterStream() {
@@ -78,6 +80,7 @@ function filterStream() {
             <span v-else class="branch" :title="card.branch"><dt-icon-branch size="200" /> <hl :text="card.branch" /></span>
           </template>
         </div>
+        <p v-if="noEffort" class="card__noeffort-row"><span class="card__noeffort" data-no-effort title="No effort holds this card yet. Open it to place it on one.">No effort yet</span></p>
         <ul v-if="card.effortTags && card.effortTags.length" class="card__tags" aria-label="Tags"><li v-for="t in card.effortTags" :key="t" class="card__tag" :data-tag="t">{{ t }}</li></ul>
         <div v-if="card.ref && card.branch" class="card__meta"><dt-icon-branch size="200" /><span class="branch"><hl :text="card.branch" /></span></div>
       </div>
