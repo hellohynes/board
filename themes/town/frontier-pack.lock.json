@@ -1,8 +1,8 @@
 {
  "package": "town-models",
- "version": "2.0.1",
- "sha256": "58d55ca1d0240ec68b40e3421ac3e8f6f573f649f5d5eea52ce2370ac3371c66",
+ "version": "2.0.3",
+ "sha256": "a27aefa1b0dad9ba4ad00961617ab1bdad0c2895e6559ddc820c3f2301126341",
  "manifestSchema": "2.0.0",
- "models": 140,
- "source": "/Users/hynes/Documents/Codex/2026-12-12/figma-plugin-figma-openai-curated-remote/outputs/frontier-3d/town-models-2.0.1.zip"
+ "models": 176,
+ "source": "/Users/hynes/Documents/Codex/2026-12-12/figma-plugin-figma-openai-curated-remote/outputs/frontier-3d/district-2.0.3/town-models-2.0.3.zip"
 }
