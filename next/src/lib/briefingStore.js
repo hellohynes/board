@@ -19,7 +19,8 @@ const SOURCE = fixture && /^[a-z0-9-]+$/.test(fixture) ? `/briefing-fixture${fix
 
 export const POLL_MS = 20000;
 // `marked`: { rowId: newest message time (ms) } for rows the reader marked as read this page session; they fade out at once.
-export const briefing = reactive({ data: null, error: '', sent: '', sending: false, marked: {} });
+// `watching`: the Now panel is open and reading (the failing-source toasts show only then). `forcing`: a Refresh request is in flight.
+export const briefing = reactive({ data: null, error: '', sent: '', sending: false, marked: {}, watching: false, forcing: false });
 
 const keeper = createOrderKeeper(); // rows keep their place across polls; opening the panel starts the order over
 let inflight = null;
@@ -42,13 +43,14 @@ function followWhileRefreshing() {
 }
 // Poll while the view is open, and refresh when the tab comes back. Returns the stop function.
 export function watchBriefing() {
+  briefing.watching = true;
   keeper.reset(); // the panel just opened: this read ranks the rows, the polls after it only add and drop
   loadBriefing();
   setTimeout(loadBriefing, 1500); // opening Now also asks the server to refresh stale sources; this read picks up that it started
   const timer = setInterval(loadBriefing, POLL_MS);
   const back = () => { if (!document.hidden) loadBriefing(); };
   document.addEventListener('visibilitychange', back); window.addEventListener('focus', back);
-  return () => { clearInterval(timer); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
+  return () => { briefing.watching = false; clearInterval(timer); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
 }
 
 // Resolves true when the note was taken, so the box can clear itself.
@@ -82,4 +84,17 @@ export async function markRead(row) {
   briefing.marked = rest; // not saved: the row comes back
   toast('Could not mark it as read. Try again.');
   return false;
+}
+
+// Refresh: force a recheck of every source (GitHub, Linear, Jira, calendar, Slack and the rest), or of one source when `only` names it.
+// The server answers at once and works in the background; the loader then follows `refreshing` until every source has finished.
+export async function refreshBriefing(only) {
+  if (briefing.forcing) return false;
+  briefing.forcing = true;
+  let res;
+  try { res = await postJson(`/api/briefing/refresh?force=1${only ? `&only=${encodeURIComponent(only)}` : ''}`, {}); } catch { res = null; }
+  await loadBriefing();
+  briefing.forcing = false;
+  if (!res || !res.ok) toast('Could not start the refresh. Try again.');
+  return !!(res && res.ok);
 }

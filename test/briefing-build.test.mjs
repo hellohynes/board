@@ -507,3 +507,17 @@ test('Needs your response: a row marked as read stays out, and comes back only w
   assert.equal(back.message, 'Any news on the checklist?');
   assert.ok(!section(fixtureBuild({ inputs, read: { [ana.id]: Date.parse(back.latestAt) } }), 'people').rows.some(r => r.id === ana.id), 'marked again up to the new message: gone again');
 });
+
+test('a person row says when its source was last checked; a source that could not be checked keeps its rows and marks them, since the first failed attempt', () => {
+  const people = b => section(b, 'people').rows;
+  const ok = people(fixtureBuild());
+  assert.ok(ok.length && ok.every(r => r.fresh && r.fresh.state === 'ok' && r.fresh.asOf), 'every row carries the time of its check');
+  const slack = ok.filter(r => r.person.source === 'Slack').map(r => r.id);
+  const runs = { slack: { lastAttemptAt: '2026-12-09T14:50:00.000Z', lastOkAt: '2026-12-09T13:00:00.000Z', staleSince: '2026-12-09T13:30:00.000Z', error: 'timed out after 480 s' } };
+  const failed = fixtureBuild({ runs });
+  assert.deepEqual(people(failed).map(r => r.id).sort(), ok.map(r => r.id).sort(), 'no row is dropped because its source failed');
+  for (const r of people(failed).filter(x => slack.includes(x.id))) assert.deepEqual([r.fresh.state, r.fresh.since, r.fresh.why], ['failing', '2026-12-09T13:30:00.000Z', 'timed out after 480 s']);
+  assert.deepEqual(failed.health.find(h => h.source === 'slack').state, 'failing');
+  assert.ok(people(failed).filter(x => !slack.includes(x.id)).every(r => r.fresh.state === 'ok' || r.fresh.source !== 'slack'), 'rows from other sources stay unmarked');
+  assert.deepEqual(validateBriefing(failed), []);
+});

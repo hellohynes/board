@@ -6,6 +6,7 @@
 
   .briefing { display: flex; flex-direction: column; gap: var(--dt-spacing-500); padding-block: var(--dt-spacing-100); }
   .briefing__head { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .briefing__date-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-200); }
   .briefing__date { margin: 0; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-secondary); }
   .briefing__hello { margin: 0; font-size: var(--dt-font-size-600); font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-200); letter-spacing: normal; }
   .briefing__headline { margin: 0; font-size: var(--dt-font-size-300); line-height: var(--dt-font-line-height-300); color: var(--dt-color-foreground-primary); }
@@ -40,6 +41,9 @@
   .brow--person .brow__what { display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .briefing__source--stale, .briefing__source--stale * { color: var(--dt-color-foreground-warning); }
   .brow__who { margin: 0; overflow-wrap: anywhere; }
+  .brow__fresh { margin: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .brow__fresh--warn { color: var(--dt-color-foreground-warning, var(--dt-color-foreground-secondary)); }
+  .brow--unchecked .brow__says, .brow--unchecked .brow__who, .brow--unchecked .brow__avatar { opacity: .7; }
   .brow__where { margin-inline-start: var(--dt-spacing-100); font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-tertiary); }
   /* what they wrote: whole text, kept to six lines until "Show more"; their line breaks stay */
   .brow__says { white-space: pre-line; overflow-wrap: anywhere; }

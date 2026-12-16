@@ -302,3 +302,36 @@ test('Mark as read: the row leaves, the mark is kept in the database, and the ro
     assert.ok(again, 'a newer message brings a row back');
   });
 });
+
+test('POST /api/briefing/refresh?force=1 rechecks every source: the connector sources and the GitHub, Linear and Jira fetchers; without force the fetchers are left to their timer', async () => {
+  const fr = fakeRunner(); fr.release();
+  const fetched = [];
+  await withBoard(async ({ post }) => {
+    await sleep(40); fetched.length = 0; // the timer's first run at start
+    await post('/api/briefing/refresh', {}); await sleep(30);
+    assert.deepEqual(fetched, [], 'a plain refresh does not run the fetchers');
+    const r = await post('/api/briefing/refresh?force=1', {}); await sleep(60);
+    assert.deepEqual(r.body.fetchers, { started: true, sources: ['github', 'linear', 'jira'] });
+    assert.deepEqual(r.body.sources, ['calendar', 'slack', 'drive', 'confluence', 'transcripts']);
+    assert.deepEqual(fr.calls.at(-1), ['calendar', 'slack', 'drive', 'confluence', 'transcripts']);
+    assert.equal(fetched.length, 1, 'the fetchers ran once');
+    await post('/api/briefing/refresh?force=1&only=github', {}); await sleep(60);
+    assert.deepEqual(fetched.at(-1), ['github'], 'a named source is rechecked alone');
+  }, { connectorRun: fr.run, briefingRefreshMs: 3600e3, briefingRefresh: async ({ only }) => { fetched.push(only); } });
+});
+
+test('a failing source shows in the briefing as failing with its first failed time and a scrubbed reason; its rows stay; no token reaches the page', async () => {
+  await withBoard(async ({ get, dbFile }) => {
+    const c = openDb(dbFile);
+    try {
+      recordConnectorRun(c, 'github', { at: '2026-12-09T14:00:00.000Z', ok: false, error: 'request failed with token ghp_abcdefghijklmnop1234567890 and Bearer abcdefghijklmnop12345' });
+      recordConnectorRun(c, 'github', { at: '2026-12-09T14:30:00.000Z', ok: false, error: 'request failed again' });
+    } finally { c.close(); }
+    const b = (await get('/api/briefing')).body;
+    const h = b.health.find(x => x.source === 'github');
+    assert.deepEqual([h.state, h.since], ['failing', '2026-12-09T14:00:00.000Z']);
+    assert.ok(b.sections.find(s => s.id === 'people').rows.some(r => r.fresh && r.fresh.source === 'github' && r.fresh.state === 'failing'), 'the GitHub rows stay, marked');
+    const text = JSON.stringify(b);
+    assert.doesNotMatch(text, /ghp_[A-Za-z0-9]{10}|Bearer [A-Za-z0-9]{12}/, 'no token shape in the page payload');
+  });
+});

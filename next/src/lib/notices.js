@@ -5,6 +5,8 @@ import { computed, reactive, watch } from 'vue';
 import { reconnectNow, server, ui } from '../store.js';
 import { clock } from './clock.js';
 import { note, refresh } from './refresh.js';
+import { briefing } from './briefingStore.js';
+import { healthNotices } from './sourceHealth.js';
 
 const DISMISS_KEY = 'board.dismissedNotices';
 const dismissed = reactive({});
@@ -13,6 +15,8 @@ function saveDismissed() { try { window.sessionStorage.setItem(DISMISS_KEY, JSON
 
 // Which "Details" disclosures are open, by notice key (they stay open across live updates).
 export const detailsOpen = reactive({});
+// Which source notices show their reconnect command.
+export const reconnectOpen = reactive({});
 
 // Only what needs an answer is a toast: the connection and unreadable board data. Card-writer failures and unreadable board
 // files are background failures: they go to board health (lib/health.js), shown in the footer.
@@ -22,7 +26,10 @@ export const noticeList = computed(() => {
     ? { key: 'conn', kind: 'warning', alert: true, title: 'Lost the connection to the board server', message: 'Showing the last data. Reconnecting…', retry: 'conn' }
     : { key: 'conn', kind: 'critical', alert: true, title: 'The board server is not reachable', message: 'Retrying…', retry: 'conn' });
   if (s.error) list.push({ key: 'err', kind: 'critical', alert: true, title: 'The board data could not be read', message: ui.loaded ? 'Showing the last good board.' : 'Nothing to show yet.', details: [s.error], retry: 'refresh' });
-  list.forEach(n => { n.id = [n.key, n.title, n.message, (n.details || []).join('|')].join('|'); });
+  // One notice per failing source while the Now panel is reading: its id is the source and the start of the failure, so another failed attempt
+  // is the same notice (see lib/sourceHealth.js).
+  if (briefing.watching && briefing.data) list.push(...healthNotices(briefing.data.health, briefing.data.tz));
+  list.forEach(n => { n.id = n.id || [n.key, n.title, n.message, (n.details || []).join('|')].join('|'); });
   return list;
 });
 export const notices = computed(() => noticeList.value.filter(n => !dismissed[n.id]));

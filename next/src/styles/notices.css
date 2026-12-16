@@ -10,6 +10,9 @@
 .notice .d-notice__actions { flex-wrap: wrap; justify-content: flex-end; }
 .notice__details { display: block; font-size: var(--dt-font-size-100); }
 .notice__detail { display: block; margin-block-start: var(--dt-spacing-50); overflow-wrap: anywhere; }
+.notice__reconnect { display: flex; flex-direction: column; gap: var(--dt-spacing-100); margin-block-start: var(--dt-spacing-100); font-size: var(--dt-font-size-100); }
+.notice__cmd { display: block; padding: var(--dt-spacing-100) var(--dt-spacing-200); border-radius: var(--dt-radius-200); background: var(--dt-color-surface-secondary); font-family: var(--dt-font-family-mono, monospace); overflow-wrap: anywhere; user-select: all; }
+.notice__reconnect-acts { display: flex; gap: var(--dt-spacing-100); flex-wrap: wrap; }
 /* DtToast keeps a hidden "Close" button for screen readers when its own close button is off; the notice has its own Dismiss */
 .notice #sr-only-close-button { display: none; }
 /* With the Now panel open (it sits at the left, where the corner host is), nothing in the corner is wider than the panel.

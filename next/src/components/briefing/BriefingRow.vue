@@ -8,6 +8,7 @@ import { DtButton, DtLink, DtText } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
 import { agendaBullets, agoText, capFirst, cardIdFromHref, dateLine, isLong, meetingWhen } from '../../lib/briefing.js';
 import { copyToClipboard } from '../../lib/copy.js';
+import { rowFreshness } from '../../lib/sourceHealth.js';
 import BriefingAvatar from './BriefingAvatar.vue';
 
 const props = defineProps({
@@ -42,6 +43,8 @@ const ago = computed(() => (props.row.latestAt && props.now ? agoText(props.row.
 // The app link (Slack, Linear) opens the desktop app; the web link stays as "Open in browser". No target: a custom scheme in a new tab leaves a blank one.
 const appHref = computed(() => props.row.appHref || null);
 const saidWhen = at => (at ? dateLine(Date.parse(at), props.tz) : '');
+// How fresh the row's sources are: a small "as of 10:02 AM", or, when a source could not be checked, the row is dimmed and says so.
+const freshness = computed(() => rowFreshness(props.row.fresh, props.tz));
 const openLabel = computed(() => (props.row.action && props.row.action.kind === 'open' && props.row.action.label) || 'Open');
 
 // Board cards open in this page's drawer; every other link opens in a new tab.
@@ -83,12 +86,13 @@ function copy() {
     </div>
   </li>
 
-  <li v-else-if="person" class="brow brow--person" :data-row="row.id" :data-org="row.org || undefined">
+  <li v-else-if="person" class="brow brow--person" :class="{ 'brow--unchecked': freshness && freshness.dim }" :data-row="row.id" :data-org="row.org || undefined">
     <!-- a person: who and where and when, what they wrote, then what the reader can do -->
     <briefing-avatar class="brow__avatar" :name="person.name" :src="person.avatar" />
     <div class="brow__what">
       <p class="brow__who"><strong class="brow__subject">{{ person.name }}</strong> <span class="brow__where">{{ person.where }}<template v-if="ago"> · {{ ago }}</template></span></p>
       <dt-text as="p" variant="body-md" class="brow__says" :class="{ 'brow__says--clamped': clamped && !moreText }">{{ message }}</dt-text>
+      <p v-if="freshness && freshness.text" class="brow__fresh" :class="{ 'brow__fresh--warn': freshness.warn }" :role="freshness.warn ? 'status' : undefined">{{ freshness.text }}</p>
       <button v-if="clamped" type="button" class="brow__act brow__more" :aria-expanded="String(moreText)" @click="moreText = !moreText">{{ moreText ? 'Show less' : 'Show more' }}</button>
       <div class="brow__actions">
         <dt-button importance="outlined" kind="muted" size="100" :aria-label="`Mark as read: ${person.name}`" @click="emit('read', row)">Mark as read</dt-button>

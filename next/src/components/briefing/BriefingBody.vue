@@ -4,9 +4,10 @@
 // A Needs-your-response row can be marked as read (the board keeps it out until something newer arrives); nothing goes to an outside system.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { DtButton, DtInput, DtLink, DtText } from '@dialpad/dialtone-vue';
+import { DtIconRefresh } from '@dialpad/dialtone-icons/vue';
 import { ui } from '../../store.js';
 import { QUEUE_SHOWN, capRows, dateLine, dayViewUrl, greeting, hourOf, isMarked, sectionNote, sectionTitle, sourceLines } from '../../lib/briefing.js';
-import { briefing, markHoldingDone, markRead, sendInput, watchBriefing } from '../../lib/briefingStore.js';
+import { briefing, markHoldingDone, markRead, refreshBriefing, sendInput, watchBriefing } from '../../lib/briefingStore.js';
 import BriefingGrid from './BriefingGrid.vue';
 import BriefingRow from './BriefingRow.vue';
 import './briefing.css';
@@ -27,6 +28,8 @@ const sources = computed(() => sourceLines(data.value ? data.value.sourceTable :
 // The reader's own clock and zone: the date line and the greeting follow it and tick with the page.
 const hello = computed(() => greeting(hourOf(ui.now), data.value && data.value.user && data.value.user.firstName));
 const today = computed(() => dateLine(ui.now));
+// Refresh rechecks every source; it is busy while the request is in flight or the server is still reading sources.
+const checking = computed(() => briefing.forcing || !!(data.value && (data.value.refreshing || []).length));
 const fullDay = computed(() => dayViewUrl(ui.now, data.value ? data.value.tz : undefined, data.value ? data.value.refreshing : []));
 
 async function send() { if (await sendInput(text.value)) text.value = ''; }
@@ -40,7 +43,12 @@ onUnmounted(() => { if (stop) stop(); });
 <template>
   <div id="briefing" class="briefing" aria-label="Briefing">
     <header class="briefing__head">
-      <p class="briefing__date">{{ today }}</p>
+      <div class="briefing__date-row">
+        <p class="briefing__date">{{ today }}</p>
+        <dt-button class="briefing__refresh" importance="clear" kind="muted" size="200" :disabled="checking" aria-label="Refresh every source" :title="checking ? 'Checking every source…' : 'Recheck every source'" @click="refreshBriefing()">
+          <template #startIcon><dt-icon-refresh size="200" /></template>{{ checking ? 'Checking…' : 'Refresh' }}
+        </dt-button>
+      </div>
       <h2 class="briefing__hello">{{ hello }}</h2>
       <p v-if="data" class="briefing__headline">{{ data.headline.text }}</p>
     </header>

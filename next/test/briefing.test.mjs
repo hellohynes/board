@@ -5,6 +5,7 @@ import {
   agendaBullets, capFirst, capRows, cardIdFromHref, cellTitle, createOrderKeeper, dateLine, dayViewUrl, flagFrom, greeting, gridWeeks, holdingIdOf, initials, isMarked, levelFor,
   meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, sourceLines,
 } from '../src/lib/briefing.js';
+import { healthNotices, rowFreshness } from '../src/lib/sourceHealth.js';
 
 const row = (id, extra = {}) => ({ id, subject: id, rest: '', ...extra });
 
@@ -207,19 +208,19 @@ test('sourceLines: a refreshed source says how long ago, a failing one says sinc
     { source: 'github', org: 'dialpad', fetchedAt: '2026-12-10T15:59:00Z' },
   ];
   const lines = Object.fromEntries(sourceLines(table, now).map(l => [l.source, l]));
-  assert.deepEqual([lines.calendar.stale, lines.calendar.text], [false, 'Refreshed 12 min ago']);
+  assert.deepEqual([lines.calendar.stale, lines.calendar.text], [false, 'As of 10:48 AM, 12 min ago']);
   assert.equal(lines.slack.stale, true);
   assert.equal(lines.slack.text, 'Stale since Thu 9:30 AM, last refreshed 3 h ago: timed out after 480 s');
   assert.equal(lines.drive.text, 'Not connected');
-  assert.equal(lines.github, undefined, 'only the connector sources are listed');
+  assert.equal(lines.github.text, 'As of 10:59 AM, just now', 'GitHub, Linear and Jira are listed too, each with its as-of time');
 });
 
 test('sourceLines: a refreshed source says which way it was read, direct or a connector run', () => {
   const now = Date.parse('2026-12-10T16:00:00Z');
   const table = [{ source: 'calendar', org: 'dialpad', fetchedAt: '2026-12-10T15:58:00Z', path: 'direct' }, { source: 'slack', org: 'dialpad', fetchedAt: '2026-12-10T15:00:00Z', path: 'connector' }];
   const lines = Object.fromEntries(sourceLines(table, now).map(l => [l.source, l]));
-  assert.equal(lines.calendar.text, 'Refreshed 2 min ago (direct)');
-  assert.equal(lines.slack.text, 'Refreshed 60 min ago (connector run)');
+  assert.equal(lines.calendar.text, 'As of 10:58 AM, 2 min ago (direct)');
+  assert.equal(lines.slack.text, 'As of 10:00 AM, 60 min ago (connector run)');
 });
 
 test('sourceLines: a source being refreshed says so and keeps the age of what is shown; a queued one waits', () => {
@@ -258,4 +259,24 @@ test('the Queue shows eight rows and folds the rest; opening it shows them all',
   assert.deepEqual(capRows(rows).rows.map(r => r.id), rows.slice(0, 8).map(r => r.id), 'the first eight, in order');
   assert.deepEqual([capRows(rows, 8, true).rows.length, capRows(rows, 8, true).hidden], [11, 0]);
   assert.deepEqual([capRows(rows.slice(0, 8)).rows.length, capRows(rows.slice(0, 8)).hidden], [8, 0], 'exactly eight: nothing to fold');
+});
+
+// ---------- freshness and the failing-source toast ----------
+const failing = (source, label, since, why = 'timed out') => ({ source, label, state: 'failing', asOf: '2026-12-10T15:02:00Z', since, why });
+test('a row says when its source was checked; a row whose source could not be checked is dimmed and says since when, never hidden', () => {
+  const ok = rowFreshness({ source: 'slack', label: 'Slack', state: 'ok', asOf: '2026-12-10T15:02:00Z' }, 'America/New_York');
+  assert.deepEqual([ok.text, ok.dim], ['as of 10:02 AM', false]);
+  const bad = rowFreshness({ source: 'slack', label: 'Slack', state: 'failing', asOf: '2026-12-10T15:02:00Z', since: '2026-12-10T15:30:00Z', why: 'token expired' }, 'America/New_York');
+  assert.deepEqual([bad.dim, bad.text], [true, 'Could not check Slack since 10:30 AM, as of 10:02 AM: token expired']);
+  assert.equal(rowFreshness(null), null, 'a row from the board itself is live and says nothing');
+});
+
+test('one toast per failing source, not per attempt: more failed attempts in the same streak are the same notice; a source that is fine has none; each carries Reconnect and no token', () => {
+  const one = healthNotices([failing('github', 'GitHub', '2026-12-10T15:10:00Z', 'attempt 1'), { source: 'slack', label: 'Slack', state: 'ok', asOf: '2026-12-10T15:02:00Z' }, { source: 'drive', label: 'Drive', state: 'off' }], 'America/New_York');
+  assert.deepEqual(one.map(n => n.source), ['github']);
+  const later = healthNotices([failing('github', 'GitHub', '2026-12-10T15:10:00Z', 'attempt 7: another error')], 'America/New_York');
+  assert.equal(later[0].id, one[0].id, 'a dismissal of the first notice still holds');
+  assert.notEqual(healthNotices([failing('github', 'GitHub', '2026-12-10T18:00:00Z')], 'America/New_York')[0].id, one[0].id, 'a new failure after a good check shows again');
+  assert.equal(healthNotices([failing('github', 'GitHub', '2026-12-10T15:10:00Z'), failing('github', 'GitHub', '2026-12-10T15:20:00Z')]).length, 1);
+  assert.ok(one[0].reconnect.command && !/ghp_|Bearer|lin_api_/.test(JSON.stringify(one)), 'the notice names a command, never a token');
 });

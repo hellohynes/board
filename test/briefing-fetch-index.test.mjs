@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runAll } from '../lib/briefing/fetch/index.mjs';
 import { openDb } from '../lib/db.mjs';
-import { readInputs } from '../lib/briefing/store.mjs';
+import { readInputs, readConnectorRuns } from '../lib/briefing/store.mjs';
 
 const NOW = Date.parse('2026-12-09T15:00:00Z');
 const dir = () => mkdtempSync(join(tmpdir(), 'briefing-fetch-'));
@@ -68,4 +68,17 @@ test('the CLI stores into --db and needs --out or --db', () => {
 test('the CLI needs --out or --db', () => {
   const p = spawnSync(process.execPath, [new URL('../bin/briefing-fetch.mjs', import.meta.url).pathname], { encoding: 'utf8' });
   assert.equal(p.status, 2);
+});
+
+test('a failed fetch keeps the last good snapshot and records the failure from its first attempt, with no token in it; the next good fetch clears it', async () => {
+  const db = openDb(':memory:');
+  await runAll({ db, only: ['github'], deps: { now: () => NOW, fetchGithub: fake('github') } });
+  const crash = async () => { throw new Error('bad credentials ghp_abcdefghijklmnop1234567890'); };
+  for (const at of [1, 2, 3]) await runAll({ db, only: ['github'], deps: { now: () => NOW + at * 60e3, fetchGithub: crash } });
+  assert.equal(readInputs(db).github.status, 'connected'); assert.deepEqual(readInputs(db).github.data, { x: 1 }, 'the rows stay');
+  const run = readConnectorRuns(db).github;
+  assert.equal(run.staleSince, new Date(NOW + 60e3).toISOString(), 'stale since the first failed attempt, not the last');
+  assert.doesNotMatch(run.error, /ghp_/); assert.match(run.error, /redacted/);
+  await runAll({ db, only: ['github'], deps: { now: () => NOW + 10 * 60e3, fetchGithub: fake('github') } });
+  assert.equal(readConnectorRuns(db).github.staleSince, null);
 });

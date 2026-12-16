@@ -1572,7 +1572,10 @@ export async function startBoard(opts = {}) {
   // stale (selectOnOpen), fastest first. It never overlaps itself (a second open while it runs does nothing; the lock file also covers
   // the CLI), never delays the request that started it, and the page sees what is running in `refreshing` of GET /api/briefing.
   const connectorState = { running: false, queue: [], current: null };
-  const refreshingList = () => connectorState.queue.map(source => ({ source, state: source === connectorState.current ? 'running' : 'queued' }));
+  // The developer-system fetchers (GitHub, Linear, Jira: opts.briefingRefresh) run on their own timer; a forced refresh runs them too.
+  const fetchState = { running: false, sources: [] };
+  const FETCH_SOURCES = ['github', 'linear', 'jira'];
+  const refreshingList = () => [...connectorState.queue.map(source => ({ source, state: source === connectorState.current ? 'running' : 'queued' })), ...fetchState.sources.map(source => ({ source, state: 'running' }))];
   function startConnectorRefresh({ only, force = false } = {}) {
     if (typeof opts.connectorRun !== 'function' || !briefingDb || closing) return { started: false, reason: 'off', sources: [] };
     if (connectorState.running) return { started: false, reason: 'running', sources: [...connectorState.queue] };
@@ -1591,19 +1594,32 @@ export async function startBoard(opts = {}) {
       .finally(() => { Object.assign(connectorState, { running: false, queue: [], current: null }); briefingCache = null; });
     return { started: true, sources };
   }
+  // The fetchers' entry point, shared by their 15-minute timer and a forced refresh. Never overlaps itself; `only` names the sources to read.
+  async function runFetchers(only) {
+    if (typeof opts.briefingRefresh !== 'function' || fetchState.running || closing) return false;
+    fetchState.running = true; fetchState.sources = only && only.length ? only : [...FETCH_SOURCES]; briefingCache = null;
+    try { await opts.briefingRefresh({ dir: DIR, db: briefingDb, only }); } catch (e) { log('briefing refresh failed:', e.message); }
+    finally { fetchState.running = false; fetchState.sources = []; briefingCache = null; }
+    return true;
+  }
+  // POST /api/briefing/refresh[?only=a,b][&force=1]: starts a background refresh of the connector sources that are stale (all named ones with
+  // force). With force it also rereads the fetcher sources (GitHub, Linear, Jira), so one click rechecks every source. It answers at once.
   function handleBriefingRefresh(res, url) {
-    if (typeof opts.connectorRun !== 'function') return json(res, 503, { ok: false, error: 'connector refresh is off' });
+    const connectorOn = typeof opts.connectorRun === 'function', fetchersOn = typeof opts.briefingRefresh === 'function';
+    if (!connectorOn && !fetchersOn) return json(res, 503, { ok: false, error: 'connector refresh is off' });
     const only = (url.searchParams.get('only') || '').split(',').map(x => x.trim()).filter(Boolean);
-    return json(res, 200, { ok: true, ...startConnectorRefresh({ only, force: ['1', 'true'].includes(url.searchParams.get('force')) }) });
+    const force = ['1', 'true'].includes(url.searchParams.get('force'));
+    const conn = connectorOn ? startConnectorRefresh({ only, force }) : { started: false, reason: 'off', sources: [] };
+    const named = only.length ? FETCH_SOURCES.filter(x => only.includes(x)) : [...FETCH_SOURCES];
+    const fetchers = { started: false, sources: [] };
+    if (force && fetchersOn && named.length && !fetchState.running) { fetchers.started = true; fetchers.sources = named; runFetchers(only.length ? named : undefined); }
+    else if (force && fetchState.running) fetchers.sources = [...fetchState.sources];
+    return json(res, 200, { ok: true, ...conn, fetchers });
   }
   // opts.briefingRefresh: the fetchers' entry point, plugged in by whoever owns them. Never overlaps itself; a failure is logged.
-  let briefingTimer = null, briefingRunning = false, connectorFirst = null;
+  let briefingTimer = null, connectorFirst = null;
   if (typeof opts.briefingRefresh === 'function') {
-    const run = async () => {
-      if (briefingRunning || closing) return;
-      briefingRunning = true;
-      try { await opts.briefingRefresh({ dir: DIR, db: briefingDb }); briefingCache = null; } catch (e) { log('briefing refresh failed:', e.message); } finally { briefingRunning = false; }
-    };
+    const run = () => runFetchers();
     run();
     briefingTimer = setInterval(run, opts.briefingRefreshMs ?? 15 * 60e3);
     if (briefingTimer.unref) briefingTimer.unref();
@@ -1760,7 +1776,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Calendar and Confluence are read from their APIs (no model run); BOARD_DIRECT_POLL=0 turns off only the background poll of them.
   const poll = mode !== '0' && process.env.BOARD_DIRECT_POLL !== '0';
   startBoard({
-    briefingRefresh: ({ db }) => db ? runAll({ db, only: linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira'] }) : undefined,
+    briefingRefresh: ({ db, only }) => { const all = linearKey() ? ['github', 'linear', 'jira'] : ['github', 'jira']; return db ? runAll({ db, only: only && only.length ? only.filter(x => all.includes(x)) : all }) : undefined; },
     ...(mode === '0' ? {} : { connectorRun: runConnectors, connectorDirect: true }),
     ...(poll ? { directPoll: pollDirect, directPollSources: Object.values(DIRECT).map(d => ({ source: d.source, everyMs: d.pollMs, firstMs: d.source === 'calendar' ? 8e3 : 20e3 })) } : {}),
     ...(mode !== '0' && timer ? { connectorRefresh: ({ db, dir }) => db ? runConnectors({ db, dir, only: 'due', direct: true }) : undefined } : {}),

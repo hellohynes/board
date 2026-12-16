@@ -38,6 +38,7 @@
           "org": "ada",
           "subject": "chat organization",
           "rest": " needs 2 decisions, since Config Agent GA is due Monday. All have a recommendation.",
+          "count": "2 decisions",
           "href": "#card=decision%3A2026-12-09%2Fchat-organization-r7",
           "refs": [],
           "mine": true,
@@ -74,6 +75,7 @@
           "org": "ada",
           "subject": "config agent",
           "rest": ": 2 review comments on Add config agent page shell. I drafted replies for you to check.",
+          "count": "2 review comments",
           "href": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
           "refs": [
             {
@@ -115,6 +117,7 @@
           "org": "ada",
           "subject": "config agent",
           "rest": " has a task for you: Write the GA announcement draft, waiting 1 day, since Config Agent GA is due Monday.",
+          "count": "1 task",
           "href": "#card=cfg-task-1",
           "refs": [
             {
@@ -151,6 +154,7 @@
           "org": "dialpad",
           "subject": "Dialtone resizable",
           "rest": ": 1 review comment on resizable neighbor.",
+          "count": "1 review comment",
           "href": "https://github.com/dialpad/dialtone/pull/1800",
           "refs": [
             {
@@ -187,6 +191,7 @@
           "org": "dialpad",
           "subject": "Dialtone resizable",
           "rest": " is ready for you to try.",
+          "count": "ready to try",
           "href": "#card=resizable-review",
           "refs": [],
           "mine": true,
@@ -386,7 +391,17 @@
           "org": "dialpad",
           "subject": "Ana Lee",
           "rest": "Asks: \"Can you check the GA checklist before the sync?\", and 1 more from them.",
+          "message": "Can you check the GA checklist before the sync?",
+          "latestAt": "2026-12-09T13:00:00.000Z",
           "href": "https://dialpad.slack.com/archives/D1/p1",
+          "fresh": {
+            "source": "slack",
+            "label": "Slack",
+            "state": "ok",
+            "asOf": "2026-12-09T14:58:00.000Z",
+            "since": null,
+            "why": ""
+          },
           "refs": [],
           "mine": false,
           "detail": {
@@ -395,12 +410,20 @@
               {
                 "text": "a Dialpad Slack DM: Can you check the GA checklist before the sync?",
                 "url": "https://dialpad.slack.com/archives/D1/p1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Ana Lee",
+                "where": "a Dialpad Slack DM",
+                "at": "2026-12-09T13:00:00.000Z",
+                "quote": "Can you check the GA checklist before the sync?"
               },
               {
                 "text": "Drive, in \"GA launch plan\": Josh, please review section 3",
                 "url": "https://docs.example.com/launch#c1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Ana Lee",
+                "where": "Drive, in \"GA launch plan\"",
+                "at": "2026-12-08T09:00:00.000Z",
+                "quote": "Josh, please review section 3"
               }
             ]
           },
@@ -434,7 +457,17 @@
           "org": "dialpad",
           "subject": "Priya Shah",
           "rest": "Asked for your review of \"Fix tooltip focus\".",
+          "message": "Asked for your review of \"Fix tooltip focus\"",
+          "latestAt": "2026-12-09T13:00:00.000Z",
           "href": "https://github.com/dialpad/dialtone/pull/1795",
+          "fresh": {
+            "source": "github",
+            "label": "GitHub",
+            "state": "ok",
+            "asOf": "2026-12-09T14:58:00.000Z",
+            "since": null,
+            "why": ""
+          },
           "refs": [
             {
               "label": "dialtone#1795",
@@ -448,7 +481,11 @@
               {
                 "text": "GitHub review request: Fix tooltip focus",
                 "url": "https://github.com/dialpad/dialtone/pull/1795",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Priya Shah",
+                "where": "GitHub review request",
+                "at": "2026-12-09T13:00:00.000Z",
+                "quote": "Fix tooltip focus"
               }
             ]
           },
@@ -477,7 +514,17 @@
           "org": "dialpad",
           "subject": "Brad Kim",
           "rest": "Asks about Dialtone resizable: \"Can you add a story for the fixed-panel case?\".",
+          "message": "Can you add a story for the fixed-panel case?",
+          "latestAt": "2026-12-09T12:00:00.000Z",
           "href": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-1",
+          "fresh": {
+            "source": "github",
+            "label": "GitHub",
+            "state": "ok",
+            "asOf": "2026-12-09T14:58:00.000Z",
+            "since": null,
+            "why": ""
+          },
           "refs": [
             {
               "label": "dialtone#1800",
@@ -491,7 +538,11 @@
               {
                 "text": "GitHub, on \"Resize neighbor panels\": Can you add a story for the fixed-panel case?",
                 "url": "https://github.com/dialpad/dialtone/pull/1800#issuecomment-1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Brad Kim",
+                "where": "GitHub, on \"Resize neighbor panels\"",
+                "at": "2026-12-09T12:00:00.000Z",
+                "quote": "Can you add a story for the fixed-panel case?"
               }
             ]
           },
@@ -520,7 +571,18 @@
           "org": "ada",
           "subject": "Konomi Th",
           "rest": "Asks about config agent: \"Can you confirm the launch date?\".",
+          "message": "Can you confirm the launch date?",
+          "latestAt": "2026-12-09T10:00:00.000Z",
           "href": "https://linear.app/ada/issue/AGI-7561#c1",
+          "fresh": {
+            "source": "linear",
+            "label": "Linear",
+            "state": "ok",
+            "asOf": "2026-12-09T14:58:00.000Z",
+            "since": null,
+            "why": ""
+          },
+          "appHref": "linear://ada/issue/AGI-7561",
           "refs": [
             {
               "label": "AGI-7561",
@@ -534,7 +596,11 @@
               {
                 "text": "Linear: Can you confirm the launch date?",
                 "url": "https://linear.app/ada/issue/AGI-7561#c1",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Konomi Th",
+                "where": "Linear",
+                "at": "2026-12-09T10:00:00.000Z",
+                "quote": "Can you confirm the launch date?"
               }
             ]
           },
@@ -563,7 +629,17 @@
           "org": "dialpad",
           "subject": "Eli Fox",
           "rest": "Says: \"FYI the mocks are posted\".",
+          "message": "FYI the mocks are posted",
+          "latestAt": "2026-12-09T11:00:00.000Z",
           "href": "https://dialpad.slack.com/archives/C2/p4",
+          "fresh": {
+            "source": "slack",
+            "label": "Slack",
+            "state": "ok",
+            "asOf": "2026-12-09T14:58:00.000Z",
+            "since": null,
+            "why": ""
+          },
           "refs": [],
           "mine": false,
           "detail": {
@@ -572,7 +648,11 @@
               {
                 "text": "Dialpad Slack #design: FYI the mocks are posted",
                 "url": "https://dialpad.slack.com/archives/C2/p4",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Eli Fox",
+                "where": "Dialpad Slack #design",
+                "at": "2026-12-09T11:00:00.000Z",
+                "quote": "FYI the mocks are posted"
               }
             ]
           },
@@ -601,7 +681,17 @@
           "org": "dialpad",
           "subject": "Gus Hall",
           "rest": "Says: \"FYI the build is green\".",
+          "message": "FYI the build is green",
+          "latestAt": "2026-12-09T10:00:00.000Z",
           "href": "https://dialpad.slack.com/archives/C2/p5",
+          "fresh": {
+            "source": "slack",
+            "label": "Slack",
+            "state": "ok",
+            "asOf": "2026-12-09T14:58:00.000Z",
+            "since": null,
+            "why": ""
+          },
           "refs": [],
           "mine": false,
           "detail": {
@@ -610,7 +700,11 @@
               {
                 "text": "Dialpad Slack #design: FYI the build is green",
                 "url": "https://dialpad.slack.com/archives/C2/p5",
-                "kind": "thread"
+                "kind": "thread",
+                "who": "Gus Hall",
+                "where": "Dialpad Slack #design",
+                "at": "2026-12-09T10:00:00.000Z",
+                "quote": "FYI the build is green"
               }
             ]
           },
@@ -1519,7 +1613,9 @@
       }
     ],
     "agentLogins": [
-      "konomith"
+      "konomith",
+      "danilredko-ada",
+      "avukadin"
     ]
   },
   "sourceTable": [
@@ -1618,8 +1714,75 @@
       ]
     }
   ],
+  "health": [
+    {
+      "source": "github",
+      "label": "GitHub",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "linear",
+      "label": "Linear",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "jira",
+      "label": "Jira",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "calendar",
+      "label": "Calendar",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "transcripts",
+      "label": "Meeting recaps",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "slack",
+      "label": "Slack",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "drive",
+      "label": "Drive",
+      "asOf": "2026-12-09T14:58:00.000Z",
+      "state": "ok",
+      "since": null,
+      "why": ""
+    },
+    {
+      "source": "confluence",
+      "label": "Confluence",
+      "asOf": null,
+      "state": "off",
+      "since": null,
+      "why": ""
+    }
+  ],
   "limits": {
-    "needs_you": 5,
+    "needs_you": 40,
+    "needs_you_shown": 8,
     "people": 6,
     "pushing": 5,
     "agenda_per_meeting": 4,

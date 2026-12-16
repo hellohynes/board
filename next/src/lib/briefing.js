@@ -179,7 +179,8 @@ export function cellTitle(d) {
 
 // ---------- sources ----------
 // The sources a connector refreshes on a timer; the page lists when each last refreshed and, when a refresh keeps failing, since when.
-export const CONNECTOR_SOURCES = [['calendar', 'Calendar'], ['slack', 'Slack'], ['drive', 'Drive'], ['confluence', 'Confluence'], ['transcripts', 'Meeting recaps']];
+export const CONNECTOR_SOURCES = [['github', 'GitHub'], ['linear', 'Linear'], ['jira', 'Jira'], ['calendar', 'Calendar'], ['slack', 'Slack'], ['drive', 'Drive'], ['confluence', 'Confluence'], ['transcripts', 'Meeting recaps']];
+const timeOnly = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 const clock = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 export function agoText(iso, now) {
   const min = Math.max(0, Math.round((new Date(now) - new Date(iso)) / 60000));
@@ -202,7 +203,7 @@ export function sourceLines(table, now, tz = 'America/New_York', refreshing = []
     const age = fetched ? ` (shown: ${agoText(fetched, now)})` : '';
     if (busy) return { source, label, stale: false, refreshing: true, text: `${busy.state === 'running' ? `Refreshing ${label.toLowerCase()}…` : 'Waiting to refresh'}${age}` };
     if (stale) return { source, label, stale: true, text: `Stale since ${clock(stale, tz)}${fetched ? `, last refreshed ${agoText(fetched, now)}` : ''}${err ? `: ${err}` : ''}` };
-    if (fetched) return { source, label, stale: false, text: `Refreshed ${agoText(fetched, now)}${via}` };
+    if (fetched) return { source, label, stale: false, text: `As of ${timeOnly(fetched, tz)}, ${agoText(fetched, now)}${via}` };
     return { source, label, stale: false, text: 'Not connected' };
   });
 }
