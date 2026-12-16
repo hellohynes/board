@@ -1,8 +1,8 @@
 {
  "package": "town-models",
- "version": "2.0.4",
- "sha256": "61a9bc7e4aeff7ebc3b0beaa4359982195fdfcc804f11f2bbee69b912656e993",
+ "version": "2.0.5",
+ "sha256": "f184b4c68cb29c947f77b66fa5400b0dd1c8b55b6f4b1bce9bb1b789191ff8db",
  "manifestSchema": "2.0.0",
- "models": 176,
- "source": "/Users/hynes/Documents/Codex/2026-12-12/figma-plugin-figma-openai-curated-remote/outputs/frontier-3d/boardwalk-2.0.4/town-models-2.0.4.zip"
+ "models": 180,
+ "source": "/Users/hynes/Documents/Codex/2026-12-12/figma-plugin-figma-openai-curated-remote/outputs/frontier-3d/paving-2.0.5/town-models-2.0.5.zip"
 }

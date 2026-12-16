@@ -39,6 +39,17 @@ export function walkChecks(plan) {
   // no overlapping surfaces
   let worst = 0;
   for (let i = 0; i < surfaces.length; i++) for (let j = i + 1; j < surfaces.length; j++) { const o = area(surfaces[i].rect, surfaces[j].rect); worst = Math.max(worst, o); if (o > 0.01) fails.push(`${surfaces[i].id} overlaps ${surfaces[j].id} by ${o.toFixed(2)} m2`); }
+  // every joint beside a brick walk (the pack's brick panels or a brick fill) meets its neighbor with no gap along the street, and decks that
+  // meet have one top. A neighbor is the nearest other walkable surface across each end within half a meter; an end with none is a run end.
+  const brickSide = [...decks.filter(d => d.brick).map(d => ({ id: d.id, side: d.side, rect: dr(d), top: d.top })), ...fills.filter(f => f.brick).map((f, k) => ({ id: `brick ${f.kind}:${k}`, side: f.side, rect: fr(f) }))];
+  let joinsFound = 0, joinGap = 0, joinDy = 0;
+  for (const b of brickSide) for (const end of [0, 2]) {
+    const near = walkable.filter(w => w.side === b.side && w.id !== b.id && Math.min(w.rect[3], b.rect[3]) - Math.max(w.rect[1], b.rect[1]) > 0.1 && (end === 0 ? w.rect[2] <= b.rect[0] + EPS : w.rect[0] >= b.rect[2] - EPS))
+      .map(w => ({ w, gap: end === 0 ? b.rect[0] - w.rect[2] : w.rect[0] - b.rect[2] })).filter(c => c.gap < 0.5).sort((p, q) => p.gap - q.gap)[0];
+    if (!near) continue; joinsFound++; joinGap = Math.max(joinGap, Math.abs(near.gap));
+    if (Math.abs(near.gap) > EPS) fails.push(`${b.id} and ${near.w.id}: ${near.gap.toFixed(3)} m gap at the brick joint`);
+    const wd = decks.find(d => d.id === near.w.id); if (wd && b.top !== undefined) { joinDy = Math.max(joinDy, Math.abs(wd.top - b.top)); if (Math.abs(wd.top - b.top) > 0.001) fails.push(`${b.id} and ${wd.id}: tops differ by ${Math.abs(wd.top - b.top).toFixed(3)} m`); }
+  }
   // the walkable depth from the street edge at x: how far from the edge the surfaces run unbroken (decks, aprons and fills)
   const depthAt = (side, x) => {
     let d = 0, moved = true; const e = edge[side], s = sgn(side);
@@ -52,9 +63,11 @@ export function walkChecks(plan) {
     const ends = modules.filter(m => m.end && m.side === r.side).map(m => m.x);
     for (const x of [r.x0 - MODULE / 2, r.x1 + MODULE / 2]) if (!ends.some(e => Math.abs(e - x) < EPS) && !(r.openEnds || []).some(e => Math.abs(e - x) < EPS)) fails.push(`run ${r.side} ${r.x0}..${r.x1}: no end step at x ${x}`);
   }
-  // where a fill meets a deck the walking depth stays within MIN_DEPTH..MAX_DEPTH on both sides of the seam
+  // where a fill meets a deck the walking depth stays within MIN_DEPTH..MAX_DEPTH on both sides of the seam; a brick walk is the
+  // pack's 3 m deep panel (brickFrontage), so on its side of a seam the ceiling is that walk's own depth
+  const maxAt = (side, x) => Math.max(MAX_DEPTH, ...decks.filter(d => d.brick && d.side === side && x >= d.x[0] - 1e-6 && x <= d.x[1] + 1e-6).map(d => d.depth));
   let seams = 0, seamMin = Infinity, seamMax = -Infinity;
-  for (const f of fills) { const r = fr(f); for (const x of [r[0] - 0.01, r[0] + 0.01, r[2] - 0.01, r[2] + 0.01]) { if (!runs.some(q => q.side === f.side && x >= q.x0 && x <= q.x1)) continue; const d = depthAt(f.side, x); seams++; seamMin = Math.min(seamMin, d); seamMax = Math.max(seamMax, d); if (d < MIN_DEPTH - EPS || d > MAX_DEPTH + EPS) fails.push(`${f.kind} fill at x ${f.x}: ${d.toFixed(2)} m of walking depth at its seam, outside ${MIN_DEPTH}..${MAX_DEPTH}`); } }
+  for (const f of fills) { const r = fr(f); for (const x of [r[0] - 0.01, r[0] + 0.01, r[2] - 0.01, r[2] + 0.01]) { if (!runs.some(q => q.side === f.side && x >= q.x0 && x <= q.x1)) continue; const d = depthAt(f.side, x); seams++; seamMin = Math.min(seamMin, d); seamMax = Math.max(seamMax, d); if (d < MIN_DEPTH - EPS || d > maxAt(f.side, x) + EPS) fails.push(`${f.kind} fill at x ${f.x}: ${d.toFixed(2)} m of walking depth at its seam, outside ${MIN_DEPTH}..${maxAt(f.side, x)}`); } }
   // entrance access: the door stands on its own deck, and the walk is unbroken from the door to the street edge
   let doors = 0;
   for (const d of decks) {
@@ -71,7 +84,7 @@ export function walkChecks(plan) {
   for (const m of modules) { const r = runs.find(q => q.side === m.side && (Math.abs(m.x - (q.x0 - MODULE / 2)) < EPS || Math.abs(m.x - (q.x1 + MODULE / 2)) < EPS)); if (!r) { fails.push(`${m.model} at ${m.x} is not at a run end`); continue; }
     const west = Math.abs(m.x - (r.x0 - MODULE / 2)) < EPS; if (Math.abs(m.rot - (west ? -Math.PI / 2 : Math.PI / 2)) > 1e-6) fails.push(`${m.model} at ${m.x} descends the wrong way: it must descend away from its run`); }
   // materials: a wooden piece never touches a brick building's deck (no wooden walk around a brick building)
-  for (const w of [...fills.filter(f => !f.brick).map(f => ({ id: f.kind, side: f.side, rect: fr(f) })), ...modules.filter(m => !m.model.startsWith('brick-')).map(m => ({ id: m.model, side: m.side, rect: mr(m) }))])
+  for (const w of [...fills.filter(f => !f.brick).map(f => ({ id: f.kind, side: f.side, rect: fr(f) })), ...modules.filter(m => !/brick/.test(m.model)).map(m => ({ id: m.model, side: m.side, rect: mr(m) }))])
     for (const d of decks) if (d.brick && d.side === w.side && area([w.rect[0] - 0.02, w.rect[1] - 0.02, w.rect[2] + 0.02, w.rect[3] + 0.02], dr(d)) > 0.01) fails.push(`${w.id} at ${((w.rect[0] + w.rect[2]) / 2).toFixed(2)} touches the brick deck of ${d.id}`);
   // open frontage stays open: surveyed lots, the depot street between its curbs, the rear alley's mouths on the street edge
   const open = [...plan.empty.map(e => ({ id: e.id, rect: e.rect })), ...plan.lines.filter(l => l.id === 'street:depot').map(l => ({ id: l.id, rect: [l.pts[0][0] - l.half, Math.min(...l.pts.map(p => p[1])), l.pts[0][0] + l.half, Math.max(...l.pts.map(p => p[1]))] })),
@@ -79,7 +92,7 @@ export function walkChecks(plan) {
   for (const s of surfaces) for (const o of open) if (area(s.rect, o.rect) > 0.01) fails.push(`${s.id} lies on ${o.id}, which must stay open`);
   const sum = list => list.reduce((t, s) => t + (s.rect[2] - s.rect[0]) * (s.rect[3] - s.rect[1]), 0), fillArea = sum(surfaces.filter(s => s.kind === 'join' || s.kind === 'apron')), allArea = sum(walkable);
   return { fails, measured: { clearRoadwayM: +clear.toFixed(3), runs: runs.length, decks: decks.length, joinFills: fills.filter(f => f.kind === 'join').length, apronFills: fills.filter(f => f.kind === 'apron').length, steps: modules.filter(m => m.end).length, maxOverlapM2: +worst.toFixed(4), runGaps: gaps, doorsOnDecks: doors,
-    walkingDepthM: { min: +minD.toFixed(3), max: +maxD.toFixed(3), samples }, seams: { count: seams, min: +seamMin.toFixed(3), max: +seamMax.toFixed(3) }, fillAreaM2: +fillArea.toFixed(2), deckAreaM2: +(allArea - fillArea).toFixed(2) } };
+    walkingDepthM: { min: +minD.toFixed(3), max: +maxD.toFixed(3), samples }, seams: { count: seams, min: +seamMin.toFixed(3), max: +seamMax.toFixed(3) }, brickJoints: { count: joinsFound, maxGapM: +joinGap.toFixed(4), maxTopDiffM: +joinDy.toFixed(4) }, fillAreaM2: +fillArea.toFixed(2), deckAreaM2: +(allArea - fillArea).toFixed(2) } };
 }
 export const walkFailures = plan => walkChecks(plan).fails;
 

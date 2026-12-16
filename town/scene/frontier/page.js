@@ -22,7 +22,7 @@ import { makeWalkFill } from '../../engine/frontier/boardwalk.js';
 import { loadTreeKit, createTrees } from '../trees.js';
 import { ClearanceAudit } from '../clearance.js';
 import { drawDiag } from './diag.js';
-import { drawBrickWalks } from './brick.js';
+import { makeBrickFill } from './brick.js';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
@@ -75,14 +75,17 @@ async function start() {
   // terrain: generated in a worker that plans the sample again (the plan's built ground cannot be posted)
   const key = `${terrainKey(layout)}:${LAYOUT === 'd3' ? D3_VERSION : FRONTIER_VERSION}`;
   const models = [...new Set(plan.buildings.filter(b => b.model).map(b => b.model)
-    .concat(plan.walks.modules.map(m => m.model).filter(m => !m.startsWith('brick-')), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
+    .concat(plan.walks.modules.map(m => m.model), plan.walks.panels?.length ? ['walk-brick-1-5'] : [], ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
   const tModels = performance.now();
-  const [{ terrain, source, ms }, treeKit, kitModels, walkTemplate] = await Promise.all([
+  const loadGlb = file => fetch(`${PACK}${file}`).then(r => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.arrayBuffer(); }).then(buf => townLoader().parseAsync(buf, PACK)).then(g => g.scene);
+  const [{ terrain, source, ms }, treeKit, kitModels, walkTemplate, brickTemplate] = await Promise.all([
     loadTerrain(layout, key, { workerUrl: new URL('./worker.js', import.meta.url).href, message: { plan: { snap, caps, recorded }, layout: LAYOUT } }),
     loadTreeKit(),
     loadStorefronts(models.map(m => fileOf(caps, m)), PACK).then(k => (S.modelsMs = Math.round(performance.now() - tModels), k)),
     // the pack's straight walk, as loaded (its own materials): makeWalkFill cuts the infill boards from them
-    plan.walks.fills.length ? fetch(`${PACK}walk-straight.glb`).then(r => { if (!r.ok) throw new Error(`walk-straight.glb: ${r.status}`); return r.arrayBuffer(); }).then(buf => townLoader().parseAsync(buf, PACK)).then(g => g.scene) : null,
+    plan.walks.fills.some(f => !f.brick) ? loadGlb('walk-straight.glb') : null,
+    // the pack's brick panel, as loaded: makeBrickFill cuts the gap fills beside a brick walk from its materials
+    plan.walks.fills.some(f => f.brick) ? loadGlb('walk-brick-1-5.glb') : null,
   ]);
   const group = new T.Group(); group.name = 'frontier'; scene.add(group);
   const sampler = makeSampler(terrain);
@@ -97,7 +100,7 @@ async function start() {
   const pieces = new T.Group(); pieces.name = 'pieces'; group.add(pieces);
   const g = ground.ground; g.routes = terrain.routes;
   const out = buildRegionPieces(pieces, layout, { ...snap, efforts: [], runs: [], agents: [], branches: [] }, g, audit, {});
-  const placed = placeModels(group, plan, caps, kitModels, g, audit, walkTemplate);
+  const placed = placeModels(group, plan, caps, kitModels, g, audit, walkTemplate, brickTemplate);
   for (const b of plan.buildings) if (b.kind === 'graybox') placed.boxes.push(b.rect);   // dressing keeps off the stand-ins too
   S.built = { out, placed, audit };
   // Reservations for optional dressing on a coarse grid (as on /town): a tree or stone never lands in another solid.
@@ -131,32 +134,35 @@ async function start() {
   S.load = { terrainSource: source, terrainMs: Math.round(ms), modelsMs: S.modelsMs, totalMs: Math.round(performance.now() - t0), genMs: terrain.timings, pack: S.pack };
   log(`terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${S.load.totalMs} ms; package ${active.version}`);
   stateEl.hidden = true;
-  Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, theme: THEME.theme.id, themeUnknown: THEME.unknown, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
+  Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, theme: THEME.theme.id, themeUnknown: THEME.unknown, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out, panelTop: caps['walk-brick-1-5']?.topMeters ?? null });
 }
 
 // ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
 // grade), walk modules, survey tripods on surveyed lots, hitching rails, and the f5 still (two passing wagons and
 // pedestrians on Main Street). A footprint on uneven ground stands on the highest point with a foundation down.
-function placeModels(group, plan, caps, kitModels, ground, audit, walkTemplate) {
+function placeModels(group, plan, caps, kitModels, ground, audit, walkTemplate, brickTemplate) {
   const placements = [], boxes = [], misses = [], found = [];
   const maxG = ([x0, z0, x1, z1]) => { let m = -Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) m = Math.max(m, ground(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4)); return m; };
   const minG = ([x0, z0, x1, z1]) => { let m = Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) m = Math.min(m, ground(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4)); return m; };
-  const put = (id, model, x, z, rot, rect = null, kind = 'prop') => {
+  const put = (id, model, x, z, rot, rect = null, kind = 'prop', atY = null) => {
     const m = kitModels[fileOf(caps, model)]; if (!m) { misses.push(`${id}: ${model}`); return null; }
-    const r = rect || [x - 0.4, z - 0.4, x + 0.4, z + 0.4], y = maxG(r), base = minG(r);
+    const r = rect || [x - 0.4, z - 0.4, x + 0.4, z + 0.4], y = atY ?? maxG(r), base = minG(r);
     if (rect && y - base > 0.01) found.push([r, base, y]);
     placements.push({ id, town: 'frontier', kind: kind === 'station' ? 'depot' : kind, name: m.name, x, y, z, rot });
     if (rect) { boxes.push(rect); audit.solid(`${id}:model`, id, [rect[0], y, rect[1]], [rect[2], y + m.box.max.y, rect[3]]); }
     return { y, m };
   };
-  for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.mx ?? b.x, b.mz ?? b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces; a Main Street building stands where its deck meets the street edge (plan.js walksOf)
-  for (const w of plan.walks.modules) if (!w.model.startsWith('brick-')) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
+  const stood = new Map();   // building id -> the height it stands at
+  for (const b of plan.buildings) if (b.model) stood.set(b.id, put(b.id, b.model, b.mx ?? b.x, b.mz ?? b.z, b.rot, b.rect, b.kind)?.y);   // graybox stand-ins are drawn with the pieces; a Main Street building stands where its walk meets the street edge (plan.js walksOf)
+  // a brick block's ten walk panels stand at the block's own height, so the walk meets its threshold with no step
+  for (const p of plan.walks.panels || []) put(`panel:${p.id}:${p.x}`, p.model, p.x, p.z, p.rot, null, 'prop', stood.get(p.id) ?? null);
+  for (const w of plan.walks.modules) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
   // the walk between and in front of the decks: wooden fills are cut to length from the pack's boards at the ground's height
-  // there (buildings stand on the highest point of their footprint, so a fill does too); brick ones are drawn by drawBrickWalks
+  // there (buildings stand on the highest point of their footprint, so a fill does too); brick ones are cut from the brick panel's materials
   const fillRect = f => [f.x - f.width / 2, f.z - f.depth / 2, f.x + f.width / 2, f.z + f.depth / 2], onGround = f => { const r = fillRect(f), y = maxG(r), base = minG(r); if (y - base > 0.01) found.push([r, base, y]); return { ...f, y }; };
-  const woodFills = plan.walks.fills.filter(f => !f.brick).map(onGround);
+  const woodFills = plan.walks.fills.filter(f => !f.brick).map(onGround), brickFills = plan.walks.fills.filter(f => f.brick).map(onGround);
   if (woodFills.length) { const fill = makeWalkFill(T, walkTemplate, woodFills); fill.name = 'boardwalk fills'; group.add(fill); }
-  drawBrickWalks(group, plan.walks.modules, ground, plan.walks.fills.filter(f => f.brick));   // brick walks beside brick buildings: the pack has wood walks only
+  if (brickFills.length) group.add(makeBrickFill(T, brickTemplate, brickFills));
   for (const e of plan.empty) { // a surveyed lot: tripods at its two front corners
     const [x0, z0, x1, z1] = e.rect, zf = e.side === 'N' ? z1 - 0.6 : z0 + 0.6;
     put(`${e.id}:tripod:w`, 'survey-tripod', x0 + 0.6, zf, e.rot); put(`${e.id}:tripod:e`, 'survey-tripod', x1 - 0.6, zf, e.rot + 0.6);
