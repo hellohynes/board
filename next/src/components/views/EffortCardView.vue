@@ -11,6 +11,7 @@ import { openCard, toast } from '../../lib/drawer.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import CardMenu from '../drawer/CardMenu.vue';
 import HistorySection from '../drawer/HistorySection.vue';
+import CommentsSection from '../drawer/CommentsSection.vue';
 import CopyButton from '../drawer/CopyButton.vue';
 import StatusBadge from '../StatusBadge.vue';
 import Hl from '../Hl.vue';
@@ -18,6 +19,8 @@ import Hl from '../Hl.vue';
 const props = defineProps({ id: { type: String, required: true } });
 const ec = computed(() => effortCardById.value[effortIdOf(props.id)] || null);
 const menuCard = computed(() => (ec.value ? { id: props.id, title: ec.value.title, effortId: ec.value.id, code: ec.value.code } : null));
+// The note box: the same comment form a card drawer has. It goes to the effort's lead, or its chief when no lead is live (the server sets route).
+const commentCard = computed(() => (ec.value ? { id: props.id, title: ec.value.title, stream: ec.value.id, about: ec.value.title, route: ec.value.route || null } : null));
 const stageName = col => (stages.value.find(s => s.id === col) || {}).title || col;
 
 const groups = computed(() => (ec.value ? groupItems(ec.value.itemIds, cardById.value) : []));
@@ -82,6 +85,7 @@ async function run(op, text, extra = {}) {
       </ul>
     </section>
 
+    <comments-section :card="commentCard" />
     <history-section :card="menuCard" />
   </template>
   <template v-else>

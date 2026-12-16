@@ -129,7 +129,8 @@ export function inboxAll(kind) {
 // Hand-written comments whose time is free text ("Today 16:50") cannot be ordered: they stay first, as written.
 export function thread(id) {
   const legacy = [], timed = [];
-  ((cardById.value[id] || {}).comments || []).forEach(m => {
+  const own = cardById.value[id] || (String(id).startsWith('effort:') ? effortCardById.value[String(id).slice(7)] : null) || {}; // an effort drawer's thread rides on its effort card
+  (own.comments || []).forEach(m => {
     const t = Date.parse(m.at), item = { who: m.who, at: isNaN(t) ? m.at : stamp(m.at), text: m.text, files: [], status: 'seed', reply: m.who !== 'You' };
     if (isNaN(t)) legacy.push(item); else { item.t = t; timed.push(item); }
   });

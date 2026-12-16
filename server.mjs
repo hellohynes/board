@@ -69,7 +69,7 @@ import { sweepStuckStarts, STUCK_START_MS } from './lib/stuckstart.mjs';
 import { sweepReportInbox } from './lib/reportinbox.mjs';
 import { logCall } from './lib/calllog.mjs';
 import { createRefWatch, createRepoFinder, REF_SCAN_MS } from './lib/ref-watch.mjs';
-import { routeFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
+import { routeFor, effortRouteFor, atPrompt, DIALPAD_LABEL, ADA_LABEL } from './lib/route.mjs';
 import { createDeriver, RECONCILE_INTERVAL } from './lib/derive.mjs';
 import { updateBranchFromPr, liveGate, prRefOf, queuePrKeys } from './lib/branches.mjs';
 import { LATENCY_FILE, appendEntry, readEntries, summarize } from './lib/gh-latency.mjs';
@@ -89,7 +89,7 @@ import { markRead, readMarks } from './lib/briefing/read.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
-import { holderOf, addressesOf, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
+import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
 import { createRules } from './lib/rules.mjs';
@@ -97,7 +97,7 @@ import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 import { createSweeper } from './lib/sweeper.mjs';
 import { runOp, runBatch, listOps } from './lib/ops.mjs';
-import { findMatches, findEfforts, survivorOf } from './lib/matches.mjs';
+import { findMatches, findEfforts, resolveEffort, survivorOf } from './lib/matches.mjs';
 import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
 import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
 import { planCommand, runCommand } from './lib/command.mjs';
@@ -180,6 +180,7 @@ export async function startBoard(opts = {}) {
     const h = holderOf(regDb, role); if (address && (!h || h.address !== address)) registerHolder(regDb, { role, address, name: 'set at start' });
   }
   const holderAddress = role => (holderOf(regDb, role) || {}).address;
+  const effortRoute = e => effortRouteFor(e, { leadHeld: !!holderOf(regDb, 'lead:' + e.id), chiefRole: reportsTo(regDb, 'lead:' + e.id) });
   const chiefCtx = () => ({ chief: holderAddress('chief:dialpad') || CHIEF, adaChief: holderAddress('chief:ada') || ADA_CHIEF, adaChiefs: addressesOf(regDb, 'chief:ada') });
   const isHeld = r => !!(r.delivery && r.delivery.status === 'held');
   const agentsApi = createAgentsApi({ getDb: () => regDb, heldRoles: () => S.inbox.filter(isHeld).map(r => r.delivery.role || r.role).filter(Boolean), releaseHeld: () => releaseHeld() });
@@ -437,6 +438,8 @@ export async function startBoard(opts = {}) {
     // One card per effort, rolled up from its items (lib/rollup.mjs). The page reads `cards` until it draws these; effort_cols caches each card's column and since.
     let effortCards = [];
     if (withEffort && efforted) { try { effortCards = rollupFromCards(db, withEffort.cards); saveEffortCols(db, effortCards); } catch (e) { log('effort roll-up failed:', e.message); } }
+    // An effort's drawer has a comment form like a card's: where it goes (route) and its thread (replies stored under effort:<id>, as reply.mjs writes them).
+    effortCards = effortCards.map(ec => ({ ...ec, route: effortRoute(ec), comments: S.replies['effort:' + ec.id] || [] }));
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
     // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
@@ -866,6 +869,14 @@ export async function startBoard(opts = {}) {
       }
       if (to === 'ada-chief') role = 'chief:ada';
       else if (st) role = 'lead:' + st.id; // a lead with no live holder falls back to its own chief when the send is typed
+    } else if (kind === 'comment' && String(b.cardId || '').startsWith('effort:')) {
+      // A comment from an effort's drawer: to the effort's lead, or its chief when no lead is live (lib/route.mjs effortRouteFor).
+      const ref = String(b.cardId).slice('effort:'.length), id = useDb() ? resolveEffort(db, ref) : null;
+      const e = id && db.prepare('SELECT id, title, stream_id, state FROM efforts WHERE id = ?').get(id);
+      if (!e) return reply(400, { ok: false, error: `no effort "${ref.slice(0, 60)}"` });
+      if (!['open', 'parked'].includes(e.state)) return reply(400, { ok: false, error: `effort ${e.id} is ${e.state === 'done' ? 'archived' : e.state}; restore it first` });
+      rec.card = { id: 'effort:' + e.id, title: e.title, stream: e.stream_id || e.id, streamName: e.title };
+      rec.lead = ''; role = effortRoute(e).role;
     } else {
       const card = cardById(String(b.cardId || ''));
       if (!card) return reply(400, { ok: false, error: unknownCard(b.cardId) });
