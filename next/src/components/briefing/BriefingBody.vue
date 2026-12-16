@@ -10,6 +10,7 @@ import { QUEUE_SHOWN, capRows, dateLine, dayViewUrl, greeting, hourOf, isMarked,
 import { briefing, markHoldingDone, markRead, refreshBriefing, sendInput, watchBriefing } from '../../lib/briefingStore.js';
 import BriefingGrid from './BriefingGrid.vue';
 import BriefingRow from './BriefingRow.vue';
+import BriefingSummary from './BriefingSummary.vue';
 import './briefing.css';
 
 const emit = defineEmits(['open']);
@@ -30,6 +31,11 @@ const hello = computed(() => greeting(hourOf(ui.now), data.value && data.value.u
 const today = computed(() => dateLine(ui.now));
 // Refresh rechecks every source; it is busy while the request is in flight or the server is still reading sources.
 const checking = computed(() => briefing.forcing || !!(data.value && (data.value.refreshing || []).length));
+// The written headline and summary when the server has one, else the template headline. `writing` is true only while a run is going: a queued run
+// (the 60 s wait) does not scramble the text.
+const written = computed(() => (data.value && data.value.written) || null);
+const headlineText = computed(() => (written.value ? written.value.headline : data.value ? data.value.headline.text : ''));
+const writingNow = computed(() => !!(data.value && (data.value.writing || []).some(w => w.state === 'running')));
 const fullDay = computed(() => dayViewUrl(ui.now, data.value ? data.value.tz : undefined, data.value ? data.value.refreshing : []));
 
 async function send() { if (await sendInput(text.value)) text.value = ''; }
@@ -50,7 +56,7 @@ onUnmounted(() => { if (stop) stop(); });
         </dt-button>
       </div>
       <h2 class="briefing__hello">{{ hello }}</h2>
-      <p v-if="data" class="briefing__headline">{{ data.headline.text }}</p>
+      <briefing-summary v-if="data" :headline="headlineText" :segments="written ? written.summary : []" :titles="written ? written.cards : {}" :writing="writingNow" @open="id => emit('open', id)" />
     </header>
     <p v-if="!data && !briefing.error" class="briefing__quiet" role="status">Reading the briefing…</p>
     <p v-if="briefing.error" class="briefing__quiet briefing__quiet--warn" role="alert">{{ data ? 'Could not refresh the briefing. Showing the last one.' : 'Could not load the briefing.' }} {{ briefing.error }}.</p>

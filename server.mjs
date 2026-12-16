@@ -23,7 +23,7 @@ import { applyAnswered, openQuestions as openRequired } from './lib/answered.mjs
 import { loadCardFiles, mergeCardFiles } from './lib/cardfiles.mjs';
 import { loadArchive, applyArchive, setArchived } from './lib/archive.mjs';
 import { openDb, openReadOnly, searchEvents, addEvent } from './lib/db.mjs';
-import { readEvents, makeEvent, appendEvent, CARD_EVENT_KINDS } from './lib/events.mjs';
+import { readEvents, makeEvent, appendEvent, CARD_EVENT_KINDS, isFeedKind } from './lib/events.mjs';
 import { moreInfoOnly, isInfoOption, isNoteOnly } from './lib/questions.mjs';
 import { defaultStages, listStages, upsertStage, removeStage } from './lib/stages.mjs';
 import { importBoard } from './lib/importer.mjs';
@@ -34,7 +34,7 @@ import { createMirrors, flushMirrors } from './lib/mirrors.mjs';
 import { getEnvelope } from './lib/envelope.mjs';
 import { writeLiveCache } from './lib/livecache.mjs';
 import { dbStreams, dbCards, dbOwnCards, dbReplies, dbArchive, dbInbox } from './lib/dbsource.mjs';
-import { scribeStatus, loadConfig } from './lib/scribestate.mjs';
+import { scribeStatus, loadConfig, killSwitch } from './lib/scribestate.mjs';
 import { tick } from './lib/scribe.mjs';
 import { sweepPrs } from './lib/prsweep.mjs';
 import { callModel } from './lib/model.mjs';
@@ -77,7 +77,7 @@ import { recordLatency } from './lib/notification-log.mjs';
 import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './lib/linear.mjs';
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
-import { buildBriefing } from './lib/briefing/build.mjs';
+import { buildBriefingParts } from './lib/briefing/build.mjs';
 import { parseSlackTeams } from './lib/briefing/deeplink.mjs';
 import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
 import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
@@ -85,6 +85,7 @@ import { readInputs, inputsRev, searchSignals, readConnectorRuns } from './lib/b
 import { selectOnOpen } from './lib/briefing/connectors/index.mjs';
 import { REF_KINDS } from './lib/briefing/refs.mjs';
 import { displayBriefing, parseSections } from './lib/briefing/enabled.mjs';
+import { createSummaryWriter } from './lib/briefing/writer.mjs';
 import { markRead, readMarks } from './lib/briefing/read.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
@@ -478,6 +479,7 @@ export async function startBoard(opts = {}) {
   let stateRev = 0; // moves on every state push: the briefing cache is keyed on it
   function broadcast() {
     stateRev += 1;
+    summaryOnEvent();
     const data = JSON.stringify(statePayload());
     for (const res of clients) res.write(`event: state\ndata: ${data}\n\n`);
   }
@@ -1194,6 +1196,7 @@ export async function startBoard(opts = {}) {
     if (b.seen != null && typeof b.seen !== 'boolean') return json(res, 400, { ok: false, error: 'seen must be true or false' });
     const look = setLook(db, { open: b.open, seen: b.seen === true });
     if (b.open) { try { startConnectorRefresh(); } catch (e) { log('connector refresh not started:', e.message); } } // in the background: the open never waits for it
+    if (b.open && summaryWriter) { try { summaryWriter.request('open'); } catch (e) { log('summary: request failed:', e.message); } }
     return json(res, 200, { ok: true, look, seenAt: getSeenAt(db) });
   }
   async function handleRelease(req, res) {
@@ -1475,13 +1478,36 @@ export async function startBoard(opts = {}) {
   // The sections the panel shows (lib/briefing/enabled.mjs): the builder builds all seven, the payload carries these. opts.briefingSections (a list, or null for all) wins over BOARD_BRIEFING_SECTIONS.
   const shownSections = opts.briefingSections !== undefined ? opts.briefingSections : parseSections(process.env.BOARD_BRIEFING_SECTIONS);
   const readMarkMap = () => { if (briefingDb) try { return readMarks(briefingDb); } catch (e) { log('briefing read marks not read:', e.message); } return {}; };
-  function briefingPayload() {
+  // Card events the written summary may mention: the newest in the last day, newest first.
+  function summaryEvents(now) {
+    if (!briefingDb) return [];
+    try { return briefingDb.prepare('SELECT at, kind, task_id AS card FROM events WHERE shadow = 0 AND task_id IS NOT NULL AND at >= ? ORDER BY seq DESC LIMIT 40').all(new Date(now.getTime() - 864e5).toISOString()).filter(e => isFeedKind(e.kind)); } catch (e) { return []; }
+  }
+  // The briefing as built (cached 15 s per state revision) and the page's copy of it: the summary facts stay on the server.
+  function builtBriefing() {
     const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
-    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return { ...displayBriefing(briefingCache.value, shownSections), refreshing: refreshingList() };
+    if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return briefingCache.value;
     const now = briefingNow(), state = withFinalPrs(statePayload());
-    const value = buildBriefing({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), runs: connectorRuns(), read: readMarkMap() });
+    const value = buildBriefingParts({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), cardEvents: summaryEvents(now), runs: connectorRuns(), read: readMarkMap() });
     briefingCache = { key, at: Date.now(), value };
-    return { ...displayBriefing(value, shownSections), refreshing: refreshingList() };
+    return value;
+  }
+  // The written headline and summary (lib/briefing/writer.mjs). It runs only where the card scribe may run (BOARD_NO_SCRIBE=1 turns it off) or when
+  // a test gives opts.summaryCall; the model path and its settings are the scribe's (scribe.config.json), and scribe.off stops it.
+  const summaryCall = opts.summaryCall || (NO_SCRIBE ? null : callModel);
+  const summaryWriter = summaryCall && briefingDb ? createSummaryWriter({
+    db: briefingDb, getInput: () => builtBriefing().summaryInput, config: () => loadConfig(DIR).config, callModel: summaryCall, killSwitch: () => killSwitch(DIR),
+    cardExists: id => !!briefingDb.prepare('SELECT 1 FROM tasks WHERE id = ?').get(id), cardTitle: id => { const r = briefingDb.prepare('SELECT title FROM tasks WHERE id = ?').get(id); return r ? r.title : ''; },
+    debounceMs: opts.summaryDebounceMs ?? 60e3, log: (...a) => log('summary:', ...a),
+  }) : null;
+  const panelIsOpen = () => { try { const l = briefingDb && getLook(briefingDb); return !!(l && l.open); } catch (e) { return false; } };
+  let summaryEventTimer = null;
+  // A board event while the panel is open asks for a summary again, at most once every 5 s; the writer then compares the facts' hash and debounces.
+  const summaryOnEvent = () => { if (!summaryWriter || summaryEventTimer || !panelIsOpen()) return; summaryEventTimer = setTimeout(() => { summaryEventTimer = null; try { summaryWriter.request('event'); } catch (e) { log('summary: request failed:', e.message); } }, 5e3); if (summaryEventTimer.unref) summaryEventTimer.unref(); };
+  function briefingPayload() {
+    const { briefing: built, summaryInput } = builtBriefing();
+    const summary = summaryWriter ? summaryWriter.view(summaryInput.hash) : { written: null, writing: [], failed: null };
+    return { ...displayBriefing(built, shownSections), refreshing: refreshingList(), ...summary };
   }
   // POST /api/briefing/read { id, latestAt }: the user read a Needs-your-response row. latestAt is the newest message time the page showed
   // (null for a row with none); the row stays out until something newer arrives. Only person rows can be marked.
@@ -1683,6 +1709,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/briefing/input') return await handleBriefingInput(req, res);
       if (req.method === 'POST' && url.pathname === '/api/briefing/refresh') return handleBriefingRefresh(res, url);
       if (req.method === 'POST' && url.pathname === '/api/briefing/read') return await handleBriefingRead(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/briefing/summary') { if (!summaryWriter) return json(res, 503, { ok: false, error: 'the summary writer is off' }); return json(res, 200, { ok: true, ...summaryWriter.request('retry', { force: true }) }); }
       { const m = req.method === 'POST' && /^\/api\/briefing\/holding\/([^/]+)\/done$/.exec(url.pathname); if (m) return handleHoldingDone(res, decodeURIComponent(m[1])); }
       if (req.method === 'GET' && url.pathname === '/api/gh-latency') return json(res, 200, summarize(readEntries(join(DIR, LATENCY_FILE))));
       if (req.method === 'GET' && url.pathname === '/api/items') return json(res, 200, { items: useDb() ? listItems(db, { limit: Number(url.searchParams.get('limit')) || 50 }) : [] });
@@ -1759,7 +1786,7 @@ export async function startBoard(opts = {}) {
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     spawner.start(); // reconciles runs that ended while the board was down, then watches the running ones
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, mirrors, boardBuilds: () => boardBuilds, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, boardBuilds: () => boardBuilds, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearTimeout(summaryEventTimer); if (summaryWriter) summaryWriter.stop(); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

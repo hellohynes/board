@@ -5,7 +5,7 @@ import { computed, reactive, watch } from 'vue';
 import { reconnectNow, server, ui } from '../store.js';
 import { clock } from './clock.js';
 import { note, refresh } from './refresh.js';
-import { briefing } from './briefingStore.js';
+import { briefing, retrySummary } from './briefingStore.js';
 import { healthNotices } from './sourceHealth.js';
 
 const DISMISS_KEY = 'board.dismissedNotices';
@@ -29,13 +29,15 @@ export const noticeList = computed(() => {
   // One notice per failing source while the Now panel is reading: its id is the source and the start of the failure, so another failed attempt
   // is the same notice (see lib/sourceHealth.js).
   if (briefing.watching && briefing.data) list.push(...healthNotices(briefing.data.health, briefing.data.tz, Date.parse(briefing.data.generatedAt) || Date.now()));
+  // The written summary could not be written: the template headline shows meanwhile. One notice per failed run (its id carries the facts' hash).
+  if (briefing.watching && briefing.data && briefing.data.failed) list.push({ key: 'summary', id: `summary:${briefing.data.failed.hash}`, kind: 'warning', alert: false, title: 'The summary could not be written', message: 'Showing the standard headline instead.', details: briefing.data.failed.reason ? [briefing.data.failed.reason] : [], retry: 'summary' });
   list.forEach(n => { n.id = n.id || [n.key, n.title, n.message, (n.details || []).join('|')].join('|'); });
   return list;
 });
 export const notices = computed(() => noticeList.value.filter(n => !dismissed[n.id]));
 
 export function dismiss(n) { dismissed[n.id] = true; saveDismissed(); }
-export function retry(n) { if (n.retry === 'conn') reconnectNow(); else refresh(); }
+export function retry(n) { if (n.retry === 'conn') reconnectNow(); else if (n.retry === 'summary') retrySummary(); else refresh(); }
 
 // After an outage: a restored connection forgets its dismissal (the next outage shows again) and the header says "Reconnected hh:mm".
 let wasLost = false;

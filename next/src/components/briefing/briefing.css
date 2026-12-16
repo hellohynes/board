@@ -10,6 +10,14 @@
   .briefing__date { margin: 0; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-secondary); }
   .briefing__hello { margin: 0; font-size: var(--dt-font-size-600); font-weight: var(--dt-font-weight-semi-bold); line-height: var(--dt-font-line-height-200); letter-spacing: normal; }
   .briefing__headline { margin: 0; font-size: var(--dt-font-size-300); line-height: var(--dt-font-line-height-300); color: var(--dt-color-foreground-primary); }
+  .briefing__written { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .briefing__summary { margin: 0; font-size: var(--dt-font-size-200); line-height: var(--dt-font-line-height-300); color: var(--dt-color-foreground-secondary); }
+  /* a citation: a small raised number that opens the card; while the text is writing it keeps its room and is not shown, so nothing moves */
+  .briefing__cite { margin-inline: var(--dt-spacing-50); font-size: var(--dt-font-size-100); vertical-align: super; line-height: 0; font-variant-numeric: tabular-nums; text-decoration: none; color: var(--dt-color-link-primary); }
+  .briefing__cite:hover, .briefing__cite:focus-visible { text-decoration: underline; }
+  .briefing__cite--wait { visibility: hidden; }
+  .scramble--dim { opacity: .55; }
+  .scramble .sr-only { user-select: none; } /* the text a screen reader hears is not copied twice with the visible text */
   .briefing__note, .briefing__quiet { margin: 0; }
   .briefing__quiet { color: var(--dt-color-foreground-tertiary); }
   .briefing__quiet--warn { color: var(--dt-color-foreground-secondary); font-weight: var(--dt-font-weight-semi-bold); }

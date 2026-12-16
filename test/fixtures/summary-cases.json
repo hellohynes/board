@@ -1,0 +1,1014 @@
+[
+ {
+  "facts": {
+   "day": "Monday",
+   "total": 0,
+   "waiting": [],
+   "events": [],
+   "meeting": null
+  }
+ },
+ {
+  "facts": {
+   "day": "Tuesday",
+   "total": 1,
+   "waiting": [
+    {
+     "id": "card-2-1",
+     "title": "Which empty state do we ship?",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c1"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-2-1",
+     "title": "Which empty state do we ship?",
+     "kind": "resolved",
+     "when": "today"
+    },
+    {
+     "h": "c1",
+     "id": "card-2-1",
+     "title": "Which empty state do we ship?",
+     "kind": "opened",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "Orchard Sync",
+    "when": "today",
+    "time": "10:30 AM",
+    "project": "Orchard app"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Wednesday",
+   "total": 1,
+   "waiting": [
+    {
+     "id": "card-3-1",
+     "title": "Naming for the import step",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c1"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-3-1",
+     "title": "Naming for the import step",
+     "kind": "opened",
+     "when": "today"
+    }
+   ],
+   "meeting": {
+    "title": "Weekly Design Review",
+    "when": "tomorrow",
+    "time": "2:00 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Thursday",
+   "total": 2,
+   "waiting": [
+    {
+     "id": "card-4-1",
+     "title": "Pick the default sort order",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-4-2",
+     "title": "Card density for the list view",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c2"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-4-1",
+     "title": "Pick the default sort order",
+     "kind": "pull request update",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-4-2",
+     "title": "Card density for the list view",
+     "kind": "marked done",
+     "when": "yesterday"
+    },
+    {
+     "h": "c1",
+     "id": "card-4-1",
+     "title": "Pick the default sort order",
+     "kind": "new round",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "Ledger Planning",
+    "when": "Monday",
+    "time": "9:30 AM",
+    "project": "Ledger kit"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Friday",
+   "total": 2,
+   "waiting": [
+    {
+     "id": "card-5-1",
+     "title": "Card density for the list view",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-5-2",
+     "title": "Where should the filter live?",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c2"
+    }
+   ],
+   "events": [],
+   "meeting": {
+    "title": "One on One",
+    "when": "today",
+    "time": "4:15 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Saturday",
+   "total": 3,
+   "waiting": [
+    {
+     "id": "card-6-1",
+     "title": "Where should the filter live?",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-6-2",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-6-3",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c3"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-6-1",
+     "title": "Where should the filter live?",
+     "kind": "new round",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-6-2",
+     "title": "Keep the draft banner or drop it?",
+     "kind": "decision noted",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": null
+  }
+ },
+ {
+  "facts": {
+   "day": "Sunday",
+   "total": 3,
+   "waiting": [
+    {
+     "id": "card-7-1",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-7-2",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-7-3",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c3"
+    }
+   ],
+   "events": [],
+   "meeting": {
+    "title": "Orchard Sync",
+    "when": "today",
+    "time": "10:30 AM",
+    "project": "Orchard app"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Monday",
+   "total": 4,
+   "waiting": [
+    {
+     "id": "card-8-1",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-8-2",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-8-3",
+     "title": "Which empty state do we ship?",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-8-4",
+     "title": "Move filter state into the store",
+     "effort": "Orchard app",
+     "kind": "review",
+     "h": "c4"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-8-1",
+     "title": "Round 3 of the onboarding copy",
+     "kind": "note added",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-8-2",
+     "title": "Sidebar grouping: look, then push?",
+     "kind": "answered",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "Weekly Design Review",
+    "when": "tomorrow",
+    "time": "2:00 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Tuesday",
+   "total": 4,
+   "waiting": [
+    {
+     "id": "card-9-1",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-9-2",
+     "title": "Which empty state do we ship?",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-9-3",
+     "title": "Naming for the import step",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-9-4",
+     "title": "Tidy the settings form",
+     "effort": "Ledger kit",
+     "kind": "review",
+     "h": "c4"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-9-1",
+     "title": "Sidebar grouping: look, then push?",
+     "kind": "answered",
+     "when": "today"
+    }
+   ],
+   "meeting": {
+    "title": "Ledger Planning",
+    "when": "Monday",
+    "time": "9:30 AM",
+    "project": "Ledger kit"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Wednesday",
+   "total": 5,
+   "waiting": [
+    {
+     "id": "card-10-1",
+     "title": "Which empty state do we ship?",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-10-2",
+     "title": "Naming for the import step",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-10-3",
+     "title": "Pick the default sort order",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-10-4",
+     "title": "Add import page shell",
+     "effort": "Harbor sync",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-10-5",
+     "title": "Where should the filter live?",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c5"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-10-1",
+     "title": "Which empty state do we ship?",
+     "kind": "resolved",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-10-2",
+     "title": "Naming for the import step",
+     "kind": "opened",
+     "when": "yesterday"
+    },
+    {
+     "h": "c3",
+     "id": "card-10-3",
+     "title": "Pick the default sort order",
+     "kind": "pull request update",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "One on One",
+    "when": "today",
+    "time": "4:15 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Thursday",
+   "total": 5,
+   "waiting": [
+    {
+     "id": "card-11-1",
+     "title": "Naming for the import step",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-11-2",
+     "title": "Pick the default sort order",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-11-3",
+     "title": "Card density for the list view",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-11-4",
+     "title": "Fix list scroll position",
+     "effort": "Signal docs",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-11-5",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c5"
+    }
+   ],
+   "events": [],
+   "meeting": null
+  }
+ },
+ {
+  "facts": {
+   "day": "Friday",
+   "total": 6,
+   "waiting": [
+    {
+     "id": "card-12-1",
+     "title": "Pick the default sort order",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-12-2",
+     "title": "Card density for the list view",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-12-3",
+     "title": "Where should the filter live?",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-12-4",
+     "title": "Move filter state into the store",
+     "effort": "Compass search",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-12-5",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c5"
+    },
+    {
+     "id": "card-12-6",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c6"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-12-1",
+     "title": "Pick the default sort order",
+     "kind": "pull request update",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-12-2",
+     "title": "Card density for the list view",
+     "kind": "marked done",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "Orchard Sync",
+    "when": "today",
+    "time": "10:30 AM",
+    "project": "Orchard app"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Saturday",
+   "total": 6,
+   "waiting": [
+    {
+     "id": "card-13-1",
+     "title": "Card density for the list view",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-13-2",
+     "title": "Where should the filter live?",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-13-3",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-13-4",
+     "title": "Tidy the settings form",
+     "effort": "Lantern import",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-13-5",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c5"
+    },
+    {
+     "id": "card-13-6",
+     "title": "Which empty state do we ship?",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c6"
+    }
+   ],
+   "events": [],
+   "meeting": {
+    "title": "Weekly Design Review",
+    "when": "tomorrow",
+    "time": "2:00 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Sunday",
+   "total": 7,
+   "waiting": [
+    {
+     "id": "card-14-1",
+     "title": "Where should the filter live?",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-14-2",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-14-3",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-14-4",
+     "title": "Add import page shell",
+     "effort": "Quarry export",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-14-5",
+     "title": "Which empty state do we ship?",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c5"
+    },
+    {
+     "id": "card-14-6",
+     "title": "Naming for the import step",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c6"
+    },
+    {
+     "id": "card-14-7",
+     "title": "Check the export on a real file",
+     "effort": "Meadow theme",
+     "kind": "task",
+     "h": "c7"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-14-1",
+     "title": "Where should the filter live?",
+     "kind": "new round",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-14-2",
+     "title": "Keep the draft banner or drop it?",
+     "kind": "decision noted",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "Ledger Planning",
+    "when": "Monday",
+    "time": "9:30 AM",
+    "project": "Ledger kit"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Monday",
+   "total": 8,
+   "waiting": [
+    {
+     "id": "card-15-1",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-15-2",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-15-3",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-15-4",
+     "title": "Fix list scroll position",
+     "effort": "Meadow theme",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-15-5",
+     "title": "Naming for the import step",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c5"
+    },
+    {
+     "id": "card-15-6",
+     "title": "Pick the default sort order",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c6"
+    },
+    {
+     "id": "card-15-7",
+     "title": "Try the new theme on the dark page",
+     "effort": "Orchard app",
+     "kind": "task",
+     "h": "c7"
+    },
+    {
+     "id": "card-15-8",
+     "title": "Where should the filter live?",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c8"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-15-1",
+     "title": "Keep the draft banner or drop it?",
+     "kind": "decision noted",
+     "when": "today"
+    }
+   ],
+   "meeting": {
+    "title": "One on One",
+    "when": "today",
+    "time": "4:15 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Tuesday",
+   "total": 9,
+   "waiting": [
+    {
+     "id": "card-16-1",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-16-2",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-16-3",
+     "title": "Which empty state do we ship?",
+     "effort": "Lantern import",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-16-4",
+     "title": "Move filter state into the store",
+     "effort": "Orchard app",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-16-5",
+     "title": "Pick the default sort order",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c5"
+    },
+    {
+     "id": "card-16-6",
+     "title": "Card density for the list view",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c6"
+    },
+    {
+     "id": "card-16-7",
+     "title": "Write the launch note",
+     "effort": "Ledger kit",
+     "kind": "task",
+     "h": "c7"
+    },
+    {
+     "id": "card-16-8",
+     "title": "Keep the draft banner or drop it?",
+     "effort": "Compass search",
+     "kind": "decision",
+     "h": "c8"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-16-1",
+     "title": "Round 3 of the onboarding copy",
+     "kind": "note added",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-16-2",
+     "title": "Sidebar grouping: look, then push?",
+     "kind": "answered",
+     "when": "yesterday"
+    },
+    {
+     "h": "c3",
+     "id": "card-16-3",
+     "title": "Which empty state do we ship?",
+     "kind": "resolved",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": null
+  }
+ },
+ {
+  "facts": {
+   "day": "Wednesday",
+   "total": 3,
+   "waiting": [
+    {
+     "id": "card-17-1",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-17-2",
+     "title": "Which empty state do we ship?",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-17-3",
+     "title": "Naming for the import step",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c3"
+    }
+   ],
+   "events": [],
+   "meeting": {
+    "title": "Orchard Sync",
+    "when": "today",
+    "time": "10:30 AM",
+    "project": "Orchard app"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Thursday",
+   "total": 1,
+   "waiting": [
+    {
+     "id": "card-18-1",
+     "title": "Which empty state do we ship?",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c1"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-18-1",
+     "title": "Which empty state do we ship?",
+     "kind": "resolved",
+     "when": "today"
+    },
+    {
+     "h": "c1",
+     "id": "card-18-1",
+     "title": "Which empty state do we ship?",
+     "kind": "opened",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "Weekly Design Review",
+    "when": "tomorrow",
+    "time": "2:00 PM",
+    "project": null
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Friday",
+   "total": 0,
+   "waiting": [],
+   "events": [],
+   "meeting": {
+    "title": "Ledger Planning",
+    "when": "Monday",
+    "time": "9:30 AM",
+    "project": "Ledger kit"
+   }
+  }
+ },
+ {
+  "facts": {
+   "day": "Saturday",
+   "total": 12,
+   "waiting": [
+    {
+     "id": "card-20-1",
+     "title": "Pick the default sort order",
+     "effort": "Signal docs",
+     "kind": "decision",
+     "h": "c1"
+    },
+    {
+     "id": "card-20-2",
+     "title": "Card density for the list view",
+     "effort": "Quarry export",
+     "kind": "decision",
+     "h": "c2"
+    },
+    {
+     "id": "card-20-3",
+     "title": "Where should the filter live?",
+     "effort": "Ledger kit",
+     "kind": "decision",
+     "h": "c3"
+    },
+    {
+     "id": "card-20-4",
+     "title": "Move filter state into the store",
+     "effort": "Compass search",
+     "kind": "review",
+     "h": "c4"
+    },
+    {
+     "id": "card-20-5",
+     "title": "Round 3 of the onboarding copy",
+     "effort": "Meadow theme",
+     "kind": "decision",
+     "h": "c5"
+    },
+    {
+     "id": "card-20-6",
+     "title": "Sidebar grouping: look, then push?",
+     "effort": "Harbor sync",
+     "kind": "decision",
+     "h": "c6"
+    },
+    {
+     "id": "card-20-7",
+     "title": "Check the export on a real file",
+     "effort": "Lantern import",
+     "kind": "task",
+     "h": "c7"
+    },
+    {
+     "id": "card-20-8",
+     "title": "Naming for the import step",
+     "effort": "Orchard app",
+     "kind": "decision",
+     "h": "c8"
+    }
+   ],
+   "events": [
+    {
+     "h": "c1",
+     "id": "card-20-1",
+     "title": "Pick the default sort order",
+     "kind": "pull request update",
+     "when": "today"
+    },
+    {
+     "h": "c2",
+     "id": "card-20-2",
+     "title": "Card density for the list view",
+     "kind": "marked done",
+     "when": "yesterday"
+    }
+   ],
+   "meeting": {
+    "title": "One on One",
+    "when": "today",
+    "time": "4:15 PM",
+    "project": null
+   }
+  }
+ }
+]

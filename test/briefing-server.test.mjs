@@ -335,3 +335,28 @@ test('a failing source shows in the briefing as failing with its first failed ti
     assert.doesNotMatch(text, /ghp_[A-Za-z0-9]{10}|Bearer [A-Za-z0-9]{12}/, 'no token shape in the page payload');
   });
 });
+
+test('the written summary: a failed run leaves the template headline and says so; a good run is stored once and served with its citations', async () => {
+  const facts = JSON.stringify({ headlines: ['Config Agent Sync is today at 10:30 AM'], summary: [{ t: 'Nothing waits on you, and Config Agent Sync is today at 10:30 AM.', cites: [] }] });
+  let calls = 0, fail = true;
+  const summaryCall = async () => { calls++; if (fail) throw new Error('model unreachable'); return { text: facts }; };
+  await withBoard(async ({ get, post }) => {
+    const wait = async ok => { for (let i = 0; i < 100; i++) { const r = await get('/api/briefing'); if (ok(r.body)) return r.body; await new Promise(x => setTimeout(x, 30)); } throw new Error('the summary never settled'); };
+    assert.equal((await post('/api/look', { open: true })).status, 200);
+    const failed = await wait(b => b.failed);
+    assert.equal(failed.written, null);
+    assert.match(failed.headline.text, /Config Agent GA is due Monday/, 'the template headline is still there');
+    assert.deepEqual(failed.writing, []);
+    assert.equal(calls, 1, 'one run; an unreachable model is not asked twice');
+    await post('/api/look', { open: true });
+    assert.equal(calls, 1, 'a failed hash is not retried by another open');
+    fail = false;
+    assert.equal((await post('/api/briefing/summary', {})).status, 200); // the notice's Retry
+    const done = await wait(b => b.written);
+    assert.equal(done.failed, null);
+    assert.equal(done.written.current, true);
+    assert.match(done.written.headline, /Config Agent Sync is today/);
+    await post('/api/look', { open: true });
+    assert.equal(calls, 2, 'the same facts are never written twice');
+  }, { summaryCall, store: 'sqlite' });
+});

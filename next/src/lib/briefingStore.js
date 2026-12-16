@@ -33,12 +33,15 @@ export function loadBriefing() {
     .then(() => { inflight = null; followWhileRefreshing(); });
   return inflight;
 }
-// While the server is refreshing connector sources, read the briefing again every few seconds (the same endpoint and the same loader as the
+// While the server is refreshing connector sources or writing the summary, read the briefing again every few seconds (the same endpoint and the same loader as the
 // 20 s poll) so a finished source appears at once; it stops by itself when nothing is refreshing.
 const FOLLOW_MS = 3000;
 let follow = null;
 function followWhileRefreshing() {
-  if (follow || !(briefing.data && Array.isArray(briefing.data.refreshing) && briefing.data.refreshing.length)) return;
+  const d = briefing.data;
+  // Also while a summary is queued or being written, so the page sees the run start and finish (the scramble needs both).
+  const busy = d && ((Array.isArray(d.refreshing) && d.refreshing.length) || (Array.isArray(d.writing) && d.writing.length));
+  if (follow || !busy) return;
   follow = setTimeout(() => { follow = null; loadBriefing(); }, FOLLOW_MS);
 }
 // Poll while the view is open, and refresh when the tab comes back. Returns the stop function.
@@ -96,5 +99,14 @@ export async function refreshBriefing(only) {
   await loadBriefing();
   briefing.forcing = false;
   if (!res || !res.ok) toast('Could not start the refresh. Try again.');
+  return !!(res && res.ok);
+}
+
+// Ask the server to write the summary again after a failure (the failed notice's Retry). The server answers at once; the loader follows `writing`.
+export async function retrySummary() {
+  let res;
+  try { res = await postJson('/api/briefing/summary', {}); } catch { res = null; }
+  await loadBriefing();
+  if (!res || !res.ok) toast('Could not start the summary. Try again.');
   return !!(res && res.ok);
 }
