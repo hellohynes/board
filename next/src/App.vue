@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch } from 'vue';
-import { ageMs, cardById, connect, markSeen, server, ui } from './store.js';
+import { ageMs, cardById, connect, effortCardById, markSeen, server, ui } from './store.js';
 import { enteredAt } from './lib/lanesort.js';
 import { markLaneSeen } from './lib/lanes.js';
 import { clock } from './lib/clock.js';
 import { healthItems } from './lib/health.js';
 import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, setArchived } from './lib/drawer.js';
 import { installAttachmentListeners } from './lib/attachments.js';
+import { onArchiveKey } from './lib/archiveKey.js';
+import { archiveEffort } from './lib/model.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
 import './styles/cardmenu.css';
@@ -71,14 +73,19 @@ const newEffort = e => {
   if (ui.view && ui.view.type === 'effort') document.getElementById('effort-text')?.focus();
   else openView({ type: 'effort' }, null);
 };
+// Delete or Backspace archives the focused card, else the open drawer's card (lib/archiveKey.js has the rules).
+const archiveKey = e => onArchiveKey(e, {
+  view: ui.view, cardById: cardById.value, effortCardById: effortCardById.value,
+  archiveCard: id => setArchived(id, true), archiveEffort,
+});
 let stopAtt = null;
 onMounted(() => {
   connect(); stopAtt = installAttachmentListeners();
-  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
+  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
 });
 onUnmounted(() => {
   if (stopAtt) stopAtt();
-  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
+  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
 });
 const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDrawer(); else openView({ type }, el); };
 </script>

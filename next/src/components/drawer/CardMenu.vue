@@ -3,7 +3,7 @@
 // A row either acts at once (park, unpark, archive: the toast carries an Undo) or opens a modal for a step that needs input (move to an effort, tags).
 // Every action runs an operation through the server as a person (lib/model.js); the server may still answer "confirm", which shows as a small modal.
 import { computed, ref } from 'vue';
-import { DtButton, DtChip, DtDropdown, DtDropdownSeparator, DtListItem, DtListItemGroup } from '@dialpad/dialtone-vue';
+import { DtButton, DtChip, DtDropdown, DtDropdownSeparator, DtKeyboardShortcut, DtListItem, DtListItemGroup } from '@dialpad/dialtone-vue';
 import { DtIconMoreHorizontal } from '@dialpad/dialtone-icons/vue';
 import { allTags, effortOfCard, moveTargets, runOp, runWithUndo } from '../../lib/model.js';
 import { toast } from '../../lib/drawer.js';
@@ -62,7 +62,7 @@ const history = close => { close(); emit('history'); };
             <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="tags" @click="open('tags', close)">Tags</dt-list-item>
             <dt-list-item v-if="effort.state === 'open'" role="menuitem" navigation-type="arrow-keys" data-menu-item="park" @click="act('park_effort', { effort: eid() }, `${effort.title} parked.`, close)">Park</dt-list-item>
             <dt-list-item v-else-if="effort.state === 'parked'" role="menuitem" navigation-type="arrow-keys" data-menu-item="unpark" @click="act('unpark_effort', { effort: eid() }, `${effort.title} is open again.`, close)">Unpark</dt-list-item>
-            <dt-list-item v-if="['open', 'parked'].includes(effort.state)" role="menuitem" navigation-type="arrow-keys" data-menu-item="archive" @click="act('archive_effort', { effort: eid(), confirm: true }, `${effort.title} archived.`, close)">Archive</dt-list-item>
+            <dt-list-item v-if="['open', 'parked'].includes(effort.state)" role="menuitem" navigation-type="arrow-keys" data-menu-item="archive" @click="act('archive_effort', { effort: eid(), confirm: true }, `${effort.title} archived.`, close)">Archive<template #right><dt-keyboard-shortcut shortcut="Del" /></template></dt-list-item>
           </dt-list-item-group>
         </template>
       </template>
