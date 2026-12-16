@@ -17,7 +17,9 @@ export function planWalkRun(caps, lots, {side='N', streetZ=0, clear=12, grade=0,
   if(board?.type!=='porch')throw Error(lot.model+' needs its own frontage treatment or a run break');
   const p=board.sections[0];
   const [left,right]=p.street.map(point=>lot.x+sign*point[0]).sort((a,b)=>a-b);
-  const depth=Math.max(minDepth,p.depth),gap=depth-p.depth;
+  // Accept the inherited 1.78 m clear depth where a 1.80 m target would add a sliver.
+  const depth=minDepth<=1.8 && p.depth>=1.78 ? p.depth : Math.max(minDepth,p.depth);
+  const gap=depth-p.depth;
   const z=curb-sign*(p.street[0][2]+gap);
   const entry=board.entrance;
   placements.push({...lot,z,rot,y:grade,left,right,depth,lotWidth:lot.size?.[0]??info.sizeMeters[0],curb,
@@ -72,6 +74,38 @@ export function makeWalkFill(THREE,template,fills){
   const g=new THREE.BufferGeometry();
   for(const key of ['position','normal','uv'])g.setAttribute(key,new THREE.Float32BufferAttribute(data[key],key==='uv'?2:3));
   const mesh=new THREE.Mesh(g,mats.get(name));mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
+ }
+ return root;
+}
+
+// Brick fills use the same UV scale as the integrated decks. The nearest
+// curb anchors the bond on both sides of Main Street.
+export function makeBrickFill(THREE,template,fills){
+ const mats=new Map();
+ template.traverse(n=>{if(n.material)mats.set(n.material.name,n.material)});
+ const root=new THREE.Group();root.name='Brick fills';
+ for(const [material,height,thickness] of [['granite',.1085,.217],['brick',.2585,.083]]){
+  if(!mats.has(material))throw Error('Use walk-brick-1-5 as the fill template');
+  const pos=[],normal=[],uv=[];
+  for(const f of fills){
+   if(f.width<=0||f.depth<=0)continue;
+   const geo=new THREE.BoxGeometry(f.width,thickness,f.depth).toNonIndexed();
+   const P=geo.attributes.position,N=geo.attributes.normal;
+   const side=f.side==='S'||Math.cos(f.rot||0)<0?-1:1;
+   for(let i=0;i<P.count;i++){
+    const x=P.getX(i)+f.x,y=P.getY(i)+height,z=P.getZ(i)+f.z;
+    pos.push(x,y+(f.y??0),z);
+    normal.push(N.getX(i),N.getY(i),N.getZ(i));
+    uv.push((Math.abs(N.getX(i))>.7?z:x)/3,(Math.abs(N.getY(i))>.67?side*P.getZ(i)-f.depth/2:-y)/3);
+   }
+   geo.dispose();
+  }
+  if(!pos.length)continue;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  const mesh=new THREE.Mesh(g,mats.get(material));mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
  }
  return root;
 }

@@ -21,29 +21,10 @@ const capFile = JSON.parse(readFileSync(new URL('asset-capabilities.json', PACK)
 out.pack = active.version;
 const { planFrontier } = await import(new URL('engine/frontier/plan.js', W));
 const snap = JSON.parse(readFileSync(new URL('data/sample.json', W), 'utf8')), plan = planFrontier({ snap, caps });
-function deckOfGlb(id) {   // the raised wooden floor in front of the front wall, in the model's own frame
-  const b = readFileSync(new URL(caps[id].model, PACK)), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl).toString()), bin = b.subarray(20 + jl + 8);
-  const box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }; let wall = -Infinity, entrance = null; const floor = [];
-  const walk = (ni, t) => {
-    const n = j.nodes[ni], tr = n.translation || [0, 0, 0], T = [t[0] + tr[0], t[1] + tr[1], t[2] + tr[2]];
-    if (n.name === 'entrance' || n.name === 'attach:entrance') entrance = [T[0], T[2]];
-    if (n.mesh !== undefined) for (const p of j.meshes[n.mesh].primitives) {
-      const mat = j.materials[p.material]?.name, a = j.accessors[p.attributes.POSITION];
-      if (/^surface-.*-front-elevation$/.test(mat)) wall = Math.max(wall, a.max[2] + T[2]);
-      if (mat !== 'boards' && mat !== 'cedar-plank') continue;
-      const bv = j.bufferViews[a.bufferView], off = bin.byteOffset + (bv.byteOffset || 0) + (a.byteOffset || 0), arr = new Float32Array(bin.buffer.slice(off, off + a.count * 12));
-      for (let i = 0; i < a.count; i++) if (Math.abs(arr[i * 3 + 1] + T[1] - 0.30) < 0.004) floor.push([arr[i * 3] + T[0], arr[i * 3 + 2] + T[2]]);
-    }
-    (n.children || []).forEach(c => walk(c, T));
-  };
-  for (const s of j.scenes[0].nodes) walk(s, [0, 0, 0]);
-  if (wall === -Infinity && entrance) wall = entrance[1] - 0.2;
-  for (const [x, z] of floor) if (z >= wall - 0.01) { box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.z0 = Math.min(box.z0, z); box.z1 = Math.max(box.z1, z); }
-  return box.x1 > box.x0 ? box : null;
-}
-// Known disagreements, reported and not failed: the asset agent's metadata declares a smaller deck than the model's boards
-// at porch height (open question in the report). Remove an entry when the pack fixes it.
-const KNOWN = { 'bank-camp': 'metadata deck inside the model\'s boards', 'land-office-camp': 'metadata deck inside the model\'s boards' };
+// The pack's own reader (deck-surface.mjs, 2.0.6): the upward-facing triangles of a building's boardwalk assembly at Y 0.30 m, so a
+// narrower porch is not boxed together with wall undersides and interior floors (the old reader overstated the two camp decks).
+const { deckSurface } = await import(new URL('deck-surface.mjs', PACK));
+const deckOfGlb = id => deckSurface(readFileSync(new URL(caps[id].model, PACK)), id);
 // The pack's brick panel and step as built: top heights read from the model files themselves (0.30 m walk, 0.15 m tread), the
 // numbers the joint measurements below rest on.
 {
@@ -57,7 +38,7 @@ const glbDeck = new Map();
 {
   const mainModels = [...new Set(plan.buildings.filter(b => b.district === 'main' && b.model).map(b => b.model))].sort();
   // a deck-free brick block (external walk) has no wooden floor in its model: its walk is the pack's brick panels
-  const deckFree = mainModels.filter(m => caps[m].boardwalk?.type === 'external'), models = mainModels.filter(m => caps[m].boardwalk?.type === 'porch'), rows = [], known = [];
+  const deckFree = mainModels.filter(m => caps[m].boardwalk?.type === 'external'), models = mainModels.filter(m => caps[m].boardwalk?.type === 'porch'), rows = [];
   out.deckFree = deckFree.map(m => ({ model: m, woodFloorInModel: !!deckOfGlb(m), pavingBackZ: caps[m].boardwalk.pavingBackZ, pavingLipZ: caps[m].boardwalk.pavingLipZ, panels: caps[m].boardwalk.moduleCount }));
   for (const d of out.deckFree) if (d.woodFloorInModel) fails.push(`${d.model}: the model still has a wooden floor in front of its wall`);
   console.log(`deck-free blocks: ${out.deckFree.map(d => `${d.model} (wood floor in model: ${d.woodFloorInModel}, ${d.panels} panels from z ${d.pavingBackZ} to ${d.pavingLipZ})`).join('; ') || 'none'}`);
@@ -68,19 +49,32 @@ const glbDeck = new Map();
     // the metadata's streetward edge may stand beyond the deck's last plank by the designed seam allowance (a few mm)
     const d = Math.max(Math.abs(g.x0 - sec.left[0][0]), Math.abs(g.x1 - sec.right[0][0]), Math.abs(g.z1 - sec.street[0][2]), Math.abs(g.z0 - sec.back[0][2]));
     rows.push({ model: m, glb: [r3(g.x0), r3(g.x1), r3(g.z0), r3(g.z1)], meta: [sec.left[0][0], sec.right[0][0], sec.back[0][2], sec.street[0][2]], diff: r3(d) });
-    if (d > 0.03) { if (KNOWN[m]) known.push(`${m}: differs by ${r3(d)} m (${KNOWN[m]})`); else fails.push(`${m}: the model's deck differs from its boardwalk metadata by ${r3(d)} m`); } else worst = Math.max(worst, d);
+    if (d > 0.03) fails.push(`${m}: the model's deck differs from its boardwalk metadata by ${r3(d)} m`); else worst = Math.max(worst, d);
   }
-  out.deckMetadata = { models: models.length, matching: rows.filter(r => r.diff <= 0.03).length, worstMatchingDiffM: r3(worst), known, rows };
-  console.log(`deck metadata vs models: ${rows.filter(r => r.diff <= 0.03).length} of ${models.length} Main Street models match within 3 mm (worst ${r3(worst)} m); known: ${known.join('; ') || 'none'}`);
-  // the placed buildings' real deck boards (from the models) against the plan's fills: how much fill lies on real boards
+  out.deckMetadata = { models: models.length, matching: rows.filter(r => r.diff <= 0.03).length, worstMatchingDiffM: r3(worst), rows };
+  console.log(`deck metadata vs models: ${rows.filter(r => r.diff <= 0.03).length} of ${models.length} Main Street models match within 3 mm (worst ${r3(worst)} m)`);
+  // the placed buildings' real deck boards (the upward-facing triangles of the model's boardwalk) against the plan's fills: how much
+  // fill lies on real boards, by exact polygon clipping of each fill rectangle against each triangle
+  const at = (b, n, [x, , z]) => n ? [b.mx + x, b.mz + z] : [b.mx - x, b.mz - z];   // a south-side building is turned half a circle
+  const tris = d => { const g = glbDeck.get(plan.buildings.find(b => b.id === d.id).model), n = d.side === 'N', b = plan.buildings.find(q => q.id === d.id); return g.triangles.map(t => t.map(p => at(b, n, p))); };
   const world = d => { const g = glbDeck.get(plan.buildings.find(b => b.id === d.id).model), n = d.side === 'N', b = plan.buildings.find(q => q.id === d.id); return n ? [b.mx + g.x0, b.mz + g.z0, b.mx + g.x1, b.mz + g.z1] : [b.mx - g.x1, b.mz - g.z1, b.mx - g.x0, b.mz - g.z0]; };
-  const real = plan.walks.decks.filter(d => !d.brick).map(d => ({ id: d.id, side: d.side, rect: world(d) }));
+  const real = plan.walks.decks.filter(d => !d.brick).map(d => ({ id: d.id, side: d.side, rect: world(d), tris: tris(d) }));
   const ov = (p, q) => Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]));
-  let fillOnReal = 0, fillOnKnown = 0, worstFill = null, deckOnDeck = 0;
-  for (const f of plan.walks.fills) { const r = [f.x - f.width / 2, f.z - f.depth / 2, f.x + f.width / 2, f.z + f.depth / 2]; for (const d of real) { const o = ov(r, d.rect); if (o > 0.01) { const k = KNOWN[plan.buildings.find(b => b.id === d.id).model]; if (k) fillOnKnown += o; else fillOnReal += o; if (!k && (!worstFill || o > worstFill.m2)) worstFill = { fill: `${f.kind} at x ${f.x}`, deck: d.id, m2: r3(o) }; } } }
+  const clip = (poly, keep, cut) => poly.flatMap((P, i) => { const Q = poly[(i + 1) % poly.length], pi = keep(P), qi = keep(Q); return pi && qi ? [Q] : pi ? [cut(P, Q)] : qi ? [cut(P, Q), Q] : []; });
+  const triOnRect = (t, r) => {   // area of triangle t inside the axis-aligned rectangle r = [x0, z0, x1, z1]
+    let poly = t;
+    for (const [ax, lim, sgn] of [[0, r[0], 1], [0, r[2], -1], [1, r[1], 1], [1, r[3], -1]]) {
+      if (!poly.length) return 0;
+      poly = clip(poly, P => sgn * (P[ax] - lim) >= -1e-12, (P, Q) => { const u = (lim - P[ax]) / (Q[ax] - P[ax]); return [P[0] + u * (Q[0] - P[0]), P[1] + u * (Q[1] - P[1])]; });
+    }
+    let a = 0; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length]; a += P[0] * Q[1] - Q[0] * P[1]; }
+    return Math.abs(a) / 2;
+  };
+  let fillOnReal = 0, worstFill = null, deckOnDeck = 0;
+  for (const f of plan.walks.fills) { const r = [f.x - f.width / 2, f.z - f.depth / 2, f.x + f.width / 2, f.z + f.depth / 2]; for (const d of real) { if (ov(r, d.rect) <= 0) continue; const o = d.tris.reduce((s, t) => s + triOnRect(t, r), 0); if (o > 0.01) { fillOnReal += o; if (!worstFill || o > worstFill.m2) worstFill = { fill: `${f.kind} at x ${f.x}`, deck: d.id, m2: r3(o) }; } } }
   for (let i = 0; i < real.length; i++) for (let j = i + 1; j < real.length; j++) deckOnDeck += ov(real[i].rect, real[j].rect) > 0.01 ? ov(real[i].rect, real[j].rect) : 0;
-  out.realDecks = { fillOnRealDeckM2: r3(fillOnReal), fillOnKnownMetadataGapM2: r3(fillOnKnown), worst: worstFill, deckOnDeckM2: r3(deckOnDeck) };
-  console.log(`fills lying on the models' real deck boards: ${r3(fillOnReal)} m2 (worst ${JSON.stringify(worstFill)}), plus ${r3(fillOnKnown)} m2 on the known metadata gaps above; real decks overlapping each other: ${r3(deckOnDeck)} m2`);
+  out.realDecks = { fillOnRealDeckM2: r3(fillOnReal), worst: worstFill, deckOnDeckM2: r3(deckOnDeck), deckTriangles: real.reduce((s, d) => s + d.tris.length, 0) };
+  console.log(`fills lying on the models' real deck boards (exact, ${out.realDecks.deckTriangles} deck triangles): ${r3(fillOnReal)} m2 (worst ${JSON.stringify(worstFill)}); real decks overlapping each other: ${r3(deckOnDeck)} m2`);
   const walkOnReal = fillOnReal > 0.01 || deckOnDeck > 0.01; if (walkOnReal) fails.push(`walk surfaces overlap the models' real deck boards: fills ${r3(fillOnReal)} m2, deck on deck ${r3(deckOnDeck)} m2`);
 }
 
@@ -96,7 +90,7 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await page.goto(url); await page.waitForFunction(() => window.townReview?.ready === true, null, { timeout: 120000 });
   const r = await page.evaluate(() => {
-    const R = window.townReview, plan = R.plan, group = R.S.terrain.group, EPS = 0.011, MIN = 1.8, MAX = 2.0;
+    const R = window.townReview, plan = R.plan, group = R.S.terrain.group, EPS = 0.011, MIN = 1.78, MAX = 2.0;   // 1.78: the pack's planner (2.0.6) keeps an inherited 1.78 m porch as it is
     const meshOf = n => group.children.find(o => o.name === n);
     const res = { misses: R.placed.misses, drawn: {} };
     // the wooden fills as drawn: every plank box (top 0.30 m above the fill's base)

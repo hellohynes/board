@@ -14,7 +14,7 @@ export function selectParts(arg, known = FRONTIER_PARTS) {
   return { parts };
 }
 
-const MODULE = 1.5, EPS = 0.011, MIN_DEPTH = 1.8, MAX_DEPTH = 2.0, THIN = 0.1;
+const MODULE = 1.5, EPS = 0.011, MIN_DEPTH = 1.78, MAX_DEPTH = 2.0, THIN = 0.1;   // 1.78: the pack's planner (2.0.6) keeps an inherited 1.78 m porch as it is
 const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 
 // Main Street's boardwalk (walksOf in the frontier plan, built on the pack's planWalkRun): each building's own porch deck is
