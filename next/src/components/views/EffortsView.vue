@@ -53,7 +53,10 @@ const toggle = id => Object.assign(expanded, toggleExpanded(expanded, id));
 const updated = t => { const ms = Date.parse(t.updatedAt || ''); return isNaN(ms) ? '' : rel(ms); };
 const cardWhen = r => { const ms = Date.parse(r.waitingSince || ''); return isNaN(ms) ? '' : rel(ms); };
 // Stage, then the status only when it says more than the stage, then the owner.
-const taskMeta = t => [t.stage, String(t.status || '').toLowerCase() === String(t.stage || '').toLowerCase() ? '' : t.status, t.owner].filter(Boolean).join(' · ');
+// A task that is done, or does not wait on the person, shows only its stage: its stored status and owner can still say "Awaiting you · you" after the answer.
+const taskMeta = t => (t.done || t.waitsOnUser === false) && /awaiting you/i.test(t.status || '')
+  ? t.stage || ''
+  : [t.stage, String(t.status || '').toLowerCase() === String(t.stage || '').toLowerCase() ? '' : t.status, t.owner].filter(Boolean).join(' · ');
 function ask(e, el) {
   chatDrafts[e.id] = askUpdateText(e.name);
   emit('chat', e.id, el);
