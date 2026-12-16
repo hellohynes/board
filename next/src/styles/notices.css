@@ -22,6 +22,15 @@
   .work:has(.now):has(.drawer) .corner-host { inline-size: min(calc(var(--now-w, 25rem) - var(--dt-spacing-400)), calc(100% - var(--drawer-w) - var(--dt-spacing-600))); max-inline-size: min(calc(var(--now-w, 25rem) - var(--dt-spacing-400)), calc(100% - var(--drawer-w) - var(--dt-spacing-600))); }
   .work:has(.now) .notices { inline-size: 100%; }
 }
+/* The briefing panel opens at 48rem, not 25rem (briefing.css): follow that width until the reader resizes the panel. */
+@media (min-width: 761px) {
+  .work:has(.now--briefing) .corner-host { inline-size: calc(min(var(--now-w, 48rem), 100%) - var(--dt-spacing-400)); max-inline-size: calc(min(var(--now-w, 48rem), 100%) - var(--dt-spacing-400)); }
+  .work:has(.now--briefing):has(.drawer) .corner-host { inline-size: min(calc(min(var(--now-w, 48rem), 100%) - var(--dt-spacing-400)), calc(100% - var(--drawer-w) - var(--dt-spacing-600))); max-inline-size: min(calc(min(var(--now-w, 48rem), 100%) - var(--dt-spacing-400)), calc(100% - var(--drawer-w) - var(--dt-spacing-600))); }
+}
+/* A failing-source notice has more buttons (Reconnect, Refresh, Dismiss): they sit under the text, not beside it. */
+.notice--source .d-toast__dialog { flex-wrap: wrap; }
+.notice--source .d-notice__content { flex: 1 1 14rem; }
+.notice--source .d-notice__actions { flex: 1 1 100%; justify-content: flex-start; }
 @media (max-width: 760px) {
   /* the card panel is full screen: the notices sit above it */
   .corner-host, .work:has(.drawer) .corner-host { position: fixed; z-index: 90; inset-inline: var(--dt-spacing-100); inset-block-end: var(--dt-spacing-100); max-inline-size: none; }

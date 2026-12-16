@@ -23,7 +23,7 @@ function onDismiss(n, e) {
 
 <template>
   <div v-if="notices.length" id="notices" class="notices" aria-label="Notices">
-    <dt-toast v-for="n in notices" :key="n.key" open class="notice" :data-notice-key="n.key" :kind="n.kind" :role="n.alert ? 'alert' : 'status'" :header-text="n.title" :show-close="false">
+    <dt-toast v-for="n in notices" :key="n.key" open class="notice" :class="{ 'notice--source': n.source }" :data-notice-key="n.key" :kind="n.kind" :role="n.alert ? 'alert' : 'status'" :header-text="n.title" :show-close="false">
       <template #icon><dt-icon-wifi-off v-if="n.key === 'conn' && ui.loaded" size="300" /><dt-icon-alert-circle v-else size="300" /></template>
       {{ n.message }}
       <dt-collapsible v-if="n.details && n.details.length" class="notice__details" element-type="span" content-element-type="span" :open="!!detailsOpen[n.key]">
