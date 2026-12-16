@@ -35,10 +35,16 @@ If any check fails, nothing changes. `town/assets/packs/active.json` names the a
 
 1. Change `version`, `sha256`, `models` and `source` in the lock (and `manifestSchema` if it changed).
 2. Run the sync.
-3. Run `node themes/town/tools/boardwalk.mjs`: the frontier plan imports a committed copy of the pack's boardwalk planner (`town/engine/frontier/boardwalk.js`), and a test fails while it differs from the active pack's `boardwalk.mjs`.
-4. Run `node themes/town/prototype/check-walks.mjs <port>` against a static server on the worktree: it compares each Main Street model's deck with its boardwalk metadata and measures the drawn walks.
+3. Run `node themes/town/tools/boardwalk.mjs` and `node themes/town/tools/paving.mjs`: the frontier plan imports committed copies of the pack's boardwalk planner and brick paving helper (`town/engine/frontier/boardwalk.js`, `paving.js`), and a test fails while either differs from the active pack's file.
+4. Run `node themes/town/prototype/check-walks.mjs <port>` against a static server on the worktree: it compares each Main Street model's deck with its boardwalk metadata and measures the drawn walks. Run `check-streets.mjs <port>` for the street textures (3 m repeat, seams).
 5. Commit the lock and the copy.
 
 ## The Main Street walk
 
-The plan (`town/engine/frontier/plan.js`, `walksOf`) places Main Street with the pack's `planWalkRun`, from each asset's `boardwalk` metadata in the capability file: the deck's street edge on the street edge, an apron where a deck is shallower than 1.8 m, and a fill (cut from the pack's `walk-straight` boards at draw time by `makeWalkFill`) between neighboring decks. Each run ends in the pack's `walk-steps`. The pack has no brick walk, so fills beside brick buildings and brick steps are drawn by the page (`scene/frontier/brick.js`).
+The plan (`town/engine/frontier/plan.js`, `walksOf`) places Main Street with the pack's `planWalkRun`, from each asset's `boardwalk` metadata in the capability file: the walk's street edge on the street edge, an apron where a walk is shallower than 1.8 m, and a fill between neighboring walks. A wooden building's porch deck is its walk, and the fill is cut from the pack's `walk-straight` boards at draw time by `makeWalkFill`.
+
+A brick block is the deck-free pack model (`brick-block-3-mid-nodeck`, `brick-block-3-end-nodeck`, pack 2.0.5): its walk is ten of the pack's `walk-brick-1-5` panels, 3 m deep from its front wall to the street edge, placed by the pack's `brickFrontage` (`paving.js`), so a block stands 1.27 m farther back than a wooden lot of the same size and the rear alleys move back by that much where blocks stand. The planner reads the block's `external` boardwalk as a 3 m deep deck, so a brick walk and a wooden deck join with the same fills. A fill beside a brick walk is cut to length from the panel's own materials (`scene/frontier/brick.js`); the panel is a fixed 1.5 x 3 m. Each run ends in the pack's `walk-steps`, or, at a brick end, two `walk-brick-step` pieces side by side across the 3 m.
+
+## Streets
+
+The ground shader (`scene/ground.js`) draws each street from the pack's road textures (3 m repeat): the cobblestone with its normal map at the city stage, the packed dirt with wheel lanes before. A street is a straight run (axis, centerline, from, to) taken from the plan; U runs along it and V across it from the centerline, offset 1.5 m so the wheel lanes sit 0.75 m either side of the center (PAVING.md). The grass-to-dirt blend of the town core, the lots' aprons and the trails keep the shader's own dirt. `#street=dirt` or `#street=cobble` on the page shows the other stage's surface.

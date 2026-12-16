@@ -23,6 +23,7 @@ import { loadTreeKit, createTrees } from '../trees.js';
 import { ClearanceAudit } from '../clearance.js';
 import { drawDiag } from './diag.js';
 import { makeBrickFill } from './brick.js';
+import { roadMaps } from '../../engine/frontier/paving.js';
 
 const $ = s => document.querySelector(s);
 const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
@@ -90,8 +91,10 @@ async function start() {
   const group = new T.Group(); group.name = 'frontier'; scene.add(group);
   const sampler = makeSampler(terrain);
   const kit = makeKit({ scene, parent: group, ground: sampler, rand: seeded(plan.seed >>> 0 || 1), waterY: WATER_LEVEL });
-  // the built-up ground: packed dirt inside the town's core rects, brick streets at the city stage (Denver keeps the plain ground)
-  const style = LAYOUT === 'd3' ? undefined : { pave: plan.stage === 'city' ? 1 : 0, coreAmt: { camp: 0.45, 'railroad-town': 0.8, city: 0.95 }[plan.stage] ?? 0, core: plan.core };
+  // the built-up ground: packed dirt inside the town's core rects (grass at the edge), and the streets' own surface from the pack's road
+  // textures, 3 m repeat: cobblestone with its normal map at the city stage, packed dirt with wheel lanes before (Denver keeps the plain ground)
+  const street = LAYOUT === 'd3' ? null : await streetStyle(PACK, plan, hashOpts().get('street'));
+  const style = LAYOUT === 'd3' ? undefined : { street, coreAmt: { camp: 0.45, 'railroad-town': 0.8, city: 0.95 }[plan.stage] ?? 0, core: plan.core };
   const ground = buildGround(group, terrain, { sun, clock, kit, style });
   S.terrain = { key, terrain, ground, source, ms, group };
 
@@ -135,6 +138,22 @@ async function start() {
   log(`terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${S.load.totalMs} ms; package ${active.version}`);
   stateEl.hidden = true;
   Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, theme: THEME.theme.id, themeUnknown: THEME.unknown, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out, panelTop: caps['walk-brick-1-5']?.topMeters ?? null });
+}
+
+// The streets as straight runs for the ground shader (axis 0 east-west or 1 north-south, centerline, from, to), and the stage's road
+// textures from the verified package (PAVING.md: sRGB color maps, linear normal, repeat wrapping, mipmaps, all set by the pack's roadMaps).
+// #street=dirt or #street=cobble shows the other stage's surface (the checks measure both).
+async function streetStyle(PACK, plan, force) {
+  const streets = plan.lines.filter(l => l.kind === 'street').map(l => {
+    const [a, b] = [l.pts[0], l.pts[l.pts.length - 1]];
+    if (Math.abs(a[1] - b[1]) < 1e-6) return [0, a[1], Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    if (Math.abs(a[0] - b[0]) < 1e-6) return [1, a[0], Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    throw new Error(`${l.id} is not a straight east-west or north-south street`);
+  });
+  const city = force === 'cobble' || (force !== 'dirt' && plan.stage === 'city'), load = f => new T.TextureLoader().loadAsync(`${PACK}textures/${f}`);
+  const [color, normal] = await Promise.all([load(city ? 'cobblestone.png' : 'packed-dirt.png'), city ? load('cobblestone-normal.png') : null]);
+  const m = roadMaps(T, color, normal); const out = { kind: city ? 2 : 1, color: m.map, normal: m.normalMap || null, normalScale: m.normalScale?.x ?? 0, streets }; m.dispose();
+  return out;
 }
 
 // ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
