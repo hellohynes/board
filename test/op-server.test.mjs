@@ -119,3 +119,27 @@ test('a drop merge asks once when the items sit on different efforts, then merge
     assert.equal(same.status, 200, 'two items on one effort merge without a question');
   } finally { await board.close(); }
 });
+
+// One finishing verb: Archive. Search finds what is archived and Restore pulls it back; undo puts it away again.
+test('restore pulls an archived effort and an archived item back, and undo archives them again', async () => {
+  const { board, op, state, base } = await boot();
+  try {
+    const states = async () => Object.fromEntries((await state()).model.efforts.map(e => [e.id, e.state]));
+    assert.equal((await op({ op: 'restore_effort', args: { effort: 'tooltip' } })).status, 400, 'an open effort is not archived, so there is nothing to restore');
+    const arch = await op({ op: 'archive_effort', args: { effort: 'board', confirm: true } });
+    assert.equal(arch.status, 200);
+    assert.equal((await states()).board, 'archived');
+    const back = await (await op({ op: 'restore_effort', args: { effort: 'board' } })).json();
+    assert.equal(back.ok, true);
+    assert.equal((await states()).board, 'open');
+    assert.equal((await op({ op: 'undo', args: { seq: back.seq } })).status, 200);
+    assert.equal((await states()).board, 'archived', 'undo of a restore archives it again');
+    // an archived item
+    assert.equal((await op({ op: 'archive_item', args: { item: 'b' } })).status, 200);
+    const item = await (await op({ op: 'restore_item', args: { item: 'b' } })).json();
+    assert.equal(item.ok, true);
+    const hist = await (await fetch(`${base}/api/ops?item=b`)).json();
+    assert.deepEqual(hist.ops.slice(0, 2).map(o => [o.op, o.undoable]), [['restore_item', true], ['archive_item', true]]);
+    assert.equal((await op({ op: 'restore_item', args: { item: 'b' } })).status, 200, 'restoring an item that is already back is not an error');
+  } finally { await board.close(); }
+});

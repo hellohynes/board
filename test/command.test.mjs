@@ -12,10 +12,16 @@ function fixture() {
   return db;
 }
 
-test('there is no reopen: the box refuses it and points at a new related effort', () => {
-  const p = planCommand(fixture(), 'reopen board');
-  assert.equal(p.kind, 'error');
-  assert.match(p.error, /no reopen/i);
+test('restore brings an archived effort back, and close is the same as archive', () => {
+  const db = fixture();
+  assert.equal(runCommand(db, 'close board', {}).ok, true);
+  const state = () => db.prepare("SELECT state FROM efforts WHERE id = 'board'").get().state;
+  assert.equal(state(), 'archived', 'there is one finishing verb: Archive');
+  const p = planCommand(db, 'restore board');
+  assert.deepEqual([p.kind, p.op], ['op', 'restore_effort']);
+  assert.equal(state(), 'archived', 'a preview changes nothing');
+  assert.equal(runCommand(db, 'reopen board', {}).ok, true);
+  assert.equal(state(), 'open');
 });
 
 test('a name that matches several efforts asks which; text the box does not know goes to the chief', () => {
