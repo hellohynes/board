@@ -64,8 +64,17 @@ export async function openView(view, from) {
   focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
 }
 // An older round that was folded into its effort opens the effort's card, with that round named so its History group opens.
+// An effort whose only open item is one question waiting on you opens straight to that question (its header links back to the effort).
+export function soleQuestion(effortId) {
+  const ec = effortCards.value.find(e => e.id === effortId);
+  if (!ec || (ec.sections || []).some(x => (x.itemIds || []).length)) return null;
+  const open = (ec.itemIds || []).map(i => cardById.value[i]).filter(c => c && (c.ownCol || c.col) !== 'done');
+  return open.length === 1 && open[0].decision && (open[0].ownCol || open[0].col) === 'waiting' ? open[0].id : null;
+}
+// The effort's own drawer, never redirected: the back link in a card's header.
+export const openEffort = effortId => openView({ type: 'effortcard', id: 'effort:' + effortId }, null);
 export const openCard = id => {
-  if (isEffortId(id)) return openView({ type: 'effortcard', id }, null); // an effort card: its items are in its drawer
+  if (isEffortId(id)) { const q = soleQuestion(String(id).slice('effort:'.length)); return q ? openCard(q) : openView({ type: 'effortcard', id }, null); } // an effort card: its items are in its drawer
   const r = resolveCard(cardById.value, id); return openView({ type: 'card', id: r.id, round: r.round }, null);
 };
 

@@ -23,6 +23,7 @@
   .effort-drawer__open:hover { text-decoration: underline; }
   .effort-drawer__col { color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); white-space: nowrap; }
   .effort-drawer__none, .effort-drawer__hidden { margin: 0; }
+  .effort-drawer__intro { margin: 0; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-200); }
 
   /* New effort: matches that already exist */
   .effort__matches { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding: var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-warning, var(--dt-color-border-default)); border-radius: var(--board-radius); }

@@ -7,6 +7,7 @@ import { DtButton } from '@dialpad/dialtone-vue';
 import { cardById, effortCardById, stages } from '../../store.js';
 import { effortById, runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
+import { COL_STATUS } from '../../lib/columns.js';
 import { openCard, toast } from '../../lib/drawer.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import CardMenu from '../drawer/CardMenu.vue';
@@ -26,6 +27,10 @@ const stageName = col => (stages.value.find(s => s.id === col) || {}).title || c
 const groups = computed(() => (ec.value ? groupItems(ec.value.itemIds, cardById.value) : []));
 const sections = computed(() => (ec.value ? ec.value.sections.map(s => ({ ...s, groups: groupItems(s.itemIds, cardById.value) })) : []));
 const doneOpen = ref(false);
+// One plain sentence on what the list below is: the items inside, and what answering one does to this effort.
+const itemCount = computed(() => groups.value.reduce((n, g) => n + g.cards.length, 0) + sections.value.reduce((n, x) => n + x.groups.reduce((m, g) => m + g.cards.length, 0), 0));
+const waitingN = computed(() => (ec.value && ec.value.counts && ec.value.counts.waiting) || 0);
+const intro = computed(() => `${itemCount.value === 1 ? 'This effort holds 1 item' : `This effort holds ${itemCount.value} items`}, each with its own status. Open one to act on it.` + (waitingN.value ? ` Answering a question updates that item; when nothing here waits on you, this effort leaves Waiting on you.` : ''));
 
 // The lifecycle buttons act at once and the toast carries an Undo (Archive too, even with items open: Undo puts it back).
 const busy = ref(false), error = ref('');
@@ -60,13 +65,14 @@ async function run(op, text, extra = {}) {
       <p v-if="error" class="card-menu__error" role="alert">{{ error }}</p>
     </section>
 
+    <p v-if="itemCount" class="effort-drawer__intro" data-effort-intro>{{ intro }}</p>
     <section v-for="g in groups" :key="g.key" class="effort-drawer__group" :data-group="g.key" :aria-label="g.title">
       <h3 class="effort-drawer__h"><button v-if="g.key === 'done'" type="button" class="effort-drawer__fold" :aria-expanded="doneOpen" @click="doneOpen = !doneOpen">{{ g.title }} <span class="effort-drawer__n">{{ g.cards.length }}</span></button><template v-else>{{ g.title }} <span class="effort-drawer__n">{{ g.cards.length }}</span></template></h3>
       <ul v-if="g.key !== 'done' || doneOpen" class="effort-drawer__items">
         <li v-for="c in g.cards" :key="c.id" class="effort-drawer__item" :data-item="c.id">
           <button type="button" class="effort-drawer__open" :data-open-item="c.id" @click="openCard(c.id)"><hl :text="c.title" /></button>
           <span class="effort-drawer__col">{{ c.ownCol && c.ownCol !== c.col ? stageName(c.ownCol) : stageName(c.col) }}</span>
-          <status-badge v-if="c.status" :status="c.ownStatus || c.status" />
+          <status-badge v-if="(c.ownStatus || c.status) && (c.ownStatus || c.status) !== COL_STATUS[c.ownCol || c.col]" :status="c.ownStatus || c.status" />
         </li>
       </ul>
     </section>

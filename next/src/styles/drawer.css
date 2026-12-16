@@ -48,6 +48,9 @@
   .drawer:focus, .drawer:focus-visible { outline: none; }
   .drawer__type { margin: var(--dt-spacing-50) 0 0; }
   .drawer__sub { margin: var(--dt-spacing-25) 0 0; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
+  .effort-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--dt-spacing-100); margin: var(--dt-spacing-50) 0 0; font-size: var(--dt-font-size-200); color: var(--dt-color-foreground-secondary); }
+  .effort-line__back { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--dt-font-weight-semi-bold); color: var(--dt-color-link-primary, var(--dt-color-foreground-primary)); text-decoration: underline; cursor: pointer; }
+  .effort-line__col strong { color: var(--dt-color-foreground-primary); }
   .drawer__tools { display: flex; align-items: center; gap: var(--dt-spacing-50); flex: none; }
   /* Icon buttons in the head keep a 42 px hit area; the Status button is as tall. */
   .drawer__tools .d-btn { min-block-size: var(--dt-size-625); }

@@ -18,6 +18,7 @@ import WaitingBody from './WaitingBody.vue';
 import OtherBody from './OtherBody.vue';
 import CommentsSection from './CommentsSection.vue';
 import PlaceEffort from './PlaceEffort.vue';
+import EffortLine from './EffortLine.vue';
 import DocumentsList from './DocumentsList.vue';
 import CardCode from './CardCode.vue';
 import CardMenu from './CardMenu.vue';
@@ -58,6 +59,7 @@ onMounted(() => {
       </template>
     </template>
     <template #meta>
+      <effort-line :card="c" />
       <p v-if="type" class="drawer__type"><dt-badge :type="type === 'decide' ? 'bulletin' : undefined" :data-type="type" :text="TYPE_LABEL[type]" /></p>
       <card-code :card="c" />
     </template>
