@@ -1,0 +1,112 @@
+<script setup>
+// The Efforts table: one row per effort (or per item), a checkbox on each row, a select-all, and a bar that appears when rows are selected.
+// The bar's actions are the existing operations run as one batch: one transaction, one toast, one Undo that reverses the whole batch (lib/model.js runBatch).
+// It is also the keyboard way to merge and move cards: tick rows, then act. A refusal changes nothing and says which row failed.
+import { computed, reactive, ref, watch } from 'vue';
+import { DtButton, DtCheckbox, DtInput } from '@dialpad/dialtone-vue';
+import { activeCards, stages } from '../../store.js';
+import { modelEfforts, runBatch } from '../../lib/model.js';
+import { toast } from '../../lib/drawer.js';
+import PickModal from '../menu/PickModal.vue';
+import TextModal from '../menu/TextModal.vue';
+import ConfirmModal from '../menu/ConfirmModal.vue';
+
+const props = defineProps({ scope: { type: String, default: 'efforts' } }); // efforts | items
+const emit = defineEmits(['open']);
+const q = ref(''), showClosed = ref(false);
+const picked = reactive({});
+const modal = ref(''), busy = ref(false), error = ref(''), pending = ref(null);
+
+const stageName = col => (stages.value.find(s => s.id === col) || {}).title || col;
+const count = computed(() => { const m = {}; for (const c of activeCards.value) if (c.effortId) m[c.effortId] = (m[c.effortId] || 0) + (c.col === 'done' ? 0 : 1); return m; });
+const effortTitle = id => (modelEfforts.value.find(e => e.id === id) || {}).title || '';
+const match = (hay) => { const ts = q.value.toLowerCase().split(/\s+/).filter(Boolean); const h = hay.join(' ').toLowerCase(); return ts.every(t => h.includes(t)); };
+
+const rows = computed(() => (props.scope === 'items'
+  ? activeCards.value.filter(c => match([c.title, c.id, c.code, c.ref, effortTitle(c.effortId)])).map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '' }))
+  : modelEfforts.value.filter(e => (showClosed.value || ['open', 'parked'].includes(e.state)) && match([e.title, e.id, e.area, ...e.tags]))
+    .map(e => ({ id: e.id, title: e.title, state: e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0 }))));
+const ids = computed(() => rows.value.map(r => r.id));
+const chosen = computed(() => ids.value.filter(id => picked[id]));
+const all = computed(() => !!ids.value.length && chosen.value.length === ids.value.length);
+const some = computed(() => chosen.value.length > 0 && !all.value);
+const tickAll = on => { for (const id of ids.value) { if (on) picked[id] = true; else delete picked[id]; } };
+// A selection never outlives its rows: a filter or a scope change drops the ticks that are no longer shown.
+watch([() => props.scope, q, showClosed], () => { for (const k of Object.keys(picked)) if (!ids.value.includes(k)) delete picked[k]; });
+const stateOf = id => (modelEfforts.value.find(e => e.id === id) || {}).state;
+const parkable = computed(() => chosen.value.filter(id => stateOf(id) === 'open'));
+const closable = computed(() => chosen.value.filter(id => ['open', 'parked'].includes(stateOf(id))));
+
+const targets = computed(() => (props.scope === 'items'
+  ? (modal.value === 'merge'
+    ? activeCards.value.filter(c => !chosen.value.includes(c.id)).map(c => ({ id: c.id, label: c.title, sub: c.code || effortTitle(c.effortId) }))
+    : modelEfforts.value.filter(e => ['open', 'parked'].includes(e.state)).map(e => ({ id: e.id, label: e.title, sub: e.state === 'open' ? e.tags.join(', ') : e.state })))
+  : modelEfforts.value.filter(e => !chosen.value.includes(e.id) && ['open', 'parked', 'done'].includes(e.state)).map(e => ({ id: e.id, label: e.title, sub: e.state === 'open' ? e.tags.join(', ') : e.state }))));
+
+const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+async function run(list, text, confirm = false) {
+  busy.value = true; error.value = '';
+  const r = await runBatch(list, text, confirm);
+  busy.value = false;
+  if (r.ok) { modal.value = ''; pending.value = null; for (const id of ids.value) delete picked[id]; return; }
+  if (r.code === 'confirm') { pending.value = { list, text, message: r.error }; modal.value = 'confirm'; return; }
+  if (modal.value && modal.value !== 'confirm') error.value = r.error || 'That did not work.'; else toast(r.error || 'That did not work.');
+}
+const open = which => { error.value = ''; modal.value = which; };
+const park = () => run(parkable.value.map(effort => ({ op: 'park_effort', args: { effort } })), `${n(parkable.value.length, 'effort', 'efforts')} parked.`);
+const close = () => run(closable.value.map(effort => ({ op: 'close_effort', args: { effort } })), `${n(closable.value.length, 'effort', 'efforts')} closed.`);
+const mergeTo = o => run(chosen.value.map(id => (props.scope === 'items' ? { op: 'merge_items', args: { item: id, into: o.id } } : { op: 'merge_efforts', args: { effort: id, into: o.id } })), `${n(chosen.value.length, props.scope === 'items' ? 'item' : 'effort', props.scope === 'items' ? 'items' : 'efforts')} merged into ${o.label}.`);
+const moveTo = o => run(chosen.value.map(item => ({ op: 'move_item', args: { item, to: o.id } })), `${n(chosen.value.length, 'item', 'items')} moved to ${o.label}.`);
+const area = a => run(chosen.value.map(effort => ({ op: 'set_area', args: { effort, area: a } })), `Area ${a.toLowerCase()} set on ${n(chosen.value.length, 'effort', 'efforts')}.`);
+const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort, tag: t } })), `Tag ${t.toLowerCase()} added to ${n(chosen.value.length, 'effort', 'efforts')}.`);
+</script>
+
+<template>
+  <section class="etable-wrap" :aria-label="scope === 'items' ? 'Items table' : 'Efforts table'">
+    <div class="etable__tools">
+      <dt-input v-model="q" class="etable__filter" label="Filter rows" :show-label="false" :placeholder="scope === 'items' ? 'Filter items by title, code or effort' : 'Filter efforts by title, tag or area'" />
+      <dt-checkbox v-if="scope === 'efforts'" :model-value="showClosed" data-show-closed @update:model-value="showClosed = $event">Show closed</dt-checkbox>
+    </div>
+    <table class="etable" :data-scope="scope">
+      <thead>
+        <tr>
+          <th scope="col" class="etable__check"><dt-checkbox :model-value="all" :indeterminate="some" data-etable-all @update:model-value="tickAll(!all)"><span class="sr-only">Select all {{ rows.length }} rows</span></dt-checkbox></th>
+          <th scope="col">{{ scope === 'items' ? 'Item' : 'Effort' }}</th>
+          <template v-if="scope === 'items'"><th scope="col">Effort</th><th scope="col">Column</th></template>
+          <template v-else><th scope="col">State</th><th scope="col">Area</th><th scope="col">Tags</th><th scope="col" class="etable__n">Open items</th></template>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="r in rows" :key="r.id" :data-row="r.id" :class="{ 'etable__row--on': picked[r.id] }">
+          <td class="etable__check"><dt-checkbox :model-value="!!picked[r.id]" :data-etable-tick="r.id" @update:model-value="v => { if (v) picked[r.id] = true; else delete picked[r.id]; }"><span class="sr-only">Select {{ r.title }}</span></dt-checkbox></td>
+          <td class="etable__title"><button v-if="scope === 'items'" type="button" class="etask__open" @click="emit('open', r.id)">{{ r.title }}</button><template v-else>{{ r.title }}</template></td>
+          <template v-if="scope === 'items'"><td>{{ r.effort }}</td><td>{{ r.where }}</td></template>
+          <template v-else><td>{{ r.state }}</td><td>{{ r.area }}</td><td>{{ r.tags.join(', ') }}</td><td class="etable__n">{{ r.open }}</td></template>
+        </tr>
+        <tr v-if="!rows.length"><td :colspan="scope === 'items' ? 4 : 6" class="etable__none">Nothing matches.</td></tr>
+      </tbody>
+    </table>
+
+    <div v-if="chosen.length" class="etable__bar" role="region" aria-label="Bulk actions" data-etable-bar>
+      <span class="etable__count" data-etable-count>{{ chosen.length }} selected</span>
+      <template v-if="scope === 'items'">
+        <dt-button size="200" importance="outlined" data-bulk="move" :disabled="busy" @click="open('move')">Move to effort</dt-button>
+        <dt-button size="200" importance="outlined" data-bulk="merge" :disabled="busy" @click="open('merge')">Merge into one item</dt-button>
+      </template>
+      <template v-else>
+        <dt-button size="200" importance="outlined" data-bulk="merge" :disabled="busy" @click="open('merge')">Merge into one effort</dt-button>
+        <dt-button size="200" importance="outlined" data-bulk="area" :disabled="busy" @click="open('area')">Set area</dt-button>
+        <dt-button size="200" importance="outlined" data-bulk="tag" :disabled="busy" @click="open('tag')">Add tag</dt-button>
+        <dt-button size="200" importance="outlined" data-bulk="park" :disabled="busy || !parkable.length" @click="park">Park{{ parkable.length ? ` ${parkable.length}` : '' }}</dt-button>
+        <dt-button size="200" importance="outlined" data-bulk="close" :disabled="busy || !closable.length" @click="close">Close{{ closable.length ? ` ${closable.length}` : '' }}</dt-button>
+      </template>
+      <dt-button size="200" importance="clear" kind="muted" data-bulk="clear" @click="tickAll(false)">Clear</dt-button>
+    </div>
+
+    <pick-modal v-if="modal === 'merge'" open :title="scope === 'items' ? 'Merge into which item?' : 'Merge into which effort?'" label="Search" :options="targets" :busy="busy" :error="error" @pick="mergeTo" @close="modal = ''" />
+    <pick-modal v-if="modal === 'move'" open title="Move to which effort?" label="Effort" :options="targets" :busy="busy" :error="error" @pick="moveTo" @close="modal = ''" />
+    <text-modal v-if="modal === 'area'" open title="Set area" label="Area" description="One lowercase word, for example dialpad or ada." action="Set area" :busy="busy" :error="error" @submit="area" @close="modal = ''" />
+    <text-modal v-if="modal === 'tag'" open title="Add tag" label="Tag" description="Free-form, for example dialtone." action="Add tag" :busy="busy" :error="error" @submit="tag" @close="modal = ''" />
+    <confirm-modal v-if="modal === 'confirm' && pending" open title="Go on?" :message="pending ? pending.message : ''" action="Go on" :busy="busy" :error="error" @confirm="run(pending.list, pending.text, true)" @close="modal = ''; pending = null" />
+  </section>
+</template>
