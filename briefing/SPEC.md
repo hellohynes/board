@@ -80,7 +80,7 @@ reading. Lines drop when they're done, and new ones arrive in their section.
      53 week columns, Sunday on top, the last column ending today, hover a day
      for its date and count. One GraphQL call, `contributionsCollection
      .contributionCalendar`, read at most once a day. Shades come from fixed
-     counts: 0, 1-2, 3-5, 6-9, 10 or more. If the call fails or `gh` is not
+     counts: 0, 1-4, 5-9, 10-19, 20 or more. If the call fails or `gh` is not
      signed in, the panel keeps the 14-day grids and a notice says the year
      chart could not be read.
 

@@ -164,9 +164,9 @@ export function gridWeeks(days) {
   return { weeks: Array.from(weeks, w => w || Array(7).fill(null)), max };
 }
 // ---------- the past-year chart ----------
-// Level 0 is no contribution; each number below is the first count of the next level (1 to 2, 3 to 5, 6 to 9, 10 or more). The only place
+// Level 0 is no contribution; each number below is the first count of the next level (1 to 4, 5 to 9, 10 to 19, 20 or more, picked so this account's past year spreads over the four shades). The only place
 // the year chart's shades are decided: GitHub counts commits, PRs, reviews and issues, so the 14-day grid's relative scale does not fit it.
-export const YEAR_LEVEL_STARTS = [1, 3, 6, 10];
+export const YEAR_LEVEL_STARTS = [1, 5, 10, 20];
 export const yearLevel = count => (count > 0 ? YEAR_LEVEL_STARTS.filter(t => count >= t).length : 0);
 // The server's `year` ({ from, weeks: [[count|null x 7]] }) as cells: Sunday on top, the date of each from `from` (the Sunday of the first column).
 export function yearCells(year) {
