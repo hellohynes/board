@@ -2,7 +2,9 @@
 // town/assets/models). Where the stands are comes from the forest kit (country.js); this draws them.
 // Near and mid distance (the ground the view can reach while panning): the full model, instanced per species.
 // The far edge: a card per tree, baked once from the same model at the town camera's fixed angle under the
-// scene's own lights. The camera never turns, so a card facing it shows the model's silhouette and shading.
+// scene's own lights. On /town the camera never turns, so a card facing it shows the model's silhouette and shading. On
+// the frontier page the camera may orbit: each card turns about its own vertical axis to face the camera (a vertex shader
+// turn by setYaw), keeping the baked silhouette; the shading stays the default view's.
 // Each tree takes one of four quarter turns, and its card is the bake of that same turn.
 import * as T from '../vendor/three/three.module.js';
 import { townLoader } from './figures.js';
@@ -29,6 +31,7 @@ export function loadTreeKit() {
 // Bake each species' four turns into one atlas row, through the given camera's orientation and the scene's lights.
 // Measured on one stand at the default view: models 66,95,46, cards untoned 105,133,68 (ground between included).
 const CARD_TONE = [0.5, 0.58, 0.55];
+const cardTurn = { value: 0 };   // radians about the vertical axis: minus the camera's yaw (0 on /town)
 function bake(kit, renderer, scene, camera) {
   if (kit.cards) return kit.cards;
   const q = camera.getWorldQuaternion(new T.Quaternion()), dir = new T.Vector3(0, 0, -1).applyQuaternion(q);
@@ -57,6 +60,19 @@ function bake(kit, renderer, scene, camera) {
     rt.scissorTest = false;
     // A card has no shadow from its neighbors, which a stand of models casts on itself: tone it to the models' mean.
     const material = new T.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.5, color: new T.Color(...CARD_TONE) }); material.userData.keep = material.userData.townGrade = true;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.cardTurn = cardTurn;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float cardTurn;').replace('#include <project_vertex>', `
+        vec4 mvPosition = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          vec3 cardAt = instanceMatrix[3].xyz;
+          vec3 cardOff = ( instanceMatrix * mvPosition ).xyz - cardAt;
+          float cardC = cos( cardTurn ), cardS = sin( cardTurn );
+          mvPosition = vec4( cardAt + vec3( cardC * cardOff.x + cardS * cardOff.z, cardOff.y, -cardS * cardOff.x + cardC * cardOff.z ), 1.0 );
+        #endif
+        mvPosition = modelViewMatrix * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;`);
+    };
     const geometries = Array.from({ length: TURNS }, (_, v) => { const g = new T.PlaneGeometry(1, 1), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (v + uv.getX(i)) / TURNS); return g; });
     cards[species] = { rt, material, geometries, centers, size: 2 * r };
   }
@@ -80,11 +96,14 @@ export function createTrees(group, kit, { renderer, scene, camera, stands }) {
   // Near: full models over the baseline's own reach when zoomed in (zoom 2.75 frames what the baseline frames), and
   // over about the seat's plot at the default zoom, where a tree is some 20 px tall and its card reads the same.
   // Beyond that, cards. Every model in a FRAME-wide reach cost 1,067 models and 6.1M triangles (p95 25 ms).
-  const zoomK = () => camera.userData.k ?? 1, reach = () => Math.max(1, FRAME / zoomK() * 0.45);
-  const isNear = (t, fx, fz) => Math.abs(t.x - fx) < 58 * r && t.z > fz - 52 * r && t.z < fz + 36 * r;
-  function update(fx, fz, force = false) {
-    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * r && Math.abs(zoomK() - lastK) < 0.15 * lastK) return;
-    lastX = fx; lastZ = fz; lastK = zoomK(); r = reach(); stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
+  // The near box is the view's own frame (x across, z away): it turns with the yaw. Below zoom 0.9 (the frontier page's wide views) the reach stops growing: far trees are cards.
+  const zoomK = () => camera.userData.k ?? 1, reach = () => Math.max(1, FRAME / Math.max(zoomK(), 0.9) * 0.45);
+  let yawNow = 0, lastYaw = 0;
+  const isNear = (t, fx, fz) => { const dx = t.x - fx, dz = t.z - fz, c = Math.cos(yawNow), s = Math.sin(yawNow), lx = c * dx + s * dz, lz = -s * dx + c * dz; return Math.abs(lx) < 58 * r && lz > -52 * r && lz < 36 * r; };
+  function update(fx, fz, force = false, yaw = 0) {
+    yawNow = yaw;
+    if (!force && Math.hypot(fx - lastX, fz - lastZ) < 6 * r && Math.abs(zoomK() - lastK) < 0.15 * lastK && Math.abs(yaw - lastYaw) < 0.1) return;
+    lastX = fx; lastZ = fz; lastK = zoomK(); lastYaw = yaw; r = reach(); stats.near = 0; stats.far = 0; stats.nearTriangles = 0; stats.rebuilds++;
     for (const [species, trees] of Object.entries(list)) {
       const nm = near[species], fm = far[species], card = cards[species];
       let n = 0; const fc = new Array(TURNS).fill(0);
@@ -106,5 +125,7 @@ export function createTrees(group, kit, { renderer, scene, camera, stands }) {
     }
   }
   function dispose() { for (const m of meshes) { m.parent?.remove(m); m.dispose?.(); } }
-  return { update, dispose, stats, meshes };
+  // The cards face the camera (called every frame; the near box follows at the next rebuild).
+  const setYaw = yaw => { cardTurn.value = -yaw; };
+  return { update, setYaw, dispose, stats, meshes };
 }

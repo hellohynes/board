@@ -171,8 +171,11 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     meadow, forest, stands, stats,
     hook(landMaterial) { hookMeadow(landMaterial, meadow); },
     // Work on missing chunks in view (nearest first) for at most `budgetMs` this frame; drop chunks well out of view.
-    update(fx, fz, budgetMs = 3) {
-      const ci0 = Math.floor((fx - 70 * FRAME) / CHUNK), ci1 = Math.floor((fx + 70 * FRAME) / CHUNK), cj0 = Math.floor((fz - 60 * FRAME) / CHUNK), cj1 = Math.floor((fz + 40 * FRAME) / CHUNK);
+    // `view` (optional, the frontier page's turning and wide cameras): the ground the screen shows as a box around the focus
+    // { x0, x1, z0, z1 } (negative to positive offsets); the window grows to hold it plus a chunk. Without it, the fixed window.
+    update(fx, fz, budgetMs = 3, view = null) {
+      const wx0 = Math.min(-70 * FRAME, view ? view.x0 - CHUNK : 0), wx1 = Math.max(70 * FRAME, view ? view.x1 + CHUNK : 0), wz0 = Math.min(-60 * FRAME, view ? view.z0 - CHUNK : 0), wz1 = Math.max(40 * FRAME, view ? view.z1 + CHUNK : 0);
+      const ci0 = Math.floor((fx + wx0) / CHUNK), ci1 = Math.floor((fx + wx1) / CHUNK), cj0 = Math.floor((fz + wz0) / CHUNK), cj1 = Math.floor((fz + wz1) / CHUNK);
       const want = [];
       for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) if (inside(i, j) && !live.has(`${i},${j}`)) want.push([Math.hypot((i + 0.5) * CHUNK - fx, (j + 0.5) * CHUNK - fz), i, j]);
       want.sort((a, b) => a[0] - b[0]); todo = want.length;
@@ -194,7 +197,7 @@ export function createCountry(group, layout, ground, { audit, reserve: reserveAn
     },
     // Build chunks in view now, nearest first: all of them (the checks) or until `maxMs` runs out (load, where
     // update finishes the far ones over the next frames).
-    fill(fx, fz, maxMs = Infinity) { const t0 = performance.now(); let n = 0; while (performance.now() - t0 < maxMs && this.update(fx, fz, Math.min(1e9, maxMs - (performance.now() - t0)))) n++; return n; },
+    fill(fx, fz, maxMs = Infinity, view = null) { const t0 = performance.now(); let n = 0; while (performance.now() - t0 < maxMs && this.update(fx, fz, Math.min(1e9, maxMs - (performance.now() - t0)), view)) n++; return n; },
     // Chunks in view not built yet, as of the last update.
     get todo() { return todo + (job ? 1 : 0); },
     get count() { return live.size; },

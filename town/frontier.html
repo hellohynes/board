@@ -12,20 +12,23 @@
   #views { position: fixed; left: 12px; top: 12px; display: flex; gap: 6px; }
   #views a { background: rgba(28, 24, 18, .82); color: #efe6d2; font: 12px system-ui, sans-serif; padding: 5px 9px; border-radius: 5px; text-decoration: none; }
   #views a[aria-current="true"] { background: #efe6d2; color: #2a241b; }
+  #views button { background: rgba(28, 24, 18, .82); color: #efe6d2; font: 12px system-ui, sans-serif; padding: 5px 9px; border: 0; border-radius: 5px; cursor: pointer; }
+  #views button[hidden] { display: none; }
 </style>
 </head>
 <body>
-<canvas id="screen" tabindex="0" aria-label="The frontier town sample. Drag or use the arrow keys to pan; scroll to zoom a little."></canvas>
+<canvas id="screen" tabindex="0" aria-label="The frontier town sample. Drag or use the arrow keys to pan; right-drag or Q and E to turn the view, N to put it back north-up; scroll to zoom."></canvas>
 <nav id="views" aria-label="Views">
   <a href="#" data-view="town">Town</a>
   <a href="#diag=1" data-view="diag">Diagnostic</a>
   <a href="#overview=1" data-view="overview">Overview</a>
+  <button id="north" type="button" hidden aria-label="Put the view back north-up">North up</button>
 </nav>
 <aside id="legend" hidden></aside>
 <div id="state" role="status">Surveying the sample…</div>
 <div id="tip" hidden></div>
 <footer class="bar">
-  <span class="hint">Frontier sample, slice 1 (layout) · drag or arrow keys to pan · scroll to zoom · D for details</span>
+  <span class="hint">Frontier sample, slice 1 (layout) · drag or arrow keys to pan · right-drag or Q E to turn (N: north up) · scroll to zoom · D for details</span>
 </footer>
 <aside id="debug" hidden>
   <pre id="stats"></pre>
