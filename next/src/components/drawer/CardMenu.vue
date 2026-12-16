@@ -1,6 +1,6 @@
 <script setup>
 // The menu on a card (the ⋯ on the card face and in its drawer): a plain Dialtone menu (DtDropdown, DtListItemGroup, DtListItem rows, separators) of actions.
-// A row either acts at once (park, unpark, close, archive: the toast carries an Undo) or opens a modal for a step that needs input (move to an effort, tags).
+// A row either acts at once (park, unpark, archive: the toast carries an Undo) or opens a modal for a step that needs input (move to an effort, tags).
 // Every action runs an operation through the server as a person (lib/model.js); the server may still answer "confirm", which shows as a small modal.
 import { computed, ref } from 'vue';
 import { DtButton, DtChip, DtDropdown, DtDropdownSeparator, DtListItem, DtListItemGroup } from '@dialpad/dialtone-vue';
@@ -46,7 +46,7 @@ const history = close => { close(); emit('history'); };
   <span class="card-menu-root">
     <dt-dropdown navigation-type="arrow-keys" placement="bottom-end">
       <template #anchor="a">
-        <dt-button class="card-menu__btn" :data-card-menu="card.id" importance="clear" kind="muted" size="100" :aria-label="`Actions: ${card.title}`" title="Move, tag, park, close, archive and History" :aria-expanded="a['aria-expanded']" :aria-controls="a['aria-controls']" :aria-haspopup="a['aria-haspopup']" @click.stop>
+        <dt-button class="card-menu__btn" :data-card-menu="card.id" importance="clear" kind="muted" size="100" :aria-label="`Actions: ${card.title}`" title="Move, tag, park, archive and History" :aria-expanded="a['aria-expanded']" :aria-controls="a['aria-controls']" :aria-haspopup="a['aria-haspopup']" @click.stop>
           <template #startIcon><dt-icon-more-horizontal size="200" /></template>
         </dt-button>
       </template>
@@ -62,8 +62,7 @@ const history = close => { close(); emit('history'); };
             <dt-list-item role="menuitem" navigation-type="arrow-keys" data-menu-item="tags" @click="open('tags', close)">Tags</dt-list-item>
             <dt-list-item v-if="effort.state === 'open'" role="menuitem" navigation-type="arrow-keys" data-menu-item="park" @click="act('park_effort', { effort: eid() }, `${effort.title} parked.`, close)">Park</dt-list-item>
             <dt-list-item v-else-if="effort.state === 'parked'" role="menuitem" navigation-type="arrow-keys" data-menu-item="unpark" @click="act('unpark_effort', { effort: eid() }, `${effort.title} is open again.`, close)">Unpark</dt-list-item>
-            <dt-list-item v-if="['open', 'parked'].includes(effort.state)" role="menuitem" navigation-type="arrow-keys" data-menu-item="close-effort" @click="act('close_effort', { effort: eid() }, `${effort.title} closed.`, close)">Close</dt-list-item>
-            <dt-list-item v-if="effort.state === 'done'" role="menuitem" navigation-type="arrow-keys" data-menu-item="archive" @click="act('archive_effort', { effort: eid() }, `${effort.title} archived.`, close)">Archive</dt-list-item>
+            <dt-list-item v-if="['open', 'parked'].includes(effort.state)" role="menuitem" navigation-type="arrow-keys" data-menu-item="archive" @click="act('archive_effort', { effort: eid(), confirm: true }, `${effort.title} archived.`, close)">Archive</dt-list-item>
           </dt-list-item-group>
         </template>
       </template>

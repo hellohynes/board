@@ -6,9 +6,10 @@ import { DtButton } from '@dialpad/dialtone-vue';
 import { effortCardById, postJson, reloadState, ui } from '../store.js';
 import { openCard, toast } from '../lib/drawer.js';
 import { queue, uid } from '../lib/forms.js';
+import { isArchivedHit, restoreHit } from '../lib/restore.js';
 
 const text = ref(''), plan = ref(null), planFor = ref(''), error = ref(''), busy = ref(false), confirm = ref(null), input = ref(null);
-const EXAMPLES = ['find 17194', 'new effort "Town lighting"', 'move pr 17299 to town', 'park board because waiting on the year review', 'merge C-4F2A into C-7QK3', 'attach DLT-3511 to skills'];
+const EXAMPLES = ['find 17194', 'new effort "Town lighting"', 'move pr 17299 to town', 'park board because waiting on the year review', 'merge C-4F2A into C-7QK3', 'attach DLT-3511 to skills', 'restore callout'];
 const same = computed(() => !!plan.value && planFor.value === text.value.trim());
 const reset = () => { plan.value = null; planFor.value = ''; error.value = ''; confirm.value = null; };
 watch(text, () => { if (!same.value) { plan.value = null; error.value = ''; confirm.value = null; } });
@@ -50,6 +51,8 @@ function openHit(h) {
 function close() { ui.cmdOpen = false; reset(); }
 const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
 const hit = h => `${h.title}${h.type === 'item' && h.effortTitle ? ' (on ' + h.effortTitle + ')' : ''}`;
+const stateText = h => (isArchivedHit(h) ? (h.state === 'done' && h.type === 'item' ? 'done' : 'Archived') : h.state && h.state !== 'open' ? h.state : '');
+async function restore(h) { if (await restoreHit(h)) { plan.value = null; await ask(); } }
 </script>
 
 <template>
@@ -69,7 +72,7 @@ const hit = h => `${h.title}${h.type === 'item' && h.effortTitle ? ' (on ' + h.e
         <p v-else class="cmd__line" :data-kind="plan.kind">{{ plan.preview }}</p>
         <ul v-if="plan.kind === 'choose'" class="cmd__list"><li v-for="c in plan.choices" :key="c.id" class="cmd__item"><span>{{ c.label }}<small>{{ c.sub }}</small></span><dt-button size="100" importance="outlined" kind="muted" type="button" @click="pick(c)">Pick</dt-button></li></ul>
         <ul v-if="plan.kind === 'find'" class="cmd__list">
-          <li v-for="h in [...plan.efforts, ...plan.items]" :key="h.type + h.id" class="cmd__item"><span>{{ hit(h) }}<small>{{ h.type }}{{ h.state && h.state !== 'open' ? ', ' + h.state : '' }}</small></span><dt-button size="100" importance="outlined" kind="muted" type="button" @click="openHit(h)">Open</dt-button></li>
+          <li v-for="h in [...plan.efforts, ...plan.items]" :key="h.type + h.id" class="cmd__item"><span>{{ hit(h) }}<small>{{ h.type }}{{ stateText(h) ? ', ' + stateText(h) : '' }}</small></span><span class="cmd__acts"><dt-button v-if="isArchivedHit(h)" size="100" importance="outlined" type="button" data-restore @click="restore(h)">Restore</dt-button><dt-button v-else size="100" importance="outlined" kind="muted" type="button" @click="openHit(h)">Open</dt-button></span></li>
           <li v-if="!plan.efforts.length && !plan.items.length" class="cmd__none">Nothing matches.</li>
         </ul>
         <ul v-if="plan.kind === 'op' && plan.matches && plan.matches.length" class="cmd__list" aria-label="Already on the board"><li v-for="h in plan.matches" :key="h.type + h.id" class="cmd__item"><span>{{ hit(h) }}<small>already there: {{ h.type }}</small></span><dt-button size="100" importance="outlined" kind="muted" type="button" @click="openHit(h)">Open</dt-button></li></ul>

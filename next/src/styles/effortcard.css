@@ -45,6 +45,7 @@
   .cmd__list { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; }
   .cmd__item { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-200); }
   .cmd__item small { color: var(--dt-color-foreground-tertiary); margin-inline-start: var(--dt-spacing-100); }
+  .cmd__acts { display: flex; gap: var(--dt-spacing-200); }
   .cmd__none { color: var(--dt-color-foreground-tertiary); }
   .cmd__confirm { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-200); }
 }

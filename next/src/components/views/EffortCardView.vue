@@ -5,10 +5,9 @@
 import { computed, ref } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
 import { cardById, effortCardById, stages } from '../../store.js';
-import { runWithUndo } from '../../lib/model.js';
+import { effortById, runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
 import { openCard, toast } from '../../lib/drawer.js';
-import ConfirmModal from '../menu/ConfirmModal.vue';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import CardMenu from '../drawer/CardMenu.vue';
 import HistorySection from '../drawer/HistorySection.vue';
@@ -25,15 +24,16 @@ const groups = computed(() => (ec.value ? groupItems(ec.value.itemIds, cardById.
 const sections = computed(() => (ec.value ? ec.value.sections.map(s => ({ ...s, groups: groupItems(s.itemIds, cardById.value) })) : []));
 const doneOpen = ref(false);
 
-// The lifecycle buttons act at once and the toast carries an Undo. Archive is only for a closed effort and may ask once more when items are still open.
-const busy = ref(false), confirm = ref(null), error = ref('');
+// The lifecycle buttons act at once and the toast carries an Undo (Archive too, even with items open: Undo puts it back).
+const busy = ref(false), error = ref('');
 const state = computed(() => (ec.value ? ec.value.state : ''));
+const gone = computed(() => (ec.value ? null : effortById.value[effortIdOf(props.id)] || null)); // an effort with no card: archived, closed or merged
+const restore = async () => { busy.value = true; const r = await runWithUndo('restore_effort', { effort: gone.value.id }, `${gone.value.title} restored.`); busy.value = false; if (!r.ok) toast(r.error || 'That did not work.'); };
 async function run(op, text, extra = {}) {
   busy.value = true; error.value = '';
   const r = await runWithUndo(op, { effort: ec.value.id, ...extra }, text);
   busy.value = false;
-  if (r.ok) { confirm.value = null; return; }
-  if (r.code === 'confirm') { confirm.value = { op, text, message: r.error }; return; }
+  if (r.ok) return;
   toast(r.error || 'That did not work.');
 }
 </script>
@@ -52,10 +52,8 @@ async function run(op, text, extra = {}) {
       <div class="effort-drawer__buttons" role="group" aria-label="Effort actions">
         <dt-button v-if="state === 'open'" size="300" importance="outlined" kind="muted" data-effort-action="park" :disabled="busy" @click="run('park_effort', `${ec.title} parked.`)">Park</dt-button>
         <dt-button v-if="state === 'parked'" size="300" importance="outlined" kind="muted" data-effort-action="unpark" :disabled="busy" @click="run('unpark_effort', `${ec.title} is open again.`)">Unpark</dt-button>
-        <dt-button v-if="['open', 'parked'].includes(state)" size="300" importance="outlined" kind="muted" data-effort-action="close" :disabled="busy" @click="run('close_effort', `${ec.title} closed.`)">Close</dt-button>
-        <dt-button v-if="state === 'done'" size="300" importance="outlined" kind="muted" data-effort-action="archive" :disabled="busy" @click="run('archive_effort', `${ec.title} archived.`)">Archive</dt-button>
+        <dt-button v-if="['open', 'parked'].includes(state)" size="300" importance="outlined" kind="muted" data-effort-action="archive" :disabled="busy" @click="run('archive_effort', `${ec.title} archived.`, { confirm: true })">Archive</dt-button>
       </div>
-      <confirm-modal v-if="confirm" open title="Archive anyway?" :message="confirm ? confirm.message : ''" action="Archive" :busy="busy" @confirm="run(confirm.op, confirm.text, { confirm: true })" @close="confirm = null" />
       <p v-if="error" class="card-menu__error" role="alert">{{ error }}</p>
     </section>
 
@@ -88,6 +86,8 @@ async function run(op, text, extra = {}) {
   </template>
   <template v-else>
     <drawer-head title="Effort" close-label="Close effort" />
-    <p class="muted effort-drawer__none">This effort has no card now: it was closed, archived or merged. Search finds it.</p>
+    <p v-if="gone && ['archived', 'done'].includes(gone.state)" class="muted effort-drawer__none">{{ gone.title }} is archived. It is off the board; search finds it.</p>
+    <p v-else class="muted effort-drawer__none">This effort has no card now: it was archived or merged. Search finds it.</p>
+    <div v-if="gone && ['archived', 'done'].includes(gone.state)" class="effort-drawer__buttons"><dt-button size="300" importance="outlined" kind="muted" data-effort-action="restore" :disabled="busy" @click="restore">Restore</dt-button></div>
   </template>
 </template>

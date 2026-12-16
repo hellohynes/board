@@ -13,7 +13,7 @@ import ConfirmModal from '../menu/ConfirmModal.vue';
 
 const props = defineProps({ scope: { type: String, default: 'efforts' } }); // efforts | items
 const emit = defineEmits(['open']);
-const q = ref(''), showClosed = ref(false);
+const q = ref(''), showArchived = ref(false); // archived efforts (and closed ones, which count as archived) are off by default
 const picked = reactive({});
 const modal = ref(''), busy = ref(false), error = ref(''), pending = ref(null);
 
@@ -24,24 +24,25 @@ const match = (hay) => { const ts = q.value.toLowerCase().split(/\s+/).filter(Bo
 
 const rows = computed(() => (props.scope === 'items'
   ? activeCards.value.filter(c => match([c.title, c.id, c.code, c.ref, effortTitle(c.effortId)])).map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '' }))
-  : modelEfforts.value.filter(e => (showClosed.value || ['open', 'parked'].includes(e.state)) && match([e.title, e.id, e.area, ...e.tags]))
-    .map(e => ({ id: e.id, title: e.title, state: e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0 }))));
+  : modelEfforts.value.filter(e => (showArchived.value || ['open', 'parked'].includes(e.state)) && match([e.title, e.id, e.area, ...e.tags]))
+    .map(e => ({ id: e.id, title: e.title, state: e.state === 'done' ? 'archived' : e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0 }))));
 const ids = computed(() => rows.value.map(r => r.id));
 const chosen = computed(() => ids.value.filter(id => picked[id]));
 const all = computed(() => !!ids.value.length && chosen.value.length === ids.value.length);
 const some = computed(() => chosen.value.length > 0 && !all.value);
 const tickAll = on => { for (const id of ids.value) { if (on) picked[id] = true; else delete picked[id]; } };
 // A selection never outlives its rows: a filter or a scope change drops the ticks that are no longer shown.
-watch([() => props.scope, q, showClosed], () => { for (const k of Object.keys(picked)) if (!ids.value.includes(k)) delete picked[k]; });
+watch([() => props.scope, q, showArchived], () => { for (const k of Object.keys(picked)) if (!ids.value.includes(k)) delete picked[k]; });
 const stateOf = id => (modelEfforts.value.find(e => e.id === id) || {}).state;
 const parkable = computed(() => chosen.value.filter(id => stateOf(id) === 'open'));
-const closable = computed(() => chosen.value.filter(id => ['open', 'parked'].includes(stateOf(id))));
+const archivable = computed(() => chosen.value.filter(id => ['open', 'parked'].includes(stateOf(id))));
+const restorable = computed(() => chosen.value.filter(id => ['archived', 'done'].includes(stateOf(id))));
 
 const targets = computed(() => (props.scope === 'items'
   ? (modal.value === 'merge'
     ? activeCards.value.filter(c => !chosen.value.includes(c.id)).map(c => ({ id: c.id, label: c.title, sub: c.code || effortTitle(c.effortId) }))
     : modelEfforts.value.filter(e => ['open', 'parked'].includes(e.state)).map(e => ({ id: e.id, label: e.title, sub: e.state === 'open' ? e.tags.join(', ') : e.state })))
-  : modelEfforts.value.filter(e => !chosen.value.includes(e.id) && ['open', 'parked', 'done'].includes(e.state)).map(e => ({ id: e.id, label: e.title, sub: e.state === 'open' ? e.tags.join(', ') : e.state }))));
+  : modelEfforts.value.filter(e => !chosen.value.includes(e.id) && ['open', 'parked'].includes(e.state)).map(e => ({ id: e.id, label: e.title, sub: e.state === 'open' ? e.tags.join(', ') : e.state }))));
 
 const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 async function run(list, text, confirm = false) {
@@ -54,7 +55,8 @@ async function run(list, text, confirm = false) {
 }
 const open = which => { error.value = ''; modal.value = which; };
 const park = () => run(parkable.value.map(effort => ({ op: 'park_effort', args: { effort } })), `${n(parkable.value.length, 'effort', 'efforts')} parked.`);
-const close = () => run(closable.value.map(effort => ({ op: 'close_effort', args: { effort } })), `${n(closable.value.length, 'effort', 'efforts')} closed.`);
+const archive = () => run(archivable.value.map(effort => ({ op: 'archive_effort', args: { effort, confirm: true } })), `${n(archivable.value.length, 'effort', 'efforts')} archived.`);
+const restore = () => run(restorable.value.map(effort => ({ op: 'restore_effort', args: { effort } })), `${n(restorable.value.length, 'effort', 'efforts')} restored.`);
 const mergeTo = o => run(chosen.value.map(id => (props.scope === 'items' ? { op: 'merge_items', args: { item: id, into: o.id } } : { op: 'merge_efforts', args: { effort: id, into: o.id } })), `${n(chosen.value.length, props.scope === 'items' ? 'item' : 'effort', props.scope === 'items' ? 'items' : 'efforts')} merged into ${o.label}.`);
 const moveTo = o => run(chosen.value.map(item => ({ op: 'move_item', args: { item, to: o.id } })), `${n(chosen.value.length, 'item', 'items')} moved to ${o.label}.`);
 const area = a => run(chosen.value.map(effort => ({ op: 'set_area', args: { effort, area: a } })), `Area ${a.toLowerCase()} set on ${n(chosen.value.length, 'effort', 'efforts')}.`);
@@ -65,7 +67,7 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
   <section class="etable-wrap" :aria-label="scope === 'items' ? 'Items table' : 'Efforts table'">
     <div class="etable__tools">
       <dt-input v-model="q" class="etable__filter" label="Filter rows" :show-label="false" :placeholder="scope === 'items' ? 'Filter items by title, code or effort' : 'Filter efforts by title, tag or area'" />
-      <dt-checkbox v-if="scope === 'efforts'" :model-value="showClosed" data-show-closed @update:model-value="showClosed = $event">Show closed</dt-checkbox>
+      <dt-checkbox v-if="scope === 'efforts'" :model-value="showArchived" data-show-archived @update:model-value="showArchived = $event">Archived</dt-checkbox>
     </div>
     <table class="etable" :data-scope="scope">
       <thead>
@@ -81,7 +83,7 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
           <td class="etable__check"><dt-checkbox :model-value="!!picked[r.id]" :data-etable-tick="r.id" @update:model-value="v => { if (v) picked[r.id] = true; else delete picked[r.id]; }"><span class="sr-only">Select {{ r.title }}</span></dt-checkbox></td>
           <td class="etable__title"><button v-if="scope === 'items'" type="button" class="etask__open" @click="emit('open', r.id)">{{ r.title }}</button><template v-else>{{ r.title }}</template></td>
           <template v-if="scope === 'items'"><td>{{ r.effort }}</td><td>{{ r.where }}</td></template>
-          <template v-else><td>{{ r.state }}</td><td>{{ r.area }}</td><td>{{ r.tags.join(', ') }}</td><td class="etable__n">{{ r.open }}</td></template>
+          <template v-else><td class="etable__state">{{ r.state }}</td><td>{{ r.area }}</td><td>{{ r.tags.join(', ') }}</td><td class="etable__n">{{ r.open }}</td></template>
         </tr>
         <tr v-if="!rows.length"><td :colspan="scope === 'items' ? 4 : 6" class="etable__none">Nothing matches.</td></tr>
       </tbody>
@@ -98,7 +100,8 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
         <dt-button size="200" importance="outlined" data-bulk="area" :disabled="busy" @click="open('area')">Set area</dt-button>
         <dt-button size="200" importance="outlined" data-bulk="tag" :disabled="busy" @click="open('tag')">Add tag</dt-button>
         <dt-button size="200" importance="outlined" data-bulk="park" :disabled="busy || !parkable.length" @click="park">Park{{ parkable.length ? ` ${parkable.length}` : '' }}</dt-button>
-        <dt-button size="200" importance="outlined" data-bulk="close" :disabled="busy || !closable.length" @click="close">Close{{ closable.length ? ` ${closable.length}` : '' }}</dt-button>
+        <dt-button size="200" importance="outlined" data-bulk="archive" :disabled="busy || !archivable.length" @click="archive">Archive{{ archivable.length ? ` ${archivable.length}` : '' }}</dt-button>
+        <dt-button v-if="restorable.length" size="200" importance="outlined" data-bulk="restore" :disabled="busy" @click="restore">Restore {{ restorable.length }}</dt-button>
       </template>
       <dt-button size="200" importance="clear" kind="muted" data-bulk="clear" @click="tickAll(false)">Clear</dt-button>
     </div>

@@ -64,6 +64,7 @@
   .etable__check { inline-size: var(--dt-size-700, 3.2rem); }
   .etable__n { text-align: end; }
   .etable__row--on { background: var(--dt-color-surface-secondary); }
+  .etable__state { text-transform: capitalize; }
   .etable__none { color: var(--dt-color-foreground-tertiary); }
   .etable__bar { position: sticky; inset-block-end: var(--dt-spacing-400); display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-300); padding: var(--dt-spacing-300) var(--dt-spacing-400); background: var(--dt-color-surface-primary); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-400, 8px); box-shadow: var(--dt-shadow-medium, 0 4px 12px rgb(0 0 0 / 15%)); }
   .etable__count { font-weight: var(--dt-font-weight-semi-bold, 600); margin-inline-end: var(--dt-spacing-200); }

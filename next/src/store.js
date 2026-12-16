@@ -66,6 +66,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) ui.n
 const board = computed(() => server.value.board);
 // The board's columns: the server's stages when it sends them, else the hand list (COLS). Ordered by sort, Done closed by default.
 export const stages = computed(() => stageCols(server.value.stages));
+// What the board draws: no Done column. Finished work is archived, and search finds it (a done card stays in the data, just not on the board).
+export const boardStages = computed(() => stages.value.filter(s => s.kind !== 'done'));
 export const live = computed(() => server.value.live);
 export const streamById = computed(() => Object.fromEntries(board.value.streams.map(s => [s.id, s])));
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
@@ -220,7 +222,7 @@ function openArrivals() {
   if (changed) persist();
 }
 // cards that match the search and the stream filter, whether or not their column is open
-export const shownCount = computed(() => { const ids = new Set(stages.value.map(c => c.id)); return laneCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
+export const shownCount = computed(() => { const ids = new Set(boardStages.value.map(c => c.id)); return laneCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
 // There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
 
 // ---------- applying the server's state ----------

@@ -1,7 +1,7 @@
 <script setup>
 // The board's columns come from the server's stages (editable in Settings), ordered by sort; COLS is the fallback when it sends none.
 // Paused and On hold are not stages: they appear after them only while something is in them, closed by default, and Resume or Bring back lives in the drawer's Status menu.
-import { HOLD_COL, PAUSED_COL, holdCount, pausedCount, stages } from '../store.js';
+import { HOLD_COL, PAUSED_COL, holdCount, pausedCount, boardStages } from '../store.js';
 import BoardColumn from './BoardColumn.vue';
 
 const emit = defineEmits(['open']);
@@ -9,7 +9,7 @@ const emit = defineEmits(['open']);
 
 <template>
   <main id="board" class="board" aria-label="Board">
-    <board-column v-for="col in stages" :key="col.id" :col="col" @open="emit('open', $event)" />
+    <board-column v-for="col in boardStages" :key="col.id" :col="col" @open="emit('open', $event)" />
     <board-column v-if="pausedCount" :key="PAUSED_COL.id" :col="PAUSED_COL" @open="emit('open', $event)" />
     <board-column v-if="holdCount" :key="HOLD_COL.id" :col="HOLD_COL" @open="emit('open', $event)" />
   </main>
