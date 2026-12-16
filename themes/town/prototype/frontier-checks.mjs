@@ -14,49 +14,72 @@ export function selectParts(arg, known = FRONTIER_PARTS) {
   return { parts };
 }
 
-const MODULE = 1.5, EPS = 0.011;
+const MODULE = 1.5, EPS = 0.011, MIN_DEPTH = 1.8, MAX_DEPTH = 2.0, THIN = 0.1;
 const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 
-// Main Street's boardwalk (walksOf in the frontier plan): each building's own porch deck is the walk, 1.5 m modules join
-// only the gaps between neighboring decks, and a step ends each run. Measured on the plan itself, per the asset agent's
-// verify points: pedestrian continuity (no gap along a run's front strip), entrance access (every door on its own deck, which
-// reaches the street edge), no overlapping deck surfaces, 12 m of clear roadway between the finished edges, and the
-// frontage that must stay open (surveyed lots, the depot street) clear of walk. Returns { fails, measured }.
+// Main Street's boardwalk (walksOf in the frontier plan, built on the pack's planWalkRun): each building's own porch deck is
+// the walk, cut-to-length fills cover only the gaps between neighboring decks and the apron where a deck is shallower than
+// the minimum walking depth, and a pack step ends each run. Measured on the plan itself: continuity (no gap along a run, and
+// the walkable depth from the street edge at every point), every entrance on a deck that reaches the street edge, no
+// overlapping surfaces, 12 m of clear roadway between the finished edges, frontage that must stay open (surveyed lots, the
+// depot street, alley mouths) free of walk, fills only where a deck leaves a gap, planks across the street, steps descending
+// along the street away from the walk, and wood never against a brick deck. Returns { fails, measured }.
 export function walkChecks(plan) {
-  const fails = [], { runs = [], modules = [], decks = [], edge } = plan.walks || {};
+  const fails = [], { runs = [], modules = [], fills = [], decks = [], joints = [], edge } = plan.walks || {};
   if (!runs.length) return { fails: ['no walk runs'], measured: {} };
   const dr = d => [d.x[0], Math.min(...d.z), d.x[1], Math.max(...d.z)];
+  const fr = f => [f.x - f.width / 2, f.z - f.depth / 2, f.x + f.width / 2, f.z + f.depth / 2];
   const mr = m => [m.x - MODULE / 2, m.z - MODULE / 2, m.x + MODULE / 2, m.z + MODULE / 2];
-  const surfaces = [...decks.map(d => ({ id: d.id, rect: dr(d) })), ...modules.map((m, k) => ({ id: `${m.end ? 'step' : 'gap'}:${k}`, rect: mr(m) }))];
-  // planks run front to back: every straight module and step is turned a quarter turn
-  for (const m of modules) if (Math.abs(Math.abs(m.rot) - Math.PI / 2) > 1e-6) fails.push(`${m.model} at ${m.x}, ${m.z} turned ${m.rot}: planks must run across the walk`);
+  const surfaces = [...decks.map(d => ({ id: d.id, side: d.side, rect: dr(d), kind: 'deck' })), ...fills.map((f, k) => ({ id: `${f.kind}:${k}`, side: f.side, rect: fr(f), kind: f.kind })), ...modules.map((m, k) => ({ id: `step:${k}`, side: m.side, rect: mr(m), kind: 'step' }))];
+  const sgn = side => (side === 'N' ? 1 : -1), walkable = surfaces.filter(s => s.kind !== 'step');
   // 12 m clear between the finished edges: the street-side edge of everything walkable
-  const nearN = Math.max(...surfaces.filter((_, k) => (k < decks.length ? decks[k].side : modules[k - decks.length].side) === 'N').map(s => s.rect[3]));
-  const nearS = Math.min(...surfaces.filter((_, k) => (k < decks.length ? decks[k].side : modules[k - decks.length].side) === 'S').map(s => s.rect[1]));
-  const clear = nearS - nearN; if (clear < plan.numbers.street.clear - EPS) fails.push(`roadway ${clear.toFixed(3)} m clear between finished edges, needs ${plan.numbers.street.clear}`);
-  for (const d of decks) if (Math.abs((d.side === 'N' ? Math.max(...d.z) : Math.min(...d.z)) - edge[d.side]) > EPS) fails.push(`${d.id}: deck front edge is not on the street edge ${edge[d.side]}`);
-  // no overlapping deck surfaces
+  const near = side => { const r = surfaces.filter(s => s.side === side).map(s => s.rect); return side === 'N' ? Math.max(...r.map(q => q[3])) : Math.min(...r.map(q => q[1])); };
+  const clear = near('S') - near('N'); if (clear < plan.numbers.street.clear - EPS) fails.push(`roadway ${clear.toFixed(3)} m clear between finished edges, needs ${plan.numbers.street.clear}`);
+  if (Math.abs(near('N') - edge.N) > EPS || Math.abs(near('S') - edge.S) > EPS) fails.push(`the walk's street edge is not on the street edge ${edge.N}, ${edge.S}`);
+  // no overlapping surfaces
   let worst = 0;
   for (let i = 0; i < surfaces.length; i++) for (let j = i + 1; j < surfaces.length; j++) { const o = area(surfaces[i].rect, surfaces[j].rect); worst = Math.max(worst, o); if (o > 0.01) fails.push(`${surfaces[i].id} overlaps ${surfaces[j].id} by ${o.toFixed(2)} m2`); }
-  // continuity: along each run, the decks and joining modules leave no gap and end where the run's steps begin
-  let gaps = 0;
+  // the walkable depth from the street edge at x: how far from the edge the surfaces run unbroken (decks, aprons and fills)
+  const depthAt = (side, x) => {
+    let d = 0, moved = true; const e = edge[side], s = sgn(side);
+    while (moved) { moved = false; for (const w of walkable) if (w.side === side && x >= w.rect[0] - 1e-6 && x <= w.rect[2] + 1e-6) { const a = s === 1 ? e - w.rect[3] : w.rect[1] - e, bk = s === 1 ? e - w.rect[1] : w.rect[3] - e; if (a <= d + 1e-6 && bk > d + 1e-6) { d = bk; moved = true; } } }
+    return d;
+  };
+  // continuity and walking depth: sampled along every run every 5 cm (a half-step inside each surface's edges), no sample short of MIN_DEPTH
+  let gaps = 0, minD = Infinity, maxD = -Infinity, samples = 0;
   for (const r of runs) {
-    const cover = surfaces.filter((s, k) => (k < decks.length ? decks[k].side : modules[k - decks.length].side) === r.side && !s.id.startsWith('step') && s.rect[0] > r.x0 - EPS && s.rect[2] < r.x1 + EPS && s.rect[1] < edge[r.side] + MODULE && s.rect[3] > edge[r.side] - MODULE).map(s => s.rect).sort((a, b) => a[0] - b[0]);
-    let at = r.x0;
-    for (const c of cover) { if (c[0] > at + EPS) { gaps++; fails.push(`run ${r.side} ${r.x0}..${r.x1}: no walk from x ${at.toFixed(2)} to ${c[0].toFixed(2)}`); } at = Math.max(at, c[2]); }
-    if (at < r.x1 - EPS) { gaps++; fails.push(`run ${r.side} ${r.x0}..${r.x1}: walk stops at ${at.toFixed(2)}`); }
+    for (let x = r.x0 + 0.025; x < r.x1; x += 0.05) { const d = depthAt(r.side, x); samples++; minD = Math.min(minD, d); maxD = Math.max(maxD, d); if (d < MIN_DEPTH - EPS) { gaps++; if (gaps < 6) fails.push(`run ${r.side} ${r.x0}..${r.x1}: only ${d.toFixed(2)} m of walk at x ${x.toFixed(2)}, needs ${MIN_DEPTH}`); } }
     const ends = modules.filter(m => m.end && m.side === r.side).map(m => m.x);
     for (const x of [r.x0 - MODULE / 2, r.x1 + MODULE / 2]) if (!ends.some(e => Math.abs(e - x) < EPS) && !(r.openEnds || []).some(e => Math.abs(e - x) < EPS)) fails.push(`run ${r.side} ${r.x0}..${r.x1}: no end step at x ${x}`);
   }
-  // entrance access: the door stands on its own deck, and that deck reaches the street edge (checked above)
+  // where a fill meets a deck the walking depth stays within MIN_DEPTH..MAX_DEPTH on both sides of the seam
+  let seams = 0, seamMin = Infinity, seamMax = -Infinity;
+  for (const f of fills) { const r = fr(f); for (const x of [r[0] - 0.01, r[0] + 0.01, r[2] - 0.01, r[2] + 0.01]) { if (!runs.some(q => q.side === f.side && x >= q.x0 && x <= q.x1)) continue; const d = depthAt(f.side, x); seams++; seamMin = Math.min(seamMin, d); seamMax = Math.max(seamMax, d); if (d < MIN_DEPTH - EPS || d > MAX_DEPTH + EPS) fails.push(`${f.kind} fill at x ${f.x}: ${d.toFixed(2)} m of walking depth at its seam, outside ${MIN_DEPTH}..${MAX_DEPTH}`); } }
+  // entrance access: the door stands on its own deck, and the walk is unbroken from the door to the street edge
   let doors = 0;
-  for (const d of decks) { if (!d.door) continue; doors++; const [x, z] = d.door; if (!(x >= d.x[0] - EPS && x <= d.x[1] + EPS && z >= Math.min(...d.z) - 0.06 && z <= Math.max(...d.z) + EPS)) fails.push(`${d.id}: door at ${x}, ${z} is off its deck`); }
-  // materials: a piece that touches a brick building's deck is brick (no wooden walk around a brick building)
-  for (const m of modules) for (const d of decks) if (d.brick && d.side === m.side && area([m.x - MODULE / 2 - 0.02, m.z - MODULE / 2, m.x + MODULE / 2 + 0.02, m.z + MODULE / 2], dr(d)) > 0.01 && !m.model.startsWith('brick-')) fails.push(`${m.model} at ${m.x} touches the brick deck of ${d.id}`);
-  // open frontage stays open: surveyed lots, and the depot street between its curbs
-  const open = [...plan.empty.map(e => ({ id: e.id, rect: e.rect })), ...plan.lines.filter(l => l.id === 'street:depot').map(l => ({ id: l.id, rect: [l.pts[0][0] - l.half, Math.min(...l.pts.map(p => p[1])), l.pts[0][0] + l.half, Math.max(...l.pts.map(p => p[1]))] }))];
+  for (const d of decks) {
+    if (!d.door) continue; doors++; const [x, z] = d.door;
+    if (!(x >= d.x[0] - EPS && x <= d.x[1] + EPS && z >= Math.min(...d.z) - 0.06 && z <= Math.max(...d.z) + EPS)) { fails.push(`${d.id}: door at ${x}, ${z} is off its deck`); continue; }
+    if (depthAt(d.side, x) < Math.abs(z - edge[d.side]) - EPS) fails.push(`${d.id}: the walk is broken between its door and the street edge`);
+  }
+  // fills only where a deck leaves a gap: a join sits exactly between two decks (the planner's joints), an apron exactly in front of one
+  for (const f of fills) { const r = fr(f);
+    if (f.kind === 'join') { if (!joints.some(j => j.side === f.side && Math.abs(j.from - r[0]) < EPS && Math.abs(j.to - r[2]) < EPS)) fails.push(`join fill at x ${f.x} does not match a joint between two decks`); if (!decks.some(d => d.side === f.side && Math.abs(d.x[1] - r[0]) < EPS) || !decks.some(d => d.side === f.side && Math.abs(d.x[0] - r[2]) < EPS)) fails.push(`join fill at x ${f.x} does not touch a deck on both sides`); }
+    else if (!decks.some(d => d.side === f.side && Math.abs(d.x[0] - r[0]) < EPS && Math.abs(d.x[1] - r[2]) < EPS)) fails.push(`apron at x ${f.x} is not in front of a deck`); }
+  // planks run across the street: a fill's boards are cut across its depth (a sliver thinner than THIN has no visible plank); steps descend along the street away from their run
+  for (const f of fills) if (f.depth >= THIN && !(f.width > 0 && f.depth > 0 && f.rot === (f.side === 'N' ? 0 : Math.PI))) fails.push(`${f.kind} fill at x ${f.x} is turned ${f.rot}: planks must run across the street`);
+  for (const m of modules) { const r = runs.find(q => q.side === m.side && (Math.abs(m.x - (q.x0 - MODULE / 2)) < EPS || Math.abs(m.x - (q.x1 + MODULE / 2)) < EPS)); if (!r) { fails.push(`${m.model} at ${m.x} is not at a run end`); continue; }
+    const west = Math.abs(m.x - (r.x0 - MODULE / 2)) < EPS; if (Math.abs(m.rot - (west ? -Math.PI / 2 : Math.PI / 2)) > 1e-6) fails.push(`${m.model} at ${m.x} descends the wrong way: it must descend away from its run`); }
+  // materials: a wooden piece never touches a brick building's deck (no wooden walk around a brick building)
+  for (const w of [...fills.filter(f => !f.brick).map(f => ({ id: f.kind, side: f.side, rect: fr(f) })), ...modules.filter(m => !m.model.startsWith('brick-')).map(m => ({ id: m.model, side: m.side, rect: mr(m) }))])
+    for (const d of decks) if (d.brick && d.side === w.side && area([w.rect[0] - 0.02, w.rect[1] - 0.02, w.rect[2] + 0.02, w.rect[3] + 0.02], dr(d)) > 0.01) fails.push(`${w.id} at ${((w.rect[0] + w.rect[2]) / 2).toFixed(2)} touches the brick deck of ${d.id}`);
+  // open frontage stays open: surveyed lots, the depot street between its curbs, the rear alley's mouths on the street edge
+  const open = [...plan.empty.map(e => ({ id: e.id, rect: e.rect })), ...plan.lines.filter(l => l.id === 'street:depot').map(l => ({ id: l.id, rect: [l.pts[0][0] - l.half, Math.min(...l.pts.map(p => p[1])), l.pts[0][0] + l.half, Math.max(...l.pts.map(p => p[1]))] })),
+    ...plan.lines.filter(l => l.id.startsWith('track:alley')).flatMap(l => l.pts.filter(p => Math.abs(Math.abs(p[1] - plan.numbers.street.z) - plan.numbers.street.clear / 2) < 1e-6).map(p => ({ id: `${l.id} mouth at ${p[0]}`, rect: [p[0] - l.half, p[1] - 3, p[0] + l.half, p[1]] })))];
   for (const s of surfaces) for (const o of open) if (area(s.rect, o.rect) > 0.01) fails.push(`${s.id} lies on ${o.id}, which must stay open`);
-  return { fails, measured: { clearRoadwayM: +clear.toFixed(3), runs: runs.length, decks: decks.length, joiningModules: modules.filter(m => !m.end).length, steps: modules.filter(m => m.end).length, maxOverlapM2: +worst.toFixed(4), runGaps: gaps, doorsOnDecks: doors } };
+  const sum = list => list.reduce((t, s) => t + (s.rect[2] - s.rect[0]) * (s.rect[3] - s.rect[1]), 0), fillArea = sum(surfaces.filter(s => s.kind === 'join' || s.kind === 'apron')), allArea = sum(walkable);
+  return { fails, measured: { clearRoadwayM: +clear.toFixed(3), runs: runs.length, decks: decks.length, joinFills: fills.filter(f => f.kind === 'join').length, apronFills: fills.filter(f => f.kind === 'apron').length, steps: modules.filter(m => m.end).length, maxOverlapM2: +worst.toFixed(4), runGaps: gaps, doorsOnDecks: doors,
+    walkingDepthM: { min: +minD.toFixed(3), max: +maxD.toFixed(3), samples }, seams: { count: seams, min: +seamMin.toFixed(3), max: +seamMax.toFixed(3) }, fillAreaM2: +fillArea.toFixed(2), deckAreaM2: +(allArea - fillArea).toFixed(2) } };
 }
 export const walkFailures = plan => walkChecks(plan).fails;
 

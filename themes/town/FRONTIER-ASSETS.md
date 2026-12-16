@@ -33,6 +33,12 @@ If any check fails, nothing changes. `town/assets/packs/active.json` names the a
 
 ## Moving to a new release
 
-1. Change `version`, `sha256` and `models` in the lock (and `manifestSchema` if it changed).
+1. Change `version`, `sha256`, `models` and `source` in the lock (and `manifestSchema` if it changed).
 2. Run the sync.
-3. Commit the lock.
+3. Run `node themes/town/tools/boardwalk.mjs`: the frontier plan imports a committed copy of the pack's boardwalk planner (`town/engine/frontier/boardwalk.js`), and a test fails while it differs from the active pack's `boardwalk.mjs`.
+4. Run `node themes/town/prototype/check-walks.mjs <port>` against a static server on the worktree: it compares each Main Street model's deck with its boardwalk metadata and measures the drawn walks.
+5. Commit the lock and the copy.
+
+## The Main Street walk
+
+The plan (`town/engine/frontier/plan.js`, `walksOf`) places Main Street with the pack's `planWalkRun`, from each asset's `boardwalk` metadata in the capability file: the deck's street edge on the street edge, an apron where a deck is shallower than 1.8 m, and a fill (cut from the pack's `walk-straight` boards at draw time by `makeWalkFill`) between neighboring decks. Each run ends in the pack's `walk-steps`. The pack has no brick walk, so fills beside brick buildings and brick steps are drawn by the page (`scene/frontier/brick.js`).

@@ -1,0 +1,280 @@
+{
+ "at": "2026-12-16T05:28:51.681Z",
+ "pack": "2.0.4",
+ "deckMetadata": {
+  "models": 14,
+  "matching": 12,
+  "worstMatchingDiffM": 0.003,
+  "known": [
+   "bank-camp: differs by 0.561 m (metadata deck inside the model's boards)",
+   "land-office-camp: differs by 0.538 m (metadata deck inside the model's boards)"
+  ],
+  "rows": [
+   {
+    "model": "assay-office-camp",
+    "glb": [
+     -1.79,
+     0.59,
+     3.16,
+     5.16
+    ],
+    "meta": [
+     -1.7925,
+     0.5925,
+     3.16,
+     5.16
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "bank-camp",
+    "glb": [
+     -1.865,
+     1.665,
+     3.96,
+     6.14
+    ],
+    "meta": [
+     -1.54375,
+     1.10375,
+     4.14,
+     6.14
+    ],
+    "diff": 0.561
+   },
+   {
+    "model": "bank-railroad-town",
+    "glb": [
+     -2.203,
+     2.203,
+     4.31,
+     6.31
+    ],
+    "meta": [
+     -2.205,
+     2.205,
+     4.31,
+     6.31
+    ],
+    "diff": 0.002
+   },
+   {
+    "model": "boarding-house-city",
+    "glb": [
+     -2.262,
+     2.262,
+     4.32,
+     5.77
+    ],
+    "meta": [
+     -2.265,
+     2.265,
+     4.32,
+     5.77
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "brick-block-3-end",
+    "glb": [
+     -7.5,
+     7.5,
+     5.72,
+     7.5
+    ],
+    "meta": [
+     -7.5,
+     7.5,
+     5.72,
+     7.5
+    ],
+    "diff": 0
+   },
+   {
+    "model": "brick-block-3-mid",
+    "glb": [
+     -7.5,
+     7.5,
+     5.72,
+     7.5
+    ],
+    "meta": [
+     -7.5,
+     7.5,
+     5.72,
+     7.5
+    ],
+    "diff": 0
+   },
+   {
+    "model": "general-store-camp",
+    "glb": [
+     -1.957,
+     1.957,
+     2.635,
+     3.605
+    ],
+    "meta": [
+     -1.96,
+     1.96,
+     2.635,
+     3.605
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "hotel-railroad-town",
+    "glb": [
+     -3.312,
+     3.312,
+     3.63,
+     5.41
+    ],
+    "meta": [
+     -3.315,
+     3.315,
+     3.63,
+     5.41
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "land-office-camp",
+    "glb": [
+     -1.77,
+     1.57,
+     3.19,
+     5.28
+    ],
+    "meta": [
+     -1.4725,
+     1.0325,
+     3.37,
+     5.28
+    ],
+    "diff": 0.538
+   },
+   {
+    "model": "livery-stable-railroad-town",
+    "glb": [
+     -2.601,
+     2.601,
+     4.16,
+     5.56
+    ],
+    "meta": [
+     -2.604,
+     2.604,
+     4.16,
+     5.56
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "post-office-camp",
+    "glb": [
+     -1.494,
+     1.014,
+     3.12,
+     4.19
+    ],
+    "meta": [
+     -1.49625,
+     1.01625,
+     3.12,
+     4.19
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "saloon-camp",
+    "glb": [
+     -1.887,
+     1.887,
+     2.875,
+     3.845
+    ],
+    "meta": [
+     -1.89,
+     1.89,
+     2.875,
+     3.845
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "telegraph-office-camp",
+    "glb": [
+     -1.64,
+     0.56,
+     3.12,
+     5.12
+    ],
+    "meta": [
+     -1.6425,
+     0.5625,
+     3.12,
+     5.12
+    ],
+    "diff": 0.003
+   },
+   {
+    "model": "theater-city",
+    "glb": [
+     -3.897,
+     3.897,
+     5.115,
+     6.565
+    ],
+    "meta": [
+     -3.9,
+     3.9,
+     5.115,
+     6.565
+    ],
+    "diff": 0.003
+   }
+  ]
+ },
+ "realDecks": {
+  "fillOnRealDeckM2": 0,
+  "fillOnKnownMetadataGapM2": 2.798,
+  "worst": null,
+  "deckOnDeckM2": 0
+ },
+ "page": {
+  "misses": [],
+  "drawn": {
+   "planks": 365,
+   "boxes": 489,
+   "woodFills": 20,
+   "planksAcross": 334,
+   "planksOnSlivers": 31,
+   "surfaces": 57,
+   "pairs": 1596,
+   "maxOverlapM2": 0,
+   "maxPlankOverlapM2": 0,
+   "deckHeightDiffM": {
+    "max": 0,
+    "seams": 24
+   },
+   "seams": {
+    "count": 103,
+    "min": 1.8,
+    "max": 2
+   },
+   "steps": {
+    "planned": 5,
+    "placed": 5
+   },
+   "brick": {
+    "fills": 7,
+    "steps": 3,
+    "mesh": true
+   }
+  },
+  "bad": []
+ },
+ "pass": true,
+ "fails": []
+}

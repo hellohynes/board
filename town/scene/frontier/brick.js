@@ -1,6 +1,6 @@
-// Brick walks beside brick buildings (the model pack has wood walks only): 1.5 m paved pieces at the decks' 0.30 m height,
-// bricks laid across the walk like the wooden planks, and a two-step brick stair at a run's end. Drawn from the plan's
-// 'brick-walk' and 'brick-steps' modules, merged into one mesh. A stand-in until the pack ships its own brick walk.
+// Brick walks beside brick buildings (the model pack has wood walks only): paved fills cut to the gap between decks, at the decks'
+// 0.30 m height, bricks laid across the walk like the wooden planks, and a two-step brick stair at a run's end. Drawn from the
+// plan's brick fills and its 'brick-steps' modules, merged into one mesh. A stand-in until the pack ships its own brick walk.
 import * as T from '../../vendor/three/three.module.js';
 import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js';
 
@@ -24,14 +24,16 @@ function planarUV(geo) {
   }
   geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); return geo;
 }
-// modules: the plan's brick modules; ground(x, z) the terrain height. Returns a mesh, or null with no brick walks.
-export function drawBrickWalks(group, modules, ground) {
-  const list = modules.filter(m => m.model === 'brick-walk' || m.model === 'brick-steps'); if (!list.length) return null;
+// modules: the plan's modules (the brick steps are drawn); fills: its brick fills [{ x, z, width, depth }]; ground(x, z) the terrain
+// height. Returns a mesh, or null with no brick walks.
+export function drawBrickWalks(group, modules, ground, fills = []) {
+  const list = [...modules.filter(m => m.model === 'brick-steps'), ...fills.map(f => ({ ...f, model: 'brick-fill', rot: 0 }))]; if (!list.length) return null;
   const geos = [], base = new T.Matrix4();
   for (const m of list) {
+    const w = m.model === 'brick-fill' ? m.width : M, d = m.model === 'brick-fill' ? m.depth : M;
     let top = -Infinity, low = Infinity;
-    for (let i = 0; i <= 3; i++) for (let j = 0; j <= 3; j++) { const h = ground(m.x - M / 2 + M * i / 3, m.z - M / 2 + M * j / 3); top = Math.max(top, h); low = Math.min(low, h); }
-    const parts = m.model === 'brick-walk' ? [[M, TOP, M, 0, 0]] : [[M, TOP, M / 2, 0, -M / 4], [M, TOP / 2, M / 2, 0, M / 4]];   // a step: the high half against the walk, a half-height tread beyond
+    for (let i = 0; i <= 3; i++) for (let j = 0; j <= 3; j++) { const h = ground(m.x - w / 2 + w * i / 3, m.z - d / 2 + d * j / 3); top = Math.max(top, h); low = Math.min(low, h); }
+    const parts = m.model === 'brick-fill' ? [[w, TOP, d, 0, 0]] : [[M, TOP, M / 2, 0, -M / 4], [M, TOP / 2, M / 2, 0, M / 4]];   // a step: the high half against the walk, a half-height tread beyond
     for (const [w, h, d, ox, oz] of parts) {
       const hh = h + (top - low) + 0.05, box = new T.BoxGeometry(w, hh, d);
       box.translate(ox, -hh / 2 + h, oz);                    // top at h above the grade, foundation down to the lowest ground
