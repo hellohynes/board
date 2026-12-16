@@ -152,6 +152,7 @@ The builder is a pure function over the same objects `statePayload()` in server.
     }
   ],
   "lastTwoWeeks": { "orgs": [ { "org": "ada", "label": "Ada", "days": [ { "date": "2026-11-26", "prs": 1, "tickets": 2 } ], "totalLine": "9 PRs merged, 6 tickets closed" } ] },
+  "year": { "from": "2025-12-14", "to": "2026-12-16", "total": 1234, "asOf": "time of the last good read", "weeks": [ [null, null, null, 2, 0, 0, 0] ], "error": null },
   "holding": [ { "id": "...", "text": "...", "createdAt": "...", "returnsWhen": { "type": "meeting | date | effort | none", "label": "when you meet Ana Lee", "person": "name or null", "date": "date or null", "effortId": "id or null" }, "status": "holding | due | done" } ],
   "topicMap": { "...": "the merged topic map" },
   "sourceTable": [ { "source": "calendar", "org": "dialpad", "status": "connected | not_connected | error", "fetchedAt": "...", "fetched": "11 events", "errors": [] } ],
@@ -159,6 +160,7 @@ The builder is a pure function over the same objects `statePayload()` in server.
   "limits": { "needs_you": 40, "needs_you_shown": 8, "people": 6, "pushing": 5, "agenda_per_meeting": 4, "noReplyNeeded": 2 }
 }
 ```
+- `year` is the past-year GitHub contribution chart of the work account, or `null` when GitHub is not connected or the chart was never read. `weeks` has 53 columns of 7 cells (Sunday first, the last column holds today). A cell is a count, or `null` for a day before the first day GitHub gave or after today. A cell's date is `from` plus 7 * column + row days. `error` is a scrubbed reason while the last read failed (then `weeks` is the last good chart, or empty), else `null`. The fetcher stores the calendar in the github envelope as `data.year` (`{ fetchedAt, total, days: [[date, count]] }`, read at most once a day) and a failed read as `data.yearError`.
 - The sections array has exactly the seven entries above in that order; the input box is a page element, not a section.
 - A section whose sources are all `not_connected` has `status: "not_connected"`, `notConnected` listing them, and no rows. A connected section with nothing says `status: "empty"` and `emptyLine`.
 - Every row has at least one entry in `sources` with a `rule`. The rule text is how the user audits why a line exists.

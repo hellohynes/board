@@ -163,7 +163,19 @@ export function gridWeeks(days) {
   });
   return { weeks: Array.from(weeks, w => w || Array(7).fill(null)), max };
 }
+// ---------- the past-year chart ----------
+// Level 0 is no contribution; each number below is the first count of the next level (1 to 2, 3 to 5, 6 to 9, 10 or more). The only place
+// the year chart's shades are decided: GitHub counts commits, PRs, reviews and issues, so the 14-day grid's relative scale does not fit it.
+export const YEAR_LEVEL_STARTS = [1, 3, 6, 10];
+export const yearLevel = count => (count > 0 ? YEAR_LEVEL_STARTS.filter(t => count >= t).length : 0);
+// The server's `year` ({ from, weeks: [[count|null x 7]] }) as cells: Sunday on top, the date of each from `from` (the Sunday of the first column).
+export function yearCells(year) {
+  if (!year || !year.from || !year.weeks || !year.weeks.length) return [];
+  const start = utc(year.from).getTime();
+  return year.weeks.map((week, w) => week.map((count, r) => (count == null ? null : { date: new Date(start + (7 * w + r) * 864e5).toISOString().slice(0, 10), count, level: yearLevel(count) })));
+}
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const yearCellTitle = d => `${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(utc(d.date)).replace(',', '')}: ${d.count ? plural(d.count, 'contribution', 'contributions') : 'no contributions'}`;
 // The tooltip and screen-reader text of one day.
 export function cellTitle(d) {
   const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(utc(d.date)).replace(',', '');

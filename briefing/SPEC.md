@@ -73,6 +73,14 @@ reading. Lines drop when they're done, and new ones arrive in their section.
    authored plus tickets I closed, per day, with one total line under it.
    - GitHub search (author:me, merged, by day), Linear completed issues, Jira
      resolved issues.
+   - Below the org grids, one past-year chart of the work account's GitHub
+     contributions (hynes-dialpad only; the personal account is not shown):
+     53 week columns, Sunday on top, the last column ending today, hover a day
+     for its date and count. One GraphQL call, `contributionsCollection
+     .contributionCalendar`, read at most once a day. Shades come from fixed
+     counts: 0, 1-2, 3-5, 6-9, 10 or more. If the call fails or `gh` is not
+     signed in, the panel keeps the 14-day grids and a notice says the year
+     chart could not be read.
 
 9. Input box: "Tell me anything." A thought, a follow-up or a reminder goes
    to Holding; a note about an effort goes to that effort's agent.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   agendaBullets, capFirst, capRows, cardIdFromHref, cellTitle, createOrderKeeper, dateLine, dayViewUrl, flagFrom, greeting, gridWeeks, holdingIdOf, initials, isMarked, levelFor,
-  meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, sourceLines,
+  meetingTime, meetingWhen, mergeBriefing, notConnectedLine, orderRows, routedLine, sectionNote, sourceLines, yearCells, yearLevel,
 } from '../src/lib/briefing.js';
 import { healthNotices, rowFreshness } from '../src/lib/sourceHealth.js';
 
@@ -275,4 +275,14 @@ test('one toast per failing source, not per attempt: more failed attempts in the
   assert.notEqual(healthNotices([failing('github', 'GitHub', '2026-12-10T18:00:00Z')], 'America/New_York')[0].id, one[0].id, 'a new failure after a good check shows again');
   assert.equal(healthNotices([failing('github', 'GitHub', '2026-12-10T15:10:00Z'), failing('github', 'GitHub', '2026-12-10T15:20:00Z')]).length, 1);
   assert.ok(one[0].reconnect.command && !/ghp_|Bearer|lin_api_/.test(JSON.stringify(one)), 'the notice names a command, never a token');
+});
+
+test('year chart: fixed count thresholds give five levels, and each cell dates from the first column\'s Sunday', () => {
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 9, 10, 400].map(yearLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  const cells = yearCells({ from: '2025-12-14', weeks: [[null, null, null, 2, 0, 0, 0], [12, 0, 0, 0, 0, 0, 6]] });
+  assert.equal(cells.length, 2);
+  assert.deepEqual(cells[0].map(c => c && c.date), [null, null, null, '2025-12-17', '2025-12-18', '2025-12-19', '2025-12-20']);
+  assert.deepEqual(cells[1][0], { date: '2025-12-21', count: 12, level: 4 });
+  assert.deepEqual(cells[1][6], { date: '2025-12-27', count: 6, level: 3 });
+  assert.deepEqual(yearCells(null), []);
 });
