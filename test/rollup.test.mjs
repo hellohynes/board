@@ -80,3 +80,16 @@ test('a finished worker item leaves the drawer a day after its terminal closed, 
   assert.equal(card.hiddenItems, 1);
   assert.equal(card.counts.done, 3, 'a hidden item is still counted');
 });
+
+test('a Done item that only repeats its effort (same id or name) is left out of the effort; a live one or a differently named one stays', () => {
+  const e = { id: 'ada-react19', title: 'Ada react19', state: 'open' };
+  const q = { id: 'q', effortId: 'ada-react19', col: 'waiting', title: 'Start the upgrade?' };
+  const [card] = rollupCards([e], [{ id: 'ada-react19', effortId: 'ada-react19', col: 'done', title: 'Ada react19' }, q]);
+  assert.deepEqual([card.itemIds, card.counts], [['q'], { waiting: 1 }]);
+  const [byName] = rollupCards([e], [{ id: 'x', effortId: 'ada-react19', col: 'done', title: 'Ada React 19' }, q]);
+  assert.deepEqual(byName.itemIds, ['q'], 'the same name with other case and spacing');
+  const [live] = rollupCards([e], [{ id: 'ada-react19', effortId: 'ada-react19', col: 'building', title: 'Ada react19' }, q]);
+  assert.deepEqual(live.itemIds, ['ada-react19', 'q'], 'a placeholder that is still open stays');
+  const [other] = rollupCards([e], [{ id: 'y', effortId: 'ada-react19', col: 'done', title: 'Byron on React 19' }, q]);
+  assert.deepEqual(other.itemIds, ['y', 'q'], 'a finished real item stays in the drawer under Done');
+});
