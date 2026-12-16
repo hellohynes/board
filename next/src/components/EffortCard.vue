@@ -22,7 +22,7 @@ const morePrs = computed(() => prs.value.length - shownPrs.value.length);
 // In the Waiting column the card is already waiting on the person, so the 'Awaiting you' badge says nothing new: show which items wait instead (titles, three at most; the drawer has the rest).
 const inWaiting = computed(() => props.card.col === 'waiting');
 const MAX_WAITING_ITEMS = 4;
-const waitingItems = computed(() => (inWaiting.value ? (props.card.itemIds || []).map((id) => cardById.value[id]).filter((c) => c && (c.col === 'waiting' || c.status === 'Awaiting you')) : []));
+const waitingItems = computed(() => (inWaiting.value ? [...(props.card.itemIds || []), ...(props.card.sections || []).flatMap((x) => x.itemIds || [])].map((id) => cardById.value[id]).filter((c) => c && (c.col === 'waiting' || c.status === 'Awaiting you')) : []));
 const shownWaiting = computed(() => waitingItems.value.slice(0, MAX_WAITING_ITEMS));
 const moreWaiting = computed(() => waitingItems.value.length - shownWaiting.value.length);
 const showBadge = computed(() => !(inWaiting.value && props.card.status === 'Awaiting you'));
