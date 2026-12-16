@@ -29,7 +29,7 @@ export function walkChecks(plan) {
   if (!runs.length) return { fails: ['no walk runs'], measured: {} };
   const dr = d => [d.x[0], Math.min(...d.z), d.x[1], Math.max(...d.z)];
   const fr = f => [f.x - f.width / 2, f.z - f.depth / 2, f.x + f.width / 2, f.z + f.depth / 2];
-  const mr = m => [m.x - MODULE / 2, m.z - MODULE / 2, m.x + MODULE / 2, m.z + MODULE / 2];
+  const mr = m => [m.x - MODULE / 2, m.z - (m.depth ?? MODULE) / 2, m.x + MODULE / 2, m.z + (m.depth ?? MODULE) / 2];   // a brick step is as wide as its walk is deep
   const surfaces = [...decks.map(d => ({ id: d.id, side: d.side, rect: dr(d), kind: 'deck' })), ...fills.map((f, k) => ({ id: `${f.kind}:${k}`, side: f.side, rect: fr(f), kind: f.kind })), ...modules.map((m, k) => ({ id: `step:${k}`, side: m.side, rect: mr(m), kind: 'step' }))];
   const sgn = side => (side === 'N' ? 1 : -1), walkable = surfaces.filter(s => s.kind !== 'step');
   // 12 m clear between the finished edges: the street-side edge of everything walkable
@@ -63,8 +63,8 @@ export function walkChecks(plan) {
     const ends = modules.filter(m => m.end && m.side === r.side).map(m => m.x);
     for (const x of [r.x0 - MODULE / 2, r.x1 + MODULE / 2]) if (!ends.some(e => Math.abs(e - x) < EPS) && !(r.openEnds || []).some(e => Math.abs(e - x) < EPS)) fails.push(`run ${r.side} ${r.x0}..${r.x1}: no end step at x ${x}`);
   }
-  // where a fill meets a deck the walking depth stays within MIN_DEPTH..MAX_DEPTH on both sides of the seam; a brick walk is the
-  // pack's 3 m deep panel (brickFrontage), so on its side of a seam the ceiling is that walk's own depth
+  // where a fill meets a deck the walking depth stays within MIN_DEPTH..MAX_DEPTH on both sides of the seam; a brick walk is as
+  // deep as the pack's panel (brickFrontage: 1.8 or 2 m), so on its side of a seam the ceiling is that walk's own depth
   const maxAt = (side, x) => Math.max(MAX_DEPTH, ...decks.filter(d => d.brick && d.side === side && x >= d.x[0] - 1e-6 && x <= d.x[1] + 1e-6).map(d => d.depth));
   let seams = 0, seamMin = Infinity, seamMax = -Infinity;
   for (const f of fills) { const r = fr(f); for (const x of [r[0] - 0.01, r[0] + 0.01, r[2] - 0.01, r[2] + 0.01]) { if (!runs.some(q => q.side === f.side && x >= q.x0 && x <= q.x1)) continue; const d = depthAt(f.side, x); seams++; seamMin = Math.min(seamMin, d); seamMax = Math.max(seamMax, d); if (d < MIN_DEPTH - EPS || d > maxAt(f.side, x) + EPS) fails.push(`${f.kind} fill at x ${f.x}: ${d.toFixed(2)} m of walking depth at its seam, outside ${MIN_DEPTH}..${maxAt(f.side, x)}`); } }

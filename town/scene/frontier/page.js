@@ -18,11 +18,10 @@ import { createCountry } from '../country.js';
 import { buildRegionPieces } from '../buildings.js';
 import { loadStorefronts, drawStorefronts } from '../storefronts.js';
 import { townLoader } from '../figures.js';
-import { makeWalkFill } from '../../engine/frontier/boardwalk.js';
+import { makeWalkFill, makeBrickFill } from '../../engine/frontier/boardwalk.js';
 import { loadTreeKit, createTrees } from '../trees.js';
 import { ClearanceAudit } from '../clearance.js';
 import { drawDiag } from './diag.js';
-import { makeBrickFill } from './brick.js';
 import { roadMaps } from '../../engine/frontier/paving.js';
 
 const $ = s => document.querySelector(s);
@@ -67,7 +66,8 @@ async function start() {
   const PACK = new URL(`../../assets/packs/${active.version}/`, import.meta.url).href;
   const [snap, capFile] = await Promise.all([fetch('./data/sample.json').then(r => r.json()), fetch(`${PACK}asset-capabilities.json`).then(r => r.json())]);
   const caps = capFile.assets, ledger = readLedger(), recorded = Object.fromEntries(Object.entries(ledger).map(([k, v]) => [k, v.stage]));
-  const planArgs = { snap, caps, recorded };
+  // #walk=2m draws the deck-free brick blocks with the pack's optional 2 m walk (-2m block, panel and step) instead of the default 1.8 m
+  const planArgs = { snap, caps, recorded, brickDepth: hashOpts().get('walk') === '2m' ? 2 : 1.8 };
   const plan = LAYOUT === 'd3' ? planD3(planArgs) : planFrontier(planArgs), layout = frontierLayout(plan);
   const added = recordStages(ledger, plan);
   S.plan = plan; S.layout = layout; S.pack = { version: active.version, sha256: active.sha256 }; S.ledger = ledger;
@@ -76,7 +76,7 @@ async function start() {
   // terrain: generated in a worker that plans the sample again (the plan's built ground cannot be posted)
   const key = `${terrainKey(layout)}:${LAYOUT === 'd3' ? D3_VERSION : FRONTIER_VERSION}`;
   const models = [...new Set(plan.buildings.filter(b => b.model).map(b => b.model)
-    .concat(plan.walks.modules.map(m => m.model), plan.walks.panels?.length ? ['walk-brick-1-5'] : [], ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
+    .concat(plan.walks.modules.map(m => m.model), ...new Set((plan.walks.panels || []).map(p => p.model)), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
   const tModels = performance.now();
   const loadGlb = file => fetch(`${PACK}${file}`).then(r => { if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.arrayBuffer(); }).then(buf => townLoader().parseAsync(buf, PACK)).then(g => g.scene);
   const [{ terrain, source, ms }, treeKit, kitModels, walkTemplate, brickTemplate] = await Promise.all([
@@ -86,14 +86,14 @@ async function start() {
     // the pack's straight walk, as loaded (its own materials): makeWalkFill cuts the infill boards from them
     plan.walks.fills.some(f => !f.brick) ? loadGlb('walk-straight.glb') : null,
     // the pack's brick panel, as loaded: makeBrickFill cuts the gap fills beside a brick walk from its materials
-    plan.walks.fills.some(f => f.brick) ? loadGlb('walk-brick-1-5.glb') : null,
+    plan.walks.fills.some(f => f.brick) ? loadGlb(`${plan.walks.panels[0].model}.glb`) : null,
   ]);
   const group = new T.Group(); group.name = 'frontier'; scene.add(group);
   const sampler = makeSampler(terrain);
   const kit = makeKit({ scene, parent: group, ground: sampler, rand: seeded(plan.seed >>> 0 || 1), waterY: WATER_LEVEL });
   // the built-up ground: packed dirt inside the town's core rects (grass at the edge), and the streets' own surface from the pack's road
-  // textures, 3 m repeat: cobblestone with its normal map at the city stage, packed dirt with wheel lanes before (Denver keeps the plain ground)
-  const street = LAYOUT === 'd3' ? null : await streetStyle(PACK, plan, hashOpts().get('street'));
+  // textures (24 x 12 m and 12 x 12 m repeats, roads.json): cobblestone at the city stage, packed dirt before, each with its normal map (Denver keeps the plain ground)
+  const street = LAYOUT === 'd3' ? null : await streetStyle(PACK, capFile.roadIndex, plan, hashOpts().get('street'));
   const style = LAYOUT === 'd3' ? undefined : { street, coreAmt: { camp: 0.45, 'railroad-town': 0.8, city: 0.95 }[plan.stage] ?? 0, core: plan.core };
   const ground = buildGround(group, terrain, { sun, clock, kit, style });
   S.terrain = { key, terrain, ground, source, ms, group };
@@ -141,18 +141,21 @@ async function start() {
 }
 
 // The streets as straight runs for the ground shader (axis 0 east-west or 1 north-south, centerline, from, to), and the stage's road
-// textures from the verified package (PAVING.md: sRGB color maps, linear normal, repeat wrapping, mipmaps, all set by the pack's roadMaps).
-// #street=dirt or #street=cobble shows the other stage's surface (the checks measure both).
-async function streetStyle(PACK, plan, force) {
+// textures from the verified package: the pack's road index (roads.json, capability file `roadIndex`) names each color map, its
+// normal map and the repeat in meters (PAVING.md: sRGB color maps, linear normals, repeat wrapping, mipmaps, all set by the pack's
+// roadMaps). #street=dirt or #street=cobble shows the other stage's surface (the checks measure both).
+async function streetStyle(PACK, roadIndex, plan, force) {
+  if (!roadIndex) throw new Error('the model package has no road index (needs 2.0.7 or later)');
+  const roads = await fetch(`${PACK}${roadIndex}`).then(r => { if (!r.ok) throw new Error(`${roadIndex}: ${r.status}`); return r.json(); });
   const streets = plan.lines.filter(l => l.kind === 'street').map(l => {
     const [a, b] = [l.pts[0], l.pts[l.pts.length - 1]];
     if (Math.abs(a[1] - b[1]) < 1e-6) return [0, a[1], Math.min(a[0], b[0]), Math.max(a[0], b[0])];
     if (Math.abs(a[0] - b[0]) < 1e-6) return [1, a[0], Math.min(a[1], b[1]), Math.max(a[1], b[1])];
     throw new Error(`${l.id} is not a straight east-west or north-south street`);
   });
-  const city = force === 'cobble' || (force !== 'dirt' && plan.stage === 'city'), load = f => new T.TextureLoader().loadAsync(`${PACK}textures/${f}`);
-  const [color, normal] = await Promise.all([load(city ? 'cobblestone.png' : 'packed-dirt.png'), city ? load('cobblestone-normal.png') : null]);
-  const m = roadMaps(T, color, normal); const out = { kind: city ? 2 : 1, color: m.map, normal: m.normalMap || null, normalScale: m.normalScale?.x ?? 0, streets }; m.dispose();
+  const city = force === 'cobble' || (force !== 'dirt' && plan.stage === 'city'), name = city ? 'cobblestone' : 'packed-dirt', spec = roads[name], load = f => new T.TextureLoader().loadAsync(`${PACK}${f}`);
+  const [color, normal] = await Promise.all([load(spec.file), load(roads[spec.normal].file)]);
+  const m = roadMaps(T, color, normal, spec.repeatMeters); const out = { kind: city ? 2 : 1, color: m.map, normal: m.normalMap, normalScale: m.normalScale.x, repeat: spec.repeatMeters, streets }; m.dispose();
   return out;
 }
 

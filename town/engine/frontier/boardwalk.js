@@ -14,11 +14,14 @@ export function planWalkRun(caps, lots, {side='N', streetZ=0, clear=12, grade=0,
   const info=meta(lot.model);
   if(!info||!Number.isFinite(lot.x))throw Error('Expected model and x in meters');
   const board=info.boardwalk?.placementSource?meta(info.boardwalk.placementSource).boardwalk:info.boardwalk;
-  if(board?.type!=='porch')throw Error(lot.model+' needs its own frontage treatment or a run break');
-  const p=board.sections[0];
+  const p=board?.type==='external'?{
+   street:board.runX.map(x=>[x,board.topMeters,board.pavingLipZ]),
+   height:board.topMeters,depth:board.depth??(board.pavingLipZ-board.pavingBackZ)
+  }:board?.type==='porch'?board.sections[0]:null;
+  if(!p)throw Error(lot.model+' needs its own frontage treatment or a run break');
   const [left,right]=p.street.map(point=>lot.x+sign*point[0]).sort((a,b)=>a-b);
   // Accept the inherited 1.78 m clear depth where a 1.80 m target would add a sliver.
-  const depth=minDepth<=1.8 && p.depth>=1.78 ? p.depth : Math.max(minDepth,p.depth);
+  const depth=board.type==='external'?p.depth:minDepth<=1.8 && p.depth>=1.78 ? p.depth : Math.max(minDepth,p.depth);
   const gap=depth-p.depth;
   const z=curb-sign*(p.street[0][2]+gap);
   const entry=board.entrance;
