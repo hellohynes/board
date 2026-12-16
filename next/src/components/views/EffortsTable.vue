@@ -20,7 +20,9 @@ const modal = ref(''), busy = ref(false), error = ref(''), pending = ref(null);
 const stageName = col => (stages.value.find(s => s.id === col) || {}).title || col;
 const count = computed(() => { const m = {}; for (const c of activeCards.value) if (c.effortId) m[c.effortId] = (m[c.effortId] || 0) + (c.col === 'done' ? 0 : 1); return m; });
 // Empty: an open or parked effort with nothing live in it (the server's roll-up flag). It has no card on the board; it is listed here, tagged Empty.
-const isEmpty = id => !!(effortCardById.value[id] && effortCardById.value[id].empty);
+// A sub-effort of an empty effort is empty too (the parent counts its sections' items), so it is tagged and archived with it, not left behind as a new empty card.
+const emptyKids = computed(() => new Set(Object.values(effortCardById.value).filter(ec => ec.empty).flatMap(ec => (ec.sections || []).map(x => x.id))));
+const isEmpty = id => !!(effortCardById.value[id] && effortCardById.value[id].empty) || emptyKids.value.has(id);
 const emptyIds = computed(() => modelEfforts.value.filter(e => ['open', 'parked'].includes(e.state) && isEmpty(e.id)).map(e => e.id));
 const effortTitle = id => (modelEfforts.value.find(e => e.id === id) || {}).title || '';
 const match = (hay) => { const ts = q.value.toLowerCase().split(/\s+/).filter(Boolean); const h = hay.join(' ').toLowerCase(); return ts.every(t => h.includes(t)); };
