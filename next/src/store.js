@@ -80,7 +80,8 @@ export const activeCards = computed(() => board.value.cards.filter(c => !c.archi
 export const effortCards = computed(() => server.value.effortCards || []);
 export const effortCardById = computed(() => Object.fromEntries(effortCards.value.map(e => [e.id, e])));
 const carded = computed(() => new Set(effortCards.value.flatMap(e => [e.id, ...(e.sections || []).map(s => s.id)])));
-export const laneCards = computed(() => [...activeCards.value.filter(c => !c.effortId || !carded.value.has(c.effortId)), ...effortCards.value.map(asLaneCard)]);
+// An effort with nothing live in it (the server flags it `empty`) is not a card on the columns: the Efforts table lists it with an Empty tag, and its drawer still opens.
+export const laneCards = computed(() => [...activeCards.value.filter(c => !c.effortId || !carded.value.has(c.effortId)), ...effortCards.value.filter(e => !e.empty).map(asLaneCard)]);
 // The Now panel's rows, and the one queue number the Now tab badge, the header count and
 // "N more need you" + 1 all read.
 export const nowItems = computed(() => server.value.items || []);

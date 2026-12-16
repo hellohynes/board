@@ -38,8 +38,17 @@ test('an item in the stored Parked column that nobody paused needs a next step: 
   assert.equal(r.driverItemId, 'a');
   assert.equal(r.badge, '1 need a next step · 1 in review');
   assert.equal(rollupEffort(open, [item('a', 'idle', { pausedAt: '2026-12-01' })]).col, 'idle', 'an item a person paused is Parked');
-  assert.equal(rollupEffort(open, []).col, 'chief', 'an effort with no item yet needs a next step too');
   assert.equal(rollupEffort(open, [item('a', 'done')]).status, 'Nothing open');
+});
+
+test('an effort with nothing live in it is empty: out of the columns, and it says so instead of asking for a next step', () => {
+  const none = rollupEffort(open, []);
+  assert.deepEqual([none.empty, none.col, none.status, none.nextStep], [true, 'empty', 'Nothing in this effort yet', false]);
+  for (const items of [[item('a', 'done')], [item('a', 'review', { archived: true })], [item('a', 'waiting', { mergedInto: 'b' })]]) assert.equal(rollupEffort(open, items).empty, true, JSON.stringify(items));
+  assert.equal(rollupEffort({ id: 'p', state: 'parked' }, []).col, 'empty', 'a parked effort with nothing in it is empty too');
+  assert.equal(rollupEffort(open, [item('a', 'idle', { pausedAt: 'x' })]).empty, false, 'a paused item is still live');
+  const cards = rollupCards([{ id: 'p', title: 'P', state: 'open' }, { id: 'k', title: 'K', state: 'open', parent_id: 'p' }, { id: 'e', title: 'E', state: 'open' }], [{ id: 'x', effortId: 'k', col: 'review' }]);
+  assert.deepEqual(cards.map(c => [c.id, c.empty, c.col]), [['p', false, 'review'], ['e', true, 'empty']], "a parent whose only items are in a section is not empty");
 });
 
 test('a closed, archived or merged effort has no card; a sub-effort is a section of its parent', () => {
