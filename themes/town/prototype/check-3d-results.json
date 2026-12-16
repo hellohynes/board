@@ -1,0 +1,2963 @@
+{
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+ "load": [
+  {
+   "region": "ada",
+   "cold": {
+    "source": "generated",
+    "terrainMs": 742,
+    "sceneMs": 1788,
+    "genMs": 526
+   },
+   "clearance": {
+    "solids": 8762,
+    "independentBroadPhasePairs": 207045,
+    "bearings": 2418,
+    "penetrations": 0,
+    "unsupported": 0,
+    "toleranceMeters": 0.001
+   },
+   "towns": 12,
+   "dress": {
+    "built": 44,
+    "lastMs": 25.300000190734863,
+    "maxMs": 35.90000009536743,
+    "stepMs": {
+     "plan": 0.10000014305114746,
+     "woods": 9.100000143051147,
+     "plants": 3.5,
+     "meadow": 0.7000000476837158,
+     "grass": 3.5,
+     "grass tint": 0.5999999046325684,
+     "flowers": 13.400000095367432,
+     "rocks": 4
+    },
+    "pieceMs": {
+     "plan": 0.10000014305114746,
+     "woods": 2.0999999046325684,
+     "plants": 0.8999998569488525,
+     "meadow": 0.7000000476837158,
+     "grass": 1.1000001430511475,
+     "grass tint": 0.5999999046325684,
+     "flowers": 13,
+     "rocks": 0.7000000476837158
+    },
+    "centers": 73,
+    "groups": 15,
+    "woods": 574,
+    "pines": 8,
+    "stones": 404,
+    "skerries": 42,
+    "pieces": 4324,
+    "centerAt": [
+     [
+      31,
+      42,
+      9,
+      5
+     ],
+     [
+      41,
+      11,
+      8,
+      11
+     ],
+     [
+      27,
+      14,
+      6,
+      11
+     ],
+     [
+      36,
+      66,
+      10,
+      3
+     ],
+     [
+      21,
+      12,
+      6,
+      6
+     ],
+     [
+      14,
+      61,
+      13,
+      6
+     ],
+     [
+      49,
+      40,
+      10,
+      5
+     ],
+     [
+      52,
+      30,
+      6,
+      5
+     ],
+     [
+      68,
+      63,
+      15,
+      15
+     ],
+     [
+      66,
+      66,
+      9,
+      15
+     ],
+     [
+      -23,
+      25,
+      9,
+      2
+     ],
+     [
+      -18,
+      23,
+      5,
+      26
+     ],
+     [
+      -12,
+      12,
+      13,
+      26
+     ],
+     [
+      -20,
+      16,
+      15,
+      26
+     ],
+     [
+      38,
+      -13,
+      6,
+      26
+     ],
+     [
+      42,
+      -17,
+      14,
+      26
+     ],
+     [
+      35,
+      -15,
+      11,
+      26
+     ],
+     [
+      -6,
+      72,
+      11,
+      18
+     ],
+     [
+      -15,
+      65,
+      11,
+      18
+     ],
+     [
+      37,
+      73,
+      11,
+      16
+     ],
+     [
+      37,
+      85,
+      6,
+      16
+     ],
+     [
+      8,
+      -7,
+      13,
+      32
+     ],
+     [
+      17,
+      -9,
+      7,
+      32
+     ],
+     [
+      21,
+      -1,
+      15,
+      32
+     ],
+     [
+      90,
+      43,
+      14,
+      11
+     ],
+     [
+      65,
+      75,
+      4,
+      3
+     ],
+     [
+      -20,
+      -10,
+      4,
+      17
+     ],
+     [
+      -14,
+      -13,
+      15,
+      17
+     ],
+     [
+      -18,
+      83,
+      4,
+      19
+     ],
+     [
+      -16,
+      91,
+      6,
+      19
+     ],
+     [
+      -5,
+      75,
+      14,
+      19
+     ],
+     [
+      -44,
+      4,
+      12,
+      11
+     ],
+     [
+      -37,
+      68,
+      9,
+      27
+     ],
+     [
+      -47,
+      51,
+      15,
+      27
+     ],
+     [
+      -28,
+      68,
+      7,
+      27
+     ],
+     [
+      30,
+      -31,
+      11,
+      39
+     ],
+     [
+      34,
+      -37,
+      11,
+      39
+     ],
+     [
+      32,
+      -46,
+      12,
+      39
+     ],
+     [
+      35,
+      -33,
+      8,
+      39
+     ],
+     [
+      88,
+      -12,
+      5,
+      24
+     ],
+     [
+      93,
+      -18,
+      14,
+      24
+     ],
+     [
+      79,
+      -9,
+      14,
+      24
+     ],
+     [
+      4,
+      -42,
+      6,
+      11
+     ],
+     [
+      6,
+      -47,
+      6,
+      11
+     ],
+     [
+      43,
+      108,
+      13,
+      23
+     ],
+     [
+      35,
+      119,
+      9,
+      23
+     ],
+     [
+      33,
+      108,
+      6,
+      23
+     ],
+     [
+      91,
+      85,
+      13,
+      12
+     ],
+     [
+      8,
+      117,
+      4,
+      21
+     ],
+     [
+      8,
+      116,
+      5,
+      21
+     ],
+     [
+      13,
+      113,
+      14,
+      21
+     ],
+     [
+      57,
+      -41,
+      13,
+      15
+     ],
+     [
+      55,
+      -30,
+      13,
+      15
+     ],
+     [
+      103,
+      46,
+      5,
+      3
+     ],
+     [
+      -40,
+      -7,
+      13,
+      19
+     ],
+     [
+      -42,
+      -8,
+      7,
+      19
+     ],
+     [
+      -36,
+      83,
+      12,
+      13
+     ],
+     [
+      -37,
+      93,
+      5,
+      13
+     ],
+     [
+      -5,
+      -33,
+      9,
+      26
+     ],
+     [
+      -11,
+      -39,
+      12,
+      26
+     ],
+     [
+      -11,
+      -48,
+      10,
+      26
+     ],
+     [
+      97,
+      1,
+      6,
+      13
+     ],
+     [
+      115,
+      3,
+      8,
+      13
+     ],
+     [
+      -15,
+      103,
+      11,
+      27
+     ],
+     [
+      -15,
+      117,
+      12,
+      27
+     ],
+     [
+      -11,
+      110,
+      12,
+      27
+     ],
+     [
+      -61,
+      27,
+      12,
+      22
+     ],
+     [
+      -66,
+      46,
+      13,
+      22
+     ],
+     [
+      95,
+      -47,
+      14,
+      19
+     ],
+     [
+      77,
+      -47,
+      7,
+      19
+     ],
+     [
+      -69,
+      5,
+      8,
+      28
+     ],
+     [
+      -68,
+      16,
+      14,
+      28
+     ],
+     [
+      -58,
+      22,
+      10,
+      28
+     ]
+    ],
+    "over2": {
+     "flowers": 1,
+     "woods": 1
+    },
+    "stands": {
+     "lodgepole": 1585,
+     "aspen": 165,
+     "douglas-fir": 1137,
+     "ponderosa": 30
+    }
+   },
+   "warm": {
+    "source": "cache",
+    "terrainMs": 72,
+    "sceneMs": 1269,
+    "genMs": 526
+   }
+  },
+  {
+   "region": "dialpad",
+   "cold": {
+    "source": "generated",
+    "terrainMs": 568,
+    "sceneMs": 1604,
+    "genMs": 479
+   },
+   "clearance": {
+    "solids": 9490,
+    "independentBroadPhasePairs": 228570,
+    "bearings": 2527,
+    "penetrations": 0,
+    "unsupported": 0,
+    "toleranceMeters": 0.001
+   },
+   "towns": 14,
+   "dress": {
+    "built": 43,
+    "lastMs": 21.700000286102295,
+    "maxMs": 28.600000143051147,
+    "stepMs": {
+     "plan": 0.10000014305114746,
+     "woods": 5.700000047683716,
+     "plants": 2,
+     "meadow": 0.5999999046325684,
+     "grass": 8.700000047683716,
+     "grass tint": 0.5,
+     "flowers": 1.5,
+     "rocks": 2.700000047683716
+    },
+    "pieceMs": {
+     "plan": 0.10000014305114746,
+     "woods": 1.2000000476837158,
+     "plants": 0.40000009536743164,
+     "meadow": 0.5999999046325684,
+     "grass": 6.700000047683716,
+     "grass tint": 0.5,
+     "flowers": 0.5,
+     "rocks": 0.7999999523162842
+    },
+    "centers": 74,
+    "groups": 16,
+    "woods": 505,
+    "pines": 20,
+    "stones": 419,
+    "skerries": 42,
+    "pieces": 4230,
+    "centerAt": [
+     [
+      30,
+      42,
+      6,
+      2
+     ],
+     [
+      10,
+      43,
+      8,
+      6
+     ],
+     [
+      27,
+      70,
+      6,
+      17
+     ],
+     [
+      37,
+      56,
+      13,
+      17
+     ],
+     [
+      47,
+      62,
+      14,
+      17
+     ],
+     [
+      17,
+      15,
+      8,
+      22
+     ],
+     [
+      6,
+      11,
+      7,
+      22
+     ],
+     [
+      19,
+      10,
+      13,
+      22
+     ],
+     [
+      7,
+      57,
+      6,
+      6
+     ],
+     [
+      6,
+      63,
+      7,
+      6
+     ],
+     [
+      66,
+      42,
+      12,
+      5
+     ],
+     [
+      70,
+      58,
+      4,
+      20
+     ],
+     [
+      69,
+      71,
+      15,
+      20
+     ],
+     [
+      50,
+      59,
+      12,
+      20
+     ],
+     [
+      -3,
+      44,
+      11,
+      14
+     ],
+     [
+      -13,
+      39,
+      6,
+      14
+     ],
+     [
+      -10,
+      5,
+      12,
+      21
+     ],
+     [
+      -8,
+      0,
+      13,
+      21
+     ],
+     [
+      28,
+      -2,
+      12,
+      41
+     ],
+     [
+      41,
+      -14,
+      15,
+      41
+     ],
+     [
+      47,
+      -21,
+      8,
+      41
+     ],
+     [
+      41,
+      -7,
+      11,
+      41
+     ],
+     [
+      -19,
+      49,
+      12,
+      13
+     ],
+     [
+      -23,
+      72,
+      6,
+      13
+     ],
+     [
+      47,
+      82,
+      5,
+      11
+     ],
+     [
+      39,
+      75,
+      7,
+      11
+     ],
+     [
+      23,
+      -6,
+      6,
+      6
+     ],
+     [
+      85,
+      43,
+      8,
+      2
+     ],
+     [
+      61,
+      -6,
+      13,
+      25
+     ],
+     [
+      70,
+      -18,
+      14,
+      25
+     ],
+     [
+      71,
+      -9,
+      9,
+      25
+     ],
+     [
+      86,
+      6,
+      9,
+      6
+     ],
+     [
+      75,
+      61,
+      11,
+      6
+     ],
+     [
+      -6,
+      -15,
+      14,
+      15
+     ],
+     [
+      -20,
+      -9,
+      9,
+      15
+     ],
+     [
+      -22,
+      82,
+      14,
+      36
+     ],
+     [
+      -4,
+      88,
+      6,
+      36
+     ],
+     [
+      -13,
+      90,
+      13,
+      36
+     ],
+     [
+      -12,
+      81,
+      6,
+      36
+     ],
+     [
+      -39,
+      44,
+      12,
+      8
+     ],
+     [
+      -47,
+      11,
+      10,
+      17
+     ],
+     [
+      -39,
+      19,
+      13,
+      17
+     ],
+     [
+      -48,
+      0,
+      6,
+      17
+     ],
+     [
+      -46,
+      56,
+      7,
+      17
+     ],
+     [
+      -41,
+      69,
+      14,
+      17
+     ],
+     [
+      -25,
+      59,
+      14,
+      17
+     ],
+     [
+      40,
+      -28,
+      8,
+      11
+     ],
+     [
+      29,
+      -37,
+      6,
+      11
+     ],
+     [
+      91,
+      -9,
+      4,
+      11
+     ],
+     [
+      87,
+      -3,
+      8,
+      11
+     ],
+     [
+      43,
+      120,
+      13,
+      14
+     ],
+     [
+      45,
+      108,
+      6,
+      14
+     ],
+     [
+      36,
+      108,
+      4,
+      14
+     ],
+     [
+      83,
+      76,
+      12,
+      9
+     ],
+     [
+      0,
+      118,
+      10,
+      8
+     ],
+     [
+      61,
+      -46,
+      8,
+      17
+     ],
+     [
+      60,
+      -45,
+      11,
+      17
+     ],
+     [
+      108,
+      40,
+      7,
+      5
+     ],
+     [
+      65,
+      106,
+      5,
+      3
+     ],
+     [
+      -36,
+      -5,
+      10,
+      24
+     ],
+     [
+      -34,
+      -10,
+      4,
+      24
+     ],
+     [
+      -40,
+      -7,
+      12,
+      24
+     ],
+     [
+      -32,
+      89,
+      4,
+      4
+     ],
+     [
+      113,
+      12,
+      10,
+      20
+     ],
+     [
+      113,
+      1,
+      9,
+      20
+     ],
+     [
+      105,
+      2,
+      4,
+      20
+     ],
+     [
+      -11,
+      -34,
+      12,
+      8
+     ],
+     [
+      102,
+      59,
+      5,
+      10
+     ],
+     [
+      102,
+      51,
+      8,
+      10
+     ],
+     [
+      -2,
+      116,
+      10,
+      17
+     ],
+     [
+      -18,
+      113,
+      12,
+      17
+     ],
+     [
+      -69,
+      32,
+      14,
+      11
+     ],
+     [
+      88,
+      -46,
+      10,
+      17
+     ],
+     [
+      95,
+      -47,
+      7,
+      17
+     ]
+    ],
+    "over2": {
+     "grass": 1
+    },
+    "stands": {
+     "douglas-fir": 1098,
+     "lodgepole": 1742,
+     "ponderosa": 54,
+     "aspen": 300
+    }
+   },
+   "warm": {
+    "source": "cache",
+    "terrainMs": 52,
+    "sceneMs": 1192,
+    "genMs": 479
+   }
+  },
+  {
+   "region": "tools",
+   "cold": {
+    "source": "generated",
+    "terrainMs": 561,
+    "sceneMs": 1554,
+    "genMs": 473
+   },
+   "clearance": {
+    "solids": 8670,
+    "independentBroadPhasePairs": 200362,
+    "bearings": 2634,
+    "penetrations": 0,
+    "unsupported": 0,
+    "toleranceMeters": 0.001
+   },
+   "towns": 10,
+   "dress": {
+    "built": 42,
+    "lastMs": 18.700000047683716,
+    "maxMs": 24.40000009536743,
+    "stepMs": {
+     "plan": 0.10000014305114746,
+     "plants": 1.7000000476837158,
+     "meadow": 0.7000000476837158,
+     "grass": 3.5999999046325684,
+     "grass tint": 0.5,
+     "flowers": 1.5,
+     "rocks": 3.5,
+     "woods": 6.200000047683716
+    },
+    "pieceMs": {
+     "plan": 0.10000014305114746,
+     "plants": 0.5,
+     "meadow": 0.7000000476837158,
+     "grass": 1.0999999046325684,
+     "grass tint": 0.5,
+     "flowers": 0.7000000476837158,
+     "rocks": 2.200000047683716,
+     "woods": 1.7000000476837158
+    },
+    "centers": 74,
+    "groups": 17,
+    "woods": 564,
+    "pines": 34,
+    "stones": 381,
+    "skerries": 43,
+    "pieces": 4250,
+    "centerAt": [
+     [
+      41,
+      15,
+      4,
+      24
+     ],
+     [
+      43,
+      6,
+      10,
+      24
+     ],
+     [
+      24,
+      10,
+      13,
+      24
+     ],
+     [
+      32,
+      60,
+      6,
+      1
+     ],
+     [
+      47,
+      59,
+      4,
+      1
+     ],
+     [
+      9,
+      15,
+      12,
+      17
+     ],
+     [
+      23,
+      11,
+      9,
+      17
+     ],
+     [
+      5,
+      15,
+      6,
+      17
+     ],
+     [
+      24,
+      67,
+      5,
+      4
+     ],
+     [
+      64,
+      43,
+      12,
+      3
+     ],
+     [
+      71,
+      7,
+      11,
+      11
+     ],
+     [
+      62,
+      67,
+      5,
+      5
+     ],
+     [
+      49,
+      54,
+      4,
+      5
+     ],
+     [
+      -22,
+      44,
+      5,
+      4
+     ],
+     [
+      -16,
+      23,
+      9,
+      11
+     ],
+     [
+      -13,
+      14,
+      4,
+      11
+     ],
+     [
+      -9,
+      52,
+      14,
+      16
+     ],
+     [
+      -20,
+      49,
+      10,
+      16
+     ],
+     [
+      29,
+      -23,
+      6,
+      10
+     ],
+     [
+      36,
+      -10,
+      6,
+      10
+     ],
+     [
+      32,
+      84,
+      12,
+      15
+     ],
+     [
+      47,
+      87,
+      4,
+      15
+     ],
+     [
+      8,
+      0,
+      4,
+      14
+     ],
+     [
+      17,
+      -6,
+      10,
+      14
+     ],
+     [
+      7,
+      90,
+      7,
+      15
+     ],
+     [
+      22,
+      78,
+      12,
+      15
+     ],
+     [
+      75,
+      44,
+      10,
+      4
+     ],
+     [
+      62,
+      -14,
+      4,
+      4
+     ],
+     [
+      94,
+      2,
+      9,
+      9
+     ],
+     [
+      86,
+      53,
+      8,
+      7
+     ],
+     [
+      88,
+      54,
+      11,
+      7
+     ],
+     [
+      -6,
+      -7,
+      8,
+      14
+     ],
+     [
+      -6,
+      -19,
+      13,
+      14
+     ],
+     [
+      -15,
+      82,
+      14,
+      12
+     ],
+     [
+      -32,
+      26,
+      11,
+      16
+     ],
+     [
+      -34,
+      35,
+      15,
+      16
+     ],
+     [
+      -31,
+      2,
+      9,
+      14
+     ],
+     [
+      -37,
+      1,
+      6,
+      14
+     ],
+     [
+      -40,
+      71,
+      7,
+      21
+     ],
+     [
+      -40,
+      66,
+      11,
+      21
+     ],
+     [
+      -26,
+      64,
+      13,
+      21
+     ],
+     [
+      42,
+      -44,
+      9,
+      17
+     ],
+     [
+      36,
+      -42,
+      10,
+      17
+     ],
+     [
+      37,
+      116,
+      4,
+      8
+     ],
+     [
+      41,
+      111,
+      5,
+      8
+     ],
+     [
+      75,
+      -15,
+      10,
+      27
+     ],
+     [
+      83,
+      -10,
+      13,
+      27
+     ],
+     [
+      78,
+      -4,
+      9,
+      27
+     ],
+     [
+      87,
+      85,
+      11,
+      32
+     ],
+     [
+      83,
+      81,
+      15,
+      32
+     ],
+     [
+      89,
+      84,
+      10,
+      32
+     ],
+     [
+      22,
+      -44,
+      13,
+      24
+     ],
+     [
+      17,
+      -39,
+      13,
+      24
+     ],
+     [
+      20,
+      107,
+      8,
+      17
+     ],
+     [
+      22,
+      107,
+      14,
+      17
+     ],
+     [
+      60,
+      -38,
+      15,
+      23
+     ],
+     [
+      55,
+      -46,
+      15,
+      23
+     ],
+     [
+      53,
+      119,
+      14,
+      23
+     ],
+     [
+      66,
+      116,
+      13,
+      23
+     ],
+     [
+      -34,
+      -4,
+      10,
+      32
+     ],
+     [
+      -25,
+      -12,
+      15,
+      32
+     ],
+     [
+      -27,
+      -17,
+      9,
+      32
+     ],
+     [
+      -48,
+      76,
+      12,
+      30
+     ],
+     [
+      -29,
+      74,
+      13,
+      30
+     ],
+     [
+      -26,
+      82,
+      8,
+      30
+     ],
+     [
+      112,
+      23,
+      4,
+      22
+     ],
+     [
+      112,
+      9,
+      14,
+      22
+     ],
+     [
+      118,
+      2,
+      6,
+      22
+     ],
+     [
+      101,
+      52,
+      7,
+      6
+     ],
+     [
+      -22,
+      -35,
+      12,
+      30
+     ],
+     [
+      -10,
+      -39,
+      15,
+      30
+     ],
+     [
+      -9,
+      -47,
+      5,
+      30
+     ],
+     [
+      -14,
+      119,
+      13,
+      10
+     ],
+     [
+      -60,
+      33,
+      12,
+      12
+     ]
+    ],
+    "over2": {
+     "rocks": 1
+    },
+    "stands": {
+     "douglas-fir": 938,
+     "aspen": 239,
+     "lodgepole": 1542,
+     "ponderosa": 60
+    }
+   },
+   "warm": {
+    "source": "cache",
+    "terrainMs": 64,
+    "sceneMs": 1160,
+    "genMs": 473
+   }
+  }
+ ],
+ "loadErrors": [],
+ "camera": {
+  "before": {
+   "lens": 30,
+   "tilt": 50.00000000000002,
+   "azimuth": 32,
+   "zoom": 1,
+   "distance": 149.82,
+   "roll": 1
+  },
+  "after": {
+   "lens": 30,
+   "tilt": 50.00000000000002,
+   "azimuth": 32.00000000000001,
+   "zoom": 1.9975999999999998,
+   "distance": 75,
+   "roll": 1
+  },
+  "inputs": 5000,
+  "zooms": 2720,
+  "pans": 2280,
+  "zoomMin": 0.9,
+  "zoomMax": 1.9975999999999998,
+  "maxRotationRadAnyInput": 0,
+  "maxRotationRadPerPan": 2.9802322387695312e-8
+ },
+ "plotfit": [
+  {
+   "viewport": "1440x900",
+   "atDefault": {
+    "zoom": 1,
+    "distance": 149.8,
+    "plotM": [
+     56,
+     62
+    ],
+    "minMarginPx": 74,
+    "plotShareOfScreen": 0.275,
+    "fits": true
+   },
+   "atZoomIn": {
+    "zoom": 2,
+    "distance": 75,
+    "plotM": [
+     56,
+     62
+    ],
+    "minMarginPx": -489,
+    "plotShareOfScreen": 1.172,
+    "fits": false
+   }
+  },
+  {
+   "viewport": "2560x1440",
+   "atDefault": {
+    "zoom": 1,
+    "distance": 149.8,
+    "plotM": [
+     56,
+     62
+    ],
+    "minMarginPx": 119,
+    "plotShareOfScreen": 0.248,
+    "fits": true
+   },
+   "atZoomIn": {
+    "zoom": 2,
+    "distance": 75,
+    "plotM": [
+     56,
+     62
+    ],
+    "minMarginPx": -782,
+    "plotShareOfScreen": 1.055,
+    "fits": false
+   }
+  }
+ ],
+ "world": {
+  "relief": {
+   "reliefP95P5m": 7.81,
+   "heightStdM": 2.03,
+   "steepShare12deg": 0.36,
+   "treeCoverPct": 13.2,
+   "treeObjects": 721,
+   "treeNames": [
+    "lodgepole model",
+    "lodgepole card",
+    "aspen model",
+    "aspen card",
+    "douglas-fir model",
+    "douglas-fir card",
+    "ponderosa model",
+    "ponderosa card",
+    "MeshStandardMaterial",
+    "MeshLambertMaterial"
+   ]
+  },
+  "mineral": {
+   "landSamples": 324000,
+   "rockShare": 0.006
+  },
+  "roads": {
+   "wideStreetM": 155,
+   "wideStreetM_oldRule": 186,
+   "street2WideAwayFromLotsM": 0,
+   "street2WideAwayFromLotsM_oldRule": 10,
+   "routeLenM": 681,
+   "axisAlignedShare": 0.126,
+   "longestStraightM": 26,
+   "meanGrade": 0.117,
+   "lines": 32
+  },
+  "rail": {
+   "zoom1": {
+    "ties": {
+     "rgb": [
+      132,
+      117,
+      95
+     ],
+     "sat": 37,
+     "luma": 118,
+     "n": 112
+    },
+    "rails": {
+     "rgb": [
+      139,
+      131,
+      115
+     ],
+     "sat": 24,
+     "luma": 131,
+     "n": 112
+    },
+    "bed": {
+     "rgb": [
+      178,
+      166,
+      142
+     ],
+     "sat": 39,
+     "luma": 167,
+     "n": 112
+    },
+    "ground": {
+     "rgb": [
+      156,
+      151,
+      79
+     ],
+     "sat": 92,
+     "luma": 147,
+     "n": 111
+    }
+   },
+   "zoom2.2": {
+    "ties": {
+     "rgb": [
+      130,
+      118,
+      98
+     ],
+     "sat": 32,
+     "luma": 119,
+     "n": 49
+    },
+    "rails": {
+     "rgb": [
+      130,
+      122,
+      107
+     ],
+     "sat": 23,
+     "luma": 123,
+     "n": 49
+    },
+    "bed": {
+     "rgb": [
+      179,
+      169,
+      148
+     ],
+     "sat": 31,
+     "luma": 170,
+     "n": 50
+    },
+    "ground": {
+     "rgb": [
+      165,
+      157,
+      84
+     ],
+     "sat": 88,
+     "luma": 153,
+     "n": 51
+    }
+   }
+  },
+  "water": {
+   "fords": [
+    {
+     "at": [
+      -1,
+      58
+     ],
+     "fordLuma": 98,
+     "riverLuma": 63,
+     "ratio": 1.56
+    }
+   ],
+   "openRiverSamples": 327,
+   "paleShare": 0.0061
+  },
+  "banks": {
+   "samples": 27,
+   "browShare": 0.185,
+   "cutSamples": 21,
+   "embankmentSamples": 4,
+   "browShareCut": 0.19,
+   "meanFaceToGrass": 0.917
+  },
+  "river": [
+   {
+    "id": "river",
+    "lengthM": 660,
+    "sinuosity60m": 1.254,
+    "sinuosityMax": 1.566,
+    "widthMinM": 5.6,
+    "widthMaxM": 31.6,
+    "ponds": 2
+   },
+   {
+    "id": "creek",
+    "lengthM": 726,
+    "sinuosity60m": 1.386,
+    "sinuosityMax": 1.564,
+    "widthMinM": 3.6,
+    "widthMaxM": 29.6,
+    "ponds": 2
+   }
+  ],
+  "walls": {
+   "sun": [
+    -0.64,
+    0.73,
+    0.23
+   ],
+   "sunwardN": 9,
+   "awayN": 14,
+   "sunwardLuma": 145,
+   "awayLuma": 99,
+   "awayOverSun": 0.682
+  },
+  "pass": {
+   "relief": true,
+   "trees": true,
+   "rock": true,
+   "roads": true,
+   "rail": true,
+   "fords": true,
+   "banks": false,
+   "rivers": true,
+   "walls": true
+  }
+ },
+ "telegram": {
+  "ends": [
+   {
+    "zoom": 0.9,
+    "distance": 166.46666666666667,
+    "envelopeW": 58.00589762779532,
+    "envelopeH": 38.98435143496482,
+    "targetW": 76,
+    "targetH": 72,
+    "shown": true,
+    "effort": "byron-17"
+   },
+   {
+    "zoom": 1.9975999999999998,
+    "distance": 75,
+    "envelopeW": 58.005897627795434,
+    "envelopeH": 39.23429422954314,
+    "targetW": 76,
+    "targetH": 72,
+    "shown": true,
+    "effort": "byron-17"
+   }
+  ],
+  "sizeDiffPx": 0.2499427945783168,
+  "hopReducedPx": 0,
+  "hopFullMotionPx": 8.997237118875205,
+  "count": 2
+ },
+ "models": {
+  "ada": {
+   "models": 29,
+   "kinds": 14,
+   "names": [
+    "land-office-city",
+    "post-office-city",
+    "assay-office-city",
+    "telegraph-office-city",
+    "bank",
+    "depot-platform",
+    "depot",
+    "bank-railroad-town",
+    "land-office",
+    "telegraph-office-camp",
+    "bank-camp",
+    "post-office-camp",
+    "town-hall",
+    "courthouse"
+   ],
+   "misses": [],
+   "standIns": [],
+   "bareBuilt": [],
+   "cabins": 1,
+   "maxScaleError": 0,
+   "bad": [],
+   "drawCalls": 239,
+   "loadMs": 250,
+   "frontagePx": {
+    "n": 15,
+    "meanPx": 56.7,
+    "meanM": 5.01
+   },
+   "pass": true
+  },
+  "dialpad": {
+   "models": 13,
+   "kinds": 10,
+   "names": [
+    "land-office",
+    "depot-platform",
+    "depot",
+    "telegraph-office-camp",
+    "post-office-camp",
+    "assay-office-camp",
+    "town-hall",
+    "courthouse",
+    "telegraph-office",
+    "post-office"
+   ],
+   "misses": [],
+   "standIns": [],
+   "bareBuilt": [],
+   "cabins": 1,
+   "maxScaleError": 0,
+   "bad": [],
+   "drawCalls": 142,
+   "loadMs": 159,
+   "frontagePx": {
+    "n": 6,
+    "meanPx": 60.5,
+    "meanM": 5.61
+   },
+   "pass": true
+  },
+  "tools": {
+   "models": 14,
+   "kinds": 9,
+   "names": [
+    "land-office",
+    "bank-railroad-town",
+    "telegraph-office",
+    "assay-office",
+    "depot-platform",
+    "depot",
+    "town-hall",
+    "courthouse",
+    "post-office"
+   ],
+   "misses": [],
+   "standIns": [],
+   "bareBuilt": [],
+   "cabins": 1,
+   "maxScaleError": 0,
+   "bad": [],
+   "drawCalls": 144,
+   "loadMs": 166,
+   "frontagePx": {
+    "n": 8,
+    "meanPx": 60.8,
+    "meanM": 5.41
+   },
+   "pass": true
+  }
+ },
+ "rail": {
+  "ada": {
+   "lines": 5,
+   "links": 2,
+   "stations": 3,
+   "depots": 3,
+   "bufferStops": 3,
+   "trueEnds": 3,
+   "switches": 1,
+   "minRadius": 22,
+   "maxTurnDeg6m": 15.4,
+   "maxGradePct": 2,
+   "stationRise": 0,
+   "maxCrossPct": 2.23,
+   "worst": {
+    "cross": [
+     "rail:trail:2",
+     36.3,
+     50.3
+    ],
+    "grade": [
+     "rail:trail:2",
+     64.9,
+     109.4
+    ]
+   },
+   "bad": [],
+   "pass": true
+  },
+  "dialpad": {
+   "lines": 3,
+   "links": 1,
+   "stations": 2,
+   "depots": 2,
+   "bufferStops": 2,
+   "trueEnds": 2,
+   "switches": 0,
+   "minRadius": 60,
+   "maxTurnDeg6m": 5.6,
+   "maxGradePct": 2,
+   "stationRise": 0,
+   "maxCrossPct": 0.56,
+   "worst": {
+    "cross": [
+     "rail:trail:1",
+     59.9,
+     48.4
+    ],
+    "grade": [
+     "rail:trail:1",
+     51.2,
+     49.2
+    ]
+   },
+   "bad": [],
+   "pass": true
+  },
+  "tools": {
+   "lines": 3,
+   "links": 1,
+   "stations": 2,
+   "depots": 2,
+   "bufferStops": 2,
+   "trueEnds": 2,
+   "switches": 0,
+   "minRadius": 60,
+   "maxTurnDeg6m": 5.6,
+   "maxGradePct": 2,
+   "stationRise": 0,
+   "maxCrossPct": 0.57,
+   "worst": {
+    "cross": [
+     "rail:trail:1",
+     60.4,
+     48.3
+    ],
+    "grade": [
+     "rail:trail:1",
+     48.8,
+     49.2
+    ]
+   },
+   "bad": [],
+   "pass": true
+  }
+ },
+ "bridges": {
+  "ada": {
+   "bridges": 3,
+   "rows": [
+    {
+     "id": "crossing:road:ada-byron|ada-react19:river",
+     "kind": "road",
+     "offPerpendicularDeg": 4.1,
+     "deckSpread": 0,
+     "deckOverBank": 2.53,
+     "maxDip": 0,
+     "dipAt": null,
+     "valleyTrough": 0,
+     "sideAt": [
+      null,
+      null
+     ],
+     "deckWidth": [
+      3.7,
+      3.7
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.5,
+      2.63
+     ],
+     "spillSlope": [
+      0,
+      0.5
+     ],
+     "sideSlope": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "crossing:road:ada-config-agent|ada-mcp:river",
+     "kind": "road",
+     "offPerpendicularDeg": 0,
+     "deckSpread": 0,
+     "deckOverBank": 0.86,
+     "maxDip": 0.07,
+     "dipAt": [
+      111.4,
+      50.2
+     ],
+     "valleyTrough": 0.07,
+     "sideAt": [
+      [
+       2,
+       -7,
+       102,
+       69.3
+      ],
+      [
+       2,
+       -3,
+       108.7,
+       47.8
+      ]
+     ],
+     "deckWidth": [
+      3.55,
+      3.55
+     ],
+     "centerOff": 0.03,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.8,
+      2.8
+     ],
+     "spillSlope": [
+      0.52,
+      0.85
+     ],
+     "sideSlope": [
+      0.17,
+      0.59
+     ]
+    },
+    {
+     "id": "crossing:rail:trail:2:river",
+     "kind": "rail",
+     "offPerpendicularDeg": 17.8,
+     "deckSpread": 0,
+     "deckOverBank": 0.28,
+     "maxDip": 0.28,
+     "dipAt": [
+      50.9,
+      66.3
+     ],
+     "valleyTrough": 0.3
+    }
+   ],
+   "bad": [
+    "crossing:road:ada-config-agent|ada-mcp:river: spill slope 0.85 under a deck end",
+    "crossing:road:ada-config-agent|ada-mcp:river: approach side slope 0.59",
+    "crossing:rail:trail:2:river: 18 deg off perpendicular",
+    "crossing:rail:trail:2:river: dips 0.28 m at 50.9,66.3"
+   ],
+   "pass": false
+  },
+  "dialpad": {
+   "bridges": 2,
+   "rows": [
+    {
+     "id": "crossing:road:dp-combobox|dp-tooltip:river",
+     "kind": "road",
+     "offPerpendicularDeg": 0,
+     "deckSpread": 0,
+     "deckOverBank": 0.52,
+     "maxDip": 0.08,
+     "dipAt": [
+      -55.5,
+      49.4
+     ],
+     "valleyTrough": 0.69,
+     "sideAt": [
+      [
+       8,
+       3,
+       -48.5,
+       73.8
+      ],
+      [
+       8,
+       -3,
+       -59.7,
+       41.9
+      ]
+     ],
+     "deckWidth": [
+      3.55,
+      3.6
+     ],
+     "centerOff": 0.03,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.62,
+      2.62
+     ],
+     "spillSlope": [
+      0.5,
+      0.54
+     ],
+     "sideSlope": [
+      0.33,
+      0.34
+     ]
+    },
+    {
+     "id": "crossing:road:dp-edit-hours|dp-lint:river",
+     "kind": "road",
+     "offPerpendicularDeg": 0,
+     "deckSpread": 0,
+     "deckOverBank": 1.94,
+     "maxDip": 0,
+     "dipAt": null,
+     "valleyTrough": 0,
+     "sideAt": [
+      null,
+      [
+       8,
+       -3,
+       57.6,
+       77.6
+      ]
+     ],
+     "deckWidth": [
+      3.6,
+      3.6
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 5,
+     "gapRange": [
+      2.84,
+      2.94
+     ],
+     "spillSlope": [
+      0.5,
+      0.5
+     ],
+     "sideSlope": [
+      0,
+      0.34
+     ]
+    }
+   ],
+   "bad": [],
+   "pass": true
+  },
+  "tools": {
+   "bridges": 2,
+   "rows": [
+    {
+     "id": "crossing:road:tl-board|tl-cos:river",
+     "kind": "road",
+     "offPerpendicularDeg": 0,
+     "deckSpread": 0,
+     "deckOverBank": 1.14,
+     "maxDip": 0,
+     "dipAt": null,
+     "valleyTrough": 0,
+     "sideAt": [
+      null,
+      [
+       2,
+       3,
+       51.1,
+       68.9
+      ]
+     ],
+     "deckWidth": [
+      3.6,
+      3.6
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 4,
+     "gapRange": [
+      2.79,
+      2.89
+     ],
+     "spillSlope": [
+      0,
+      0.5
+     ],
+     "sideSlope": [
+      0,
+      0.34
+     ]
+    },
+    {
+     "id": "crossing:road:tl-plugins|tl-skills:river",
+     "kind": "road",
+     "offPerpendicularDeg": 0,
+     "deckSpread": 0,
+     "deckOverBank": 0.37,
+     "maxDip": 0.08,
+     "dipAt": [
+      114,
+      64.8
+     ],
+     "valleyTrough": 0.08,
+     "sideAt": [
+      [
+       2,
+       -3,
+       111.3,
+       67.3
+      ],
+      [
+       8,
+       3,
+       114,
+       41.9
+      ]
+     ],
+     "deckWidth": [
+      3.6,
+      3.6
+     ],
+     "centerOff": 0,
+     "railBothSides": true,
+     "supports": 4,
+     "gapRange": [
+      2.87,
+      2.87
+     ],
+     "spillSlope": [
+      0.6,
+      0.5
+     ],
+     "sideSlope": [
+      0.28,
+      0.15
+     ]
+    }
+   ],
+   "bad": [
+    "crossing:road:tl-plugins|tl-skills:river: spill slope 0.60 under a deck end"
+   ],
+   "pass": false
+  }
+ },
+ "crossings": {
+  "ada": {
+   "crossings": 3,
+   "rows": [
+    {
+     "line": "trail:2",
+     "rail": "rail:trail:1",
+     "at": [
+      55.2,
+      48.9
+     ],
+     "flushShare": 0.96,
+     "worstOff": 0.049,
+     "edgeStep": [
+      0.02,
+      0.01
+     ],
+     "approachGrade": [
+      0.08,
+      0.04
+     ]
+    },
+    {
+     "line": "trail:12",
+     "rail": "rail:trail:2",
+     "at": [
+      56.2,
+      102.8
+     ],
+     "flushShare": 1,
+     "worstOff": 0.02,
+     "edgeStep": [
+      0.06,
+      0.06
+     ],
+     "approachGrade": [
+      0.093,
+      0.056
+     ]
+    },
+    {
+     "line": "road:ada-byron|ada-react19",
+     "rail": "rail:trail:2",
+     "at": [
+      53,
+      97.1
+     ],
+     "flushShare": 1,
+     "worstOff": 0.003,
+     "edgeStep": [
+      0.06,
+      0.06
+     ],
+     "approachGrade": [
+      0.058,
+      0.058
+     ]
+    }
+   ],
+   "bad": [],
+   "pass": true
+  },
+  "dialpad": {
+   "crossings": 1,
+   "rows": [
+    {
+     "line": "trail:2",
+     "rail": "rail:trail:1",
+     "at": [
+      55.7,
+      48.9
+     ],
+     "flushShare": 0.96,
+     "worstOff": 0.039,
+     "edgeStep": [
+      0.02,
+      0.01
+     ],
+     "approachGrade": [
+      0.079,
+      0.04
+     ]
+    }
+   ],
+   "bad": [],
+   "pass": true
+  },
+  "tools": {
+   "crossings": 1,
+   "rows": [
+    {
+     "line": "trail:2",
+     "rail": "rail:trail:1",
+     "at": [
+      55,
+      48.9
+     ],
+     "flushShare": 1,
+     "worstOff": 0.02,
+     "edgeStep": [
+      0.02,
+      0
+     ],
+     "approachGrade": [
+      0.08,
+      0.04
+     ]
+    }
+   ],
+   "bad": [],
+   "pass": true
+  }
+ },
+ "grading": {
+  "ada": {
+   "buildings": 46,
+   "worstRise": 0.144,
+   "worstRiseAt": "ada-config-agent:s1:0:0",
+   "roadPoints": 378,
+   "roadGradePct": 8.81,
+   "roadGradeAt": [
+    "road:ada-config-agent|ada-optimize",
+    110.2,
+    146.5
+   ],
+   "roadCrossPct": 3.48,
+   "roadCrossAt": [
+    "road:ada-config-agent|ada-mcp",
+    111.4,
+    50.2
+   ],
+   "walkEnds": 12,
+   "stepEnds": 12,
+   "streetEnds": 12,
+   "openStreetEnds": 0,
+   "bad": [],
+   "pass": true
+  },
+  "dialpad": {
+   "buildings": 27,
+   "worstRise": 0.017,
+   "worstRiseAt": "dp-combobox",
+   "roadPoints": 434,
+   "roadGradePct": 9.09,
+   "roadGradeAt": [
+    "road:dp-combobox|dp-tooltip",
+    -51.7,
+    80.2
+   ],
+   "roadCrossPct": 2.95,
+   "roadCrossAt": [
+    "road:dp-data-model|dp-messaging",
+    113.7,
+    130.6
+   ],
+   "walkEnds": 8,
+   "stepEnds": 8,
+   "streetEnds": 6,
+   "openStreetEnds": 0,
+   "bad": [],
+   "pass": true
+  },
+  "tools": {
+   "buildings": 23,
+   "worstRise": 0.061,
+   "worstRiseAt": "tl-cos",
+   "roadPoints": 309,
+   "roadGradePct": 8.91,
+   "roadGradeAt": [
+    "road:tl-cos|tl-memory",
+    56.6,
+    -22.4
+   ],
+   "roadCrossPct": 2.1,
+   "roadCrossAt": [
+    "road:tl-plugins|tl-skills",
+    112.1,
+    50.1
+   ],
+   "walkEnds": 8,
+   "stepEnds": 8,
+   "streetEnds": 4,
+   "openStreetEnds": 0,
+   "bad": [],
+   "pass": true
+  }
+ },
+ "walkers": {
+  "ada": {
+   "simS": 90,
+   "folkTrips": 26,
+   "finished": 27,
+   "badStart": 0,
+   "badEnd": 0,
+   "endedWhereStarted": 0,
+   "innerSamples": 6122,
+   "offPlanks": 0,
+   "offPlanksPct": 0,
+   "pops": 0,
+   "popSample": [],
+   "snaps": 0,
+   "snapSample": [],
+   "workerAndRunner": 5,
+   "badEndAt": [],
+   "badStartAt": [],
+   "backHomeAt": [],
+   "pass": true
+  },
+  "dialpad": {
+   "simS": 90,
+   "folkTrips": 17,
+   "finished": 18,
+   "badStart": 0,
+   "badEnd": 0,
+   "endedWhereStarted": 0,
+   "innerSamples": 3969,
+   "offPlanks": 0,
+   "offPlanksPct": 0,
+   "pops": 0,
+   "popSample": [],
+   "snaps": 0,
+   "snapSample": [],
+   "workerAndRunner": 4,
+   "badEndAt": [],
+   "badStartAt": [],
+   "backHomeAt": [],
+   "pass": true
+  },
+  "tools": {
+   "simS": 90,
+   "folkTrips": 17,
+   "finished": 17,
+   "badStart": 0,
+   "badEnd": 0,
+   "endedWhereStarted": 0,
+   "innerSamples": 4452,
+   "offPlanks": 0,
+   "offPlanksPct": 0,
+   "pops": 0,
+   "popSample": [],
+   "snaps": 0,
+   "snapSample": [],
+   "workerAndRunner": 4,
+   "badEndAt": [],
+   "badStartAt": [],
+   "backHomeAt": [],
+   "pass": true
+  }
+ },
+ "shadow": [
+  {
+   "viewport": "1440x900",
+   "zoom": "1",
+   "boxM": [
+    148,
+    131
+   ],
+   "map": 2048,
+   "texelCm": 7.23,
+   "viewShare": 0.562,
+   "inside": true,
+   "pass": true
+  },
+  {
+   "viewport": "1440x900",
+   "zoom": "max",
+   "boxM": [
+    80,
+    71
+   ],
+   "map": 2048,
+   "texelCm": 3.91,
+   "viewShare": 0.481,
+   "inside": true,
+   "pass": true
+  },
+  {
+   "viewport": "1440x900",
+   "zoom": "max-pan",
+   "boxM": [
+    80,
+    71
+   ],
+   "map": 2048,
+   "texelCm": 3.91,
+   "viewShare": 0.481,
+   "inside": true,
+   "pass": true
+  },
+  {
+   "viewport": "2560x1600",
+   "zoom": "1",
+   "boxM": [
+    148,
+    131
+   ],
+   "map": 2048,
+   "texelCm": 7.23,
+   "viewShare": 0.562,
+   "inside": true,
+   "pass": true
+  },
+  {
+   "viewport": "2560x1600",
+   "zoom": "max",
+   "boxM": [
+    80,
+    71
+   ],
+   "map": 2048,
+   "texelCm": 3.91,
+   "viewShare": 0.481,
+   "inside": true,
+   "pass": true
+  },
+  {
+   "viewport": "2560x1600",
+   "zoom": "max-pan",
+   "boxM": [
+    80,
+    71
+   ],
+   "map": 2048,
+   "texelCm": 3.91,
+   "viewShare": 0.481,
+   "inside": true,
+   "pass": true
+  }
+ ],
+ "fences": {
+  "ada": {
+   "runs": 3,
+   "closed": 3,
+   "withGate": 3,
+   "posts": 46,
+   "holds": [
+    "horse",
+    "horse",
+    "crops"
+   ],
+   "open": [],
+   "empty": [],
+   "pass": true
+  },
+  "dialpad": {
+   "runs": 6,
+   "closed": 6,
+   "withGate": 6,
+   "posts": 140,
+   "holds": [
+    "crops",
+    "crops",
+    "crops",
+    "crops",
+    "crops",
+    "horse"
+   ],
+   "open": [],
+   "empty": [],
+   "pass": true
+  },
+  "tools": {
+   "runs": 4,
+   "closed": 4,
+   "withGate": 4,
+   "posts": 89,
+   "holds": [
+    "crops",
+    "crops",
+    "crops",
+    "horse"
+   ],
+   "open": [],
+   "empty": [],
+   "pass": true
+  }
+ },
+ "props": {
+  "ada": {
+   "groups": 10,
+   "towns": {
+    "ada-byron": "freight yard corral",
+    "ada-config-agent": "freight",
+    "ada-react19": "corral freight",
+    "ada-byron-review": "hitch freight",
+    "seat": "yard freight"
+   },
+   "wagonsOver": [],
+   "sameKindNeighbors": 0,
+   "gapMeanM": 6.9,
+   "gapSpread": 0.81,
+   "pass": true
+  },
+  "dialpad": {
+   "groups": 7,
+   "towns": {
+    "dp-lint": "yard freight",
+    "dp-messaging": "freight hitch",
+    "seat": "yard corral hitch"
+   },
+   "wagonsOver": [],
+   "sameKindNeighbors": 0,
+   "gapMeanM": 8.2,
+   "gapSpread": 1.14,
+   "pass": true
+  },
+  "tools": {
+   "groups": 5,
+   "towns": {
+    "tl-board": "yard freight",
+    "seat": "corral hitch yard"
+   },
+   "wagonsOver": [],
+   "sameKindNeighbors": 0,
+   "gapMeanM": 15.1,
+   "gapSpread": 0.58,
+   "pass": true
+  }
+ },
+ "figures": {
+  "ada": {
+   "total": 42,
+   "inView": 24,
+   "animatedInView": 24,
+   "animatedOutOfView": 0,
+   "frozenInView": 0,
+   "people": 35,
+   "horses": 2,
+   "ambientWithCue": 0,
+   "hits": [],
+   "agents": 10,
+   "lit": 10,
+   "pass": true
+  },
+  "dialpad": {
+   "total": 30,
+   "inView": 21,
+   "animatedInView": 21,
+   "animatedOutOfView": 0,
+   "frozenInView": 0,
+   "people": 27,
+   "horses": 1,
+   "ambientWithCue": 0,
+   "hits": [],
+   "agents": 11,
+   "lit": 11,
+   "pass": true
+  },
+  "tools": {
+   "total": 27,
+   "inView": 25,
+   "animatedInView": 25,
+   "animatedOutOfView": 0,
+   "frozenInView": 0,
+   "people": 24,
+   "horses": 1,
+   "ambientWithCue": 0,
+   "hits": [],
+   "agents": 7,
+   "lit": 7,
+   "pass": true
+  }
+ },
+ "reduced": {
+  "fadeFrames": 43,
+  "firstOpacity": 0,
+  "tripsShownMax": 0,
+  "tripsStarted": 1,
+  "animatedFiguresMax": 0,
+  "pass": true
+ },
+ "frames": [
+  {
+   "viewport": "1440x900@2x",
+   "frames": 1008,
+   "meanMs": 9.927083333333334,
+   "p50": 8.399999999999636,
+   "p95": 16.899999999997817,
+   "p99": 18.30000000000291,
+   "max": 75.60000000000218,
+   "over20ms": 7,
+   "pixelRatio": 1.25,
+   "drawCalls": 782,
+   "triangles": 2441507,
+   "panned": 110.38903326803273,
+   "chunkStepMaxMs": {
+    "plan": 0.1,
+    "woods": 10.3,
+    "plants": 4.3,
+    "meadow": 1.5,
+    "grass": 4.2,
+    "grass tint": 0.6,
+    "flowers": 2.4,
+    "rocks": 5.7
+   },
+   "chunkPieceMaxMs": {
+    "plan": 0.1,
+    "woods": 3.1,
+    "plants": 1.4,
+    "meadow": 1.5,
+    "grass": 1.9,
+    "grass tint": 0.6,
+    "flowers": 0.8,
+    "rocks": 1.8
+   },
+   "panUpdateMaxMs": 4.4,
+   "pieces": 22736,
+   "piecesOver2ms": {
+    "woods": 2
+   },
+   "chunksBuilt": 205,
+   "nearTrees": 32,
+   "nearTreeTriangles": 87936
+  },
+  {
+   "viewport": "1440x900@1x",
+   "frames": 997,
+   "meanMs": 10.046840521564695,
+   "p50": 8.399999999999636,
+   "p95": 16.799999999999272,
+   "p99": 18.30000000000291,
+   "max": 76.40000000000146,
+   "over20ms": 7,
+   "pixelRatio": 1,
+   "drawCalls": 780,
+   "triangles": 2410199,
+   "panned": 109.81063714248491,
+   "chunkStepMaxMs": {
+    "plan": 0.2,
+    "woods": 11.9,
+    "plants": 4.4,
+    "meadow": 1.4,
+    "grass": 15.2,
+    "grass tint": 0.5,
+    "flowers": 1.9,
+    "rocks": 6.9
+   },
+   "chunkPieceMaxMs": {
+    "plan": 0.2,
+    "woods": 5.5,
+    "plants": 1.3,
+    "meadow": 1.4,
+    "grass": 12.3,
+    "grass tint": 0.5,
+    "flowers": 1.6,
+    "rocks": 3.2
+   },
+   "panUpdateMaxMs": 12.7,
+   "pieces": 22925,
+   "piecesOver2ms": {
+    "rocks": 1,
+    "grass": 1,
+    "woods": 3
+   },
+   "chunksBuilt": 207,
+   "nearTrees": 32,
+   "nearTreeTriangles": 87936
+  },
+  {
+   "viewport": "2560x1600@1x",
+   "frames": 977,
+   "meanMs": 10.235516888433981,
+   "p50": 8.399999999999636,
+   "p95": 17.100000000002183,
+   "p99": 18.600000000000364,
+   "max": 75,
+   "over20ms": 9,
+   "pixelRatio": 1,
+   "drawCalls": 808,
+   "triangles": 2318365,
+   "panned": 99.69196318679876,
+   "chunkStepMaxMs": {
+    "plan": 0.5,
+    "woods": 9.2,
+    "plants": 5.1,
+    "meadow": 1.5,
+    "grass": 11.5,
+    "grass tint": 0.5,
+    "flowers": 2.7,
+    "rocks": 5.6
+   },
+   "chunkPieceMaxMs": {
+    "plan": 0.5,
+    "woods": 3.8,
+    "plants": 1.4,
+    "meadow": 1.5,
+    "grass": 9.2,
+    "grass tint": 0.5,
+    "flowers": 0.8,
+    "rocks": 1.3
+   },
+   "panUpdateMaxMs": 9.5,
+   "pieces": 21289,
+   "piecesOver2ms": {
+    "woods": 1,
+    "grass": 5
+   },
+   "chunksBuilt": 193,
+   "nearTrees": 32,
+   "nearTreeTriangles": 87936
+  }
+ ],
+ "clicks": {
+  "padPx": 8,
+  "hitArea": {
+   "tested": 12,
+   "opened": 12,
+   "misses": []
+  },
+  "panel": {
+   "effort": "ada-byron",
+   "opened": true,
+   "title": "Byron design system",
+   "rows": [
+    "State: Active",
+    "Merged PRs: 14",
+    "Workers: 1 running",
+    "Sub-efforts: 5 open of 17",
+    "Started: Sep 1, 2026"
+   ],
+   "link": "/#card=card-100",
+   "ok": true
+  },
+  "esc": {
+   "closed": true
+  },
+  "cmdClick": {
+   "newTab": true,
+   "newTabUrl": "http://127.0.0.1:4192/#card=card-100",
+   "thisTabUrl": "http://127.0.0.1:4192/town/#r=ada&x=102.1&z=31.5&k=1.050",
+   "panelAfter": false
+  },
+  "openCard": {
+   "url": "http://127.0.0.1:4192/#card=card-100"
+  },
+  "afterBack": {
+   "url": "http://127.0.0.1:4192/town/#r=ada&x=102.1&z=31.5&k=1.050",
+   "viewBefore": {
+    "x": 102.1,
+    "z": 31.5,
+    "k": 1.05
+   },
+   "view": {
+    "x": 102.1,
+    "z": 31.5,
+    "k": 1.05
+   }
+  },
+  "telegram": {
+   "effort": "byron-17",
+   "card": "card-117",
+   "questions": 2,
+   "opened": true,
+   "which": "decision",
+   "questionRow": [
+    "Open questions",
+    "2",
+    "focus"
+   ],
+   "link": "/#card=card-117",
+   "linkText": "Open decision card",
+   "ok": true
+  },
+  "pass": true
+ }
+}

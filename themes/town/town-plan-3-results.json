@@ -1,0 +1,4216 @@
+{
+ "rule": {
+  "train": 39,
+  "platform": 45,
+  "runOut": 3,
+  "after": 108,
+  "straight": 153,
+  "R": 60,
+  "curveFloor": 40,
+  "frog": 0.12435499454676144,
+  "frogTangent": 8,
+  "spacing": 4.5,
+  "offMap": 60,
+  "lineClear": 12,
+  "waterClear": 8,
+  "edgeClear": 6,
+  "block": [
+   46,
+   36
+  ],
+  "street": 10,
+  "mainHalf": 6,
+  "streetHalf": 5,
+  "laneHalf": 2,
+  "streetTrackClear": 4,
+  "streetWaterClear": 3,
+  "turnaroundR": 9,
+  "bridge": {
+   "maxWet": 5,
+   "maxErr": 0.25,
+   "maxDeg": 2,
+   "bank": 3
+  },
+  "roadBridge": {
+   "maxDeg": 10,
+   "maxGapM": 40
+  },
+  "turntable": 12,
+  "window": {
+   "core": 10,
+   "ease": 35,
+   "half": 2.3
+  },
+  "creekHalf": 2,
+  "formationGrade": 0.015
+ },
+ "train": 39,
+ "marks": {
+  "u0": 153,
+  "uA": 226.47092979582595,
+  "uB": 226.47092979582595,
+  "uX": 196.47092979582595,
+  "xRun": 43.47092979582594,
+  "xL": 28.809230071517494,
+  "legStart": {
+   "north": {
+    "x": -11,
+    "z": 90,
+    "s": 0
+   },
+   "west": {
+    "x": -72.64133183613492,
+    "z": -204.60630461008228,
+    "s": 329.5
+   },
+   "south": {
+    "x": -156.24763644621376,
+    "z": -142.964972773943,
+    "s": 448
+   },
+   "east": {
+    "x": 53.842432671649405,
+    "z": -196.34243267164854,
+    "s": 321
+   }
+  },
+  "joins": [
+   {
+    "id": "P1",
+    "to": "P2",
+    "run": 224.5,
+    "straight": 57
+   },
+   {
+    "id": "G",
+    "to": "P3",
+    "run": 224.5,
+    "straight": 57
+   }
+  ]
+ },
+ "turnouts": [
+  {
+   "id": "crossover, on P3",
+   "at": [
+    -6.5,
+    -63
+   ]
+  },
+  {
+   "id": "crossover, on P2",
+   "at": [
+    -11,
+    -106.5
+   ]
+  },
+  {
+   "id": "P1 joins P2",
+   "at": [
+    -11,
+    -134.5
+   ]
+  },
+  {
+   "id": "goods road joins P3",
+   "at": [
+    -6.5,
+    -134.5
+   ]
+  },
+  {
+   "id": "west line off P2",
+   "at": [
+    -11,
+    -136.5
+   ]
+  },
+  {
+   "id": "south line off the west line",
+   "at": [
+    -88.6,
+    -204.6
+   ]
+  },
+  {
+   "id": "loco shed siding off P1",
+   "at": [
+    -19,
+    30
+   ]
+  },
+  {
+   "id": "carriage shed siding off G",
+   "at": [
+    1.5,
+    20
+   ]
+  }
+ ],
+ "sweeps": [
+  {
+   "route": "P1:north",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P1:west",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P1:south",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:north",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0,
+    "coupler": 0.03,
+    "bodyGap": 0.26,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0,
+    "coupler": 0.03,
+    "bodyGap": 0.26,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:west",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P2:south",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P3:north",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.14,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P3:west",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P3:south",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "P3:east",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "G:east",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.06,
+    "coupler": 0.06,
+    "bodyGap": 0.11,
+    "nearest": null,
+    "nearestAt": null
+   }
+  },
+  {
+   "route": "siding: loco shed",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.04,
+    "coupler": 0.05
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.04,
+    "coupler": 0.05
+   }
+  },
+  {
+   "route": "siding: carriage shed",
+   "in": {
+    "offTrack": 0,
+    "overhang": 0.04,
+    "coupler": 0.05
+   },
+   "out": {
+    "offTrack": 0,
+    "overhang": 0.04,
+    "coupler": 0.05
+   }
+  }
+ ],
+ "beside": [
+  {
+   "standing": "P2",
+   "moving": "P1:north",
+   "nearestM": 5,
+   "at": "road-engine by P2 standing road-engine 0"
+  },
+  {
+   "standing": "P1",
+   "moving": "P2:west",
+   "nearestM": 5,
+   "at": "road-engine by P1 standing road-engine 0"
+  },
+  {
+   "standing": "P3",
+   "moving": "P2:north",
+   "nearestM": 1.5,
+   "at": "road-engine by P3 standing road-engine 0"
+  },
+  {
+   "standing": "P2",
+   "moving": "P3:north",
+   "nearestM": 1.5,
+   "at": "road-engine by P2 standing road-engine 0"
+  },
+  {
+   "standing": "P3",
+   "moving": "G:east",
+   "nearestM": 5,
+   "at": "road-engine by P3 standing road-engine 0"
+  },
+  {
+   "standing": "G",
+   "moving": "P3:east",
+   "nearestM": 5,
+   "at": "road-engine by G standing road-engine 0"
+  }
+ ],
+ "platformGap": [
+  {
+   "track": "P1",
+   "nearestPlatformM": 1
+  },
+  {
+   "track": "P2",
+   "nearestPlatformM": 1
+  },
+  {
+   "track": "P3",
+   "nearestPlatformM": 1
+  }
+ ],
+ "release": {
+  "ok": true,
+  "sidingPointsM": 60,
+  "sidingFouling": {
+   "along": 32,
+   "at": [
+    -22.5,
+    -1.8
+   ]
+  },
+  "spaceSouthOfPointsM": 18,
+  "turntable": {
+   "at": [
+    -27,
+    -78
+   ],
+   "diameterM": 12
+  },
+  "loco": {
+   "points": [
+    -19,
+    30
+   ],
+   "end": [
+    -27,
+    -71.5
+   ],
+   "outline": [
+    [
+     -23,
+     -44.5
+    ],
+    [
+     -23,
+     -71.5
+    ],
+    [
+     -31,
+     -71.5
+    ],
+    [
+     -31,
+     -44.5
+    ]
+   ]
+  },
+  "cases": [
+   {
+    "track": "P1",
+    "reversals": {
+     "E2": 0,
+     "E1": 0
+    },
+    "stockTailM": 42,
+    "steps": [
+     {
+      "move": "E2 out of the shed, tender first, down the siding and south on P1 to the stock; couples",
+      "meters": 110,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 5.38,
+      "nearestStanding": "coal-tender by P2 standing passenger-coach 5",
+      "shedWallM": 1
+     },
+     {
+      "move": "E2 and the stock leave P1, engine first",
+      "meters": 575,
+      "offTrack": 0,
+      "bodyGap": 0.14,
+      "nearestStandingM": 5,
+      "nearestStanding": "passenger-coach by P2 standing freight-car 4",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north, tender first, from P1 into the siding and the shed",
+      "meters": 149,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 5,
+      "nearestStanding": "road-engine by P2 standing road-engine 0",
+      "shedWallM": 1.03
+     }
+    ]
+   },
+   {
+    "track": "P2",
+    "reversals": {
+     "E2": 1,
+     "E1": 2
+    },
+    "stockTailM": 42,
+    "steps": [
+     {
+      "move": "E2 out of the shed, tender first, down the siding onto P1, stops wholly south of the siding points",
+      "meters": 101.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 8.53,
+      "nearestStanding": "coal-tender by P1 standing passenger-coach 5",
+      "shedWallM": 1
+     },
+     {
+      "move": "E2 north on P1, engine first, through the throat onto P2's line past the P1 points",
+      "meters": 175,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 8.47,
+      "nearestStanding": "coal-tender by P1 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 south, tender first, onto P2; couples",
+      "meters": 183,
+      "offTrack": 0,
+      "bodyGap": 0.19,
+      "nearestStandingM": 1.88,
+      "nearestStanding": "coal-tender by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 and the stock leave P2, engine first",
+      "meters": 574.5,
+      "offTrack": 0,
+      "bodyGap": 0.25,
+      "nearestStandingM": 1.5,
+      "nearestStanding": "passenger-coach by P3 standing freight-car 4",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north out of P2, tender first, past the P1 points",
+      "meters": 222,
+      "offTrack": 0,
+      "bodyGap": 0.19,
+      "nearestStandingM": 1.5,
+      "nearestStanding": "road-engine by P3 standing road-engine 0",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 south onto P1, engine first, wholly south of the siding points",
+      "meters": 175,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 8.5,
+      "nearestStanding": "road-engine by P1 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north, tender first, into the siding and the shed",
+      "meters": 101.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 8.5,
+      "nearestStanding": "road-engine by P1 standing passenger-coach 5",
+      "shedWallM": 1.03
+     }
+    ]
+   },
+   {
+    "track": "P3",
+    "reversals": {
+     "E2": 1,
+     "E1": 2
+    },
+    "stockTailM": 42,
+    "steps": [
+     {
+      "move": "E2 out of the shed, tender first, down the siding onto P1, stops wholly south of the siding points",
+      "meters": 101.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 8.53,
+      "nearestStanding": "coal-tender by P1 standing passenger-coach 5",
+      "shedWallM": 1
+     },
+     {
+      "move": "E2 north on P1, engine first, through the throat onto P2's line past the P1 points",
+      "meters": 175,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 8.47,
+      "nearestStanding": "coal-tender by P1 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 south, tender first, onto P3; couples",
+      "meters": 183.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 1.88,
+      "nearestStanding": "coal-tender by P2 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 and the stock leave P3, engine first",
+      "meters": 575,
+      "offTrack": 0,
+      "bodyGap": 0.14,
+      "nearestStandingM": 1.5,
+      "nearestStanding": "passenger-coach by P2 standing freight-car 4",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north out of P3, tender first, past the P1 points",
+      "meters": 222.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 1.5,
+      "nearestStanding": "road-engine by P2 standing road-engine 0",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 south onto P1, engine first, wholly south of the siding points",
+      "meters": 175,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 8.5,
+      "nearestStanding": "road-engine by P1 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north, tender first, into the siding and the shed",
+      "meters": 101.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 8.5,
+      "nearestStanding": "road-engine by P1 standing passenger-coach 5",
+      "shedWallM": 1.03
+     }
+    ]
+   },
+   {
+    "track": "G",
+    "reversals": {
+     "E2": 3,
+     "E1": 4
+    },
+    "stockTailM": 42,
+    "steps": [
+     {
+      "move": "E2 out of the shed, tender first, down the siding onto P1, stops wholly south of the siding points",
+      "meters": 101.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 8.53,
+      "nearestStanding": "coal-tender by P1 standing passenger-coach 5",
+      "shedWallM": 1
+     },
+     {
+      "move": "E2 north on P1, engine first, through the throat onto P2's line past the P1 points",
+      "meters": 175,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 8.47,
+      "nearestStanding": "coal-tender by P1 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 south, tender first, through the crossover onto P3, stops wholly south of its points",
+      "meters": 82,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 101.53,
+      "nearestStanding": "coal-tender by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 north on P3's line, engine first, past the goods road points",
+      "meters": 81.5,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 101.47,
+      "nearestStanding": "coal-tender by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 south into G, tender first; couples",
+      "meters": 173.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 11.38,
+      "nearestStanding": "coal-tender by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E2 and the stock leave G, engine first",
+      "meters": 659,
+      "offTrack": 0,
+      "bodyGap": 0.11,
+      "nearestStandingM": 5,
+      "nearestStanding": "freight-car by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north out of G, tender first, past the goods road points",
+      "meters": 212.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 5,
+      "nearestStanding": "road-engine by P3 standing freight-car 2",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 south on P3's line, engine first, wholly south of the crossover points",
+      "meters": 81.5,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 101.5,
+      "nearestStanding": "road-engine by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north through the crossover, tender first, past the P1 points",
+      "meters": 82,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 101.5,
+      "nearestStanding": "road-engine by P3 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 south onto P1, engine first, wholly south of the siding points",
+      "meters": 175,
+      "offTrack": 0,
+      "bodyGap": null,
+      "nearestStandingM": 8.5,
+      "nearestStanding": "road-engine by P1 standing passenger-coach 5",
+      "shedWallM": null
+     },
+     {
+      "move": "E1 north, tender first, into the siding and the shed",
+      "meters": 101.5,
+      "offTrack": 0,
+      "bodyGap": 0.1,
+      "nearestStandingM": 8.5,
+      "nearestStanding": "road-engine by P1 standing passenger-coach 5",
+      "shedWallM": 1.03
+     }
+    ]
+   }
+  ]
+ },
+ "regions": {
+  "ada": {
+   "region": "ada",
+   "efforts": [
+    {
+     "id": "ada-byron",
+     "name": "byron",
+     "state": "active",
+     "buildings": 18,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "S1:-1",
+       "lots": 12
+      },
+      {
+       "part": 2,
+       "slot": "N1:-1",
+       "lots": 6
+      }
+     ]
+    },
+    {
+     "id": "ada-config-agent",
+     "name": "config-agent",
+     "state": "needs-you",
+     "buildings": 3,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N2:-1",
+       "lots": 3
+      }
+     ]
+    },
+    {
+     "id": "ada-react19",
+     "name": "react19",
+     "state": "active",
+     "buildings": 3,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "S1:-2",
+       "lots": 3
+      }
+     ]
+    },
+    {
+     "id": "ada-harbourline",
+     "name": "harbourline",
+     "state": "stale",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N1:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-byron-review",
+     "name": "byron-review",
+     "state": "active",
+     "buildings": 3,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N2:-2",
+       "lots": 3
+      }
+     ]
+    },
+    {
+     "id": "ada-teardown",
+     "name": "teardown",
+     "state": "closed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-latency",
+     "name": "latency",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-onboarding",
+     "name": "onboarding",
+     "state": "proposed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-mcp",
+     "name": "mcp",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-adacli",
+     "name": "adacli",
+     "state": "paused",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-optimize",
+     "name": "optimize",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "ada-docs",
+     "name": "docs",
+     "state": "proposed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N5:-1",
+       "lots": 1
+      }
+     ]
+    }
+   ],
+   "buildings": 35,
+   "placedEfforts": 12,
+   "blocksClaimed": 13,
+   "lotsUsed": 35,
+   "lotsReservedFree": 121,
+   "slotsNearBank": 17,
+   "slotsFarBank": 3,
+   "spareNearBank": 4,
+   "shortages": [],
+   "orphans": [],
+   "nearBankOnly": {
+    "placedEfforts": 12,
+    "blocksClaimed": 13,
+    "shortages": []
+   },
+   "farBankBlocksUsed": 0,
+   "accessFailing": [],
+   "walkMaxM": 347.2,
+   "deliveryMaxM": 508.4,
+   "farthestBlockM": 240.6,
+   "deadEnds": [
+    [
+     -146,
+     118
+    ],
+    [
+     45,
+     118
+    ],
+    [
+     -147,
+     166
+    ],
+    [
+     75.5,
+     166
+    ],
+    [
+     118.5,
+     166
+    ],
+    [
+     162,
+     166
+    ],
+    [
+     -147,
+     70
+    ],
+    [
+     -28,
+     70
+    ],
+    [
+     13,
+     70
+    ],
+    [
+     43.5,
+     70
+    ],
+    [
+     81.5,
+     70
+    ],
+    [
+     162,
+     70
+    ],
+    [
+     -147,
+     24
+    ],
+    [
+     -28.5,
+     24
+    ],
+    [
+     10.5,
+     24
+    ],
+    [
+     162,
+     24
+    ],
+    [
+     -147,
+     -22
+    ],
+    [
+     -34.5,
+     -22
+    ],
+    [
+     15.5,
+     -22
+    ],
+    [
+     162,
+     -22
+    ],
+    [
+     -147,
+     -68
+    ],
+    [
+     -36,
+     -68
+    ],
+    [
+     18.5,
+     -68
+    ],
+    [
+     162,
+     -68
+    ],
+    [
+     -147,
+     -114
+    ],
+    [
+     -22.5,
+     -114
+    ],
+    [
+     5,
+     -114
+    ],
+    [
+     79,
+     -114
+    ],
+    [
+     113.5,
+     -114
+    ],
+    [
+     162,
+     -114
+    ],
+    [
+     -144,
+     -160
+    ],
+    [
+     -23.5,
+     -160
+    ],
+    [
+     8.5,
+     -160
+    ],
+    [
+     87.5,
+     -160
+    ],
+    [
+     126.5,
+     -160
+    ],
+    [
+     148.5,
+     -160
+    ],
+    [
+     -92.8,
+     -180
+    ],
+    [
+     -92.8,
+     180
+    ],
+    [
+     -36.8,
+     -180
+    ],
+    [
+     -36.8,
+     180
+    ],
+    [
+     19.3,
+     -174
+    ],
+    [
+     19.3,
+     180
+    ],
+    [
+     75.3,
+     -176
+    ],
+    [
+     75.3,
+     28
+    ],
+    [
+     75.3,
+     81.5
+    ],
+    [
+     75.3,
+     102.5
+    ],
+    [
+     75.3,
+     165
+    ],
+    [
+     75.3,
+     180
+    ]
+   ],
+   "claims": [
+    {
+     "region": "ada",
+     "effortId": "ada-byron",
+     "part": 1,
+     "slot": "S1:-1",
+     "lots": {
+      "ada-byron": 0,
+      "byron-1": 1,
+      "byron-2": 2,
+      "byron-3": 3,
+      "byron-4": 4,
+      "byron-5": 5,
+      "byron-6": 6,
+      "byron-7": 7,
+      "byron-8": 8,
+      "byron-10": 9,
+      "byron-9": 10,
+      "byron-11": 11
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-byron",
+     "part": 2,
+     "slot": "N1:-1",
+     "lots": {
+      "byron-12": 0,
+      "byron-13": 1,
+      "byron-14": 2,
+      "byron-15": 3,
+      "byron-16": 4,
+      "byron-17": 5
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-config-agent",
+     "part": 1,
+     "slot": "N2:-1",
+     "lots": {
+      "ada-config-agent": 0,
+      "config-1": 1,
+      "config-2": 2
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-react19",
+     "part": 1,
+     "slot": "S1:-2",
+     "lots": {
+      "ada-react19": 0,
+      "react19-1": 1,
+      "react19-2": 2
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-harbourline",
+     "part": 1,
+     "slot": "N1:-2",
+     "lots": {
+      "ada-harbourline": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-byron-review",
+     "part": 1,
+     "slot": "N2:-2",
+     "lots": {
+      "ada-byron-review": 0,
+      "review-1": 1,
+      "review-2": 2
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-teardown",
+     "part": 1,
+     "slot": "N3:-1",
+     "lots": {
+      "ada-teardown": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-latency",
+     "part": 1,
+     "slot": "N3:1",
+     "lots": {
+      "ada-latency": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-onboarding",
+     "part": 1,
+     "slot": "N3:-2",
+     "lots": {
+      "ada-onboarding": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-mcp",
+     "part": 1,
+     "slot": "N4:-1",
+     "lots": {
+      "ada-mcp": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-adacli",
+     "part": 1,
+     "slot": "N4:1",
+     "lots": {
+      "ada-adacli": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-optimize",
+     "part": 1,
+     "slot": "N4:-2",
+     "lots": {
+      "ada-optimize": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "ada",
+     "effortId": "ada-docs",
+     "part": 1,
+     "slot": "N5:-1",
+     "lots": {
+      "ada-docs": 0
+     },
+     "stage": "claimed"
+    }
+   ]
+  },
+  "dialpad": {
+   "region": "dialpad",
+   "efforts": [
+    {
+     "id": "dp-lint",
+     "name": "lint",
+     "state": "needs-you",
+     "buildings": 2,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "S1:-1",
+       "lots": 2
+      }
+     ]
+    },
+    {
+     "id": "dp-messaging",
+     "name": "messaging",
+     "state": "active",
+     "buildings": 4,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N1:-1",
+       "lots": 4
+      }
+     ]
+    },
+    {
+     "id": "dp-callbar",
+     "name": "callbar",
+     "state": "closed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N2:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-tooltip",
+     "name": "tooltip",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "S1:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-combobox",
+     "name": "combobox",
+     "state": "needs-you",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N1:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-resizable",
+     "name": "resizable",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N2:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-notify",
+     "name": "notify",
+     "state": "stale",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-kpis",
+     "name": "kpis",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-casing",
+     "name": "casing",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-live-data",
+     "name": "live-data",
+     "state": "stale",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-data-model",
+     "name": "data-model",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-studio",
+     "name": "studio",
+     "state": "paused",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-edit-hours",
+     "name": "edit-hours",
+     "state": "proposed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N5:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "dp-tests",
+     "name": "tests",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N5:1",
+       "lots": 1
+      }
+     ]
+    }
+   ],
+   "buildings": 18,
+   "placedEfforts": 14,
+   "blocksClaimed": 14,
+   "lotsUsed": 18,
+   "lotsReservedFree": 150,
+   "slotsNearBank": 17,
+   "slotsFarBank": 3,
+   "spareNearBank": 3,
+   "shortages": [],
+   "orphans": [],
+   "nearBankOnly": {
+    "placedEfforts": 14,
+    "blocksClaimed": 14,
+    "shortages": []
+   },
+   "farBankBlocksUsed": 0,
+   "accessFailing": [],
+   "walkMaxM": 347.2,
+   "deliveryMaxM": 508.4,
+   "farthestBlockM": 240.6,
+   "deadEnds": [
+    [
+     -146,
+     118
+    ],
+    [
+     45,
+     118
+    ],
+    [
+     -147,
+     166
+    ],
+    [
+     75.5,
+     166
+    ],
+    [
+     118.5,
+     166
+    ],
+    [
+     162,
+     166
+    ],
+    [
+     -147,
+     70
+    ],
+    [
+     -28,
+     70
+    ],
+    [
+     13,
+     70
+    ],
+    [
+     43.5,
+     70
+    ],
+    [
+     81.5,
+     70
+    ],
+    [
+     162,
+     70
+    ],
+    [
+     -147,
+     24
+    ],
+    [
+     -28.5,
+     24
+    ],
+    [
+     10.5,
+     24
+    ],
+    [
+     162,
+     24
+    ],
+    [
+     -147,
+     -22
+    ],
+    [
+     -34.5,
+     -22
+    ],
+    [
+     15.5,
+     -22
+    ],
+    [
+     162,
+     -22
+    ],
+    [
+     -147,
+     -68
+    ],
+    [
+     -36,
+     -68
+    ],
+    [
+     18.5,
+     -68
+    ],
+    [
+     162,
+     -68
+    ],
+    [
+     -147,
+     -114
+    ],
+    [
+     -22.5,
+     -114
+    ],
+    [
+     5,
+     -114
+    ],
+    [
+     79,
+     -114
+    ],
+    [
+     113.5,
+     -114
+    ],
+    [
+     162,
+     -114
+    ],
+    [
+     -144,
+     -160
+    ],
+    [
+     -23.5,
+     -160
+    ],
+    [
+     8.5,
+     -160
+    ],
+    [
+     87.5,
+     -160
+    ],
+    [
+     126.5,
+     -160
+    ],
+    [
+     148.5,
+     -160
+    ],
+    [
+     -92.8,
+     -180
+    ],
+    [
+     -92.8,
+     180
+    ],
+    [
+     -36.8,
+     -180
+    ],
+    [
+     -36.8,
+     180
+    ],
+    [
+     19.3,
+     -174
+    ],
+    [
+     19.3,
+     180
+    ],
+    [
+     75.3,
+     -176
+    ],
+    [
+     75.3,
+     28
+    ],
+    [
+     75.3,
+     81.5
+    ],
+    [
+     75.3,
+     102.5
+    ],
+    [
+     75.3,
+     165
+    ],
+    [
+     75.3,
+     180
+    ]
+   ],
+   "claims": [
+    {
+     "region": "dialpad",
+     "effortId": "dp-lint",
+     "part": 1,
+     "slot": "S1:-1",
+     "lots": {
+      "dp-lint": 0,
+      "lint-1": 1
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-messaging",
+     "part": 1,
+     "slot": "N1:-1",
+     "lots": {
+      "dp-messaging": 0,
+      "msg-1": 1,
+      "msg-2": 2,
+      "msg-3": 3
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-callbar",
+     "part": 1,
+     "slot": "N2:-1",
+     "lots": {
+      "dp-callbar": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-tooltip",
+     "part": 1,
+     "slot": "S1:-2",
+     "lots": {
+      "dp-tooltip": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-combobox",
+     "part": 1,
+     "slot": "N1:-2",
+     "lots": {
+      "dp-combobox": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-resizable",
+     "part": 1,
+     "slot": "N2:-2",
+     "lots": {
+      "dp-resizable": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-notify",
+     "part": 1,
+     "slot": "N3:-1",
+     "lots": {
+      "dp-notify": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-kpis",
+     "part": 1,
+     "slot": "N3:1",
+     "lots": {
+      "dp-kpis": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-casing",
+     "part": 1,
+     "slot": "N3:-2",
+     "lots": {
+      "dp-casing": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-live-data",
+     "part": 1,
+     "slot": "N4:-1",
+     "lots": {
+      "dp-live-data": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-data-model",
+     "part": 1,
+     "slot": "N4:1",
+     "lots": {
+      "dp-data-model": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-studio",
+     "part": 1,
+     "slot": "N4:-2",
+     "lots": {
+      "dp-studio": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-edit-hours",
+     "part": 1,
+     "slot": "N5:-1",
+     "lots": {
+      "dp-edit-hours": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "dialpad",
+     "effortId": "dp-tests",
+     "part": 1,
+     "slot": "N5:1",
+     "lots": {
+      "dp-tests": 0
+     },
+     "stage": "claimed"
+    }
+   ]
+  },
+  "tools": {
+   "region": "tools",
+   "efforts": [
+    {
+     "id": "tl-board",
+     "name": "board",
+     "state": "active",
+     "buildings": 5,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "S1:-1",
+       "lots": 5
+      }
+     ]
+    },
+    {
+     "id": "tl-cos",
+     "name": "cos",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N1:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-skills",
+     "name": "skills",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N2:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-ryte",
+     "name": "ryte",
+     "state": "stale",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "S1:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-character",
+     "name": "character",
+     "state": "paused",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N1:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-setup",
+     "name": "setup",
+     "state": "closed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N2:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-callout",
+     "name": "callout",
+     "state": "paused",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:-1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-memory",
+     "name": "memory",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:1",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-plugins",
+     "name": "plugins",
+     "state": "active",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N3:-2",
+       "lots": 1
+      }
+     ]
+    },
+    {
+     "id": "tl-hc",
+     "name": "hc",
+     "state": "proposed",
+     "buildings": 1,
+     "parts": [
+      {
+       "part": 1,
+       "slot": "N4:-1",
+       "lots": 1
+      }
+     ]
+    }
+   ],
+   "buildings": 14,
+   "placedEfforts": 10,
+   "blocksClaimed": 10,
+   "lotsUsed": 14,
+   "lotsReservedFree": 106,
+   "slotsNearBank": 17,
+   "slotsFarBank": 3,
+   "spareNearBank": 7,
+   "shortages": [],
+   "orphans": [],
+   "nearBankOnly": {
+    "placedEfforts": 10,
+    "blocksClaimed": 10,
+    "shortages": []
+   },
+   "farBankBlocksUsed": 0,
+   "accessFailing": [],
+   "walkMaxM": 301.2,
+   "deliveryMaxM": 462.4,
+   "farthestBlockM": 196.2,
+   "deadEnds": [
+    [
+     -146,
+     118
+    ],
+    [
+     45,
+     118
+    ],
+    [
+     -147,
+     166
+    ],
+    [
+     75.5,
+     166
+    ],
+    [
+     118.5,
+     166
+    ],
+    [
+     162,
+     166
+    ],
+    [
+     -147,
+     70
+    ],
+    [
+     -28,
+     70
+    ],
+    [
+     13,
+     70
+    ],
+    [
+     43.5,
+     70
+    ],
+    [
+     81.5,
+     70
+    ],
+    [
+     162,
+     70
+    ],
+    [
+     -147,
+     24
+    ],
+    [
+     -28.5,
+     24
+    ],
+    [
+     10.5,
+     24
+    ],
+    [
+     162,
+     24
+    ],
+    [
+     -147,
+     -22
+    ],
+    [
+     -34.5,
+     -22
+    ],
+    [
+     15.5,
+     -22
+    ],
+    [
+     162,
+     -22
+    ],
+    [
+     -147,
+     -68
+    ],
+    [
+     -36,
+     -68
+    ],
+    [
+     18.5,
+     -68
+    ],
+    [
+     162,
+     -68
+    ],
+    [
+     -147,
+     -114
+    ],
+    [
+     -22.5,
+     -114
+    ],
+    [
+     5,
+     -114
+    ],
+    [
+     79,
+     -114
+    ],
+    [
+     113.5,
+     -114
+    ],
+    [
+     162,
+     -114
+    ],
+    [
+     -144,
+     -160
+    ],
+    [
+     -23.5,
+     -160
+    ],
+    [
+     8.5,
+     -160
+    ],
+    [
+     87.5,
+     -160
+    ],
+    [
+     126.5,
+     -160
+    ],
+    [
+     148.5,
+     -160
+    ],
+    [
+     -92.8,
+     -180
+    ],
+    [
+     -92.8,
+     180
+    ],
+    [
+     -36.8,
+     -180
+    ],
+    [
+     -36.8,
+     180
+    ],
+    [
+     19.3,
+     -174
+    ],
+    [
+     19.3,
+     180
+    ],
+    [
+     75.3,
+     -176
+    ],
+    [
+     75.3,
+     28
+    ],
+    [
+     75.3,
+     81.5
+    ],
+    [
+     75.3,
+     102.5
+    ],
+    [
+     75.3,
+     165
+    ],
+    [
+     75.3,
+     180
+    ]
+   ],
+   "claims": [
+    {
+     "region": "tools",
+     "effortId": "tl-board",
+     "part": 1,
+     "slot": "S1:-1",
+     "lots": {
+      "tl-board": 0,
+      "board-1": 1,
+      "board-2": 2,
+      "board-3": 3,
+      "board-4": 4
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-cos",
+     "part": 1,
+     "slot": "N1:-1",
+     "lots": {
+      "tl-cos": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-skills",
+     "part": 1,
+     "slot": "N2:-1",
+     "lots": {
+      "tl-skills": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-ryte",
+     "part": 1,
+     "slot": "S1:-2",
+     "lots": {
+      "tl-ryte": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-character",
+     "part": 1,
+     "slot": "N1:-2",
+     "lots": {
+      "tl-character": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-setup",
+     "part": 1,
+     "slot": "N2:-2",
+     "lots": {
+      "tl-setup": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-callout",
+     "part": 1,
+     "slot": "N3:-1",
+     "lots": {
+      "tl-callout": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-memory",
+     "part": 1,
+     "slot": "N3:1",
+     "lots": {
+      "tl-memory": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-plugins",
+     "part": 1,
+     "slot": "N3:-2",
+     "lots": {
+      "tl-plugins": 0
+     },
+     "stage": "claimed"
+    },
+    {
+     "region": "tools",
+     "effortId": "tl-hc",
+     "part": 1,
+     "slot": "N4:-1",
+     "lots": {
+      "tl-hc": 0
+     },
+     "stage": "claimed"
+    }
+   ]
+  }
+ },
+ "turnarounds": [
+  [
+   -146,
+   118
+  ],
+  [
+   45,
+   118
+  ],
+  [
+   -147,
+   166
+  ],
+  [
+   75.5,
+   166
+  ],
+  [
+   118.5,
+   166
+  ],
+  [
+   -147,
+   70
+  ],
+  [
+   -28,
+   70
+  ],
+  [
+   13,
+   70
+  ],
+  [
+   43.5,
+   70
+  ],
+  [
+   81.5,
+   70
+  ],
+  [
+   -147,
+   24
+  ],
+  [
+   -28.5,
+   24
+  ],
+  [
+   10.5,
+   24
+  ],
+  [
+   -147,
+   -22
+  ],
+  [
+   -34.5,
+   -22
+  ],
+  [
+   15.5,
+   -22
+  ],
+  [
+   -147,
+   -68
+  ],
+  [
+   -36,
+   -68
+  ],
+  [
+   18.5,
+   -68
+  ],
+  [
+   -147,
+   -114
+  ],
+  [
+   -22.5,
+   -114
+  ],
+  [
+   5,
+   -114
+  ],
+  [
+   79,
+   -114
+  ],
+  [
+   113.5,
+   -114
+  ],
+  [
+   -144,
+   -160
+  ],
+  [
+   -23.5,
+   -160
+  ],
+  [
+   8.5,
+   -160
+  ],
+  [
+   87.5,
+   -160
+  ],
+  [
+   126.5,
+   -160
+  ],
+  [
+   148.5,
+   -160
+  ],
+  [
+   19.3,
+   -174
+  ],
+  [
+   75.3,
+   -176
+  ],
+  [
+   75.3,
+   28
+  ],
+  [
+   75.3,
+   81.5
+  ],
+  [
+   75.3,
+   102.5
+  ],
+  [
+   75.3,
+   165
+  ]
+ ],
+ "water": {
+  "bridge": {
+   "offMap": true,
+   "wetRuns": 0,
+   "bankBreachWithinM": null
+  },
+  "crossing": null,
+  "otherLines": [
+   {
+    "line": "north line",
+    "wetRuns": 0,
+    "bankBreachWithinM": null,
+    "wetRunsToday": 1
+   },
+   {
+    "line": "west line",
+    "wetRuns": 0,
+    "bankBreachWithinM": null,
+    "wetRunsToday": 2
+   },
+   {
+    "line": "south line",
+    "wetRuns": 0,
+    "bankBreachWithinM": null,
+    "wetRunsToday": 3
+   },
+   {
+    "line": "loco shed siding",
+    "wetRuns": 0,
+    "bankBreachWithinM": null,
+    "wetRunsToday": 0
+   },
+   {
+    "line": "carriage shed siding",
+    "wetRuns": 0,
+    "bankBreachWithinM": null,
+    "wetRunsToday": 0
+   }
+  ],
+  "formation": [
+   {
+    "line": "north line",
+    "naturalMaxGradePct": 37.6,
+    "formationMaxGradePct": 1.5,
+    "maxCutM": 5.8,
+    "maxFillM": 5.7
+   },
+   {
+    "line": "west line",
+    "naturalMaxGradePct": 37.6,
+    "formationMaxGradePct": 1.5,
+    "maxCutM": 5.8,
+    "maxFillM": 5.3
+   },
+   {
+    "line": "south line",
+    "naturalMaxGradePct": 39.4,
+    "formationMaxGradePct": 1.5,
+    "maxCutM": 14.4,
+    "maxFillM": 5.6
+   },
+   {
+    "line": "east line",
+    "naturalMaxGradePct": 37.4,
+    "formationMaxGradePct": 1.5,
+    "maxCutM": 5.7,
+    "maxFillM": 5.9
+   },
+   {
+    "line": "loco shed siding",
+    "naturalMaxGradePct": 36.6,
+    "formationMaxGradePct": 1.5,
+    "maxCutM": 5.6,
+    "maxFillM": 1.6
+   },
+   {
+    "line": "carriage shed siding",
+    "naturalMaxGradePct": 15.8,
+    "formationMaxGradePct": 1.5,
+    "maxCutM": 2.9,
+    "maxFillM": 0.5
+   }
+  ],
+  "window": {
+   "core": 10,
+   "ease": 35,
+   "halfWidthM": 2.3
+  }
+ },
+ "streets": {
+  "ways": [
+   {
+    "id": "Main Street",
+    "kind": "street",
+    "half": 6,
+    "forecourt": false,
+    "pts": [
+     [
+      -146,
+      118
+     ],
+     [
+      -27,
+      118
+     ]
+    ]
+   },
+   {
+    "id": "Main Street (forecourt)",
+    "kind": "street",
+    "half": 6,
+    "forecourt": true,
+    "pts": [
+     [
+      -27,
+      118
+     ],
+     [
+      9,
+      118
+     ]
+    ]
+   },
+   {
+    "id": "Main Street",
+    "kind": "street",
+    "half": 6,
+    "forecourt": false,
+    "pts": [
+     [
+      9,
+      118
+     ],
+     [
+      45,
+      118
+     ]
+    ]
+   },
+   {
+    "id": "S cross street 1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -147,
+      166
+     ],
+     [
+      75.5,
+      166
+     ]
+    ]
+   },
+   {
+    "id": "S cross street 1.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      118.5,
+      166
+     ],
+     [
+      162,
+      166
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -147,
+      70
+     ],
+     [
+      -28,
+      70
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 1.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      13,
+      70
+     ],
+     [
+      43.5,
+      70
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 1.2",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      81.5,
+      70
+     ],
+     [
+      162,
+      70
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 2",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -147,
+      24
+     ],
+     [
+      -28.5,
+      24
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 2.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      10.5,
+      24
+     ],
+     [
+      162,
+      24
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 3",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -147,
+      -22
+     ],
+     [
+      -34.5,
+      -22
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 3.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      15.5,
+      -22
+     ],
+     [
+      162,
+      -22
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 4",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -147,
+      -68
+     ],
+     [
+      -36,
+      -68
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 4.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      18.5,
+      -68
+     ],
+     [
+      162,
+      -68
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 5",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -147,
+      -114
+     ],
+     [
+      -22.5,
+      -114
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 5.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      5,
+      -114
+     ],
+     [
+      79,
+      -114
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 5.2",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      113.5,
+      -114
+     ],
+     [
+      162,
+      -114
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 6",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -144,
+      -160
+     ],
+     [
+      -23.5,
+      -160
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 6.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      8.5,
+      -160
+     ],
+     [
+      87.5,
+      -160
+     ]
+    ]
+   },
+   {
+    "id": "N cross street 6.2",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      126.5,
+      -160
+     ],
+     [
+      148.5,
+      -160
+     ]
+    ]
+   },
+   {
+    "id": "freight road",
+    "kind": "freight",
+    "half": 3,
+    "forecourt": false,
+    "pts": [
+     [
+      13,
+      62
+     ],
+     [
+      19.3,
+      62
+     ]
+    ]
+   },
+   {
+    "id": "square walks",
+    "kind": "walk",
+    "forecourt": false,
+    "pts": [
+     [
+      -8.8,
+      118
+     ],
+     [
+      -8.8,
+      143
+     ],
+     [
+      -8.8,
+      166
+     ]
+    ]
+   },
+   {
+    "id": "square walks",
+    "kind": "walk",
+    "forecourt": false,
+    "pts": [
+     [
+      -36.8,
+      143
+     ],
+     [
+      -8.8,
+      143
+     ],
+     [
+      19.3,
+      143
+     ]
+    ]
+   },
+   {
+    "id": "far bank lane",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      109,
+      -113
+     ],
+     [
+      109,
+      138.5
+     ]
+    ]
+   },
+   {
+    "id": "side street -1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      -180
+     ],
+     [
+      -92.8,
+      180
+     ]
+    ]
+   },
+   {
+    "id": "side street 0",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      -36.8,
+      -180
+     ],
+     [
+      -36.8,
+      180
+     ]
+    ]
+   },
+   {
+    "id": "side street 1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      19.3,
+      -174
+     ],
+     [
+      19.3,
+      180
+     ]
+    ]
+   },
+   {
+    "id": "side street 2",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      75.3,
+      -176
+     ],
+     [
+      75.3,
+      28
+     ]
+    ]
+   },
+   {
+    "id": "side street 2.1",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      75.3,
+      81.5
+     ],
+     [
+      75.3,
+      102.5
+     ]
+    ]
+   },
+   {
+    "id": "side street 2.2",
+    "kind": "street",
+    "half": 5,
+    "forecourt": false,
+    "pts": [
+     [
+      75.3,
+      165
+     ],
+     [
+      75.3,
+      180
+     ]
+    ]
+   },
+   {
+    "id": "rear lane S1:-2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -148.8,
+      143
+     ],
+     [
+      -92.8,
+      143
+     ]
+    ]
+   },
+   {
+    "id": "rear lane S1:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      143
+     ],
+     [
+      -36.8,
+      143
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N1:-2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -148.8,
+      93
+     ],
+     [
+      -92.8,
+      93
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N1:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      93
+     ],
+     [
+      -36.8,
+      93
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N2:-2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -148.8,
+      47
+     ],
+     [
+      -92.8,
+      47
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N2:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      47
+     ],
+     [
+      -36.8,
+      47
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N3:-2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -148.8,
+      1
+     ],
+     [
+      -92.8,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N3:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      1
+     ],
+     [
+      -36.8,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N3:1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      19.3,
+      1
+     ],
+     [
+      75.3,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N4:-2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -148.8,
+      -45
+     ],
+     [
+      -92.8,
+      -45
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N4:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      -45
+     ],
+     [
+      -36.8,
+      -45
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N4:1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      19.3,
+      -45
+     ],
+     [
+      75.3,
+      -45
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N5:-2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -148.8,
+      -91
+     ],
+     [
+      -92.8,
+      -91
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N5:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      -91
+     ],
+     [
+      -36.8,
+      -91
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N5:1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      19.3,
+      -91
+     ],
+     [
+      75.3,
+      -91
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N6:-1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      -92.8,
+      -137
+     ],
+     [
+      -36.8,
+      -137
+     ]
+    ]
+   },
+   {
+    "id": "rear lane N6:1",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      19.3,
+      -137
+     ],
+     [
+      75.3,
+      -137
+     ]
+    ]
+   },
+   {
+    "id": "rear lane FN2",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      109,
+      47
+     ],
+     [
+      158,
+      47
+     ]
+    ]
+   },
+   {
+    "id": "rear lane FN3",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      109,
+      1
+     ],
+     [
+      158,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "rear lane FN4",
+    "kind": "lane",
+    "half": 2,
+    "forecourt": false,
+    "pts": [
+     [
+      109,
+      -45
+     ],
+     [
+      158,
+      -45
+     ]
+    ]
+   }
+  ],
+  "mainStreet": {
+   "from": [
+    -146,
+    118
+   ],
+   "to": [
+    45,
+    118
+   ]
+  },
+  "rejected": [
+   {
+    "key": "S1:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S1:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S1:0",
+    "why": "reserved"
+   },
+   {
+    "key": "S1:1",
+    "why": "water"
+   },
+   {
+    "key": "S1:2",
+    "why": "water"
+   },
+   {
+    "key": "S1:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S1:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N1:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N1:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N1:0",
+    "why": "reserved"
+   },
+   {
+    "key": "N1:1",
+    "why": "water"
+   },
+   {
+    "key": "N1:2",
+    "why": "water"
+   },
+   {
+    "key": "N1:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N1:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S2:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N2:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N2:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N2:0",
+    "why": "reserved"
+   },
+   {
+    "key": "N2:1",
+    "why": "water"
+   },
+   {
+    "key": "N2:2",
+    "why": "water"
+   },
+   {
+    "key": "N2:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N2:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S3:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N3:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N3:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N3:0",
+    "why": "track"
+   },
+   {
+    "key": "N3:2",
+    "why": "water"
+   },
+   {
+    "key": "N3:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N3:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S4:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N4:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N4:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N4:0",
+    "why": "reserved"
+   },
+   {
+    "key": "N4:2",
+    "why": "water"
+   },
+   {
+    "key": "N4:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N4:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S5:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N5:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N5:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N5:0",
+    "why": "reserved"
+   },
+   {
+    "key": "N5:2",
+    "why": "water"
+   },
+   {
+    "key": "N5:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N5:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S6:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N6:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N6:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N6:-2",
+    "why": "track"
+   },
+   {
+    "key": "N6:0",
+    "why": "track"
+   },
+   {
+    "key": "N6:2",
+    "why": "water"
+   },
+   {
+    "key": "N6:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N6:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S7:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:0",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:1",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:2",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N7:4",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:0",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:1",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:2",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:3",
+    "why": "map edge"
+   },
+   {
+    "key": "S8:4",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:-4",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:-3",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:-2",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:-1",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:0",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:1",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:2",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:3",
+    "why": "map edge"
+   },
+   {
+    "key": "N8:4",
+    "why": "map edge"
+   },
+   {
+    "key": "FS1",
+    "why": "water"
+   },
+   {
+    "key": "FN1",
+    "why": "access: no street within reach"
+   },
+   {
+    "key": "FS2",
+    "why": "map edge"
+   },
+   {
+    "key": "FS3",
+    "why": "map edge"
+   },
+   {
+    "key": "FS4",
+    "why": "map edge"
+   },
+   {
+    "key": "FS5",
+    "why": "map edge"
+   },
+   {
+    "key": "FN5",
+    "why": "access: no walk to the square"
+   },
+   {
+    "key": "FS6",
+    "why": "map edge"
+   },
+   {
+    "key": "FN6",
+    "why": "water"
+   },
+   {
+    "key": "FS7",
+    "why": "map edge"
+   },
+   {
+    "key": "FN7",
+    "why": "map edge"
+   },
+   {
+    "key": "FS8",
+    "why": "map edge"
+   },
+   {
+    "key": "FN8",
+    "why": "map edge"
+   }
+  ]
+ },
+ "roadBridges": {
+  "candidates": [
+   {
+    "street": "Main Street",
+    "at": [
+     66.4,
+     118
+    ],
+    "spanM": 46,
+    "wetM": 20,
+    "offSquareDeg": 35.3,
+    "ok": false
+   },
+   {
+    "street": "S cross street 1",
+    "at": [
+     98.4,
+     166
+    ],
+    "spanM": 43,
+    "wetM": 24,
+    "offSquareDeg": 25.3,
+    "ok": false
+   },
+   {
+    "street": "N cross street 1",
+    "at": [
+     62.4,
+     70
+    ],
+    "spanM": 38,
+    "wetM": 18,
+    "offSquareDeg": 28.8,
+    "ok": false
+   },
+   {
+    "street": "N cross street 2",
+    "at": [
+     94.9,
+     24
+    ],
+    "spanM": 32.5,
+    "wetM": 15,
+    "offSquareDeg": 5.7,
+    "ok": true
+   },
+   {
+    "street": "N cross street 3",
+    "at": [
+     94.4,
+     -22
+    ],
+    "spanM": 31,
+    "wetM": 14,
+    "offSquareDeg": 2.9,
+    "ok": true
+   },
+   {
+    "street": "N cross street 4",
+    "at": [
+     94.4,
+     -68
+    ],
+    "spanM": 32,
+    "wetM": 14,
+    "offSquareDeg": 5.7,
+    "ok": true
+   },
+   {
+    "street": "N cross street 5",
+    "at": [
+     95.9,
+     -114
+    ],
+    "spanM": 34.5,
+    "wetM": 15,
+    "offSquareDeg": 19.3,
+    "ok": false
+   },
+   {
+    "street": "N cross street 6",
+    "at": [
+     107.4,
+     -160
+    ],
+    "spanM": 39,
+    "wetM": 18,
+    "offSquareDeg": 31,
+    "ok": false
+   }
+  ],
+  "farLaneX": 109,
+  "farBlockX": 112,
+  "eastBank": 103.5
+ },
+ "slots": [
+  {
+   "key": "S1:-2",
+   "bank": "near",
+   "distM": 112,
+   "adj": [
+    "S1:-1",
+    "N1:-2"
+   ]
+  },
+  {
+   "key": "S1:-1",
+   "bank": "near",
+   "distM": 56,
+   "adj": [
+    "S1:-2",
+    "N1:-1"
+   ]
+  },
+  {
+   "key": "N1:-2",
+   "bank": "near",
+   "distM": 122.7,
+   "adj": [
+    "N1:-1",
+    "N2:-2",
+    "S1:-2"
+   ]
+  },
+  {
+   "key": "N1:-1",
+   "bank": "near",
+   "distM": 75.1,
+   "adj": [
+    "N1:-2",
+    "N2:-1",
+    "S1:-1"
+   ]
+  },
+  {
+   "key": "N2:-2",
+   "bank": "near",
+   "distM": 147.5,
+   "adj": [
+    "N2:-1",
+    "N1:-2",
+    "N3:-2"
+   ]
+  },
+  {
+   "key": "N2:-1",
+   "bank": "near",
+   "distM": 111.1,
+   "adj": [
+    "N2:-2",
+    "N1:-1",
+    "N3:-1"
+   ]
+  },
+  {
+   "key": "N3:-2",
+   "bank": "near",
+   "distM": 180.9,
+   "adj": [
+    "N3:-1",
+    "N2:-2",
+    "N4:-2"
+   ]
+  },
+  {
+   "key": "N3:-1",
+   "bank": "near",
+   "distM": 152.6,
+   "adj": [
+    "N3:-2",
+    "N2:-1",
+    "N4:-1"
+   ]
+  },
+  {
+   "key": "N3:1",
+   "bank": "near",
+   "distM": 152.6,
+   "adj": [
+    "N4:1"
+   ]
+  },
+  {
+   "key": "N4:-2",
+   "bank": "near",
+   "distM": 218.8,
+   "adj": [
+    "N4:-1",
+    "N3:-2",
+    "N5:-2"
+   ]
+  },
+  {
+   "key": "N4:-1",
+   "bank": "near",
+   "distM": 196.2,
+   "adj": [
+    "N4:-2",
+    "N3:-1",
+    "N5:-1"
+   ]
+  },
+  {
+   "key": "N4:1",
+   "bank": "near",
+   "distM": 196.2,
+   "adj": [
+    "N3:1",
+    "N5:1"
+   ]
+  },
+  {
+   "key": "N5:-2",
+   "bank": "near",
+   "distM": 259.4,
+   "adj": [
+    "N5:-1",
+    "N4:-2"
+   ]
+  },
+  {
+   "key": "N5:-1",
+   "bank": "near",
+   "distM": 240.6,
+   "adj": [
+    "N5:-2",
+    "N4:-1",
+    "N6:-1"
+   ]
+  },
+  {
+   "key": "N5:1",
+   "bank": "near",
+   "distM": 240.6,
+   "adj": [
+    "N4:1",
+    "N6:1"
+   ]
+  },
+  {
+   "key": "N6:-1",
+   "bank": "near",
+   "distM": 285.5,
+   "adj": [
+    "N5:-1"
+   ]
+  },
+  {
+   "key": "N6:1",
+   "bank": "near",
+   "distM": 285.5,
+   "adj": [
+    "N5:1"
+   ]
+  },
+  {
+   "key": "FN2",
+   "bank": "far",
+   "distM": 172.9,
+   "adj": [
+    "FN3"
+   ]
+  },
+  {
+   "key": "FN3",
+   "bank": "far",
+   "distM": 202.1,
+   "adj": [
+    "FN2",
+    "FN4"
+   ]
+  },
+  {
+   "key": "FN4",
+   "bank": "far",
+   "distM": 236.7,
+   "adj": [
+    "FN3"
+   ]
+  }
+ ]
+}

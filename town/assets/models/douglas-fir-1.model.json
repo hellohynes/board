@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "douglas-fir-1",
+  "model": "douglas-fir-1.glb",
+  "kind": "tree",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    1.5,
+    1.5
+  ],
+  "frontageTiles": null,
+  "state": "default",
+  "states": {
+    "default": {
+      "nodes": [
+        "douglas-fir_0"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": []
+  },
+  "family": "douglas-fir"
+}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board town</title>
+<link rel="stylesheet" href="./town.css">
+</head>
+<body>
+<canvas id="screen" tabindex="0" aria-label="The region: a fixed view of its towns. Drag or use the arrow keys to pan; scroll to zoom a little."></canvas>
+<div id="markers"></div>
+<nav id="regions" aria-label="Regions"></nav>
+<figure id="inset" aria-label="Map of this region">
+  <canvas id="inset-map" width="200" height="200"></canvas>
+  <figcaption>Click a town to go there</figcaption>
+</figure>
+<div id="state" role="status">Surveying the region…</div>
+<div id="tip" hidden></div>
+<footer class="bar">
+  <label>Data <select id="source"></select></label>
+  <button id="replay" type="button" title="Reset to the sample's starting state and play its scripted changes">Play sample script</button>
+  <span class="hint">Drag or arrow keys to pan · scroll to zoom · D for details</span>
+</footer>
+<aside id="debug" hidden>
+  <pre id="stats"></pre>
+  <pre id="log"></pre>
+</aside>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "bank",
+  "model": "bank.glb",
+  "kind": "building",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    2,
+    4
+  ],
+  "frontageTiles": 2,
+  "state": "idle",
+  "states": {
+    "idle": {
+      "nodes": [
+        "bank"
+      ]
+    },
+    "active": {
+      "nodes": [
+        "bank",
+        "work-light"
+      ],
+      "cueLights": [
+        "work"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": [
+      "bank-boardwalk",
+      "bank-porch-cover",
+      "bank-roof"
+    ]
+  },
+  "family": "bank",
+  "townStage": "city",
+  "storeys": 3,
+  "facing": "front",
+  "streetSide": "far",
+  "streetAxisWorld": [
+    1,
+    0,
+    0
+  ],
+  "frontNormalWorld": [
+    0,
+    0,
+    1
+  ],
+  "frontFootprintVertexLocalMeters": [
+    3,
+    0,
+    6
+  ],
+  "lotRules": {
+    "districts": [
+      "town-lot"
+    ],
+    "townStages": [
+      "city"
+    ]
+  },
+  "porch": {
+    "deckHeightMeters": 0.3,
+    "cover": "porch-roof",
+    "overhangMeters": 0.71,
+    "deckAssembly": "bank-boardwalk"
+  },
+  "clips": {
+    "swinging-doors": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 450,
+          "event": "door-open"
+        },
+        {
+          "atMs": 1620,
+          "event": "threshold"
+        },
+        {
+          "atMs": 2840,
+          "event": "door-shut"
+        }
+      ]
+    }
+  },
+  "attachPoints": {
+    "telegram": {
+      "node": "attach:telegram"
+    },
+    "work": {
+      "node": "attach:work"
+    },
+    "entrance": {
+      "node": "attach:entrance"
+    },
+    "work-spot-0": {
+      "node": "attach:work-spot-0"
+    }
+  }
+}

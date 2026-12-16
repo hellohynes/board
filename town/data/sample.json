@@ -1,0 +1,1402 @@
+{
+ "version": 2,
+ "generatedFrom": "town/data/make-sample.mjs",
+ "regions": [
+  {
+   "id": "ada",
+   "name": "Ada",
+   "seed": 4113
+  },
+  {
+   "id": "dialpad",
+   "name": "Dialpad",
+   "seed": 2087
+  },
+  {
+   "id": "tools",
+   "name": "My tools",
+   "seed": 919
+  }
+ ],
+ "efforts": [
+  {
+   "id": "ada-byron",
+   "region": "ada",
+   "name": "Byron design system",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 14,
+   "createdAt": "2026-09-01T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-100"
+  },
+  {
+   "id": "byron-1",
+   "name": "Tokens",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 6,
+   "createdAt": "2026-09-02T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-05T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-101"
+  },
+  {
+   "id": "byron-2",
+   "name": "Button",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-02T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-06T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-102"
+  },
+  {
+   "id": "byron-3",
+   "name": "Text",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-03T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-07T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-103"
+  },
+  {
+   "id": "byron-4",
+   "name": "Stack",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-03T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-07T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-104"
+  },
+  {
+   "id": "byron-5",
+   "name": "Popover",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 5,
+   "createdAt": "2026-09-04T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-10T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-105"
+  },
+  {
+   "id": "byron-6",
+   "name": "Tooltip",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-04T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-10T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-106"
+  },
+  {
+   "id": "byron-7",
+   "name": "Dialog",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 6,
+   "createdAt": "2026-09-05T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-12T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-107"
+  },
+  {
+   "id": "byron-8",
+   "name": "Resizable",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-06T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-13T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-108"
+  },
+  {
+   "id": "byron-9",
+   "name": "Badge",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-07T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-14T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-109"
+  },
+  {
+   "id": "byron-10",
+   "name": "Chip",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-07T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-15T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-110"
+  },
+  {
+   "id": "byron-11",
+   "name": "Combobox",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 7,
+   "createdAt": "2026-09-09T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-21T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-111"
+  },
+  {
+   "id": "byron-12",
+   "name": "Toast",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-10T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": "2026-09-19T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-112"
+  },
+  {
+   "id": "byron-13",
+   "name": "Tabs",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-11T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-113"
+  },
+  {
+   "id": "byron-14",
+   "name": "Table",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-09-13T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-114"
+  },
+  {
+   "id": "byron-15",
+   "name": "Date picker",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-15T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-115"
+  },
+  {
+   "id": "byron-16",
+   "name": "Menu",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-09-23T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-116"
+  },
+  {
+   "id": "byron-17",
+   "name": "Page shell",
+   "state": "needs-you",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-10-01T09:00:00.000Z",
+   "parentId": "ada-byron",
+   "closedAt": null,
+   "supports": [],
+   "questions": 2,
+   "cardId": "card-117"
+  },
+  {
+   "id": "ada-config-agent",
+   "region": "ada",
+   "name": "In-dashboard config agent",
+   "state": "needs-you",
+   "everShipped": false,
+   "mergedPrs": 42,
+   "createdAt": "2026-09-03T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 3,
+   "cardId": "card-118"
+  },
+  {
+   "id": "config-1",
+   "name": "Usage API",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 5,
+   "createdAt": "2026-09-11T09:00:00.000Z",
+   "parentId": "ada-config-agent",
+   "closedAt": "2026-09-17T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-119"
+  },
+  {
+   "id": "config-2",
+   "name": "Ask Ada surface",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-13T09:00:00.000Z",
+   "parentId": "ada-config-agent",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-120"
+  },
+  {
+   "id": "ada-react19",
+   "region": "ada",
+   "name": "React 19 upgrade",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 9,
+   "createdAt": "2026-09-05T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "ada-byron"
+   ],
+   "questions": 0,
+   "cardId": "card-121"
+  },
+  {
+   "id": "react19-1",
+   "name": "Cleanup PRs",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 6,
+   "createdAt": "2026-09-06T09:00:00.000Z",
+   "parentId": "ada-react19",
+   "closedAt": "2026-09-12T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-122"
+  },
+  {
+   "id": "react19-2",
+   "name": "Experiment",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-21T09:00:00.000Z",
+   "parentId": "ada-react19",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-123"
+  },
+  {
+   "id": "ada-harbourline",
+   "region": "ada",
+   "name": "Harbourline workshop agent",
+   "state": "stale",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-07T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-124"
+  },
+  {
+   "id": "ada-byron-review",
+   "region": "ada",
+   "name": "Byron review",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 6,
+   "createdAt": "2026-09-08T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "ada-byron"
+   ],
+   "questions": 0,
+   "cardId": "card-125"
+  },
+  {
+   "id": "review-1",
+   "name": "Styled wrapper audit",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 1,
+   "createdAt": "2026-09-09T09:00:00.000Z",
+   "parentId": "ada-byron-review",
+   "closedAt": "2026-09-15T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-126"
+  },
+  {
+   "id": "review-2",
+   "name": "Page vs shell",
+   "state": "stale",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-10T09:00:00.000Z",
+   "parentId": "ada-byron-review",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-127"
+  },
+  {
+   "id": "ada-teardown",
+   "region": "ada",
+   "name": "Byron and Dialtone teardown",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-09T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": "2026-09-15T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-128"
+  },
+  {
+   "id": "ada-latency",
+   "region": "ada",
+   "name": "API latency check",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-09-12T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-129"
+  },
+  {
+   "id": "ada-onboarding",
+   "region": "ada",
+   "name": "Config onboarding",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-16T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "ada-config-agent"
+   ],
+   "questions": 0,
+   "cardId": "card-130"
+  },
+  {
+   "id": "ada-mcp",
+   "region": "ada",
+   "name": "MCP tools",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 6,
+   "createdAt": "2026-09-17T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "ada-config-agent"
+   ],
+   "questions": 0,
+   "cardId": "card-131"
+  },
+  {
+   "id": "ada-adacli",
+   "region": "ada",
+   "name": "adacli",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-19T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-132"
+  },
+  {
+   "id": "ada-optimize",
+   "region": "ada",
+   "name": "Optimize loop",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-20T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "ada-config-agent"
+   ],
+   "questions": 0,
+   "cardId": "card-133"
+  },
+  {
+   "id": "ada-docs",
+   "region": "ada",
+   "name": "Docs sweep",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-25T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-134"
+  },
+  {
+   "id": "dp-lint",
+   "region": "dialpad",
+   "name": "Lint burndown",
+   "state": "needs-you",
+   "everShipped": false,
+   "mergedPrs": 23,
+   "createdAt": "2026-09-01T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 1,
+   "cardId": "card-135"
+  },
+  {
+   "id": "lint-1",
+   "name": "Edit hours popover",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-21T09:00:00.000Z",
+   "parentId": "dp-lint",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-136"
+  },
+  {
+   "id": "dp-messaging",
+   "region": "dialpad",
+   "name": "Beacon messaging",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 11,
+   "createdAt": "2026-09-02T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-137"
+  },
+  {
+   "id": "msg-1",
+   "name": "Channel archive",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-03T09:00:00.000Z",
+   "parentId": "dp-messaging",
+   "closedAt": "2026-09-09T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-138"
+  },
+  {
+   "id": "msg-2",
+   "name": "Drafts",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-10T09:00:00.000Z",
+   "parentId": "dp-messaging",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-139"
+  },
+  {
+   "id": "msg-3",
+   "name": "Invitations",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-15T09:00:00.000Z",
+   "parentId": "dp-messaging",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-140"
+  },
+  {
+   "id": "dp-callbar",
+   "region": "dialpad",
+   "name": "Call bar kit 3.0",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 12,
+   "createdAt": "2026-09-03T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": "2026-09-09T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-141"
+  },
+  {
+   "id": "dp-tooltip",
+   "region": "dialpad",
+   "name": "Dialtone tooltip",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 7,
+   "createdAt": "2026-09-04T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "dp-combobox"
+   ],
+   "questions": 0,
+   "cardId": "card-142"
+  },
+  {
+   "id": "dp-combobox",
+   "region": "dialpad",
+   "name": "Combobox refresh",
+   "state": "needs-you",
+   "everShipped": false,
+   "mergedPrs": 5,
+   "createdAt": "2026-09-05T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 2,
+   "cardId": "card-143"
+  },
+  {
+   "id": "dp-resizable",
+   "region": "dialpad",
+   "name": "DtResizable hardening",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 8,
+   "createdAt": "2026-09-06T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "dp-combobox"
+   ],
+   "questions": 0,
+   "cardId": "card-144"
+  },
+  {
+   "id": "dp-notify",
+   "region": "dialpad",
+   "name": "NotifyKit",
+   "state": "stale",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-07T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-145"
+  },
+  {
+   "id": "dp-kpis",
+   "region": "dialpad",
+   "name": "Dialtone KPIs",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-09T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "dp-lint"
+   ],
+   "questions": 0,
+   "cardId": "card-146"
+  },
+  {
+   "id": "dp-casing",
+   "region": "dialpad",
+   "name": "Sentence case docs",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 9,
+   "createdAt": "2026-09-11T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-147"
+  },
+  {
+   "id": "dp-live-data",
+   "region": "dialpad",
+   "name": "Beacon live data",
+   "state": "stale",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-09-13T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-148"
+  },
+  {
+   "id": "dp-data-model",
+   "region": "dialpad",
+   "name": "Prototype data model",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-14T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "dp-messaging"
+   ],
+   "questions": 0,
+   "cardId": "card-149"
+  },
+  {
+   "id": "dp-studio",
+   "region": "dialpad",
+   "name": "Studio templates",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-18T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-150"
+  },
+  {
+   "id": "dp-edit-hours",
+   "region": "dialpad",
+   "name": "Edit hours rebuild",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-22T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "dp-lint"
+   ],
+   "questions": 0,
+   "cardId": "card-151"
+  },
+  {
+   "id": "dp-tests",
+   "region": "dialpad",
+   "name": "Beacon test slimdown",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-24T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-152"
+  },
+  {
+   "id": "tl-board",
+   "region": "tools",
+   "name": "The board",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 16,
+   "createdAt": "2026-09-01T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-153"
+  },
+  {
+   "id": "board-1",
+   "name": "Store",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 5,
+   "createdAt": "2026-09-02T09:00:00.000Z",
+   "parentId": "tl-board",
+   "closedAt": "2026-09-08T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-154"
+  },
+  {
+   "id": "board-2",
+   "name": "MCP server",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-03T09:00:00.000Z",
+   "parentId": "tl-board",
+   "closedAt": "2026-09-09T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-155"
+  },
+  {
+   "id": "board-3",
+   "name": "Sweeper",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-08T09:00:00.000Z",
+   "parentId": "tl-board",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-156"
+  },
+  {
+   "id": "board-4",
+   "name": "Town skin",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-13T09:00:00.000Z",
+   "parentId": "tl-board",
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-157"
+  },
+  {
+   "id": "tl-cos",
+   "region": "tools",
+   "name": "Chief of staff skills",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 5,
+   "createdAt": "2026-09-04T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "tl-board"
+   ],
+   "questions": 0,
+   "cardId": "card-158"
+  },
+  {
+   "id": "tl-skills",
+   "region": "tools",
+   "name": "Shared skills",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 8,
+   "createdAt": "2026-09-05T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-159"
+  },
+  {
+   "id": "tl-ryte",
+   "region": "tools",
+   "name": "Ryte notes app",
+   "state": "stale",
+   "everShipped": false,
+   "mergedPrs": 6,
+   "createdAt": "2026-09-06T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-160"
+  },
+  {
+   "id": "tl-character",
+   "region": "tools",
+   "name": "Character studio",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 1,
+   "createdAt": "2026-09-07T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-161"
+  },
+  {
+   "id": "tl-setup",
+   "region": "tools",
+   "name": "Local setup guide",
+   "state": "closed",
+   "everShipped": true,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-09T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": "2026-09-15T09:00:00.000Z",
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-162"
+  },
+  {
+   "id": "tl-callout",
+   "region": "tools",
+   "name": "Callout threads",
+   "state": "paused",
+   "everShipped": false,
+   "mergedPrs": 3,
+   "createdAt": "2026-09-10T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-163"
+  },
+  {
+   "id": "tl-memory",
+   "region": "tools",
+   "name": "Shared memory",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 4,
+   "createdAt": "2026-09-12T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "tl-cos"
+   ],
+   "questions": 0,
+   "cardId": "card-164"
+  },
+  {
+   "id": "tl-plugins",
+   "region": "tools",
+   "name": "Plugin repo",
+   "state": "active",
+   "everShipped": false,
+   "mergedPrs": 2,
+   "createdAt": "2026-09-15T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [
+    "tl-skills"
+   ],
+   "questions": 0,
+   "cardId": "card-165"
+  },
+  {
+   "id": "tl-hc",
+   "region": "tools",
+   "name": "Herdr launcher",
+   "state": "proposed",
+   "everShipped": false,
+   "mergedPrs": 0,
+   "createdAt": "2026-09-17T09:00:00.000Z",
+   "parentId": null,
+   "closedAt": null,
+   "supports": [],
+   "questions": 0,
+   "cardId": "card-166"
+  }
+ ],
+ "agents": [
+  {
+   "id": "chief-ada",
+   "role": "chief",
+   "region": "ada",
+   "name": "Ada chief"
+  },
+  {
+   "id": "chief-dialpad",
+   "role": "chief",
+   "region": "dialpad",
+   "name": "Dialpad chief"
+  },
+  {
+   "id": "chief-tools",
+   "role": "chief",
+   "region": "tools",
+   "name": "My tools chief"
+  },
+  {
+   "id": "lead-ada-byron",
+   "role": "lead",
+   "effortId": "ada-byron",
+   "name": "Byron design system lead"
+  },
+  {
+   "id": "lead-ada-config-agent",
+   "role": "lead",
+   "effortId": "ada-config-agent",
+   "name": "In-dashboard config agent lead"
+  },
+  {
+   "id": "lead-ada-react19",
+   "role": "lead",
+   "effortId": "ada-react19",
+   "name": "React 19 upgrade lead"
+  },
+  {
+   "id": "lead-ada-byron-review",
+   "role": "lead",
+   "effortId": "ada-byron-review",
+   "name": "Byron review lead"
+  },
+  {
+   "id": "lead-ada-latency",
+   "role": "lead",
+   "effortId": "ada-latency",
+   "name": "API latency check lead"
+  },
+  {
+   "id": "lead-ada-mcp",
+   "role": "lead",
+   "effortId": "ada-mcp",
+   "name": "MCP tools lead"
+  },
+  {
+   "id": "lead-ada-optimize",
+   "role": "lead",
+   "effortId": "ada-optimize",
+   "name": "Optimize loop lead"
+  },
+  {
+   "id": "lead-dp-lint",
+   "role": "lead",
+   "effortId": "dp-lint",
+   "name": "Lint burndown lead"
+  },
+  {
+   "id": "lead-dp-messaging",
+   "role": "lead",
+   "effortId": "dp-messaging",
+   "name": "Beacon messaging lead"
+  },
+  {
+   "id": "lead-dp-tooltip",
+   "role": "lead",
+   "effortId": "dp-tooltip",
+   "name": "Dialtone tooltip lead"
+  },
+  {
+   "id": "lead-dp-combobox",
+   "role": "lead",
+   "effortId": "dp-combobox",
+   "name": "Combobox refresh lead"
+  },
+  {
+   "id": "lead-dp-resizable",
+   "role": "lead",
+   "effortId": "dp-resizable",
+   "name": "DtResizable hardening lead"
+  },
+  {
+   "id": "lead-dp-kpis",
+   "role": "lead",
+   "effortId": "dp-kpis",
+   "name": "Dialtone KPIs lead"
+  },
+  {
+   "id": "lead-dp-casing",
+   "role": "lead",
+   "effortId": "dp-casing",
+   "name": "Sentence case docs lead"
+  },
+  {
+   "id": "lead-dp-data-model",
+   "role": "lead",
+   "effortId": "dp-data-model",
+   "name": "Prototype data model lead"
+  },
+  {
+   "id": "lead-dp-tests",
+   "role": "lead",
+   "effortId": "dp-tests",
+   "name": "Beacon test slimdown lead"
+  },
+  {
+   "id": "lead-tl-board",
+   "role": "lead",
+   "effortId": "tl-board",
+   "name": "The board lead"
+  },
+  {
+   "id": "lead-tl-cos",
+   "role": "lead",
+   "effortId": "tl-cos",
+   "name": "Chief of staff skills lead"
+  },
+  {
+   "id": "lead-tl-skills",
+   "role": "lead",
+   "effortId": "tl-skills",
+   "name": "Shared skills lead"
+  },
+  {
+   "id": "lead-tl-memory",
+   "role": "lead",
+   "effortId": "tl-memory",
+   "name": "Shared memory lead"
+  },
+  {
+   "id": "lead-tl-plugins",
+   "role": "lead",
+   "effortId": "tl-plugins",
+   "name": "Plugin repo lead"
+  },
+  {
+   "id": "wk-config-1",
+   "role": "worker",
+   "effortId": "config-2",
+   "name": "wk-config-1"
+  },
+  {
+   "id": "wk-config-2",
+   "role": "worker",
+   "effortId": "ada-config-agent",
+   "name": "wk-config-2"
+  },
+  {
+   "id": "wk-byron-1",
+   "role": "worker",
+   "effortId": "byron-13",
+   "name": "wk-byron-1"
+  },
+  {
+   "id": "wk-lint-1",
+   "role": "worker",
+   "effortId": "dp-lint",
+   "name": "wk-lint-1"
+  },
+  {
+   "id": "wk-msg-1",
+   "role": "worker",
+   "effortId": "msg-2",
+   "name": "wk-msg-1"
+  },
+  {
+   "id": "wk-combo-1",
+   "role": "worker",
+   "effortId": "dp-combobox",
+   "name": "wk-combo-1"
+  },
+  {
+   "id": "wk-board-1",
+   "role": "worker",
+   "effortId": "board-4",
+   "name": "wk-board-1"
+  },
+  {
+   "id": "wk-skills-1",
+   "role": "worker",
+   "effortId": "tl-skills",
+   "name": "wk-skills-1"
+  }
+ ],
+ "runs": [
+  {
+   "id": "run-wk-config-1",
+   "agentId": "wk-config-1",
+   "effortId": "config-2",
+   "status": "running"
+  },
+  {
+   "id": "run-wk-config-2",
+   "agentId": "wk-config-2",
+   "effortId": "ada-config-agent",
+   "status": "running"
+  },
+  {
+   "id": "run-wk-byron-1",
+   "agentId": "wk-byron-1",
+   "effortId": "byron-13",
+   "status": "running"
+  },
+  {
+   "id": "run-wk-lint-1",
+   "agentId": "wk-lint-1",
+   "effortId": "dp-lint",
+   "status": "running"
+  },
+  {
+   "id": "run-wk-msg-1",
+   "agentId": "wk-msg-1",
+   "effortId": "msg-2",
+   "status": "running"
+  },
+  {
+   "id": "run-wk-combo-1",
+   "agentId": "wk-combo-1",
+   "effortId": "dp-combobox",
+   "status": "blocked"
+  },
+  {
+   "id": "run-wk-board-1",
+   "agentId": "wk-board-1",
+   "effortId": "board-4",
+   "status": "running"
+  },
+  {
+   "id": "run-wk-skills-1",
+   "agentId": "wk-skills-1",
+   "effortId": "tl-skills",
+   "status": "running"
+  }
+ ],
+ "messages": [],
+ "deadLetters": [
+  {
+   "id": "dl-1",
+   "region": "dialpad",
+   "title": "Percy snapshot question"
+  },
+  {
+   "id": "dl-2",
+   "region": "dialpad",
+   "title": "Old triage card"
+  },
+  {
+   "id": "dl-3",
+   "region": "ada",
+   "title": "Workshop follow-up"
+  },
+  {
+   "id": "dl-4",
+   "region": "tools",
+   "title": "Settings diff"
+  }
+ ],
+ "branches": [
+  {
+   "id": "br-1",
+   "region": "dialpad",
+   "name": "spike/tooltip-radix"
+  },
+  {
+   "id": "br-2",
+   "region": "dialpad",
+   "name": "wip/combobox-chips"
+  },
+  {
+   "id": "br-3",
+   "region": "ada",
+   "name": "try/react19-compiler"
+  },
+  {
+   "id": "br-4",
+   "region": "tools",
+   "name": "old/town-2d"
+  },
+  {
+   "id": "br-5",
+   "region": "tools",
+   "name": "spike/sqlite-wal"
+  }
+ ],
+ "refreshes": 0,
+ "script": [
+  {
+   "at": 3,
+   "note": "Optimize loop asks the config agent for its usage numbers",
+   "add": [
+    [
+     "message",
+     {
+      "id": "m-1",
+      "from": "ada-optimize",
+      "to": "ada-config-agent"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 5,
+   "note": "Joshua answers the lint question",
+   "set": [
+    [
+     "effort",
+     "dp-lint",
+     {
+      "state": "active",
+      "questions": 0
+     }
+    ]
+   ],
+   "add": [
+    [
+     "message",
+     {
+      "id": "m-2",
+      "from": "seat",
+      "to": "dp-lint"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 8,
+   "note": "Tooltip asks combobox about chip props",
+   "add": [
+    [
+     "message",
+     {
+      "id": "m-3",
+      "from": "dp-tooltip",
+      "to": "dp-combobox"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 10,
+   "note": "Combobox gets a second question",
+   "set": [
+    [
+     "effort",
+     "dp-combobox",
+     {
+      "questions": 3
+     }
+    ]
+   ]
+  },
+  {
+   "at": 12,
+   "note": "Herdr launcher gets its first sub-effort: the cabin becomes a town",
+   "add": [
+    [
+     "effort",
+     {
+      "id": "hc-1",
+      "name": "Template fixes",
+      "parentId": "tl-hc",
+      "state": "active",
+      "everShipped": false,
+      "mergedPrs": 0,
+      "createdAt": "2026-10-11T09:00:00.000Z",
+      "closedAt": null,
+      "supports": [],
+      "questions": 0,
+      "cardId": "card-900"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 14,
+   "note": "A worker on the board finishes",
+   "set": [
+    [
+     "run",
+     "run-wk-board-1",
+     {
+      "status": "finished"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 16,
+   "note": "Beacon messaging goes stale (ghost town)",
+   "set": [
+    [
+     "effort",
+     "dp-messaging",
+     {
+      "state": "stale"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 22,
+   "note": "Beacon messaging is picked up again",
+   "set": [
+    [
+     "effort",
+     "dp-messaging",
+     {
+      "state": "active"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 24,
+   "note": "MCP tools messages the config agent",
+   "add": [
+    [
+     "message",
+     {
+      "id": "m-4",
+      "from": "ada-mcp",
+      "to": "ada-config-agent"
+     }
+    ]
+   ]
+  },
+  {
+   "at": 26,
+   "note": "Board refresh: the scheduled train runs",
+   "set": [
+    [
+     "refresh"
+    ]
+   ]
+  }
+ ]
+}

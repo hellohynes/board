@@ -1,0 +1,63 @@
+{
+ "at": "2026-12-14T22:48:24.502Z",
+ "viewport": [
+  1456,
+  829
+ ],
+ "asset": {
+  "fov": 30,
+  "zoom": 1,
+  "effectiveFov": 30,
+  "aspect": 1.7563,
+  "pitch": 50,
+  "yaw": 32,
+  "distance": 75,
+  "cameraHeight": 57.45,
+  "viewHeightAtTarget": 40.19,
+  "target": [
+   -4.5,
+   0.82,
+   5.55
+  ]
+ },
+ "town": {
+  "fov": 30,
+  "zoom": 1,
+  "effectiveFov": 30,
+  "aspect": 1.7563,
+  "pitch": 50,
+  "yaw": 32,
+  "distance": 181.5,
+  "cameraHeight": 139.04,
+  "viewHeightAtTarget": 97.27,
+  "target": [
+   37.75,
+   0,
+   41.67
+  ],
+  "angles": {
+   "lens": 30,
+   "tilt": 50.000000000000014,
+   "azimuth": 31.999999999999996,
+   "zoom": 1,
+   "distance": 181.5,
+   "roll": 1
+  }
+ },
+ "townZoomed": {
+  "fov": 30,
+  "zoom": 1,
+  "effectiveFov": 30,
+  "aspect": 1.7563,
+  "pitch": 50,
+  "yaw": 32,
+  "distance": 75,
+  "cameraHeight": 57.45,
+  "viewHeightAtTarget": 40.19,
+  "target": [
+   30,
+   0,
+   33
+  ]
+ }
+}

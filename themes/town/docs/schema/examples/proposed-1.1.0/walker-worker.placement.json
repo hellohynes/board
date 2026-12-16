@@ -1,0 +1,540 @@
+{
+  "schemaVersion": "1.1.0",
+  "id": "worker-automaton",
+  "kind": "walker",
+  "family": "worker",
+  "state": "idle",
+  "footprintTiles": [
+    0.25,
+    0.25
+  ],
+  "frontageTiles": null,
+  "tilePx": [
+    64,
+    32
+  ],
+  "anchorPx": [
+    12,
+    34
+  ],
+  "pathPointPx": [
+    12,
+    30
+  ],
+  "canvasPx": [
+    24,
+    36
+  ],
+  "axes": [
+    [
+      32,
+      16
+    ],
+    [
+      -32,
+      16
+    ]
+  ],
+  "layers": [
+    "worker-shadow.png",
+    "worker.png"
+  ],
+  "layerRoles": {
+    "worker-shadow.png": "figure-shadow",
+    "worker.png": "figure"
+  },
+  "smokeEmitterPx": null,
+  "emittersPx": {
+    "sparks": [
+      19,
+      14
+    ]
+  },
+  "shadowProjectionPerVerticalPixel": [
+    0.62,
+    0.31
+  ],
+  "shadowKernel": [
+    1,
+    4,
+    6,
+    4,
+    1
+  ],
+  "light": "upper left",
+  "sign": "blank",
+  "paletteSize": 48,
+  "paletteFamily": {
+    "material": "iron",
+    "paint": "mustard"
+  },
+  "streetAxisPx": [
+    32,
+    16
+  ],
+  "workerScaleCheck": {
+    "footPx": [
+      12,
+      30
+    ],
+    "heightPx": 23,
+    "identityCue": "brass faceplate"
+  },
+  "states": {
+    "idle": {
+      "layers": [
+        "worker-shadow.png",
+        "worker.png"
+      ],
+      "animations": [
+        "idle"
+      ]
+    },
+    "working": {
+      "layers": [
+        "worker-shadow.png",
+        "worker.png"
+      ],
+      "animations": [
+        "hammer"
+      ]
+    },
+    "waiting": {
+      "layers": [
+        "worker-shadow.png",
+        "worker.png"
+      ],
+      "animations": [
+        "wait-blink"
+      ]
+    },
+    "stuck": {
+      "layers": [
+        "worker-shadow.png",
+        "worker.png"
+      ],
+      "animations": [
+        "sit-stuck"
+      ]
+    }
+  },
+  "animations": [
+    {
+      "id": "walk-u-plus",
+      "loop": true,
+      "direction": "u+",
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 0,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 1,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 2,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 3,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 4,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 5,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 6,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 7,
+          "ms": 100
+        }
+      ]
+    },
+    {
+      "id": "walk-u-minus",
+      "loop": true,
+      "direction": "u-",
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 8,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 9,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 10,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 11,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 12,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 13,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 14,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 15,
+          "ms": 100
+        }
+      ]
+    },
+    {
+      "id": "walk-v-plus",
+      "loop": true,
+      "direction": "v+",
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 16,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 17,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 18,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 19,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 20,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 21,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 22,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 23,
+          "ms": 100
+        }
+      ]
+    },
+    {
+      "id": "walk-v-minus",
+      "loop": true,
+      "direction": "v-",
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 24,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 25,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 26,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 27,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 28,
+          "ms": 100,
+          "event": "foot-down"
+        },
+        {
+          "sheetIndex": 29,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 30,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 31,
+          "ms": 100
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "loop": true,
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 32,
+          "ms": 300
+        },
+        {
+          "sheetIndex": 33,
+          "ms": 150
+        },
+        {
+          "sheetIndex": 34,
+          "ms": 150
+        },
+        {
+          "sheetIndex": 35,
+          "ms": 900
+        }
+      ]
+    },
+    {
+      "id": "wait-blink",
+      "loop": true,
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 36,
+          "ms": 300,
+          "event": "eye-on"
+        },
+        {
+          "sheetIndex": 37,
+          "ms": 300,
+          "event": "eye-off"
+        },
+        {
+          "sheetIndex": 36,
+          "ms": 300,
+          "event": "eye-on"
+        },
+        {
+          "sheetIndex": 37,
+          "ms": 900,
+          "event": "eye-off"
+        }
+      ]
+    },
+    {
+      "id": "hammer",
+      "loop": true,
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 40,
+          "ms": 160
+        },
+        {
+          "sheetIndex": 41,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 42,
+          "ms": 80,
+          "event": "hammer-hit"
+        },
+        {
+          "sheetIndex": 43,
+          "ms": 220
+        }
+      ]
+    },
+    {
+      "id": "sit-stuck",
+      "loop": true,
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 44,
+          "ms": 700
+        },
+        {
+          "sheetIndex": 45,
+          "ms": 300,
+          "event": "raise-hand"
+        }
+      ]
+    },
+    {
+      "id": "board-train",
+      "loop": false,
+      "replaces": "worker.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 46,
+          "ms": 150
+        },
+        {
+          "sheetIndex": 47,
+          "ms": 150,
+          "event": "gone"
+        }
+      ]
+    },
+    {
+      "id": "shadow-v-plus",
+      "loop": true,
+      "direction": "v+",
+      "replaces": "worker-shadow.png",
+      "sheet": {
+        "file": "worker-sheet.png",
+        "frameSizePx": [
+          24,
+          36
+        ],
+        "columns": 8
+      },
+      "frames": [
+        {
+          "sheetIndex": 48,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 49,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 50,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 51,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 52,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 53,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 54,
+          "ms": 100
+        },
+        {
+          "sheetIndex": 55,
+          "ms": 100
+        }
+      ]
+    }
+  ],
+  "movement": {
+    "tilesPerSecond": 1.25,
+    "advancePerCycleTiles": 1,
+    "directions": {
+      "u+": {
+        "animation": "walk-u-plus",
+        "source": "authored"
+      },
+      "u-": {
+        "animation": "walk-u-minus",
+        "source": "authored"
+      },
+      "v+": {
+        "animation": "walk-v-plus",
+        "source": "mirror-repainted",
+        "shadowAnimation": "shadow-v-plus"
+      },
+      "v-": {
+        "animation": "walk-v-minus",
+        "source": "mirror-draft"
+      }
+    }
+  }
+}

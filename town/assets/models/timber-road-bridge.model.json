@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "timber-road-bridge",
+  "model": "timber-road-bridge.glb",
+  "kind": "terrain-piece",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    2.5,
+    1.25
+  ],
+  "frontageTiles": null,
+  "state": "default",
+  "states": {
+    "default": {
+      "nodes": [
+        "Timber road bridge"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": []
+  },
+  "support": "terrain"
+}

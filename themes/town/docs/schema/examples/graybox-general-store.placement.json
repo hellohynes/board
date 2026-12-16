@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "general-store-railroad-front",
+  "kind": "building",
+  "family": "general-store",
+  "townStage": "railroad-town",
+  "state": "idle",
+  "footprintTiles": [
+    2,
+    2
+  ],
+  "frontageTiles": 2,
+  "storeys": 2,
+  "tilePx": [
+    64,
+    32
+  ],
+  "anchorPx": [
+    72,
+    144
+  ],
+  "canvasPx": [
+    160,
+    156
+  ],
+  "axes": [
+    [
+      32,
+      16
+    ],
+    [
+      -32,
+      16
+    ]
+  ],
+  "doorHeightPx": 27,
+  "wallStoreyPx": 30,
+  "doorPx": {
+    "x": 48,
+    "topY": 97,
+    "thresholdY": 124
+  },
+  "layers": [
+    "general-store-ground.png",
+    "general-store-shadow.png",
+    "general-store-body.png"
+  ],
+  "layerRoles": {
+    "general-store-ground.png": "ground",
+    "general-store-shadow.png": "shadow",
+    "general-store-body.png": "body",
+    "general-store-scaffold-shadow.png": "shadow",
+    "general-store-scaffold.png": "body",
+    "general-store-telegram.png": "overlay",
+    "general-store-weeds.png": "ground",
+    "general-store-gate.png": "occluder"
+  },
+  "smokeEmitterPx": null,
+  "shadowProjectionPerVerticalPixel": [
+    0.62,
+    0.31
+  ],
+  "shadowKernel": [
+    1,
+    4,
+    6,
+    4,
+    1
+  ],
+  "light": "upper left",
+  "sign": "blank",
+  "paletteSize": 48,
+  "paletteFamily": {
+    "material": "wood",
+    "roof": "tin",
+    "paint": "slate-blue"
+  },
+  "streetAxisPx": [
+    32,
+    16
+  ],
+  "facing": "front",
+  "streetSide": "far",
+  "lotRules": {
+    "districts": [
+      "main-street"
+    ],
+    "townStages": [
+      "railroad-town"
+    ],
+    "setbackTiles": 0.25
+  },
+  "attachPointsPx": {
+    "lot-front": [
+      24,
+      128
+    ],
+    "roof": [
+      88,
+      22
+    ]
+  },
+  "states": {
+    "idle": {
+      "layers": [
+        "general-store-ground.png",
+        "general-store-shadow.png",
+        "general-store-body.png"
+      ]
+    },
+    "construction": {
+      "layers": [
+        "general-store-ground.png",
+        "general-store-scaffold-shadow.png",
+        "general-store-scaffold.png"
+      ],
+      "emittersPx": {
+        "dust": [
+          80,
+          110
+        ]
+      }
+    }
+  },
+  "overlays": [
+    {
+      "id": "needs-you-telegram",
+      "layers": [
+        "general-store-telegram.png"
+      ]
+    },
+    {
+      "id": "weeds",
+      "layers": [
+        "general-store-weeds.png"
+      ],
+      "role": "ground"
+    },
+    {
+      "id": "paused-gate",
+      "layers": [
+        "general-store-gate.png"
+      ],
+      "role": "occluder"
+    }
+  ],
+  "animations": [
+    {
+      "id": "scaffold-down",
+      "loop": false,
+      "replaces": "general-store-scaffold.png",
+      "frames": [
+        {
+          "file": "general-store-scaffold-down-0.png",
+          "ms": 200
+        },
+        {
+          "file": "general-store-scaffold-down-1.png",
+          "ms": 200,
+          "event": "planks-drop"
+        },
+        {
+          "file": "general-store-scaffold-down-2.png",
+          "ms": 200
+        },
+        {
+          "file": "general-store-scaffold-down-3.png",
+          "ms": 400,
+          "event": "reveal"
+        }
+      ]
+    }
+  ]
+}

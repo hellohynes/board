@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "2.0.0",
+  "id": "draft-horse",
+  "kind": "horse",
+  "model": "draft-horse.glb",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "localOrigin": "path point at grade",
+  "footprintTiles": [
+    1,
+    0.5
+  ],
+  "frontageTiles": null,
+  "state": "walk",
+  "states": {
+    "walk": {
+      "nodes": [
+        "horse",
+        "harness"
+      ],
+      "clips": [
+        "walk"
+      ]
+    },
+    "stand": {
+      "nodes": [
+        "horse",
+        "harness"
+      ],
+      "clips": [
+        "stand-idle"
+      ]
+    }
+  },
+  "clips": {
+    "walk": {
+      "loop": true,
+      "events": [
+        {
+          "atMs": 0,
+          "event": "hoof-contact"
+        },
+        {
+          "atMs": 215,
+          "event": "hoof-contact"
+        },
+        {
+          "atMs": 448,
+          "event": "hoof-contact"
+        },
+        {
+          "atMs": 663,
+          "event": "hoof-contact"
+        }
+      ]
+    },
+    "stand-idle": {
+      "loop": true
+    },
+    "idle-graze": {
+      "loop": true
+    },
+    "idle-stamp": {
+      "loop": true,
+      "events": [
+        {
+          "atMs": 1420,
+          "event": "hoof-stamp"
+        }
+      ]
+    },
+    "idle-ear-flick": {
+      "loop": true
+    }
+  },
+  "attachPoints": {
+    "withers": {
+      "node": "attach:withers"
+    },
+    "rider": {
+      "node": "attach:rider"
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": [
+      "horse-and-harness"
+    ]
+  },
+  "support": "road",
+  "movement": {
+    "tilesPerSecond": 0.67,
+    "advancePerCycleTiles": 0.6,
+    "cycleClip": "walk"
+  },
+  "scaleCheck": {
+    "measure": "withers-height",
+    "meters": 1.75
+  }
+}

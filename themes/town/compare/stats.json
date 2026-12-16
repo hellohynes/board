@@ -1,0 +1,648 @@
+{
+  "viewport": {
+    "width": 1456,
+    "height": 819
+  },
+  "region": {
+    "region": "ada",
+    "spots": {
+      "town": [
+        109.5,
+        3.556241750717163,
+        31.5
+      ],
+      "water": [
+        99,
+        0,
+        67.5
+      ],
+      "wide": [
+        104.25,
+        0.8,
+        49.5
+      ]
+    },
+    "views": [
+      {
+        "id": "wide",
+        "zoom": 0.91,
+        "regionZoom": 1,
+        "baselineFocus": [
+          -4.5,
+          0.82,
+          5.55
+        ],
+        "regionFocus": "default view",
+        "baseNums": {
+          "relief": {
+            "reliefP95P5m": 5.45,
+            "heightStdM": 1.58,
+            "steepShare12deg": 0.349,
+            "treeCoverPct": 12.6,
+            "treeObjects": 6,
+            "treeNames": [
+              "MeshStandardMaterial",
+              "MeshLambertMaterial",
+              "ponderosa stand",
+              "lodgepole stand",
+              "douglas-fir stand",
+              "aspen stand"
+            ]
+          },
+          "mineral": {
+            "landSamples": 293387,
+            "rockShare": 0.03
+          }
+        },
+        "regionNums": {
+          "relief": {
+            "reliefP95P5m": 9.43,
+            "heightStdM": 2.38,
+            "steepShare12deg": 0.387,
+            "treeCoverPct": 13.2,
+            "treeObjects": 974,
+            "treeNames": [
+              "lodgepole model",
+              "lodgepole card",
+              "aspen model",
+              "aspen card",
+              "douglas-fir model",
+              "douglas-fir card",
+              "MeshStandardMaterial",
+              "MeshLambertMaterial"
+            ]
+          },
+          "mineral": {
+            "landSamples": 298116,
+            "rockShare": 0.017
+          },
+          "banks": {
+            "samples": 24,
+            "browShare": 0.208,
+            "cutSamples": 11,
+            "browShareCut": 0.455,
+            "meanFaceToGrass": 0.981
+          },
+          "water": {
+            "fords": [
+              {
+                "at": [
+                  0,
+                  69
+                ],
+                "fordLuma": 98,
+                "riverLuma": 68,
+                "ratio": 1.45
+              }
+            ],
+            "openRiverSamples": 476,
+            "paleShare": 0
+          },
+          "walls": {
+            "sun": [
+              -0.64,
+              0.73,
+              0.23
+            ],
+            "sunwardN": 178,
+            "awayN": 18,
+            "sunwardLuma": 109,
+            "awayLuma": 76,
+            "awayOverSun": 0.697
+          }
+        },
+        "meanAbs": 52.103,
+        "meanAbsPct": 20.433,
+        "over32Pct": 62.446,
+        "meanBaseline": [
+          126.8,
+          136.4,
+          75.4
+        ],
+        "meanOther": [
+          143,
+          146.4,
+          81.6
+        ]
+      },
+      {
+        "id": "town",
+        "zoom": 1.12,
+        "regionZoom": 1.12,
+        "baselineFocus": [
+          -8.5,
+          0.82,
+          1.5
+        ],
+        "regionFocus": [
+          109.5,
+          3.556241750717163,
+          31.5
+        ],
+        "baseNums": {
+          "relief": {
+            "reliefP95P5m": 4.51,
+            "heightStdM": 1.53,
+            "steepShare12deg": 0.336,
+            "treeCoverPct": 9.8,
+            "treeObjects": 6,
+            "treeNames": [
+              "MeshStandardMaterial",
+              "MeshLambertMaterial",
+              "ponderosa stand",
+              "lodgepole stand",
+              "douglas-fir stand",
+              "aspen stand"
+            ]
+          },
+          "mineral": {
+            "landSamples": 298116,
+            "rockShare": 0.012
+          }
+        },
+        "regionNums": {
+          "relief": {
+            "reliefP95P5m": 12.05,
+            "heightStdM": 3.05,
+            "steepShare12deg": 0.401,
+            "treeCoverPct": 12.5,
+            "treeObjects": 1112,
+            "treeNames": [
+              "lodgepole model",
+              "lodgepole card",
+              "aspen model",
+              "aspen card",
+              "douglas-fir model",
+              "douglas-fir card",
+              "MeshStandardMaterial",
+              "MeshLambertMaterial"
+            ]
+          },
+          "mineral": {
+            "landSamples": 298116,
+            "rockShare": 0.054
+          },
+          "banks": {
+            "samples": 5,
+            "browShare": 0.2,
+            "cutSamples": 4,
+            "browShareCut": 0.25,
+            "meanFaceToGrass": 0.938
+          },
+          "water": {
+            "fords": [],
+            "openRiverSamples": 332,
+            "paleShare": 0.012
+          },
+          "walls": {
+            "sun": [
+              -0.64,
+              0.73,
+              0.23
+            ],
+            "sunwardN": 170,
+            "awayN": 437,
+            "sunwardLuma": 97,
+            "awayLuma": 113,
+            "awayOverSun": 1.168
+          }
+        },
+        "meanAbs": 52.2,
+        "meanAbsPct": 20.471,
+        "over32Pct": 62.379,
+        "meanBaseline": [
+          135.5,
+          137.9,
+          77
+        ],
+        "meanOther": [
+          144.2,
+          146.8,
+          85.2
+        ]
+      },
+      {
+        "id": "water",
+        "zoom": 1.12,
+        "regionZoom": 1.12,
+        "baselineFocus": [
+          -3,
+          0,
+          17.5
+        ],
+        "regionFocus": [
+          99,
+          0,
+          67.5
+        ],
+        "baseNums": {
+          "relief": {
+            "reliefP95P5m": 1.41,
+            "heightStdM": 0.45,
+            "steepShare12deg": 0.136,
+            "treeCoverPct": 6.1,
+            "treeObjects": 6,
+            "treeNames": [
+              "MeshStandardMaterial",
+              "MeshLambertMaterial",
+              "ponderosa stand",
+              "lodgepole stand",
+              "douglas-fir stand",
+              "aspen stand"
+            ]
+          },
+          "mineral": {
+            "landSamples": 297824,
+            "rockShare": 0.02
+          }
+        },
+        "regionNums": {
+          "relief": {
+            "reliefP95P5m": 5.69,
+            "heightStdM": 1.86,
+            "steepShare12deg": 0.257,
+            "treeCoverPct": 10.3,
+            "treeObjects": 1174,
+            "treeNames": [
+              "lodgepole model",
+              "lodgepole card",
+              "aspen model",
+              "aspen card",
+              "douglas-fir model",
+              "douglas-fir card",
+              "MeshStandardMaterial",
+              "MeshLambertMaterial"
+            ]
+          },
+          "mineral": {
+            "landSamples": 298116,
+            "rockShare": 0.032
+          },
+          "banks": {
+            "samples": 20,
+            "browShare": 0,
+            "cutSamples": 14,
+            "browShareCut": 0,
+            "meanFaceToGrass": 1.01
+          },
+          "water": {
+            "fords": [],
+            "openRiverSamples": 536,
+            "paleShare": 0
+          },
+          "walls": {
+            "sun": [
+              -0.64,
+              0.73,
+              0.23
+            ],
+            "sunwardN": 179,
+            "awayN": 288,
+            "sunwardLuma": 96,
+            "awayLuma": 122,
+            "awayOverSun": 1.271
+          }
+        },
+        "meanAbs": 50.604,
+        "meanAbsPct": 19.845,
+        "over32Pct": 61.887,
+        "meanBaseline": [
+          142.9,
+          153.2,
+          81.6
+        ],
+        "meanOther": [
+          145.6,
+          147.9,
+          86
+        ]
+      }
+    ],
+    "shapes": {
+      "roads": {
+        "wideStreetM": 225,
+        "wideStreetM_oldRule": 315,
+        "street2WideAwayFromLotsM": 0,
+        "street2WideAwayFromLotsM_oldRule": 0,
+        "routeLenM": 872,
+        "axisAlignedShare": 0.109,
+        "longestStraightM": 32,
+        "meanGrade": 0.113,
+        "lines": 32
+      },
+      "river": [
+        {
+          "id": "river",
+          "lengthM": 789,
+          "sinuosity60m": 1.266,
+          "sinuosityMax": 1.667,
+          "widthMinM": 7.2,
+          "widthMaxM": 33.2,
+          "ponds": 2
+        },
+        {
+          "id": "creek",
+          "lengthM": 859,
+          "sinuosity60m": 1.386,
+          "sinuosityMax": 1.702,
+          "widthMinM": 4.8,
+          "widthMaxM": 30.8,
+          "ponds": 2
+        }
+      ],
+      "rail": {
+        "zoom1": {
+          "ties": {
+            "rgb": [
+              130,
+              116,
+              95
+            ],
+            "sat": 35,
+            "luma": 118,
+            "n": 284
+          },
+          "rails": {
+            "rgb": [
+              141,
+              133,
+              119
+            ],
+            "sat": 25,
+            "luma": 134,
+            "n": 283
+          },
+          "bed": {
+            "rgb": [
+              182,
+              173,
+              150
+            ],
+            "sat": 35,
+            "luma": 173,
+            "n": 284
+          },
+          "ground": {
+            "rgb": [
+              158,
+              158,
+              91
+            ],
+            "sat": 79,
+            "luma": 153,
+            "n": 283
+          }
+        },
+        "zoom2.2": {
+          "ties": {
+            "rgb": [
+              135,
+              121,
+              100
+            ],
+            "sat": 36,
+            "luma": 123,
+            "n": 158
+          },
+          "rails": {
+            "rgb": [
+              128,
+              115,
+              96
+            ],
+            "sat": 35,
+            "luma": 116,
+            "n": 158
+          },
+          "bed": {
+            "rgb": [
+              177,
+              167,
+              143
+            ],
+            "sat": 38,
+            "luma": 168,
+            "n": 160
+          },
+          "ground": {
+            "rgb": [
+              158,
+              157,
+              93
+            ],
+            "sat": 79,
+            "luma": 152,
+            "n": 154
+          }
+        }
+      }
+    },
+    "info": {
+      "draws": 1388,
+      "triangles": 3316055
+    },
+    "errors": []
+  },
+  "views": [
+    {
+      "id": "wide",
+      "zoom": 0.91,
+      "baselineFocus": [
+        -4.5,
+        0.82,
+        5.55
+      ],
+      "regionFocus": [
+        109.5,
+        0.8,
+        46.5
+      ],
+      "meanAbs": 54.61415355096412,
+      "meanAbsPct": 21.417315118025147,
+      "over32Pct": 61.3179098069208,
+      "meanBaseline": [
+        126.7,
+        136.4,
+        75.4
+      ],
+      "meanRegion": [
+        164.3,
+        159.3,
+        101.1
+      ]
+    },
+    {
+      "id": "town",
+      "zoom": 1.12,
+      "baselineFocus": [
+        -8.5,
+        0.82,
+        1.5
+      ],
+      "regionFocus": [
+        109.5,
+        1.5718568563461304,
+        25.5
+      ],
+      "meanAbs": 51.829005320073286,
+      "meanAbsPct": 20.325100125518937,
+      "over32Pct": 61.22901823451274,
+      "meanBaseline": [
+        135.1,
+        137.5,
+        76.7
+      ],
+      "meanRegion": [
+        176.4,
+        158.6,
+        108.4
+      ]
+    },
+    {
+      "id": "water",
+      "zoom": 1.12,
+      "baselineFocus": [
+        -3,
+        0,
+        17.5
+      ],
+      "regionFocus": [
+        109.5,
+        0,
+        67.5
+      ],
+      "meanAbs": 43.57630335171733,
+      "meanAbsPct": 17.08874641243817,
+      "over32Pct": 52.052305142964485,
+      "meanBaseline": [
+        142.5,
+        152.8,
+        81.4
+      ],
+      "meanRegion": [
+        134.3,
+        151.2,
+        88.4
+      ]
+    }
+  ],
+  "baselineInfo": {
+    "pixelRatio": 1,
+    "exposure": 0.88,
+    "fogNear": 85,
+    "fogFar": 163,
+    "forest": {
+      "counts": {
+        "ponderosa": 52,
+        "lodgepole": 75,
+        "douglas-fir": 66,
+        "aspen": 69
+      },
+      "farCards": 234
+    }
+  },
+  "regionSpots": {
+    "town": [
+      109.5,
+      1.5718568563461304,
+      25.5
+    ],
+    "water": [
+      109.5,
+      0,
+      67.5
+    ],
+    "wide": [
+      109.5,
+      0.8,
+      46.5
+    ]
+  },
+  "errors": {
+    "baseline": [],
+    "region": []
+  },
+  "pinnedClockS": 12,
+  "proof": {
+    "packed": {
+      "forest": {
+        "counts": {
+          "ponderosa": 52,
+          "lodgepole": 75,
+          "douglas-fir": 66,
+          "aspen": 69
+        },
+        "farCards": 234
+      },
+      "draws": 41,
+      "triangles": 413888
+    },
+    "split": {
+      "forest": {
+        "counts": {
+          "ponderosa": 52,
+          "lodgepole": 75,
+          "douglas-fir": 66,
+          "aspen": 69
+        },
+        "farCards": 234
+      },
+      "draws": 41,
+      "triangles": 413888
+    },
+    "errors": {
+      "packed": [],
+      "split": []
+    },
+    "views": [
+      {
+        "id": "wide",
+        "meanAbs": 0.071,
+        "meanAbsPct": 0.028,
+        "over32Pct": 0.068,
+        "meanBaseline": [
+          126.9,
+          136.6,
+          75.5
+        ],
+        "meanOther": [
+          127,
+          136.6,
+          75.5
+        ]
+      },
+      {
+        "id": "town",
+        "meanAbs": 0.013,
+        "meanAbsPct": 0.005,
+        "over32Pct": 0.015,
+        "meanBaseline": [
+          135.4,
+          137.8,
+          76.9
+        ],
+        "meanOther": [
+          135.4,
+          137.8,
+          76.9
+        ]
+      },
+      {
+        "id": "water",
+        "meanAbs": 0.006,
+        "meanAbsPct": 0.002,
+        "over32Pct": 0.01,
+        "meanBaseline": [
+          142.9,
+          153.1,
+          81.6
+        ],
+        "meanOther": [
+          142.9,
+          153.1,
+          81.6
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+# Installed packages for the tools (npm install in tools/)
+tools/node_modules/
+# Generated comparison images (regenerate: node prototype/compare-baseline.mjs); about 14 MB per run
+compare/*.png
+# The asset agent's packaged sample (foundry-valley.zip, 13:04), unpacked for the pixel proof; 69 MB
+baseline-snapshot/
+# Comparison page with images inlined (regenerate: node prototype/compare-page.mjs); about 8 MB
+compare/index.html

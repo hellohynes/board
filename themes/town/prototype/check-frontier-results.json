@@ -1,0 +1,217 @@
+{
+ "pack": "2.0.3",
+ "at": "2026-12-16T04:15:58.819Z",
+ "determinism": {
+  "plan": [
+   "43becca7407c559a",
+   "43becca7407c559a"
+  ],
+  "terrain": [
+   "b6dcfb1e4ac5b57b",
+   "b6dcfb1e4ac5b57b"
+  ],
+  "key": "frontier:1xrw7om:2247",
+  "size": [
+   225,
+   249
+  ],
+  "pass": true
+ },
+ "stage": {
+  "efforts": 10,
+  "byStage": {
+   "camp": 9,
+   "railroad-town": 1
+  },
+  "forced": [
+   "ada-byron",
+   "land-office-city"
+  ],
+  "laterChanged": 0,
+  "pass": true
+ },
+ "rail": {
+  "tracks": {
+   "rail:west": {
+    "length": 65,
+    "minRadius": "straight",
+    "curvatureRate": 0,
+    "reverseTangent": null,
+    "grade": "1.9%"
+   },
+   "station:frontier": {
+    "length": 153,
+    "minRadius": "straight",
+    "curvatureRate": 0,
+    "reverseTangent": null,
+    "grade": "0%"
+   },
+   "rail:east": {
+    "length": 263,
+    "minRadius": 300,
+    "curvatureRate": 0.000133,
+    "reverseTangent": null,
+    "grade": "1.9%"
+   },
+   "rail:siding": {
+    "length": 163.64,
+    "minRadius": 90,
+    "curvatureRate": 0.0222,
+    "reverseTangent": 8.5,
+    "grade": "1.9%"
+   }
+  },
+  "station": {
+   "length": 153,
+   "straight": true,
+   "levelSpread": 0,
+   "corridor": [
+    -112,
+    -37
+   ],
+   "approaches": [
+    39,
+    39
+   ]
+  },
+  "switches": [
+   [
+    -156,
+    -64
+   ],
+   [
+    7,
+    -64
+   ]
+  ],
+  "gauge": {
+   "stated": 1.44,
+   "measured": {
+    "min": 1.44,
+    "max": 1.44
+   },
+   "lines": 4
+  },
+  "pastEdge": {
+   "west": 48,
+   "east": 96.5
+  },
+  "pass": true
+ },
+ "train": {
+  "consist": [
+   "road-engine 6.2 m",
+   "coal-tender 2.8 m",
+   "freight-car 7.5 m",
+   "passenger-coach 7.5 m",
+   "freight-car 7.5 m",
+   "passenger-coach 7.5 m"
+  ],
+  "total": 39,
+  "samples": 2820,
+  "worstOverhang": 0.04,
+  "worstCoupler": 0.05,
+  "nearest": 0.9,
+  "nearestAt": "station:frontier road-engine by service:water-column",
+  "pass": true
+ },
+ "network": {
+  "routes": 12,
+  "ends": 24,
+  "loose": [],
+  "destinations": [
+   "street:depot ends at station:depot",
+   "track:alley-south ends at area:civic-square",
+   "track:yard ends at area:freight"
+  ],
+  "levelCrossings": [
+   "trail:north x rail:east"
+  ],
+  "pass": true
+ },
+ "bridges": [
+  {
+   "id": "road:main-east x river:main",
+   "kind": "road",
+   "angle": 90,
+   "straightOffset": 0,
+   "reach": 18.7,
+   "ends": [
+    {
+     "at": [
+      76,
+      -20
+     ],
+     "dry": 10.68
+    },
+    {
+     "at": [
+      114,
+      -20
+     ],
+     "dry": 11.83
+    }
+   ]
+  },
+  {
+   "id": "rail:east x river:main",
+   "kind": "rail",
+   "angle": 90,
+   "straightOffset": 0,
+   "reach": 18.7,
+   "ends": [
+    {
+     "at": [
+      76.5,
+      -64
+     ],
+     "dry": 10.54
+    },
+    {
+     "at": [
+      113.5,
+      -64
+     ],
+     "dry": 11.99
+    }
+   ]
+  },
+  {
+   "id": "trail:north x river:creek",
+   "kind": "ford",
+   "angle": 62.99,
+   "straightOffset": 0.48,
+   "reach": 14.33,
+   "ends": [
+    {
+     "at": [
+      30,
+      -135.68
+     ],
+     "dry": 9.45
+    },
+    {
+     "at": [
+      25.5,
+      -163.58
+     ],
+     "dry": 9.48
+    }
+   ]
+  }
+ ],
+ "grading": {
+  "road:main-east": "8%",
+  "road:main-west": "8%",
+  "pass": true
+ },
+ "lots": {
+  "buildings": 55,
+  "surveyed": 2,
+  "entrancesBlocked": 0,
+  "noRoute": 0,
+  "walkRuns": 5,
+  "pass": true
+ },
+ "pass": true
+}

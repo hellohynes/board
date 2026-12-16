@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "2.0.0",
+  "id": "foundry-railroad-town",
+  "kind": "institution",
+  "family": "foundry",
+  "model": "foundry.glb",
+  "tileMeters": 3,
+  "axesWorld": [[1, 0, 0], [0, 0, 1]],
+  "up": [0, 1, 0],
+  "streetAxisWorld": [1, 0, 0],
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [3, 2],
+  "frontageTiles": 3,
+  "facing": "front",
+  "streetSide": "far",
+  "frontNormalWorld": [0, 0, 1],
+  "frontFootprintVertexLocalMeters": [4.5, 0, 3],
+  "townStage": "railroad-town",
+  "storeys": 2,
+  "lotRules": { "districts": ["seat", "rail-siding"], "townStages": ["railroad-town"], "institution": "foundry" },
+  "porch": { "deckHeightMeters": 0.3, "cover": "porch-roof", "overhangMeters": 1.0, "deckAssembly": "foundry-boardwalk" },
+  "state": "active",
+  "states": {
+    "active": { "nodes": ["foundry-shell", "furnace-lit"], "clips": ["furnace-flicker"], "cueLights": ["work"] },
+    "idle": { "nodes": ["foundry-shell", "furnace-dark"] }
+  },
+  "clips": { "furnace-flicker": { "loop": true } },
+  "attachPoints": {
+    "telegram": { "node": "attach:telegram" },
+    "work": { "node": "attach:work" },
+    "entrance": { "node": "attach:entrance" },
+    "smoke": { "node": "attach:smoke" },
+    "work-spot-0": { "node": "attach:work-spot-0" },
+    "work-spot-1": { "node": "attach:work-spot-1" },
+    "work-spot-2": { "node": "attach:work-spot-2" }
+  },
+  "parts": { "tagging": "primitive-extras-parts", "joinedAssemblies": ["structural-joinery"] }
+}

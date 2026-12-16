@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "2.0.0",
+  "tileMeters": 3,
+  "axesWorld": [
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "up": [
+    0,
+    1,
+    0
+  ],
+  "id": "telegraph-office",
+  "model": "telegraph-office.glb",
+  "kind": "institution",
+  "localOrigin": "lot center at grade",
+  "footprintTiles": [
+    2,
+    3
+  ],
+  "frontageTiles": 2,
+  "state": "idle",
+  "states": {
+    "idle": {
+      "nodes": [
+        "telegraph-office"
+      ]
+    },
+    "active": {
+      "nodes": [
+        "telegraph-office",
+        "work-light"
+      ],
+      "cueLights": [
+        "work"
+      ]
+    },
+    "wait": {
+      "nodes": [
+        "telegraph-office",
+        "Dispatch_seal"
+      ]
+    }
+  },
+  "parts": {
+    "tagging": "primitive-extras-parts",
+    "joinedAssemblies": [
+      "telegraph-office-boardwalk",
+      "telegraph-office-porch-cover",
+      "telegraph-office-roof"
+    ]
+  },
+  "family": "telegraph-office",
+  "townStage": "railroad-town",
+  "storeys": 2,
+  "facing": "front",
+  "streetSide": "far",
+  "streetAxisWorld": [
+    1,
+    0,
+    0
+  ],
+  "frontNormalWorld": [
+    0,
+    0,
+    1
+  ],
+  "frontFootprintVertexLocalMeters": [
+    3,
+    0,
+    4.5
+  ],
+  "lotRules": {
+    "districts": [
+      "seat",
+      "town-lot"
+    ],
+    "townStages": [
+      "railroad-town"
+    ],
+    "institution": "telegraph-office"
+  },
+  "porch": {
+    "deckHeightMeters": 0.3,
+    "cover": "porch-roof",
+    "overhangMeters": 1.2,
+    "deckAssembly": "telegraph-office-boardwalk"
+  },
+  "clips": {
+    "swinging-doors": {
+      "loop": false,
+      "events": [
+        {
+          "atMs": 450,
+          "event": "door-open"
+        },
+        {
+          "atMs": 1620,
+          "event": "threshold"
+        },
+        {
+          "atMs": 2840,
+          "event": "door-shut"
+        }
+      ]
+    }
+  },
+  "attachPoints": {
+    "telegram": {
+      "node": "attach:telegram"
+    },
+    "work": {
+      "node": "attach:work"
+    },
+    "entrance": {
+      "node": "attach:entrance"
+    },
+    "work-spot-0": {
+      "node": "attach:work-spot-0"
+    }
+  }
+}

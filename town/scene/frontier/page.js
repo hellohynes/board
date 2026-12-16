@@ -1,0 +1,312 @@
+// The frontier town sample (/town/frontier.html, slice 1: layout). One planned town on its own site, laid out in the
+// brief's order (land and drainage, rail, roads, lots; engine/frontier/plan.js), drawn with the shared ground,
+// country, rail and bridge code and the verified model package (town/assets/packs/<active>). Today's /town is
+// untouched. Views: the town at today's camera distance (default), #diag=1 (centerlines, curvature, corridors,
+// footprints, clearance), #overview=1 (the whole site from above, for layout review).
+import * as T from '../../vendor/three/three.module.js';
+import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js';
+import { terrainKey, WATER_LEVEL } from '../../engine/terrain-gen.js';
+import { planFrontier, frontierLayout, FRONTIER_VERSION } from '../../engine/frontier/plan.js';
+import { planD3, D3_VERSION } from '../../engine/frontier/plan-d3.js';
+import { panLimits } from '../../engine/frontier/pan-limits.js';
+import { pickTheme, THEME_KEY } from '../../engine/frontier/themes/index.js';
+import { createWorld, applyTownGrade, ZOOM } from '../world.js';
+import { MIN_ZOOM, stepYaw, dragYaw } from '../orbit.js';
+import { buildGround, loadTerrain, makeSampler } from '../ground.js';
+import { makeKit, seeded } from '../kit/core.js';
+import { createCountry } from '../country.js';
+import { buildRegionPieces } from '../buildings.js';
+import { loadStorefronts, drawStorefronts } from '../storefronts.js';
+import { loadTreeKit, createTrees } from '../trees.js';
+import { ClearanceAudit } from '../clearance.js';
+import { drawDiag } from './diag.js';
+import { drawBrickWalks } from './brick.js';
+
+const $ = s => document.querySelector(s);
+const canvas = $('#screen'), stateEl = $('#state'), tip = $('#tip'), logEl = $('#log'), statsEl = $('#stats');
+// the camera here turns about its focus and zooms out to fit a whole town (orbit.js); /town's camera does neither
+const { renderer, scene, sun, cam } = createWorld(canvas, { orbit: true, zoomMin: MIN_ZOOM });
+const clock = { value: 0 };
+const logLines = [];
+function log(text) { logLines.unshift(`${clock.value.toFixed(1).padStart(6)}s  ${text}`); logLines.length = Math.min(logLines.length, 60); logEl.textContent = logLines.join('\n'); }
+const S = { plan: null, layout: null, terrain: null, built: null, frameTimes: null, fps: 0 };
+window.townReview = { S, cam, scene, renderer, clock, ready: false, frontier: true };
+const hashOpts = () => new URLSearchParams(location.hash.slice(1));
+// #layout=d3 shows the terminal layout (station 80 m south, graybox stand-ins); without it the page is today's frontier town
+const LAYOUT = hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier';
+const D3_FRAME = [-9, 126];
+// the theme: #theme= first, then the one remembered in this browser (Denver is the only one for now)
+const THEME = (() => { let stored = null; try { stored = localStorage.getItem(THEME_KEY); } catch { /* private mode */ } const t = pickTheme(location.hash, stored); if (t.remember) try { localStorage.setItem(THEME_KEY, t.theme.id); } catch { /* private mode: this visit only */ } return t; })();
+const themeChanged = () => { const asked = hashOpts().get('theme'); return asked !== null && asked !== THEME.theme.id && asked !== THEME.unknown; };
+// the view links keep the layout, so a click in D3 does not drop back to today's town
+if (LAYOUT === 'd3') for (const a of document.querySelectorAll('#views a')) a.setAttribute('href', `#layout=d3${a.hash.slice(1) ? '&' + a.hash.slice(1) : ''}`);
+
+// ---- f9: a building's stage is recorded once, when it first appears, and kept across reloads and reopenings. The
+// ledger lives in this browser's storage; #reset-ledger=1 clears it (the checks use it to start clean).
+const LEDGER = 'town.frontier.stageAtBuild.v1';
+function readLedger() {
+  if (hashOpts().get('reset-ledger') === '1') localStorage.removeItem(LEDGER);
+  try { return JSON.parse(localStorage.getItem(LEDGER)) || {}; } catch { return {}; }
+}
+function recordStages(ledger, plan) {
+  let added = 0;
+  for (const b of plan.buildings) if (b.effort && b.stageAtBuild && !ledger[b.effort]) { ledger[b.effort] = { stage: b.stageAtBuild, firstSeen: b.firstSeen, recordedAt: new Date().toISOString() }; added++; }
+  if (added) try { localStorage.setItem(LEDGER, JSON.stringify(ledger)); } catch { /* private mode: the stage holds for this visit only */ }
+  return added;
+}
+
+// The model file for a package id: the capability file names its manifest (foundry-railroad-town is foundry).
+const fileOf = (caps, id) => (caps[id]?.manifest || `${id}.model.json`).replace(/\.model\.json$/, '');
+
+async function start() {
+  const t0 = performance.now();
+  const active = await fetch('./assets/packs/active.json').then(r => { if (!r.ok) throw new Error('no verified model package: run themes/town/tools/sync-pack.mjs'); return r.json(); });
+  const PACK = new URL(`../../assets/packs/${active.version}/`, import.meta.url).href;
+  const [snap, capFile] = await Promise.all([fetch('./data/sample.json').then(r => r.json()), fetch(`${PACK}asset-capabilities.json`).then(r => r.json())]);
+  const caps = capFile.assets, ledger = readLedger(), recorded = Object.fromEntries(Object.entries(ledger).map(([k, v]) => [k, v.stage]));
+  const planArgs = { snap, caps, recorded };
+  const plan = LAYOUT === 'd3' ? planD3(planArgs) : planFrontier(planArgs), layout = frontierLayout(plan);
+  const added = recordStages(ledger, plan);
+  S.plan = plan; S.layout = layout; S.pack = { version: active.version, sha256: active.sha256 }; S.ledger = ledger;
+  log(`plan ${plan.version}: ${plan.buildings.length} buildings, ${plan.empty.length} surveyed lots; ledger ${Object.keys(ledger).length} (${added} new)`);
+
+  // terrain: generated in a worker that plans the sample again (the plan's built ground cannot be posted)
+  const key = `${terrainKey(layout)}:${LAYOUT === 'd3' ? D3_VERSION : FRONTIER_VERSION}`;
+  const models = [...new Set(plan.buildings.filter(b => b.model).map(b => b.model)
+    .concat(plan.walks.modules.map(m => m.model).filter(m => !m.startsWith('brick-')), ['survey-tripod', 'hitch-trough', 'draft-horse', 'passenger', 'porter', 'worker']))];
+  const tModels = performance.now();
+  const [{ terrain, source, ms }, treeKit, kitModels] = await Promise.all([
+    loadTerrain(layout, key, { workerUrl: new URL('./worker.js', import.meta.url).href, message: { plan: { snap, caps, recorded }, layout: LAYOUT } }),
+    loadTreeKit(),
+    loadStorefronts(models.map(m => fileOf(caps, m)), PACK).then(k => (S.modelsMs = Math.round(performance.now() - tModels), k)),
+  ]);
+  const group = new T.Group(); group.name = 'frontier'; scene.add(group);
+  const sampler = makeSampler(terrain);
+  const kit = makeKit({ scene, parent: group, ground: sampler, rand: seeded(plan.seed >>> 0 || 1), waterY: WATER_LEVEL });
+  // the built-up ground: packed dirt inside the town's core rects, brick streets at the city stage (Denver keeps the plain ground)
+  const style = LAYOUT === 'd3' ? undefined : { pave: plan.stage === 'city' ? 1 : 0, coreAmt: { camp: 0.45, 'railroad-town': 0.8, city: 0.95 }[plan.stage] ?? 0, core: plan.core };
+  const ground = buildGround(group, terrain, { sun, clock, kit, style });
+  S.terrain = { key, terrain, ground, source, ms, group };
+
+  // rail, bridges, level crossings and switch stands: the shared pieces code, with no towns of its own
+  const audit = new ClearanceAudit();
+  const pieces = new T.Group(); pieces.name = 'pieces'; group.add(pieces);
+  const g = ground.ground; g.routes = terrain.routes;
+  const out = buildRegionPieces(pieces, layout, { ...snap, efforts: [], runs: [], agents: [], branches: [] }, g, audit, {});
+  const placed = placeModels(group, plan, caps, kitModels, g, audit);
+  for (const b of plan.buildings) if (b.kind === 'graybox') placed.boxes.push(b.rect);   // dressing keeps off the stand-ins too
+  S.built = { out, placed, audit };
+  // Reservations for optional dressing on a coarse grid (as on /town): a tree or stone never lands in another solid.
+  const cells = new Map(), C = 4;
+  for (const b of placed.boxes) for (let i = Math.floor(b[0] / C); i <= Math.floor(b[2] / C); i++) for (let j = Math.floor(b[1] / C); j <= Math.floor(b[3] / C); j++) { const k = `${i},${j}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min: [b[0], -99, b[1]], max: [b[2], 99, b[3]] }); }
+  const reserve = (id, x, z, rx, rz, bottom, top, optional = false) => {
+    const min = [x - rx, bottom, z - rz], max = [x + rx, top, z + rz], keys = [];
+    for (let i = Math.floor(min[0] / C); i <= Math.floor(max[0] / C); i++) for (let j = Math.floor(min[2] / C); j <= Math.floor(max[2] / C); j++) keys.push(`${i},${j}`);
+    if (optional && keys.some(k => (cells.get(k) || []).some(p => min.every((v, n) => p.max[n] > v - 0.002 && max[n] > p.min[n] - 0.002)))) return false;
+    for (const k of keys) { if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ min, max }); }
+    audit.solid(id, id, min, max); return true;
+  };
+  const country = createCountry(group, layout, sampler, { audit, reserve, rect: ground.rect, clear: out.clear });
+  country.hook(ground.land.material);
+  S.terrain.country = country;
+  for (const m of country.forest.meshes) m.visible = false;
+  S.terrain.trees = createTrees(group, treeKit, { renderer, scene, camera: cam.camera, stands: country.forest.trees });
+
+  // camera: today's distance (f6); the default view frames Main Street and the depot
+  const site = plan.site, pad = footprintRadius() + 4;
+  S.panLimits = panLimits(plan, { x: [site.x0 + pad, site.x1 - pad], z: [site.z0 + pad, site.z1 - pad] });
+  cam.setBounds(S.panLimits);
+  // the default frame: Main Street and the depot; in D3 the station end (head, concourse, platforms, goods shed all on screen), the yard end is a pan or a zoom out away
+  cam.setZoom(1); if (LAYOUT === 'd3') cam.centerOn(...D3_FRAME, 0); else cam.centerOn(-62, -34, 0);
+  S.terrain.trees.update(cam.focus.x, cam.focus.z, true);
+  country.fill(cam.focus.x, cam.focus.z, 900, viewBox());
+  try { S.terrain.clearance = audit.finish(); } catch (err) { S.terrain.clearance = { error: err.message }; log('clearance: ' + err.message.slice(0, 300)); }
+  applyTownGrade(scene, ground.water);
+  S.diag = drawDiag(group, plan, layout, g, placed);
+  applyView();
+  S.load = { terrainSource: source, terrainMs: Math.round(ms), modelsMs: S.modelsMs, totalMs: Math.round(performance.now() - t0), genMs: terrain.timings, pack: S.pack };
+  log(`terrain from ${source} in ${Math.round(ms)} ms; scene ready in ${S.load.totalMs} ms; package ${active.version}`);
+  stateEl.hidden = true;
+  Object.assign(window.townReview, { ready: true, layoutName: LAYOUT, theme: THEME.theme.id, themeUnknown: THEME.unknown, load: S.load, plan, layout, placed, ledger, ledgerNew: added, pieces: out });
+}
+
+// ---- models from the verified package, never scaled: buildings on their footprints (origin at the lot center, at
+// grade), walk modules, survey tripods on surveyed lots, hitching rails, and the f5 still (two passing wagons and
+// pedestrians on Main Street). A footprint on uneven ground stands on the highest point with a foundation down.
+function placeModels(group, plan, caps, kitModels, ground, audit) {
+  const placements = [], boxes = [], misses = [], found = [];
+  const maxG = ([x0, z0, x1, z1]) => { let m = -Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) m = Math.max(m, ground(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4)); return m; };
+  const minG = ([x0, z0, x1, z1]) => { let m = Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) m = Math.min(m, ground(x0 + (x1 - x0) * i / 4, z0 + (z1 - z0) * j / 4)); return m; };
+  const put = (id, model, x, z, rot, rect = null, kind = 'prop') => {
+    const m = kitModels[fileOf(caps, model)]; if (!m) { misses.push(`${id}: ${model}`); return null; }
+    const r = rect || [x - 0.4, z - 0.4, x + 0.4, z + 0.4], y = maxG(r), base = minG(r);
+    if (rect && y - base > 0.01) found.push([r, base, y]);
+    placements.push({ id, town: 'frontier', kind: kind === 'station' ? 'depot' : kind, name: m.name, x, y, z, rot });
+    if (rect) { boxes.push(rect); audit.solid(`${id}:model`, id, [rect[0], y, rect[1]], [rect[2], y + m.box.max.y, rect[3]]); }
+    return { y, m };
+  };
+  for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.mx ?? b.x, b.mz ?? b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces; a Main Street building stands where its deck meets the street edge (plan.js walksOf)
+  for (const w of plan.walks.modules) if (!w.model.startsWith('brick-')) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
+  drawBrickWalks(group, plan.walks.modules, ground);   // brick walks beside brick buildings: the pack has wood walks only
+  for (const e of plan.empty) { // a surveyed lot: tripods at its two front corners
+    const [x0, z0, x1, z1] = e.rect, zf = e.side === 'N' ? z1 - 0.6 : z0 + 0.6;
+    put(`${e.id}:tripod:w`, 'survey-tripod', x0 + 0.6, zf, e.rot); put(`${e.id}:tripod:e`, 'survey-tripod', x1 - 0.6, zf, e.rot + 0.6);
+  }
+  // hitching rails at the street edge in front of every third Main Street lot (f5); layout D3 has no Main Street yet
+  const street = plan.numbers.street, edgeN = street.z - street.clear / 2 + 0.6, edgeS = street.z + street.clear / 2 - 0.6;
+  plan.buildings.filter(b => b.district === 'main').forEach((b, k) => { if (k % 3 === 0) put(`hitch:${b.id}`, 'hitch-trough', b.x, b.side === 'N' ? edgeN : edgeS, b.side === 'N' ? 0 : Math.PI); });
+  // f5 still: two wagons passing on Main Street, each behind a pair of draft horses (forward +X), and people on the walks
+  const wagons = [];
+  for (const [x, dir] of plan.d3 ? [] : [[-58, 1], [-50, -1]]) {
+    const z = street.z + (dir > 0 ? 2.6 : -2.6), rot = dir > 0 ? 0 : Math.PI;
+    for (const off of [-0.75, 0.75]) put(`team:${x}:${off}`, 'draft-horse', x, z + off, rot);
+    // the bed's front 0.6 m behind the horses' rumps (1.5 m behind their centers), its tongue running up between them
+    wagons.push({ id: `wagon:${dir > 0 ? 'east' : 'west'}`, at: [x - dir * (1.5 + 0.6 + 2.1), z], dir, length: 4.2, width: 1.9 });
+  }
+  // people on the walks: each on the deck (or joining module) nearest the x it asks for
+  const onWalk = (x, side) => (plan.walks.spots || []).filter(m => m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
+  [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -40, 'N', -2.2]]
+    .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });   // no walks, no people, in D3
+  // foundations and the fallback wagons (no standalone wagon export yet: a code-built box wagon)
+  const geo = [];
+  for (const [r, base, y] of found) { const q = new T.BoxGeometry(r[2] - r[0], y - base, r[3] - r[1]); q.translate((r[0] + r[2]) / 2, (base + y) / 2, (r[1] + r[3]) / 2); geo.push(q); }
+  const foundation = geo.length ? new T.Mesh(mergeBufferGeometries(geo), new T.MeshStandardMaterial({ color: new T.Color(0x797568).convertSRGBToLinear(), roughness: 0.9 })) : null;
+  if (foundation) { foundation.castShadow = foundation.receiveShadow = true; foundation.name = 'foundations'; group.add(foundation); }
+  for (const w of wagons) group.add(boxWagon(w, ground));
+  // nothing placed here moves yet (slice 2a): every model is baked, merged per look in 64 m cells
+  const drawn = drawStorefronts(group, kitModels, placements, { bake: Infinity, cell: 64 });
+  return { placements, boxes, misses, wagons, drawCalls: drawn.drawCalls, count: drawn.count };
+}
+// A plain freight wagon, until the asset kit's standalone wagon lands: a bed with sideboards on four spoked wheels,
+// its pieces merged per material (wood, iron): 2 draws a wagon instead of 38.
+const WOOD = new T.MeshStandardMaterial({ color: new T.Color(0x7a5a3a).convertSRGBToLinear(), roughness: 0.9 }), IRON = new T.MeshStandardMaterial({ color: new T.Color(0x3b3833).convertSRGBToLinear(), roughness: 0.6, metalness: 0.4 });
+function boxWagon({ id, at: [x, z], dir, length, width }, ground) {
+  const y = ground(x, z), wood = WOOD, iron = IRON, pieces = new Map([[wood, []], [iron, []]]), o = new T.Object3D();
+  const add = (geo, m, px, py, pz, rx = 0, rz = 0) => { o.position.set(px, py, pz); o.rotation.set(rx, 0, rz); o.updateMatrix(); geo.applyMatrix4(o.matrix); if (geo.index) geo = geo.toNonIndexed(); geo.deleteAttribute('uv'); pieces.get(m).push(geo); };
+  const box = (w, h, d, px, py, pz, m) => add(new T.BoxGeometry(w, h, d), m, px, py, pz);
+  box(length, 0.12, width, 0, 1.0, 0, wood);
+  for (const s of [-1, 1]) box(length, 0.5, 0.06, 0, 1.31, s * (width / 2 - 0.03), wood);
+  for (const s of [-1, 1]) box(0.06, 0.5, width, s * (length / 2 - 0.03), 1.31, 0, wood);
+  box(2.9, 0.08, 0.08, dir * (length / 2 + 1.45), 0.85, 0, wood); // the tongue, up between the team
+  for (const [wx, r] of [[-length / 2 + 0.6, 0.62], [length / 2 - 0.6, 0.46]]) for (const s of [-1, 1]) {
+    const at = [dir * wx, r, s * (width / 2 + 0.08)];
+    add(new T.TorusGeometry(r, 0.05, 6, 18), iron, ...at);
+    add(new T.CylinderGeometry(0.09, 0.09, 0.14, 8), wood, ...at, Math.PI / 2);
+    for (let k = 0; k < 6; k++) add(new T.BoxGeometry(0.04, r * 2, 0.03), wood, ...at, 0, k * Math.PI / 6);
+  }
+  const g = new T.Group(); g.name = id;
+  for (const [m, list] of pieces) { const mesh = new T.Mesh(mergeBufferGeometries(list), m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); }
+  g.position.set(x, y, z);
+  return g;
+}
+
+// The farthest ground point the screen can show from the focus at the widest zoom (as on /town).
+function footprintRadius() {
+  const k = cam.k; cam.setZoom(ZOOM[0]);
+  const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), -cam.focus.y), p = new T.Vector3(); let r = 0;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ray.setFromCamera({ x: sx, y: sy }, cam.camera); if (ray.ray.intersectPlane(plane, p)) r = Math.max(r, Math.abs(p.x - cam.focus.x), Math.abs(p.z - cam.focus.z)); }
+  cam.setZoom(k);
+  return r;
+}
+
+// The ground the screen shows, as a box around the focus (the country builds what the view holds, turned or zoomed out).
+const viewRay = new T.Raycaster(), viewPoint = new T.Vector3();
+function viewBox() {
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), -cam.focus.y), box = { x0: 0, x1: 0, z0: 0, z1: 0 };
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    viewRay.setFromCamera({ x: sx, y: sy }, cam.camera);
+    if (!viewRay.ray.intersectPlane(plane, viewPoint)) continue;
+    box.x0 = Math.min(box.x0, viewPoint.x - cam.focus.x); box.x1 = Math.max(box.x1, viewPoint.x - cam.focus.x);
+    box.z0 = Math.min(box.z0, viewPoint.z - cam.focus.z); box.z1 = Math.max(box.z1, viewPoint.z - cam.focus.z);
+  }
+  return box;
+}
+// the reset button shows only while the view is turned
+const northBtn = $('#north');
+northBtn.addEventListener('click', () => { cam.resetNorth(); canvas.focus(); });
+cam.onChange(() => { northBtn.hidden = cam.yaw === 0; });
+
+// ---- views: the town (default), the diagnostic overlay, the overview from above
+let overview = null;
+function applyView() {
+  const h = hashOpts(), diag = h.get('diag') === '1', over = h.get('overview') === '1';
+  if (S.diag) { S.diag.group.visible = diag || over; S.diag.setMode(over); }
+  for (const a of document.querySelectorAll('#views a')) a.setAttribute('aria-current', String(a.dataset.view === (over ? 'overview' : diag ? 'diag' : 'town')));
+  const legend = $('#legend'); legend.hidden = !(diag || over); if (S.diag) legend.innerHTML = S.diag.legend;
+  if (over && S.plan) {
+    const s = S.plan.site, w = s.x1 - s.x0, d = s.z1 - s.z0, a = innerWidth / innerHeight, half = Math.max(w / 2 / a, d / 2) * 1.04;
+    overview = new T.OrthographicCamera(-half * a, half * a, half, -half, 1, 900);
+    overview.position.set((s.x0 + s.x1) / 2, 400, (s.z0 + s.z1) / 2); overview.up.set(0, 0, -1); overview.lookAt((s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2);
+    S.terrain?.country.fill((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2, 4000);
+  } else overview = null;
+  window.townReview.view = over ? 'overview' : diag ? 'diag' : 'town';
+}
+addEventListener('hashchange', () => { if ((hashOpts().get('layout') === 'd3' ? 'd3' : 'frontier') !== LAYOUT || themeChanged()) location.reload(); else applyView(); });
+addEventListener('resize', () => { if (overview) applyView(); });
+
+// ---- hover: what a building is, its model and recorded stage
+function pickAt(cx, cy) {
+  if (!S.plan) return null;
+  const ray = new T.Raycaster(); ray.setFromCamera({ x: cx / innerWidth * 2 - 1, y: -(cy / innerHeight) * 2 + 1 }, overview || cam.camera);
+  const hit = new T.Vector3(), box = new T.Box3(); let best = null, bd = Infinity;
+  for (const b of [...S.plan.buildings, ...S.plan.empty]) {
+    const y = S.terrain.ground.ground(b.x, b.z); box.min.set(b.rect[0], y, b.rect[1]); box.max.set(b.rect[2], y + 8, b.rect[3]);
+    if (ray.ray.intersectBox(box, hit)) { const d = hit.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = b; } }
+  }
+  return best;
+}
+window.townReview.pickAt = pickAt;
+let down = null;
+// right-drag (or shift-drag) turns the view about the focus, left-drag pans; Q and E turn it a step, N puts it back north-up
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, turn: e.button === 2 || e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (down) { if (!overview) { if (down.turn) cam.setYaw(dragYaw(cam.yaw, e.clientX - down.x)); else cam.pan(e.clientX - down.x, e.clientY - down.y); } down.x = e.clientX; down.y = e.clientY; tip.hidden = true; return; }
+  const b = pickAt(e.clientX, e.clientY);
+  tip.hidden = !b; if (b) {
+    const rec = b.effort && S.ledger[b.effort];
+    tip.innerHTML = b.kind === 'graybox' ? `<strong>${b.id}</strong><br>graybox, stands in for ${b.standsFor}` : `<strong>${b.effort || b.id}</strong><br>${b.model}${b.stageAtBuild ? ` · built at ${b.stageAtBuild}` : b.id.startsWith('lot:') ? ' · surveyed lot, not built' : ''}${rec ? `<br>stage recorded ${rec.recordedAt.slice(0, 10)}` : ''}`;
+    tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px';
+  }
+});
+canvas.addEventListener('pointerup', () => { down = null; });
+canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (!overview) cam.zoomBy(Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * 0.0014)); }, { passive: false });
+addEventListener('keydown', e => {
+  if (e.key === 'd' && !e.metaKey && !e.ctrlKey && !e.altKey) { $('#debug').hidden = !$('#debug').hidden; return; }
+  const live = !overview && (document.activeElement === canvas || document.activeElement === document.body) && !e.metaKey && !e.ctrlKey && !e.altKey;
+  const turn = e.key === 'q' || e.key === 'Q' ? -1 : e.key === 'e' || e.key === 'E' ? 1 : e.shiftKey && e.key === 'ArrowLeft' ? -1 : e.shiftKey && e.key === 'ArrowRight' ? 1 : 0;
+  if (live && turn) { e.preventDefault(); cam.setYaw(stepYaw(cam.yaw, turn)); return; }
+  if (live && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); cam.resetNorth(); return; }
+  const off = { ArrowLeft: [36, 0], ArrowRight: [-36, 0], ArrowUp: [0, 36], ArrowDown: [0, -36] }[e.key];
+  if (off && live) { e.preventDefault(); cam.pan(...off); }
+});
+
+// ---- frame loop
+let last = performance.now(), frames = 0, fpsAt = last;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; clock.value += dt;
+  if (S.frameTimes) S.frameTimes.push(dt * 1000);
+  if (S.terrain?.country && !overview) { S.terrain.country.update(cam.focus.x, cam.focus.z, 2, viewBox()); S.terrain.trees.setYaw(cam.yaw); S.terrain.trees.update(cam.focus.x, cam.focus.z, false, cam.yaw); }
+  if (overview) { const fog = scene.fog; scene.fog = null; renderer.render(scene, overview); scene.fog = fog; } // the overview sees the whole site
+  else renderer.render(scene, cam.camera);
+  frames++; if (now - fpsAt > 1000) { S.fps = frames; frames = 0; fpsAt = now; renderStats(); }
+}
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
+function renderStats() {
+  if ($('#debug').hidden || !S.terrain) return;
+  const info = renderer.info.render, p = S.built.placed;
+  statsEl.textContent = [
+    `fps ${S.fps} · draw calls ${info.calls} · triangles ${(info.triangles / 1000).toFixed(0)}k`,
+    `plan ${S.plan.version} · package ${S.pack.version} · terrain from ${S.load.terrainSource} ${S.load.terrainMs} ms · ready ${S.load.totalMs} ms`,
+    `models placed ${p.count} (${p.drawCalls} draws) · missing ${p.misses.length ? p.misses.join(', ') : 'none'}`,
+    `clearance ${JSON.stringify(S.terrain.clearance)}`,
+    `theme ${THEME.theme.id}${THEME.unknown ? ` (no theme "${THEME.unknown}")` : ''}`,
+    ...(S.plan.d3 ? [`layout D3 ${S.plan.version}`, ...S.plan.openFailures.map(f => `open: ${f.text}`), `graybox: ${S.plan.buildings.filter(b => b.kind === 'graybox').map(b => b.id.replace('graybox:', '')).join(', ')}`] : []),
+    `zoom ${cam.k.toFixed(3)} (${cam.distance.toFixed(1)} m) · turn ${(cam.yaw * 180 / Math.PI).toFixed(0)}° · focus ${cam.focus.x.toFixed(1)}, ${cam.focus.z.toFixed(1)}`,
+  ].join('\n');
+}
+
+start().then(() => requestAnimationFrame(frame)).catch(err => { stateEl.hidden = false; stateEl.textContent = 'The sample could not start: ' + err.message; console.error(err); });

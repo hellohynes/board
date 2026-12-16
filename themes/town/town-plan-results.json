@@ -1,0 +1,326 @@
+{
+ "region": "ada",
+ "hoods": [
+  {
+   "id": "ada-byron",
+   "name": "byron",
+   "state": "active",
+   "subs": 17,
+   "buildings": 18,
+   "blocks": 2
+  },
+  {
+   "id": "ada-config-agent",
+   "name": "config-agent",
+   "state": "needs-you",
+   "subs": 2,
+   "buildings": 3,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-react19",
+   "name": "react19",
+   "state": "active",
+   "subs": 2,
+   "buildings": 3,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-harbourline",
+   "name": "harbourline",
+   "state": "stale",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-byron-review",
+   "name": "byron-review",
+   "state": "active",
+   "subs": 2,
+   "buildings": 3,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-teardown",
+   "name": "teardown",
+   "state": "closed",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-latency",
+   "name": "latency",
+   "state": "active",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-onboarding",
+   "name": "onboarding",
+   "state": "proposed",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-mcp",
+   "name": "mcp",
+   "state": "active",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-adacli",
+   "name": "adacli",
+   "state": "paused",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-optimize",
+   "name": "optimize",
+   "state": "active",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  },
+  {
+   "id": "ada-docs",
+   "name": "docs",
+   "state": "proposed",
+   "subs": 0,
+   "buildings": 1,
+   "blocks": 0.5
+  }
+ ],
+ "rule": {
+  "train": 39,
+  "platform": 45,
+  "corridor": 153,
+  "foul": 11,
+  "curvePref": 90,
+  "curveRegion": 60,
+  "curveFloor": 40,
+  "frog": 0.12435499454676144,
+  "frogTangent": 8,
+  "offMap": 60,
+  "lineClear": 12,
+  "waterClear": 8,
+  "edgeClear": 6,
+  "block": [
+   46,
+   36
+  ],
+  "street": 10
+ },
+ "options": {
+  "A": {
+   "title": "A. Diamond one block off the center; union depot in its angle; Main Street along the east-west line",
+   "lineWater": [
+    {
+     "line": "east-west",
+     "crossings": [
+      {
+       "at": [
+        94,
+        -64
+       ],
+       "wetM": 14.5,
+       "water": "river:main"
+      }
+     ]
+    },
+    {
+     "line": "north-south",
+     "crossings": [
+      {
+       "at": [
+        -10,
+        -160
+       ],
+       "wetM": 4.5,
+       "water": "river:creek"
+      }
+     ]
+    }
+   ],
+   "lineRoom": [
+    {
+     "line": "east-west",
+     "nearestWaterM": 15,
+     "at": [
+      117,
+      -64
+     ]
+    },
+    {
+     "line": "north-south",
+     "nearestWaterM": 15,
+     "at": [
+      -10,
+      -177
+     ]
+    }
+   ],
+   "levels": [
+    {
+     "street": "Main Street",
+     "line": "north-south",
+     "at": [
+      -10,
+      6
+     ]
+    }
+   ],
+   "neighborhoods": 12,
+   "placedHoods": 12,
+   "halfBlocks": 11,
+   "wholeBlocks": 2,
+   "spareBlocks": 12,
+   "farthestBlockM": 119,
+   "acrossRiver": 0,
+   "centerToDepotM": 75,
+   "diamondToCenterM": 91,
+   "inMapCurves": []
+  },
+  "B": {
+   "title": "B. Diamond; the depot at the head of a north-south Main Street (a T-town); avenues east-west",
+   "lineWater": [
+    {
+     "line": "east-west",
+     "crossings": [
+      {
+       "at": [
+        94,
+        -64
+       ],
+       "wetM": 14.5,
+       "water": "river:main"
+      }
+     ]
+    },
+    {
+     "line": "north-south",
+     "crossings": [
+      {
+       "at": [
+        32,
+        -148
+       ],
+       "wetM": 6,
+       "water": "river:creek"
+      }
+     ]
+    }
+   ],
+   "lineRoom": [
+    {
+     "line": "east-west",
+     "nearestWaterM": 15,
+     "at": [
+      117,
+      -64
+     ]
+    },
+    {
+     "line": "north-south",
+     "nearestWaterM": 10,
+     "at": [
+      32,
+      91
+     ]
+    }
+   ],
+   "levels": [
+    {
+     "street": "First Avenue",
+     "line": "north-south",
+     "at": [
+      32,
+      20
+     ]
+    }
+   ],
+   "neighborhoods": 12,
+   "placedHoods": 12,
+   "halfBlocks": 11,
+   "wholeBlocks": 2,
+   "spareBlocks": 4,
+   "farthestBlockM": 203,
+   "acrossRiver": 0,
+   "centerToDepotM": 73,
+   "diamondToCenterM": 92,
+   "inMapCurves": []
+  },
+  "C": {
+   "title": "C. No diamond: the north-south line joins the east-west line at a junction beside the station (north only)",
+   "lineWater": [
+    {
+     "line": "east-west",
+     "crossings": [
+      {
+       "at": [
+        94,
+        -64
+       ],
+       "wetM": 14.5,
+       "water": "river:main"
+      }
+     ]
+    },
+    {
+     "line": "north-south",
+     "crossings": [
+      {
+       "at": [
+        76,
+        -138
+       ],
+       "wetM": 6.5,
+       "water": "river:creek"
+      }
+     ]
+    }
+   ],
+   "lineRoom": [
+    {
+     "line": "east-west",
+     "nearestWaterM": 15,
+     "at": [
+      117,
+      -64
+     ]
+    },
+    {
+     "line": "north-south",
+     "nearestWaterM": 6,
+     "at": [
+      76,
+      -181
+     ]
+    }
+   ],
+   "levels": [],
+   "neighborhoods": 12,
+   "placedHoods": 12,
+   "halfBlocks": 11,
+   "wholeBlocks": 2,
+   "spareBlocks": 14,
+   "farthestBlockM": 115,
+   "acrossRiver": 0,
+   "centerToDepotM": 48,
+   "diamondToCenterM": null,
+   "inMapCurves": [
+    {
+     "line": "north-south",
+     "R": 60
+    }
+   ]
+  }
+ }
+}
