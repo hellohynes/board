@@ -80,3 +80,16 @@ test('a comment on an unknown or archived effort is refused and nothing is writt
     db.close();
   } finally { await board.close(); }
 });
+
+test('the log search finds "PR 1856" for pr1856, pr-1856 and #1856', async () => {
+  const { board, dbFile } = await boot();
+  try {
+    const db = openDb(dbFile);
+    db.prepare("INSERT INTO events (at, kind, task_id, facts, source, shadow) VALUES ('2026-12-15T23:20:31.312Z', 'pr', 'tip-card', 'Pushed two fixes to PR 1856 and posted the replies.', 'test', 0)").run();
+    db.close();
+    for (const q of ['pr1856', 'pr-1856', '#1856', 'PR1856 replies']) {
+      const j = await (await fetch(`http://127.0.0.1:${board.port}/api/search?q=${encodeURIComponent(q)}`)).json();
+      assert.deepEqual(j.events.map(e => e.taskId), ['tip-card'], q);
+    }
+  } finally { await board.close(); }
+});

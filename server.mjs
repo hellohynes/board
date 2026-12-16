@@ -460,7 +460,8 @@ export async function startBoard(opts = {}) {
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
   function searchPayload(raw, limit = 8) {
-    const terms = String(raw || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+    // "pr1856", "pr-1856" and "#1856" are the number the log writes as "PR 1856" or "#1856": search for the number.
+    const terms = String(raw || '').toLowerCase().split(/\s+/).filter(Boolean).map(t => t.replace(/^(?:pr-?|#)(\d+)$/, '$1')).slice(0, 8);
     if (!terms.length) return { events: [] };
     const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
     if (useDb()) {

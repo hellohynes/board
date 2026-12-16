@@ -164,7 +164,8 @@ export function markSeen(c) {
 const blockText = b => [b.title, b.label, b.path, b.text].concat(b.items || []).filter(Boolean).join(' ');
 function cardText(c) {
   const s = streamById.value[c.stream] || {};
-  return [c.title, s.name, c.ref, c.branch, c.status, c.need, c.code].concat((c.prs || []).map(p => '#' + p.n + ' ' + p.state)).join(' \n ');
+  // The id and every way a PR is written (#1856, pr1856, pr-1856, PR 1856) so a pasted id or "pr1856" finds the card, inside an effort or not.
+  return [c.title, s.name, c.ref, c.branch, c.status, c.need, c.code, c.id].concat((c.prs || []).map(p => `#${p.n} pr${p.n} pr-${p.n} pr ${p.n} ${p.repo || ''}#${p.n} ${p.state}`)).join(' \n ');
 }
 function drawerText(c) {
   const d = c.drawer || {};
