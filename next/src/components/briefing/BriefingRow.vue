@@ -44,7 +44,7 @@ const ago = computed(() => (props.row.latestAt && props.now ? agoText(props.row.
 const appHref = computed(() => props.row.appHref || null);
 const saidWhen = at => (at ? dateLine(Date.parse(at), props.tz) : '');
 // How fresh the row's sources are: a small "as of 10:02 AM", or, when a source could not be checked, the row is dimmed and says so.
-const freshness = computed(() => rowFreshness(props.row.fresh, props.tz));
+const freshness = computed(() => rowFreshness(props.row.fresh, props.tz, props.now ? Date.parse(props.now) : Date.now()));
 const openLabel = computed(() => (props.row.action && props.row.action.kind === 'open' && props.row.action.label) || 'Open');
 
 // Board cards open in this page's drawer; every other link opens in a new tab.

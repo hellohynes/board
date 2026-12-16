@@ -4,15 +4,22 @@
 
 // A time that cannot be read gives '' rather than throwing: a bad value from the server must not break the panel.
 const timeOf = (iso, tz) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-US', { timeZone: tz || 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(d); };
-export const asOfLabel = (iso, tz) => (timeOf(iso, tz) ? `as of ${timeOf(iso, tz)}` : '');
+const dayOf = (ms, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'America/New_York' }).format(new Date(ms));
+// "as of 10:02 AM" for a check made today, "as of Dec 10, 10:02 AM" for an older one, so an old copy never reads as current.
+export function asOfLabel(iso, tz, now = Date.now()) {
+  const t = timeOf(iso, tz);
+  if (!t) return '';
+  if (dayOf(Date.parse(iso), tz) === dayOf(now, tz)) return `as of ${t}`;
+  return `as of ${new Intl.DateTimeFormat('en-US', { timeZone: tz || 'America/New_York', month: 'short', day: 'numeric' }).format(new Date(iso))}, ${t}`;
+}
 
 // What a row says about how fresh it is. `fresh` is the row's own { source, label, state, asOf, since, why } from the server.
 // ok: a small "as of 10:02 AM". stale or failing: the row is dimmed and says so; it is never hidden and never presented as current.
-export function rowFreshness(fresh, tz) {
+export function rowFreshness(fresh, tz, now = Date.now()) {
   if (!fresh) return null;
-  if (fresh.state === 'failing') return { dim: true, warn: true, text: `Could not check ${fresh.label} since ${timeOf(fresh.since || fresh.asOf, tz)}${fresh.asOf ? `, ${asOfLabel(fresh.asOf, tz)}` : ''}${fresh.why ? `: ${fresh.why}` : ''}` };
-  if (fresh.state === 'stale') return { dim: true, warn: true, text: `${fresh.label} not checked recently, ${asOfLabel(fresh.asOf, tz) || 'time unknown'}` };
-  return { dim: false, warn: false, text: asOfLabel(fresh.asOf, tz) };
+  if (fresh.state === 'failing') return { dim: true, warn: true, text: `Could not check ${fresh.label} since ${timeOf(fresh.since || fresh.asOf, tz)}${fresh.asOf ? `, ${asOfLabel(fresh.asOf, tz, now)}` : ''}${fresh.why ? `: ${fresh.why}` : ''}` };
+  if (fresh.state === 'stale') return { dim: true, warn: true, text: `${fresh.label} not checked recently, ${asOfLabel(fresh.asOf, tz, now) || 'time unknown'}` };
+  return { dim: false, warn: false, text: asOfLabel(fresh.asOf, tz, now) };
 }
 
 // How the reader stores a new login for each source. The token is typed into the terminal, never into the page; each command prompts for it
@@ -30,7 +37,7 @@ export const RECONNECT = {
 
 // One notice per failing source. Its id is the source and the start of the failure, so a second failed attempt in the same streak is the same
 // notice (and stays dismissed), and a new failure after a good check shows again. The server's error text goes in details, not in the id.
-export function healthNotices(health, tz) {
+export function healthNotices(health, tz, now = Date.now()) {
   const out = [];
   for (const h of health || []) {
     if (!h || h.state !== 'failing' || out.some(n => n.source === h.source)) continue;
@@ -38,7 +45,7 @@ export function healthNotices(health, tz) {
     out.push({
       key: `src:${h.source}`, id: `src:${h.source}:${since}`, source: h.source, kind: 'warning', alert: false,
       title: `${h.label}: could not check${timeOf(since, tz) ? ` since ${timeOf(since, tz)}` : ''}`,
-      message: h.asOf ? `Showing what was there ${asOfLabel(h.asOf, tz)}. Those rows are dimmed.` : 'Nothing to show from it yet.',
+      message: h.asOf ? `Showing what was there ${asOfLabel(h.asOf, tz, now)}. Those rows are dimmed.` : 'Nothing to show from it yet.',
       details: h.why ? [h.why] : [], reconnect: RECONNECT[h.source] || null, retry: 'refresh',
     });
   }

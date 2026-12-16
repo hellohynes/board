@@ -264,9 +264,10 @@ test('the Queue shows eight rows and folds the rest; opening it shows them all',
 // ---------- freshness and the failing-source toast ----------
 const failing = (source, label, since, why = 'timed out') => ({ source, label, state: 'failing', asOf: '2026-12-10T15:02:00Z', since, why });
 test('a row says when its source was checked; a row whose source could not be checked is dimmed and says since when, never hidden', () => {
-  const ok = rowFreshness({ source: 'slack', label: 'Slack', state: 'ok', asOf: '2026-12-10T15:02:00Z' }, 'America/New_York');
+  const ok = rowFreshness({ source: 'slack', label: 'Slack', state: 'ok', asOf: '2026-12-10T15:02:00Z' }, 'America/New_York', Date.parse('2026-12-10T18:00:00Z'));
   assert.deepEqual([ok.text, ok.dim], ['as of 10:02 AM', false]);
-  const bad = rowFreshness({ source: 'slack', label: 'Slack', state: 'failing', asOf: '2026-12-10T15:02:00Z', since: '2026-12-10T15:30:00Z', why: 'token expired' }, 'America/New_York');
+  assert.equal(rowFreshness({ source: 'linear', label: 'Linear', state: 'stale', asOf: '2026-12-10T15:02:00Z' }, 'America/New_York', Date.parse('2026-12-16T18:00:00Z')).text, 'Linear not checked recently, as of Dec 10, 10:02 AM', 'an old check names its day');
+  const bad = rowFreshness({ source: 'slack', label: 'Slack', state: 'failing', asOf: '2026-12-10T15:02:00Z', since: '2026-12-10T15:30:00Z', why: 'token expired' }, 'America/New_York', Date.parse('2026-12-10T18:00:00Z'));
   assert.deepEqual([bad.dim, bad.text], [true, 'Could not check Slack since 10:30 AM, as of 10:02 AM: token expired']);
   assert.equal(rowFreshness(null), null, 'a row from the board itself is live and says nothing');
 });

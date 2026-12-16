@@ -28,7 +28,7 @@ export const noticeList = computed(() => {
   if (s.error) list.push({ key: 'err', kind: 'critical', alert: true, title: 'The board data could not be read', message: ui.loaded ? 'Showing the last good board.' : 'Nothing to show yet.', details: [s.error], retry: 'refresh' });
   // One notice per failing source while the Now panel is reading: its id is the source and the start of the failure, so another failed attempt
   // is the same notice (see lib/sourceHealth.js).
-  if (briefing.watching && briefing.data) list.push(...healthNotices(briefing.data.health, briefing.data.tz));
+  if (briefing.watching && briefing.data) list.push(...healthNotices(briefing.data.health, briefing.data.tz, Date.parse(briefing.data.generatedAt) || Date.now()));
   list.forEach(n => { n.id = n.id || [n.key, n.title, n.message, (n.details || []).join('|')].join('|'); });
   return list;
 });
