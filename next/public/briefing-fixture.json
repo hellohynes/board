@@ -247,22 +247,26 @@
               {
                 "text": "Chat organization: your 2 decisions, since Config Agent GA is due Monday",
                 "url": "#card=decision%3A2026-12-09%2Fchat-organization-r7",
-                "kind": "question"
-              },
-              {
-                "text": "Config agent: 2 review comments to answer on Add config agent page shell",
-                "url": "https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1",
-                "kind": "thread"
-              },
-              {
-                "text": "Config agent: Write the GA announcement draft",
-                "url": "#card=cfg-task-1",
-                "kind": "question"
+                "kind": "question",
+                "source": "Card"
               },
               {
                 "text": "You asked me to raise: ask Ana about the layout",
                 "url": null,
-                "kind": "agenda"
+                "kind": "agenda",
+                "source": "Holding"
+              },
+              {
+                "text": "From Dec 2: Send the GA checklist to Ana",
+                "url": "https://meetings.example.com/r2",
+                "kind": "agenda",
+                "source": "Recap Dec 2"
+              },
+              {
+                "text": "Ana Lee in Slack DM: Can you check the GA checklist before the sync?",
+                "url": "https://dialpad.slack.com/archives/D1/p1",
+                "kind": "thread",
+                "source": "Slack"
               }
             ]
           },
@@ -281,6 +285,16 @@
               "system": "holding",
               "link": null,
               "rule": "You asked to raise this when you meet Ana Lee"
+            },
+            {
+              "system": "transcripts",
+              "link": "https://meetings.example.com/r2",
+              "rule": "Action item from your meeting \"Config Agent Sync\" on Dec 2 with the same people"
+            },
+            {
+              "system": "slack",
+              "link": "https://dialpad.slack.com/archives/D1/p1",
+              "rule": "An attendee tagged you in Slack since your last meeting with these people"
             }
           ],
           "action": {
@@ -311,7 +325,8 @@
               {
                 "text": "Still open from Dec 8: Do we need the Noto adapter?",
                 "url": "https://meetings.example.com/n1",
-                "kind": "question"
+                "kind": "question",
+                "source": "Recap Dec 8"
               }
             ]
           },
@@ -337,38 +352,6 @@
             "end": "2026-12-09T20:00:00Z",
             "attendees": [
               "Sam Ortiz"
-            ]
-          }
-        },
-        {
-          "id": "calendar_20ac543bd2",
-          "org": "dialpad",
-          "subject": "Dialtone sync",
-          "rest": " with Priya: Nothing to prepare",
-          "href": "https://calendar.example.com/event/e3",
-          "refs": [],
-          "mine": true,
-          "detail": {
-            "summary": "9:00 AM to 9:30 AM with Priya Shah",
-            "items": []
-          },
-          "sources": [
-            {
-              "system": "calendar",
-              "link": "https://calendar.example.com/event/e3",
-              "rule": "First meeting on your calendar on the next working day"
-            }
-          ],
-          "action": {
-            "kind": "open",
-            "label": "Open",
-            "draft": null
-          },
-          "meeting": {
-            "start": "2026-12-10T14:00:00Z",
-            "end": "2026-12-10T14:30:00Z",
-            "attendees": [
-              "Priya Shah"
             ]
           }
         }

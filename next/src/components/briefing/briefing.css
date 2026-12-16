@@ -43,6 +43,20 @@
   .brow__day { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .brow__title, .brow__none, .brow__says, .briefing__sent { margin: 0; }
   .brow--meeting .brow__what { display: flex; flex-direction: column; gap: var(--dt-spacing-75); }
+  /* the meeting's one small row: an org-colored square that becomes a chevron on hover or focus and stays one while the agenda is open */
+  .brow__mhead { display: flex; align-items: center; gap: var(--dt-spacing-100); min-block-size: var(--dt-layout-24px); cursor: pointer; border-radius: var(--dt-size-radius-200); }
+  .brow__mhead:hover { background: var(--dt-color-surface-moderate); }
+  .brow__mark { all: unset; box-sizing: border-box; flex: none; position: relative; inline-size: var(--dt-layout-24px); block-size: var(--dt-layout-24px); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: var(--dt-size-radius-200); color: var(--dt-color-foreground-tertiary); }
+  .brow__mark:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .brow__square { inline-size: var(--dt-spacing-100); block-size: var(--dt-spacing-100); border-radius: var(--dt-size-radius-100); background: var(--dt-color-purple-400); }
+  .brow--meeting[data-org="ada"] .brow__square { background: var(--dt-color-blue-400); }
+  .brow__mark .brow__chev { position: absolute; opacity: 0; }
+  .brow__mhead:hover .brow__square, .brow__mark:focus-visible .brow__square, .brow--open .brow__square { opacity: 0; }
+  .brow__mhead:hover .brow__chev, .brow__mark:focus-visible .brow__chev, .brow--open .brow__chev { opacity: 1; }
+  .brow--meeting .brow__title { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+  .brow__potential { display: flex; flex-direction: column; gap: var(--dt-spacing-50); padding-inline-start: var(--dt-layout-24px); margin-inline-start: var(--dt-spacing-100); }
+  .brow__potential-h { margin: 0; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .brow__cite { margin-inline-start: var(--dt-spacing-100); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); white-space: nowrap; }
 
   /* a person: avatar, name and where in muted text, one sentence, one action */
   .brow--person { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--dt-spacing-200); align-items: start; }
@@ -69,7 +83,7 @@
   span.brow__caret::before { content: ""; inline-size: var(--dt-spacing-50); block-size: var(--dt-spacing-50); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-foreground-tertiary); }
   button.brow__caret:hover { color: var(--dt-color-foreground-primary); background: var(--dt-color-surface-moderate); }
   .brow__caret:focus-visible, .brow__link:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
-  .brow__chev { transition: transform var(--dt-motion-duration-100, .1s) ease; }
+  .brow__chev { transition: transform var(--dt-motion-duration-100, .1s) ease, opacity var(--dt-motion-duration-100, .1s) ease; }
   .brow__chev--closed { transform: rotate(-90deg); }
   .brow__avatar { flex: none; }
   .brow__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-75); }

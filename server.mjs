@@ -78,6 +78,7 @@ import { linearKey, createLinearClient, ticketIdsIn, projectEffortMap } from './
 import { applyShadow, ticketEffortMapFromStore } from './lib/linearshadow.mjs';
 import { effortTitle, effortCardId, writeEffortCard, EFFORT_STREAM, EFFORT_STREAM_NAME } from './lib/effort.mjs';
 import { buildBriefingParts } from './lib/briefing/build.mjs';
+import { readKeywordFile } from './lib/briefing/meetingtopics.mjs';
 import { parseSlackTeams } from './lib/briefing/deeplink.mjs';
 import { buildTopicMap, mergeOverrides, writeTopicMap } from './lib/briefing/topicmap.mjs';
 import { sourceTable, missing, SOURCE_NAMES } from './lib/briefing/inputs.mjs';
@@ -1438,7 +1439,7 @@ export async function startBoard(opts = {}) {
   // inputs and those files are unchanged. No network here. With no store at all every source reads as not connected.
   const briefingDb = mcpRw;
   const HOLDING_FILE = resolve(opts.holding ?? process.env.BOARD_HOLDING ?? defaultHoldingPath());
-  const TOPIC_MAP_FILE = join(DIR, 'briefing-topic-map.json'), TOPIC_OVERRIDES_FILE = join(DIR, 'briefing-topic-map.overrides.json');
+  const TOPIC_MAP_FILE = join(DIR, 'briefing-topic-map.json'), TOPIC_OVERRIDES_FILE = join(DIR, 'briefing-topic-map.overrides.json'), MEETING_KEYWORDS_FILE = join(DIR, 'briefing-meeting-keywords.json');
   const briefingNow = () => (opts.briefingNow ? new Date(opts.briefingNow()) : new Date());
   const mtimeOf = f => { try { return statSync(f).mtimeMs; } catch { return 0; } };
   let briefingCache = null, writtenMap = '';
@@ -1485,10 +1486,10 @@ export async function startBoard(opts = {}) {
   }
   // The briefing as built (cached 15 s per state revision) and the page's copy of it: the summary facts stay on the server.
   function builtBriefing() {
-    const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), inputsKey()]);
+    const key = JSON.stringify([stateRev, mtimeOf(HOLDING_FILE), mtimeOf(TOPIC_OVERRIDES_FILE), mtimeOf(MEETING_KEYWORDS_FILE), inputsKey()]);
     if (briefingCache && briefingCache.key === key && Date.now() - briefingCache.at < 15e3) return briefingCache.value;
     const now = briefingNow(), state = withFinalPrs(statePayload());
-    const value = buildBriefingParts({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), cardEvents: summaryEvents(now), runs: connectorRuns(), read: readMarkMap() });
+    const value = buildBriefingParts({ slackTeams: slackTeams(), state, inputs: briefingInputs(), holding: readHolding(HOLDING_FILE).items, topicMap: currentTopicMap(state, now), now, events: userEvents(now), cardEvents: summaryEvents(now), runs: connectorRuns(), read: readMarkMap(), meetingKeywords: readKeywordFile(MEETING_KEYWORDS_FILE) });
     briefingCache = { key, at: Date.now(), value };
     return value;
   }

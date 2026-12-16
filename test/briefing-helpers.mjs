@@ -13,7 +13,7 @@ export const clone = v => JSON.parse(JSON.stringify(v));
 export const fixtureState = () => read('state.json');
 export const fixtureHolding = () => read('holding.json');
 export const fixtureInputs = () => clone(loadInputsFrom(join(FIX, 'inputs')));
-export function fixtureBuild({ state = fixtureState(), inputs = fixtureInputs(), holding = fixtureHolding(), now = NOW, topicMap = buildTopicMap(state, { now }), events = [], read = {}, runs = {} } = {}) {
-  return buildBriefing({ state, inputs, holding, topicMap, now, events, read, runs });
+export function fixtureBuild({ state = fixtureState(), inputs = fixtureInputs(), holding = fixtureHolding(), now = NOW, topicMap = buildTopicMap(state, { now }), events = [], read = {}, runs = {}, meetingKeywords = [] } = {}) {
+  return buildBriefing({ state, inputs, holding, topicMap, now, events, read, runs, meetingKeywords });
 }
 export const section = (b, id) => b.sections.find(s => s.id === id);

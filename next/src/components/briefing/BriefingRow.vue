@@ -1,6 +1,6 @@
 <script setup>
 // One line of the briefing. Four shapes: a Queue row (the effort's name and a count; the whole row opens its card), a meeting
-// (its time in a left column, its title, up to four agenda bullets), a person (avatar, name, source, place and time, what they wrote, Mark as read)
+// (its time in a left column, its title; the Potential agenda, up to four cited bullets, opens on click), a person (avatar, name, source, place and time, what they wrote, Mark as read)
 // and the plain line of the sections that are switched off for now. Nothing here sends anything: a drafted reply is only shown and copied,
 // and a link only opens its target.
 import { computed, ref } from 'vue';
@@ -68,21 +68,33 @@ function copy() {
     </component>
   </li>
 
-  <li v-else-if="meeting" class="brow brow--meeting" :data-row="row.id" :data-org="row.org || undefined">
-    <!-- a meeting: the time in its own column, the same left edge for every meeting -->
+  <li v-else-if="meeting" class="brow brow--meeting" :class="{ 'brow--open': open }" :data-row="row.id" :data-org="row.org || undefined">
+    <!-- a meeting: the time in its own column, then one small row: the org square (a chevron on hover), the title. Clicking the row opens its Potential agenda. -->
     <div class="brow__when"><span class="brow__time">{{ when.time }}</span><span v-if="when.day" class="brow__day">{{ when.day }}</span></div>
     <div class="brow__what">
-      <dt-text as="p" variant="body-md" class="brow__title">
-        <a v-if="row.href" class="brow__link" :href="row.href" v-bind="ext(row.href)" @click="follow($event, row.href)"><strong class="brow__subject">{{ row.subject }}</strong></a>
-        <strong v-else class="brow__subject">{{ row.subject }}</strong>
-      </dt-text>
-      <ul v-if="bullets.length" class="brow__agenda" :aria-label="`Agenda for ${row.subject}`">
-        <li v-for="(b, i) in bullets" :key="i">
-          <dt-link v-if="b.url" :href="b.url" v-bind="ext(b.url)" @click="follow($event, b.url)">{{ b.text }}</dt-link>
-          <template v-else>{{ b.text }}</template>
-        </li>
-      </ul>
-      <dt-text v-else as="p" variant="body-md" tone="secondary" class="brow__none">Nothing to prepare</dt-text>
+      <div class="brow__mhead" @click="open = !open">
+        <button type="button" class="brow__mark" :aria-expanded="String(open)" :aria-controls="detailId" :aria-label="`${open ? 'Hide' : 'Show'} the potential agenda for ${row.subject}`" @click.stop="open = !open">
+          <span class="brow__square" aria-hidden="true" />
+          <dt-icon-chevron-down size="200" class="brow__chev" :class="{ 'brow__chev--closed': !open }" />
+        </button>
+        <dt-text as="p" variant="body-md" class="brow__title">
+          <a v-if="row.href" class="brow__link" :href="row.href" v-bind="ext(row.href)" @click.stop="follow($event, row.href)"><strong class="brow__subject">{{ row.subject }}</strong></a>
+          <strong v-else class="brow__subject">{{ row.subject }}</strong>
+        </dt-text>
+      </div>
+      <div v-show="open" :id="detailId" class="brow__potential">
+        <p class="brow__potential-h">Potential agenda</p>
+        <ul v-if="bullets.length" class="brow__agenda" :aria-label="`Agenda for ${row.subject}`">
+          <li v-for="(b, i) in bullets" :key="i">
+            {{ b.text }}
+            <span v-if="b.source" class="brow__cite">
+              <dt-link v-if="b.url" tone="muted" :href="b.url" v-bind="ext(b.url)" @click="follow($event, b.url)">{{ b.source }}</dt-link>
+              <template v-else>{{ b.source }}</template>
+            </span>
+          </li>
+        </ul>
+        <dt-text v-else as="p" variant="body-md" tone="secondary" class="brow__none">Nothing to prepare</dt-text>
+      </div>
     </div>
   </li>
 

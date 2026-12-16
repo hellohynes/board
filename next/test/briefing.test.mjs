@@ -104,14 +104,9 @@ test('a not connected section reads exactly "Not connected: a, b"; empty shows i
   assert.deepEqual(sectionNote({ status: 'empty', rows: [] }), { kind: 'empty', text: 'Nothing here' }, 'a missing emptyLine does not leave a blank');
 });
 
-test('agendaBullets takes at most the limit, agenda items first, and keeps links', () => {
-  const items = [
-    { text: 'q1', url: 'u1', kind: 'question' }, { text: 'a1', url: 'u2', kind: 'agenda' }, { text: 'a2', url: null, kind: 'agenda' },
-    { text: 'a3', url: 'u3', kind: 'agenda' }, { text: 'a4', url: 'u4', kind: 'agenda' }, { text: 'a5', url: 'u5', kind: 'agenda' },
-  ];
-  assert.deepEqual(agendaBullets({ detail: { items } }).map(i => i.text), ['a1', 'a2', 'a3', 'a4']);
-  assert.deepEqual(agendaBullets({ detail: { items } }, 2).map(i => i.text), ['a1', 'a2']);
-  assert.deepEqual(agendaBullets({ detail: { items: [{ text: 'x', url: null }] } }).map(i => i.text), ['x'], 'items without a kind still count when there is no agenda kind');
+test('agendaBullets keeps the server\'s order and every kind of bullet with its source, at most the limit', () => {
+  const items = ['q', 'a', 'b', 'c', 'd'].map((t, i) => ({ text: t, url: null, kind: i ? 'agenda' : 'question', source: `s${i}` }));
+  assert.deepEqual(agendaBullets({ detail: { items } }).map(i => [i.text, i.source]), [['q', 's0'], ['a', 's1'], ['b', 's2'], ['c', 's3']]);
   assert.deepEqual(agendaBullets({}), []);
 });
 

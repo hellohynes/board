@@ -119,12 +119,8 @@ export function sectionNote(s) {
   if (!(s.rows || []).length) return { kind: 'empty', text: s.emptyLine || EMPTY_LINES[s.id] || 'Nothing here' };
   return { kind: 'rows', text: '' };
 }
-// A meeting's agenda bullets: the agenda items (all items when none is tagged), at most `max`.
-export function agendaBullets(row, max = 4) {
-  const items = (row.detail && row.detail.items) || [];
-  const agenda = items.filter(i => i.kind === 'agenda');
-  return (agenda.length ? agenda : items.filter(i => !i.kind)).slice(0, max);
-}
+// A meeting's agenda bullets, as the server chose and ordered them (each carries its source), at most `max`.
+export const agendaBullets = (row, max = 4) => ((row.detail && row.detail.items) || []).slice(0, max);
 // The card a link opens inside this page, or '' for any other link (those open in a new tab).
 export function cardIdFromHref(href, origin) {
   const m = /^(.*?)\/?#card=(.+)$/.exec(String(href || ''));

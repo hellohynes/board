@@ -1,0 +1,14 @@
+{
+  "_about": "Meeting title word or phrase -> the effort it is about (an effort id, or its name). Read by the Schedule section of the Now panel; edit it by hand, the board never writes it. The longest phrase that appears in a title wins, case ignored. A keyword with no matching effort is skipped. Without a match the board still tries the effort names.",
+  "config agent": "ada-config-agent",
+  "byron": "ada-byron-review",
+  "react 19": "ada-react19",
+  "resizable": "dialtone-resizable",
+  "combobox": "dialtone-combobox-refresh",
+  "tooltip": "dialtone-tooltip",
+  "callbar": "callbarkit-and-ui-kits",
+  "notifykit": "notification-kit",
+  "notification kit": "notification-kit",
+  "dialtone sync": "dialtone",
+  "design systems sync": "dialtone"
+}

@@ -92,25 +92,24 @@ test('Needs you carries every row up to its payload cap (the page shows eight an
   assert.match(b.headline.text, /11 things need you/);
 });
 
-test('Schedule: meetings still to come today plus the first meeting of the next working day; a meeting linked to an effort gets that effort\'s asks first, then holding, then recaps', () => {
+test('Schedule: the meetings still to come today; a meeting linked to an effort gets that effort\'s asks first, then holding, then recaps', () => {
   const s = section(fixtureBuild(), 'schedule');
-  assert.deepEqual(s.rows.map(r => r.subject), ['Config Agent Sync', 'Design review', 'Dialtone sync'], 'the 9:00 standup already ended; tomorrow has two meetings and only the first is listed');
-  const [sync, design, tomorrow] = s.rows;
+  assert.deepEqual(s.rows.map(r => r.subject), ['Config Agent Sync', 'Design review'], 'the 9:00 standup already ended; tomorrow\'s first meeting waits until the last one today is over');
+  const [sync, design] = s.rows;
   assert.equal(sync.rest, ' with Ana and Raj: 4 things to cover', 'first names only');
   assert.equal(sync.org, 'ada', 'the topic map says the config agent sync is Ada work, though it sits on a Dialpad calendar');
   assert.deepEqual(sync.detail.items.map(i => i.text), [
     'Chat organization: your 2 decisions, since Config Agent GA is due Monday',
-    'Config agent: 2 review comments to answer on Add config agent page shell',
-    'Config agent: Write the GA announcement draft',
     'You asked me to raise: ask Ana about the layout',
-  ]);
+    'From Dec 2: Send the GA checklist to Ana',
+    'Ana Lee in Slack DM: Can you check the GA checklist before the sync?',
+  ], 'the effort\'s asks, holding, the last recap and an attendee\'s mention each get a bullet before any of them gets a second');
   assert.ok(sync.detail.items.every(i => i.url !== undefined) && sync.detail.items.length <= 4);
   assert.equal(sync.detail.items[0].url, '#card=decision%3A2026-12-09%2Fchat-organization-r7');
-  assert.equal(sync.detail.items[1].url, 'https://github.com/AdaSupport/monorepo/pull/15706#discussion_r1');
-  assert.deepEqual(sync.sources.map(x => x.system), ['calendar', 'board', 'holding']);
+  assert.deepEqual(sync.detail.items.map(i => i.source), ['Card', 'Holding', 'Recap Dec 2', 'Slack']);
+  assert.deepEqual(sync.sources.map(x => x.system), ['calendar', 'board', 'holding', 'transcripts', 'slack']);
   assert.deepEqual(sync.meeting, { start: '2026-12-09T15:30:00Z', end: '2026-12-09T16:00:00Z', attendees: ['Ana Lee', 'Raj Rao'] });
   assert.deepEqual(design.detail.items.map(i => i.text), ['Still open from Dec 8: Do we need the Noto adapter?'], 'a recap with the same people supplies open questions');
-  assert.equal(tomorrow.rest, ' with Priya: Nothing to prepare');
   assert.deepEqual(s.notConnected, ['Ada calendar', 'Ada Slack', 'Dialpad Confluence']);
 });
 

@@ -141,7 +141,7 @@ The builder is a pure function over the same objects `statePayload()` in server.
           "appHref": "optional, People rows only: the desktop-app link for href (slack://..., linear://...) when the app and, for Slack, the workspace team id are known; href stays the web link",
           "refs": [ { "label": "AGI-7561", "url": "..." } ],          // small references only
           "mine": true,
-          "detail": { "summary": "text shown on click", "items": [ { "text": "...", "url": "...", "kind": "question | thread | agenda | issue | doc", "who": "optional: People rows", "where": "optional", "at": "optional ISO time", "quote": "optional: what they wrote, whole up to 1200 characters, newest item first" } ] },
+          "detail": { "summary": "text shown on click", "items": [ { "text": "...", "url": "...", "kind": "question | thread | agenda | issue | doc", "source": "optional: Schedule bullets, short label of where it came from (Card, Recap Dec 2, PR #15801, Slack, Invite)", "who": "optional: People rows", "where": "optional", "at": "optional ISO time", "quote": "optional: what they wrote, whole up to 1200 characters, newest item first" } ] },
           "sources": [ { "system": "board | github | linear | jira | calendar | slack | drive | confluence | transcripts | holding", "link": "permalink or null", "rule": "plain words: why this line is here" } ],
           "action": { "kind": "open | draft_reply | none", "label": "Open", "draft": "drafted reply text or null" },
           "person": { "name": "...", "avatar": "url or null", "where": "Slack #channel", "source": "github | slack | ...", "noReplyNeeded": false },
