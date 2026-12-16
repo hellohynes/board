@@ -8,6 +8,7 @@ import { selectParts, walkFailures, gaugeFailures, railSeparation, FRONTIER_PART
 import { judge, failedChecks, networkPass, KNOWN_3D } from '../../themes/town/prototype/check-verdict.mjs';
 import { RAIL_OFFSETS } from '../scene/rail-gauge.js';
 import { planFrontier, frontierLayout, RAIL } from '../engine/frontier/plan.js';
+import { panLimits, buildingExtent } from '../engine/frontier/pan-limits.js';
 
 const proto = new URL('../../themes/town/prototype/', import.meta.url).pathname;
 const W = new URL('../', import.meta.url);
@@ -113,4 +114,32 @@ test('check-network.mjs: exit 0 on the known failures, non-zero with --strict (a
   assert.equal(known.status, 0, known.stdout.slice(-400));
   assert.notEqual(strict.status, 0, '--strict must fail on the sample');
   assert.match(strict.stdout, /network: FAIL regions\./);
+});
+
+// ---- brick blocks (pack 2.0.3): the real plan through the real rule
+const brickRects = p => p.buildings.filter(b => b.model?.startsWith('brick-block-3-'));
+const touching = (b, others, dir) => others.some(o => o !== b && o.side === b.side && o.rect[1] < b.rect[3] - 0.1 && o.rect[3] > b.rect[1] + 0.1 && Math.abs((dir > 0 ? o.rect[0] - b.rect[2] : b.rect[0] - o.rect[2])) <= 1.6 && (dir > 0 ? o.rect[0] >= b.rect[2] - 0.1 : o.rect[2] <= b.rect[0] + 0.1));
+test('brick blocks: every blank +X wall meets a building, mid blocks have a block behind them, none overlaps', () => {
+  const blocks = brickRects(plan); assert.ok(blocks.length > 0, 'the active pack draws brick blocks');
+  const all = [...plan.buildings, ...plan.empty];
+  for (const b of blocks) {
+    const blank = b.rot === 0 ? 1 : -1;   // +X points east at rot 0 and west at rot pi
+    assert.ok(touching(b, plan.buildings, blank), `${b.id}: its blank +X wall faces the street or an open gap`);
+    const behind = touching(b, blocks, -blank);
+    assert.equal(b.model === 'brick-block-3-mid', behind, `${b.id}: ${b.model} with ${behind ? 'a' : 'no'} block on its open side`);
+    for (const o of all) if (o !== b) assert.ok(o.rect[2] <= b.rect[0] + 0.01 || o.rect[0] >= b.rect[2] - 0.01 || o.rect[3] <= b.rect[1] + 0.01 || o.rect[1] >= b.rect[3] - 0.01, `${b.id} overlaps ${o.id}`);
+  }
+});
+test('brick blocks: the same input gives the same plan, and a pack without them gets none', () => {
+  assert.deepEqual(planFrontier({ snap, caps }).buildings, plan.buildings);
+  const old = JSON.parse(readFileSync(new URL('assets/packs/2.0.1/asset-capabilities.json', W), 'utf8')).assets;
+  assert.equal(brickRects(planFrontier({ snap, caps: old })).length, 0);
+});
+
+// ---- pan limits: the camera can reach past every building's far edge, and no side is narrower than before
+test('panLimits: every building edge is inside the limits by the margin, and the old box is kept', () => {
+  const old = { x: [-88, 88], z: [-100, 100] }, lim = panLimits(plan, old), e = buildingExtent(plan);
+  assert.ok(lim.x[0] <= e.x[0] - e.margin && lim.x[1] >= e.x[1] + e.margin && lim.z[0] <= e.z[0] - e.margin && lim.z[1] >= e.z[1] + e.margin);
+  assert.ok(lim.x[0] <= old.x[0] && lim.x[1] >= old.x[1] && lim.z[0] <= old.z[0] && lim.z[1] >= old.z[1]);
+  assert.ok(e.margin >= 10, `margin ${e.margin} covers the 15 m block's half diagonal`);
 });
