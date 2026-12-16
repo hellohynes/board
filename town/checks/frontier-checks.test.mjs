@@ -39,7 +39,8 @@ const walkPlan = () => ({ walks: structuredClone(plan.walks), empty: structuredC
 test('walkChecks: the planned Main Street walks pass every verify point, and the measurements are the plan\'s own', () => {
   const r = walkChecks(plan); assert.deepEqual(r.fails, []);
   assert.equal(r.measured.clearRoadwayM, plan.numbers.street.clear); assert.ok(r.measured.maxOverlapM2 < 0.01); assert.equal(r.measured.runGaps, 0); assert.equal(r.measured.doorsOnDecks, r.measured.decks);
-  assert.ok(r.measured.walkingDepthM.min >= 1.8 - 0.011 && r.measured.walkingDepthM.max <= 2.0 + 0.011, 'walking depth 1.8 to 2.0 m');
+  assert.ok(r.measured.walkingDepthM.min >= 1.8 - 0.011 && r.measured.walkingDepthM.max <= 3.0 + 0.011, 'walking depth 1.8 m or more; the brick walk is the pack\'s 3 m panel');
+  assert.ok(r.measured.brickJoints.count > 0 && r.measured.brickJoints.maxGapM < 0.011 && r.measured.brickJoints.maxTopDiffM < 0.001, 'every brick joint has no gap and no height difference');
 });
 test('walkChecks: a missing fill, an overlapping one, a narrowed roadway, and a walk on open frontage or an alley mouth each fail', () => {
   let p = walkPlan(); p.walks.fills.splice(p.walks.fills.findIndex(f => f.kind === 'join'), 1);
@@ -72,6 +73,23 @@ test('walkChecks: no runs fails', () => assert.deepEqual(walkChecks({ walks: { r
 test('boardwalk.js still matches the active pack\'s helper (run themes/town/tools/boardwalk.mjs after a pack change)', () => {
   const r = spawnSync('node', [`${new URL('../../themes/town/tools/boardwalk.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
+});
+test('paving.js still matches the active pack\'s helper (run themes/town/tools/paving.mjs after a pack change)', () => {
+  const r = spawnSync('node', [`${new URL('../../themes/town/tools/paving.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout);
+});
+test('brick frontage: the plan puts every deck-free block and its ten panels where the pack\'s brickFrontage says, and the walk joins its neighbors with no gap', async () => {
+  const { brickFrontage } = await import('../engine/frontier/paving.js'), E = plan.walks.edge;
+  for (const b of plan.buildings.filter(b => b.model?.endsWith('-nodeck'))) {
+    const f = brickFrontage(b.model, b.x, E[b.side], b.side, 0), mine = plan.walks.panels.filter(p => p.id === b.id);
+    assert.ok(Math.abs(b.mz - f.building.z) < 1e-3, `${b.id} stands at z ${b.mz}, the pack says ${f.building.z}`);
+    assert.deepEqual(mine.map(p => [p.x, p.z, p.rot]), f.modules.map(m => [+m.x.toFixed(3), +m.z.toFixed(3), m.rot]), `${b.id} panels`);
+    assert.equal(mine.length, 10, `${b.id} has ten panels`);
+  }
+});
+test('walkChecks: a gap at a brick joint fails', () => {
+  const p = walkPlan(), f = p.walks.fills.find(q => q.brick); assert.ok(f, 'the plan has a brick fill'); f.x += 0.3;
+  assert.match(walkChecks(p).fails.join(), /gap at the brick joint|overlaps/);
 });
 test('the vendored planner reproduces the asset agent\'s recorded trial (boardwalk-checks.json): same joins, depths, curbs and clear roadway on both sides', async () => {
   const dir = new URL(`assets/packs/${active.version}/`, W), rec = JSON.parse(readFileSync(new URL('boardwalk-checks.json', dir), 'utf8')), { planWalkRun } = await import('../engine/frontier/boardwalk.js');
@@ -137,6 +155,7 @@ test('check-network.mjs: exit 0 on the known failures, non-zero with --strict (a
 
 // ---- brick blocks (pack 2.0.3): the real plan through the real rule
 const brickRects = p => p.buildings.filter(b => b.model?.startsWith('brick-block-3-'));
+const MID = 'brick-block-3-mid-nodeck';
 const touching = (b, others, dir) => others.some(o => o !== b && o.side === b.side && o.rect[1] < b.rect[3] - 0.1 && o.rect[3] > b.rect[1] + 0.1 && Math.abs((dir > 0 ? o.rect[0] - b.rect[2] : b.rect[0] - o.rect[2])) <= 1.6 && (dir > 0 ? o.rect[0] >= b.rect[2] - 0.1 : o.rect[2] <= b.rect[0] + 0.1));
 test('brick blocks: every blank +X wall meets a building, mid blocks have a block behind them, none overlaps', () => {
   const blocks = brickRects(plan); assert.ok(blocks.length > 0, 'the active pack draws brick blocks');
@@ -145,7 +164,7 @@ test('brick blocks: every blank +X wall meets a building, mid blocks have a bloc
     const blank = b.rot === 0 ? 1 : -1;   // +X points east at rot 0 and west at rot pi
     assert.ok(touching(b, plan.buildings, blank), `${b.id}: its blank +X wall faces the street or an open gap`);
     const behind = touching(b, blocks, -blank);
-    assert.equal(b.model === 'brick-block-3-mid', behind, `${b.id}: ${b.model} with ${behind ? 'a' : 'no'} block on its open side`);
+    assert.equal(b.model === MID, behind, `${b.id}: ${b.model} with ${behind ? 'a' : 'no'} block on its open side`);
     for (const o of all) if (o !== b) assert.ok(o.rect[2] <= b.rect[0] + 0.01 || o.rect[0] >= b.rect[2] - 0.01 || o.rect[3] <= b.rect[1] + 0.01 || o.rect[1] >= b.rect[3] - 0.01, `${b.id} overlaps ${o.id}`);
   }
 });

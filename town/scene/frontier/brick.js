@@ -1,47 +1,32 @@
-// Brick walks beside brick buildings (the model pack has wood walks only): paved fills cut to the gap between decks, at the decks'
-// 0.30 m height, bricks laid across the walk like the wooden planks, and a two-step brick stair at a run's end. Drawn from the
-// plan's brick fills and its 'brick-steps' modules, merged into one mesh. A stand-in until the pack ships its own brick walk.
-import * as T from '../../vendor/three/three.module.js';
-import { mergeBufferGeometries } from '../../vendor/three/BufferGeometryUtils.js';
-
-const TILE = 1.28, TOP = 0.30, M = 1.5;   // one texture tile covers 1.28 m: 4 bricks of 0.32 m by 8 courses of 0.16 m
-export function brickTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#8d7f6c'; g.fillRect(0, 0, 256, 256);   // mortar
-  let seed = 7; const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6d2b79f5 | 0) >>> 0) / 4294967296;
-  for (let row = 0; row < 8; row++) for (let col = -1; col < 4; col++) {
-    const x = col * 64 + (row % 2 ? 32 : 0), y = row * 32, v = rnd(), r = 128 + 36 * v + 10 * (rnd() - 0.5), gg = 66 + 26 * v, b = 48 + 18 * v;
-    g.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`; g.fillRect(x + 2, y + 2, 60, 28);
-  }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-// world-planar UVs so every piece continues the same brick course: top faces by (x, z), sides by their wall's axis and y
-function planarUV(geo) {
-  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
-    const [u, v] = ay > 0.5 ? [x, z] : ax > 0.5 ? [z, y] : [x, y]; uv[2 * i] = u / TILE; uv[2 * i + 1] = v / TILE;
-  }
-  geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); return geo;
-}
-// modules: the plan's modules (the brick steps are drawn); fills: its brick fills [{ x, z, width, depth }]; ground(x, z) the terrain
-// height. Returns a mesh, or null with no brick walks.
-export function drawBrickWalks(group, modules, ground, fills = []) {
-  const list = [...modules.filter(m => m.model === 'brick-steps'), ...fills.map(f => ({ ...f, model: 'brick-fill', rot: 0 }))]; if (!list.length) return null;
-  const geos = [], base = new T.Matrix4();
-  for (const m of list) {
-    const w = m.model === 'brick-fill' ? m.width : M, d = m.model === 'brick-fill' ? m.depth : M;
-    let top = -Infinity, low = Infinity;
-    for (let i = 0; i <= 3; i++) for (let j = 0; j <= 3; j++) { const h = ground(m.x - w / 2 + w * i / 3, m.z - d / 2 + d * j / 3); top = Math.max(top, h); low = Math.min(low, h); }
-    const parts = m.model === 'brick-fill' ? [[w, TOP, d, 0, 0]] : [[M, TOP, M / 2, 0, -M / 4], [M, TOP / 2, M / 2, 0, M / 4]];   // a step: the high half against the walk, a half-height tread beyond
-    for (const [w, h, d, ox, oz] of parts) {
-      const hh = h + (top - low) + 0.05, box = new T.BoxGeometry(w, hh, d);
-      box.translate(ox, -hh / 2 + h, oz);                    // top at h above the grade, foundation down to the lowest ground
-      base.makeRotationY(m.rot); box.applyMatrix4(base); box.translate(m.x, top, m.z);
-      geos.push(planarUV(box));
+// Brick walks beside brick buildings (pack 2.0.5). The brick frontage and the run-end steps are the pack's own models
+// (walk-brick-1-5, walk-brick-step), placed by page.js. What the pack cannot supply is a panel cut to a gap: the fill between
+// a brick walk and a neighboring wooden deck is any width, 1.8 to 2 m deep. It is cut to length from the panel's own materials
+// (granite base, brick paver top, as loaded), the way makeWalkFill cuts wooden fills from walk-straight, and at the panel's
+// height, 0.30 m, so the joint has no step. Nothing is scaled; texture coordinates are world planar, one tile per 3 m like the panel.
+const TOP = 0.30, SLAB = 0.217, TILE = 3;   // the panel's brick top starts at 0.217 m
+export function makeBrickFill(T, template, fills) {
+  const mats = new Map(); template.traverse(o => { if (o.material) mats.set(o.material.name, o.material); });
+  for (const m of ['granite', 'brick']) if (!mats.has(m)) throw Error('Use the 2.0.5 walk-brick-1-5 as the template');
+  const root = new T.Group(), batches = new Map(); root.name = 'Brick fills';
+  function box(name, x, y, z, w, h, d) {
+    const g = new T.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z);
+    if (!batches.has(name)) batches.set(name, { position: [], normal: [], uv: [] });
+    const data = batches.get(name), pos = g.attributes.position, norm = g.attributes.normal;
+    for (let i = 0; i < pos.count; i++) {
+      const X = pos.getX(i), Y = pos.getY(i), Z = pos.getZ(i), top = Math.abs(norm.getY(i)) > 0.67, alongX = Math.abs(norm.getX(i)) > 0.65;
+      data.position.push(X, Y, Z); data.normal.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+      data.uv.push((top ? X : alongX ? Z : X) / TILE, (top ? Z : -Y) / TILE);
     }
+    g.dispose();
   }
-  const mat = new T.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95, metalness: 0, color: 0xb9a090 });
-  const mesh = new T.Mesh(mergeBufferGeometries(geos), mat); mesh.name = 'brick-walks'; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-  return mesh;
+  for (const f of fills) {
+    box('granite', f.x, f.y + SLAB / 2, f.z, f.width, SLAB, f.depth);
+    box('brick', f.x, f.y + SLAB + (TOP - SLAB) / 2, f.z, f.width, TOP - SLAB, f.depth);
+  }
+  for (const [name, data] of batches) {
+    const g = new T.BufferGeometry();
+    for (const key of ['position', 'normal', 'uv']) g.setAttribute(key, new T.Float32BufferAttribute(data[key], key === 'uv' ? 2 : 3));
+    const mesh = new T.Mesh(g, mats.get(name)); mesh.name = `brick fill ${name}`; mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
+  }
+  return root;
 }

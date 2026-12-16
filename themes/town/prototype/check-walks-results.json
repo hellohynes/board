@@ -1,9 +1,36 @@
 {
- "at": "2026-12-16T05:28:51.681Z",
- "pack": "2.0.4",
+ "at": "2026-12-16T05:59:11.185Z",
+ "pack": "2.0.5",
+ "brickModels": {
+  "panel": {
+   "hi": 0.3,
+   "lo": 0
+  },
+  "step": {
+   "hi": 0.3,
+   "lo": 0
+  },
+  "capsTop": 0.3
+ },
+ "deckFree": [
+  {
+   "model": "brick-block-3-end-nodeck",
+   "woodFloorInModel": false,
+   "pavingBackZ": 5.77,
+   "pavingLipZ": 8.77,
+   "panels": 10
+  },
+  {
+   "model": "brick-block-3-mid-nodeck",
+   "woodFloorInModel": false,
+   "pavingBackZ": 5.77,
+   "pavingLipZ": 8.77,
+   "panels": 10
+  }
+ ],
  "deckMetadata": {
-  "models": 14,
-  "matching": 12,
+  "models": 12,
+  "matching": 10,
   "worstMatchingDiffM": 0.003,
   "known": [
    "bank-camp: differs by 0.561 m (metadata deck inside the model's boards)",
@@ -73,38 +100,6 @@
      5.77
     ],
     "diff": 0.003
-   },
-   {
-    "model": "brick-block-3-end",
-    "glb": [
-     -7.5,
-     7.5,
-     5.72,
-     7.5
-    ],
-    "meta": [
-     -7.5,
-     7.5,
-     5.72,
-     7.5
-    ],
-    "diff": 0
-   },
-   {
-    "model": "brick-block-3-mid",
-    "glb": [
-     -7.5,
-     7.5,
-     5.72,
-     7.5
-    ],
-    "meta": [
-     -7.5,
-     7.5,
-     5.72,
-     7.5
-    ],
-    "diff": 0
    },
    {
     "model": "general-store-camp",
@@ -250,8 +245,8 @@
    "woodFills": 20,
    "planksAcross": 334,
    "planksOnSlivers": 31,
-   "surfaces": 57,
-   "pairs": 1596,
+   "surfaces": 54,
+   "pairs": 1431,
    "maxOverlapM2": 0,
    "maxPlankOverlapM2": 0,
    "deckHeightDiffM": {
@@ -259,18 +254,31 @@
     "seams": 24
    },
    "seams": {
-    "count": 103,
+    "count": 82,
     "min": 1.8,
-    "max": 2
+    "max": 3
    },
    "steps": {
-    "planned": 5,
-    "placed": 5
+    "planned": 11,
+    "placed": 11,
+    "brick": 6
+   },
+   "panels": {
+    "planned": 60,
+    "placed": 60,
+    "maxOffBlockHeightM": 0,
+    "blocks": 6
+   },
+   "brickJoints": {
+    "count": 11,
+    "maxGapM": 0,
+    "maxTopDiffM": 0
    },
    "brick": {
-    "fills": 7,
-    "steps": 3,
-    "mesh": true
+    "fills": 1,
+    "fillsDrawn": 1,
+    "steps": 6,
+    "oldMesh": false
    }
   },
   "bad": []

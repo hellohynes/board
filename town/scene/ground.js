@@ -37,24 +37,32 @@ function dataTex(bytes, size) {
 // distances come from the nearest road of any kind, and every road keeps wheel ruts at its own lane.
 // Bump reads the gamma-encoded red as the baseline's bumpMap did; contact shade reads the lot distance.
 const LAND_PARS = `
-uniform sampler2D landA;uniform sampler2D landB;varying vec3 vLandW;float landH;float landContact;
+uniform sampler2D landA;uniform sampler2D landB;varying vec3 vLandW;float landH;float landContact;float streetMix;vec2 streetGx;vec2 streetGy;
 float landLattice(ivec2 c,uint seed){uint a=(uint(c.x)+97u)*1597334677u^(uint(c.y)+31u)*3812015801u^seed*2798796415u;a=(a^(a>>15u))*2246822507u;return float(a^(a>>13u))/4294967296.;}
 float landField(vec2 p,uint seed){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);ivec2 c=ivec2(i);
  return mix(mix(landLattice(c,seed),landLattice(c+ivec2(1,0),seed),f.x),mix(landLattice(c+ivec2(0,1),seed),landLattice(c+ivec2(1,1),seed),f.x),f.y);}
 float landSoft(float t){t=clamp(t,0.,1.);return t*t*(3.-2.*t);}
 vec3 landBlend(vec3 a,vec3 b,float t){return mix(a,b,clamp(t,0.,1.));}
-// The frontier town's built-up ground (style in buildGround): rects where grass gives way to packed dirt, and brick paving on
-// the streets at the city stage. All off (count 0, pave 0) for every other page, so they draw as before.
-uniform float uPave;uniform float uCoreAmt;uniform int uCoreN;uniform vec4 uCore[6];
+// The frontier town's built-up ground (style in buildGround): rects where grass gives way to packed dirt, and the streets' own
+// surface (the pack's cobblestone at the city stage, its packed dirt before). All off (count 0, no street kind) for every other
+// page, so they draw as before.
+uniform float uCoreAmt;uniform int uCoreN;uniform vec4 uCore[6];
 float landCore(vec2 p){float c=0.;for(int i=0;i<6;i++){if(i>=uCoreN)break;vec4 r=uCore[i];vec2 e=max(max(r.xy-p,p-r.zw),vec2(0.));c=max(c,1.-landSoft(length(e)/7.));}return c;}
-vec3 landBrick(vec2 q,float px){
- vec2 cell=vec2(.40,.20),c=q/cell;float row=floor(c.y);c.x+=.5*mod(row,2.);vec2 f=fract(c),id=floor(c);
- float e=min(min(f.x,1.-f.x)*cell.x,min(f.y,1.-f.y)*cell.y);
- vec3 lo=vec3(98,62,50),hi=vec3(140,90,68),mortar=vec3(158,142,116);
- vec3 col=landBlend(landBlend(lo,hi,landLattice(ivec2(id),41u)),mortar,1.-smoothstep(.016,.03,e));
- vec3 avg=landBlend(landBlend(lo,hi,.5),mortar,.24);
- return landBlend(col,avg,smoothstep(.09,.30,px));
+// The streets' own surface (pack 2.0.5 road textures, 3 m repeat): a street is a straight run along X or Z (axis, center, from, to).
+// The texture's travel direction is +X and its wheel lanes sit 0.75 m either side of the travel center, so U is the distance along the
+// street and V the signed distance across it from the centerline, offset by 1.5 m (one repeat is 3 m). On an east-west street that
+// is (x, -(z - c)); on a north-south one (z, x - c): both right handed, so the normal map's +Y follows +V. World-continuous, so no
+// seam appears where two surfaces meet. A pixel takes the street whose centerline it is nearest within the street's own run.
+uniform sampler2D uStreetTex;uniform sampler2D uStreetNorm;uniform int uStreetKind;uniform int uStreetN;uniform vec4 uStreets[8];uniform float uStreetNormScale;
+struct StreetMap{vec2 uv;vec2 tu;vec2 tv;};
+StreetMap streetMap(vec2 w){
+ StreetMap m;m.uv=vec2(w.x,-w.y)/3.;m.tu=vec2(1.,0.);m.tv=vec2(0.,-1.);float best=1e9;
+ for(int i=0;i<8;i++){if(i>=uStreetN)break;vec4 s=uStreets[i];bool ew=s.x<.5;float along=ew?w.x:w.y,across=ew?w.y-s.y:w.x-s.y;
+  if(along<s.z||along>s.w||abs(across)>=best)continue;best=abs(across);
+  if(ew){m.uv=vec2(w.x,-across+1.5)/3.;m.tu=vec2(1.,0.);m.tv=vec2(0.,-1.);}else{m.uv=vec2(w.y,across+1.5)/3.;m.tu=vec2(0.,1.);m.tv=vec2(1.,0.);}}
+ return m;
 }
+StreetMap streetM;
 `;
 const LAND_COLOR = `{
  vec2 q=vLandW.xz+1000.,fw=fwidth(vLandW.xz);float px=max(fw.x,fw.y);float x=vLandW.x,z=vLandW.z;
@@ -95,33 +103,51 @@ const LAND_COLOR = `{
  // distance or the lane jumps between texels, which drew jagged lines) no rut is drawn either.
  float rut=(1.-landSoft(wheelOffset/(.15+.07*packed)))*trail*(.58+.37*tuft)*(1.-landSoft((sgn0+.35)/.7))*(1.-landSoft(fwidth(lane)*6.))*(1.-landSoft((fwidth(lat)/max(px,.02)-1.6)/1.2));
  rgb=landBlend(rgb,vec3(85,69,51),rut*.77);
- // city stage: a street (a wide lane, inside its edge) is brick paved, its wheel lanes worn dark
- float paved=uPave*step(.9,lane)*(1.-landSoft((sgn0+.1)/.45));
- rgb=landBlend(rgb,landBrick(q,px)*(1.-.22*(1.-landSoft(wheelOffset/.45))),paved);
+ // a street (a wide lane, inside its edge) wears the pack's road texture, laid over everything below
+ float paved=float(uStreetKind>0)*step(.9,lane)*(1.-landSoft((sgn0+.1)/.45));
  if(d>0.){rgb=landBlend(rgb,landBlend(vec3(102,116,100),vec3(150,151,116),rough),landSoft(d/(shelf+.15))*.7);rgb*=1.-.3*ford;if(ford>.25&&grain>.84)rgb=landBlend(rgb,vec3(128,122,104),ford*.6);}
  float fac=mix(.84+.15*broad+.13*rough+.10*grain,.90+.08*packed+.08*grit+.09*grain,max(trail,max(built,paved)));
  rgb=min(vec3(255.),rgb*fac)/255.;landH=rgb.r;
  diffuseColor.rgb*=mix(pow(rgb*.9478673+.0521327,vec3(2.4)),rgb*.0773993808,vec3(lessThanEqual(rgb,vec3(.04045))));
+ streetMix=paved;streetM=streetMap(vLandW.xz);
+ {vec2 gx=vec2(dot(dFdx(vLandW.xz),streetM.tu),dot(dFdx(vLandW.xz),streetM.tv))/3.,gy=vec2(dot(dFdy(vLandW.xz),streetM.tu),dot(dFdy(vLandW.xz),streetM.tv))/3.;
+  diffuseColor.rgb=mix(diffuseColor.rgb,textureGrad(uStreetTex,streetM.uv,gx,gy).rgb,paved);streetGx=gx;streetGy=gy;}
+ landH=mix(landH,.5,paved);
  landContact=.53*exp(-lot*3.6);
 }
 `;
-const NO_STYLE = { pave: 0, coreAmt: 0, core: [] };
+// The cobblestone's normal map (OpenGL +Y, tangent space) laid on the street's own tangent frame: +U and +V as the street's UV runs
+// them, taken to view space and squared to the surface normal.
+const STREET_NORMAL = `if(uStreetKind==2&&streetMix>0.){
+ vec3 mapN=textureGrad(uStreetNorm,streetM.uv,streetGx,streetGy).xyz*2.-1.;mapN.xy*=uStreetNormScale;
+ vec3 Tv=mat3(viewMatrix)*vec3(streetM.tu.x,0.,streetM.tu.y),Bv=mat3(viewMatrix)*vec3(streetM.tv.x,0.,streetM.tv.y);
+ vec3 Tn=normalize(Tv-normal*dot(Tv,normal));vec3 Bn=normalize(Bv-normal*dot(Bv,normal)-Tn*dot(Bv,Tn));
+ normal=normalize(mix(normal,normalize(Tn*mapN.x+Bn*mapN.y+normal*mapN.z),streetMix));
+}`;
+const NO_STYLE = { coreAmt: 0, core: [], street: null };
+const NO_TEX = (() => { const t = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T.RGBAFormat); t.needsUpdate = true; return t; })();
 function hookLand(material, textures, style = NO_STYLE) {
   material.onBeforeCompile = shader => {
     shader.uniforms.landA = { value: textures.landA }; shader.uniforms.landB = { value: textures.landB };
-    shader.uniforms.uPave = { value: style.pave }; shader.uniforms.uCoreAmt = { value: style.coreAmt }; shader.uniforms.uCoreN = { value: Math.min(6, style.core.length) };
+    const st = style.street, sk = st ? st.kind : 0;
+    shader.uniforms.uStreetKind = { value: sk }; shader.uniforms.uStreetTex = { value: st?.color || NO_TEX }; shader.uniforms.uStreetNorm = { value: st?.normal || NO_TEX };
+    shader.uniforms.uStreetNormScale = { value: st?.normalScale ?? 0 }; shader.uniforms.uStreetN = { value: Math.min(8, st?.streets.length || 0) };
+    shader.uniforms.uStreets = { value: Array.from({ length: 8 }, (_, k) => new T.Vector4(...(st?.streets[k] || [0, 0, 0, 0]))) };
+    shader.uniforms.uCoreAmt = { value: style.coreAmt }; shader.uniforms.uCoreN = { value: Math.min(6, style.core.length) };
     shader.uniforms.uCore = { value: Array.from({ length: 6 }, (_, k) => new T.Vector4(...(style.core[k] || [0, 0, 0, 0]))) };
     shader.vertexShader = 'varying vec3 vLandW;\n' + shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLandW=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader = LAND_PARS + shader.fragmentShader
       .replace('#include <bumpmap_pars_fragment>', shaderChunk('bumpmap_pars_fragment').replace('vec2 dHdxy_fwd() {', 'vec2 dHdxy_fwd() {\n\t\treturn bumpScale*vec2(dFdx(landH),dFdy(landH));'))
       .replace('#include <map_fragment>', LAND_COLOR + '#include <map_fragment>')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + STREET_NORMAL)
       .replace('#include <aomap_fragment>', shaderChunk('aomap_fragment').replace('texture2D( aoMap, vUv2 ).r', 'max(0.,texture2D( aoMap, vUv2 ).r-landContact*.88)'));
   };
-  material.customProgramCacheKey = () => 'town-land-2';
+  material.customProgramCacheKey = () => 'town-land-3';
 }
 const shaderChunk = name => T.ShaderChunk[name];
 
-// style (the frontier page's): { pave: 1 at the city stage, coreAmt: how far the grass gives way, core: [[x0, z0, x1, z1], ...] }
+// style (the frontier page's): { coreAmt: how far the grass gives way, core: [[x0, z0, x1, z1], ...], street: { kind: 1 packed dirt or 2
+// cobblestone, color, normal (textures), normalScale, streets: [[axis 0 east-west or 1 north-south, centerline, from, to], ...] } }
 export function buildGround(group, t, { sun, clock, kit, style }) {
   const sizeX = t.x1 - t.x0, sizeZ = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, rect = [t.x0, t.z0, sizeX, sizeZ];
   const fieldsTex = dataTex(t.fields, t.tex), flowTex = dataTex(t.flow, t.tex), landA = dataTex(t.landA, t.tex), landB = dataTex(t.landB, t.tex), landC = dataTex(t.landC, t.tex);
