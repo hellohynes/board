@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
+import { codeFor } from '../lib/cardcodes.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { startBoard } from '../server.mjs';
 
@@ -19,6 +20,7 @@ function seed() {
   for (const s of ['board', 'other']) writeFileSync(join(streams, s + '.md'), `---\ntype: stream\nname: ${s}\nstatus: active\nnext: go\n---\n\n## Now\n`);
   const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
   importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions });
+  for (const [id, title, stream, state] of [['footer', 'Footer work', 'board', 'open'], ['old-one', 'Finished work', 'other', 'archived']]) db.prepare("INSERT INTO efforts (id, stream_id, title, created_at, source, state) VALUES (?, ?, ?, '2026-12-11', 'test', ?)").run(id, stream, title, state);
   db.close();
   return { dir, sessions, streams, dbFile };
 }
@@ -87,14 +89,43 @@ test('what is truly wrong is refused with the exact fix', async () => {
   } finally { await board.close(); }
 });
 
+test('effort places the new card on that effort (id or short code), takes its stream, and refuses what cannot take it', async () => {
+  const { board, rpc, state, sessions, dbFile } = await boot();
+  try {
+    const made = await rpc('board_ask', { title: 'Placed', summary: SUMMARY, effort: 'footer', questions: [{ question: 'Go?', options: ['Yes', 'No'] }] });
+    assert.equal(made.error, false, made.text);
+    const id = /(decision:\d{4}-\d{2}-\d{2}\/[a-z0-9-]+)/.exec(made.text)[1];
+    assert.match(made.text, /on effort footer/);
+    assert.equal(docOf(sessions, id).stream, 'board', 'the stream comes from the effort');
+    let st = await state();
+    assert.equal(st.board.cards.find(c => c.id === id).effortId, 'footer');
+    const d = openDb(dbFile), code = codeFor(d, 'effort:footer'); d.close(); // the code the effort's card shows in its drawer
+    const byCode = await rpc('board_ask', { title: 'Placed by code', summary: SUMMARY, effort: code, questions: [{ question: 'Again?' }] });
+    assert.equal(byCode.error, false, byCode.text);
+    const id2 = /(decision:\d{4}-\d{2}-\d{2}\/[a-z0-9-]+)/.exec(byCode.text)[1];
+    st = await state();
+    assert.equal(st.board.cards.find(c => c.id === id2).effortId, 'footer');
+    const before = st.board.cards.length;
+    const nope = await rpc('board_ask', { title: 'X', summary: SUMMARY, effort: 'no-such', questions: [{ question: 'Q?' }] });
+    assert.equal(nope.error, true); assert.match(nope.text, /no effort "no-such".*Efforts: .*footer \(Footer work\)/);
+    assert.doesNotMatch(nope.text, /old-one/, 'an archived effort is not offered');
+    const arch = await rpc('board_ask', { title: 'X', summary: SUMMARY, effort: 'old-one', questions: [{ question: 'Q?' }] });
+    assert.match(arch.text, /effort old-one is archived/);
+    const both = await rpc('board_ask', { card: id, effort: 'footer', questions: [{ question: 'Q?' }] });
+    assert.match(both.text, /effort is for a new card/);
+    assert.equal((await state()).board.cards.length, before, 'none of the refusals made a card');
+  } finally { await board.close(); }
+});
+
 test('bin/ask-new.mjs creates a card and then opens a round by short code, with the board server stopped', () => {
   const { dir, sessions, dbFile } = seed();
   const env = { ...process.env, BOARD_DIR: dir, BOARD_DB: dbFile, BOARD_SESSIONS: sessions, HC_BIN: '/usr/bin/false' };
   const run = (input, ...flags) => spawnSync(process.execPath, [CLI, '-', ...flags], { input: JSON.stringify(input), env, encoding: 'utf8' });
-  const made = run({ title: 'CLI ask', stream: 'other', summary: SUMMARY, questions: [{ question: 'Yes or no?', options: ['Yes', 'No'] }] });
+  const made = run({ title: 'CLI ask', effort: 'footer', summary: SUMMARY, questions: [{ question: 'Yes or no?', options: ['Yes', 'No'] }] });
   assert.equal(made.status, 0, made.stderr);
   const id = /(decision:\d{4}-\d{2}-\d{2}\/[a-z0-9-]+)/.exec(made.stdout)[1], code = /\((C-[A-Z0-9]+)\)/.exec(made.stdout)[1];
   assert.equal(docOf(sessions, id).decisions[0].recommended, 'yes');
+  assert.match(made.stdout, /on effort footer/);
   const round = run({ questions: [{ question: 'And when?' }] }, '--card', code);
   assert.equal(round.status, 0, round.stderr);
   assert.equal(docOf(sessions, id).decisions.length, 2);
