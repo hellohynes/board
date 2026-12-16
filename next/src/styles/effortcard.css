@@ -6,6 +6,9 @@
   .effort__count strong { font-variant-numeric: tabular-nums; color: var(--dt-color-foreground-primary); }
   .effort__count[data-count="waiting"] strong { color: var(--dt-color-foreground-warning); }
   .effort__count--none { color: var(--dt-color-foreground-tertiary); }
+  /* the PR chips: the item card's chip, on one line that wraps like the item card's; +N is a button that opens the drawer */
+  .card--effort .prs__more { padding: 0; border: 0; background: none; font: inherit; font-size: var(--dt-font-size-100); cursor: pointer; position: relative; z-index: 1; }
+  .card--effort .prs__more:hover { text-decoration: underline; }
   .effort__driver { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); }
 
   /* the effort's drawer */
@@ -19,7 +22,10 @@
   .effort-drawer__fold { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; display: inline-flex; gap: var(--dt-spacing-100); align-items: baseline; }
   .effort-drawer__items { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; }
   .effort-drawer__item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
+  .effort-drawer__what { display: flex; align-items: center; gap: var(--dt-spacing-100); min-width: 0; }
+  .effort-drawer__prs { flex: none; flex-wrap: nowrap; }
   .effort-drawer__open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .effort-drawer__what > .effort-drawer__open { flex: 0 1 auto; }
   .effort-drawer__open:hover { text-decoration: underline; }
   .effort-drawer__col { color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); white-space: nowrap; }
   .effort-drawer__none, .effort-drawer__hidden { margin: 0; }

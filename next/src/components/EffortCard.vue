@@ -1,11 +1,13 @@
 <script setup>
 // One effort as a card: its title, area and short code, the count of its items by state (the badge), and the item that put it in this column.
-// The items themselves are in the drawer. The menu has what a person can do to the effort (park, close, archive, merge, tag, History).
+// Under the counts sit the PR chips of its open items (same chip as an item card). The items themselves are in the drawer. The menu has what a person can do to the effort (park, close, archive, merge, tag, History).
 import { computed } from 'vue';
 import { DtBox } from '@dialpad/dialtone-vue';
-import { cardById, rel, ageMs, ui } from '../store.js';
+import { cardById, rel, ageMs, prsOf, ui } from '../store.js';
 import { drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
+import { MAX_EFFORT_PRS, effortPrs } from '../lib/effortcards.js';
 import Hl from './Hl.vue';
+import PrChip from './PrChip.vue';
 import StatusBadge from './StatusBadge.vue';
 import CardMenu from './drawer/CardMenu.vue';
 
@@ -13,6 +15,10 @@ const props = defineProps({ card: { type: Object, required: true }, waiting: { t
 const emit = defineEmits(['open']);
 const driver = computed(() => (props.card.driverItemId ? cardById.value[props.card.driverItemId] : null));
 const t = computed(() => ageMs(props.card));
+// The open PRs among its items, so a person can tell which PR the card is about: three at most, the rest behind +N (the drawer lists them).
+const prs = computed(() => effortPrs(props.card, cardById.value, prsOf));
+const shownPrs = computed(() => prs.value.slice(0, MAX_EFFORT_PRS));
+const morePrs = computed(() => prs.value.length - shownPrs.value.length);
 </script>
 
 <template>
@@ -37,6 +43,10 @@ const t = computed(() => ageMs(props.card));
           <li v-for="b in card.badges" :key="b.key" class="effort__count" :data-count="b.key"><strong>{{ b.n }}</strong> {{ b.label }}</li>
           <li v-if="!(card.badges || []).length" class="effort__count effort__count--none">No open items</li>
         </ul>
+        <div v-if="prs.length" class="prs" data-effort-prs>
+          <pr-chip v-for="p in shownPrs" :key="`${p.repo}#${p.n}`" :pr="p" />
+          <button v-if="morePrs > 0" type="button" class="prs__more" :title="`${morePrs} more in the drawer`" @click="emit('open', card.id)">+{{ morePrs }}</button>
+        </div>
         <p v-if="driver && card.col !== 'idle'" class="card__line effort__driver" :title="driver.title"><hl :text="driver.title" /></p>
         <div class="card__row">
           <span v-if="isNew" class="new-mark">New</span>

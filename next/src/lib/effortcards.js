@@ -22,3 +22,35 @@ export function laneShowsType(cards) {
   const types = new Set(cards.map(waitType).filter(Boolean));
   return types.size > 1;
 }
+
+// The PR chips an effort card shows: the open PRs among its items (and its sections' items), the PR of the item that drives the card's column first,
+// then the rest in item order. A merged or closed PR is not shown; the same PR on two items shows once. `prsOf` is the store's (it adds the live state).
+export const isOpenPr = p => !!p && !['merged', 'closed'].includes(p.state);
+export function effortPrs(ec, cardById, prsOf) {
+  const ids = [...(ec.itemIds || []), ...(ec.sections || []).flatMap(s => s.itemIds || [])];
+  const ordered = ec.driverItemId && ids.includes(ec.driverItemId) ? [ec.driverItemId, ...ids.filter(id => id !== ec.driverItemId)] : ids;
+  const seen = new Set(), out = [];
+  for (const id of ordered) {
+    const c = cardById[id];
+    if (!c) continue;
+    for (const p of prsOf(c)) {
+      const key = `${p.repo || ''}#${p.n}`;
+      if (!isOpenPr(p) || seen.has(key)) continue;
+      seen.add(key); out.push(p);
+    }
+  }
+  return out;
+}
+export const MAX_EFFORT_PRS = 3;
+
+// The PRs on one item row in the effort drawer: open ones first (a Done item shows its merged PR so the row still names it).
+export const itemPrs = (card, prsOf) => [...prsOf(card)].sort((a, b) => Number(!isOpenPr(a)) - Number(!isOpenPr(b)));
+
+// The PR number a Now row stands for when its sentence does not name it: the card's first open PR. Empty when the title already has the number.
+export function rowPrLabel(row, prsOf) {
+  const prs = row && row.card ? prsOf(row.card).filter(isOpenPr) : [];
+  if (!prs.length) return '';
+  const text = String(row.title || '') + ' ' + String((row.card && row.card.title) || '');
+  const label = `#${prs[0].n}`;
+  return new RegExp(`${label}(?!\\d)`).test(text) ? '' : label + (prs.length > 1 ? ` +${prs.length - 1}` : '');
+}

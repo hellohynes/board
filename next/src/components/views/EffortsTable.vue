@@ -4,7 +4,8 @@
 // It is also the keyboard way to merge and move cards: tick rows, then act. A refusal changes nothing and says which row failed.
 import { computed, reactive, ref, watch } from 'vue';
 import { DtButton, DtCheckbox, DtInput } from '@dialpad/dialtone-vue';
-import { activeCards, effortCardById, stages } from '../../store.js';
+import { activeCards, effortCardById, prsOf, stages } from '../../store.js';
+import { isOpenPr } from '../../lib/effortcards.js';
 import { modelEfforts, runBatch } from '../../lib/model.js';
 import { toast } from '../../lib/drawer.js';
 import PickModal from '../menu/PickModal.vue';
@@ -28,7 +29,7 @@ const effortTitle = id => (modelEfforts.value.find(e => e.id === id) || {}).titl
 const match = (hay) => { const ts = q.value.toLowerCase().split(/\s+/).filter(Boolean); const h = hay.join(' ').toLowerCase(); return ts.every(t => h.includes(t)); };
 
 const rows = computed(() => (props.scope === 'items'
-  ? activeCards.value.filter(c => match([c.title, c.id, c.code, c.ref, effortTitle(c.effortId)])).map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '' }))
+  ? activeCards.value.filter(c => match([c.title, c.id, c.code, c.ref, effortTitle(c.effortId)])).map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '', prs: prsOf(c).filter(isOpenPr).map(p => p.n) }))
   : modelEfforts.value.filter(e => (showArchived.value || ['open', 'parked'].includes(e.state)) && match([e.title, e.id, e.area, ...e.tags]))
     .map(e => ({ id: e.id, title: e.title, state: e.state === 'done' ? 'archived' : e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0, empty: isEmpty(e.id) }))));
 const ids = computed(() => rows.value.map(r => r.id));
@@ -89,7 +90,7 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
       <tbody>
         <tr v-for="r in rows" :key="r.id" :data-row="r.id" :class="{ 'etable__row--on': picked[r.id] }">
           <td class="etable__check"><dt-checkbox :model-value="!!picked[r.id]" :data-etable-tick="r.id" @update:model-value="v => { if (v) picked[r.id] = true; else delete picked[r.id]; }"><span class="sr-only">Select {{ r.title }}</span></dt-checkbox></td>
-          <td class="etable__title"><button v-if="scope === 'items'" type="button" class="etask__open" @click="emit('open', r.id)">{{ r.title }}</button><template v-else>{{ r.title }}<span v-if="r.empty" class="etable__empty" data-empty title="Nothing live in this effort, so it has no card on the board">Empty</span></template></td>
+          <td class="etable__title"><button v-if="scope === 'items'" type="button" class="etask__open" @click="emit('open', r.id)">{{ r.title }}</button><span v-if="scope === 'items' && r.prs.length" class="etable__pr" data-row-pr>{{ r.prs.map(n => '#' + n).join(' ') }}</span><template v-else>{{ r.title }}<span v-if="r.empty" class="etable__empty" data-empty title="Nothing live in this effort, so it has no card on the board">Empty</span></template></td>
           <template v-if="scope === 'items'"><td>{{ r.effort }}</td><td>{{ r.where }}</td></template>
           <template v-else><td class="etable__state">{{ r.state }}</td><td>{{ r.area }}</td><td>{{ r.tags.join(', ') }}</td><td class="etable__n">{{ r.open }}</td></template>
         </tr>

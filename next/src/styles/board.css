@@ -183,6 +183,7 @@
   .now__rank-title { font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-medium); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .now__rank-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .now__rank-effort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .now__rank-pr { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .now__rank-wait { margin-inline-start: auto; }
 
   /* The review session */

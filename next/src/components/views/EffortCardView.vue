@@ -4,9 +4,10 @@
 // An item opens its own drawer (the card the board always had); this one stays the effort's.
 import { computed, ref } from 'vue';
 import { DtButton } from '@dialpad/dialtone-vue';
-import { cardById, effortCardById, stages } from '../../store.js';
+import { cardById, effortCardById, prsOf, stages } from '../../store.js';
 import { effortById, runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
+import { itemPrs } from '../../lib/effortcards.js';
 import { COL_STATUS } from '../../lib/columns.js';
 import { openCard, toast } from '../../lib/drawer.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
@@ -15,6 +16,7 @@ import HistorySection from '../drawer/HistorySection.vue';
 import CommentsSection from '../drawer/CommentsSection.vue';
 import CopyButton from '../drawer/CopyButton.vue';
 import StatusBadge from '../StatusBadge.vue';
+import PrChip from '../PrChip.vue';
 import Hl from '../Hl.vue';
 
 const props = defineProps({ id: { type: String, required: true } });
@@ -27,6 +29,9 @@ const stageName = col => (stages.value.find(s => s.id === col) || {}).title || c
 const groups = computed(() => (ec.value ? groupItems(ec.value.itemIds, cardById.value) : []));
 const sections = computed(() => (ec.value ? ec.value.sections.map(s => ({ ...s, groups: groupItems(s.itemIds, cardById.value) })) : []));
 const doneOpen = ref(false);
+// An item row names its PRs by number, as its card does: two chips, the rest as +N.
+const ROW_PRS = 2;
+const rowPrs = c => itemPrs(c, prsOf);
 // One plain sentence on what the list below is: the items inside, and what answering one does to this effort.
 const itemCount = computed(() => groups.value.reduce((n, g) => n + g.cards.length, 0) + sections.value.reduce((n, x) => n + x.groups.reduce((m, g) => m + g.cards.length, 0), 0));
 const waitingN = computed(() => (ec.value && ec.value.counts && ec.value.counts.waiting) || 0);
@@ -70,7 +75,10 @@ async function run(op, text, extra = {}) {
       <h3 class="effort-drawer__h"><button v-if="g.key === 'done'" type="button" class="effort-drawer__fold" :aria-expanded="doneOpen" @click="doneOpen = !doneOpen">{{ g.title }} <span class="effort-drawer__n">{{ g.cards.length }}</span></button><template v-else>{{ g.title }} <span class="effort-drawer__n">{{ g.cards.length }}</span></template></h3>
       <ul v-if="g.key !== 'done' || doneOpen" class="effort-drawer__items">
         <li v-for="c in g.cards" :key="c.id" class="effort-drawer__item" :data-item="c.id">
-          <button type="button" class="effort-drawer__open" :data-open-item="c.id" @click="openCard(c.id)"><hl :text="c.title" /></button>
+          <span class="effort-drawer__what">
+            <button type="button" class="effort-drawer__open" :data-open-item="c.id" @click="openCard(c.id)"><hl :text="c.title" /></button>
+            <span v-if="rowPrs(c).length" class="prs effort-drawer__prs"><pr-chip v-for="p in rowPrs(c).slice(0, ROW_PRS)" :key="`${p.repo}#${p.n}`" :pr="p" /><span v-if="rowPrs(c).length > ROW_PRS" class="prs__more">+{{ rowPrs(c).length - ROW_PRS }}</span></span>
+          </span>
           <span class="effort-drawer__col">{{ c.ownCol && c.ownCol !== c.col ? stageName(c.ownCol) : stageName(c.col) }}</span>
           <status-badge v-if="(c.ownStatus || c.status) && (c.ownStatus || c.status) !== COL_STATUS[c.ownCol || c.col]" :status="c.ownStatus || c.status" />
         </li>
@@ -84,7 +92,10 @@ async function run(op, text, extra = {}) {
       <ul class="effort-drawer__items">
         <template v-for="g in s.groups" :key="g.key">
           <li v-for="c in g.cards" :key="c.id" class="effort-drawer__item" :data-item="c.id">
-            <button type="button" class="effort-drawer__open" :data-open-item="c.id" @click="openCard(c.id)"><hl :text="c.title" /></button>
+            <span class="effort-drawer__what">
+              <button type="button" class="effort-drawer__open" :data-open-item="c.id" @click="openCard(c.id)"><hl :text="c.title" /></button>
+              <span v-if="rowPrs(c).length" class="prs effort-drawer__prs"><pr-chip v-for="p in rowPrs(c).slice(0, ROW_PRS)" :key="`${p.repo}#${p.n}`" :pr="p" /><span v-if="rowPrs(c).length > ROW_PRS" class="prs__more">+{{ rowPrs(c).length - ROW_PRS }}</span></span>
+            </span>
             <span class="effort-drawer__col">{{ stageName(c.ownCol || c.col) }}</span>
           </li>
         </template>
