@@ -139,6 +139,7 @@ const stageModel = (family, stage, alt) => {
   const base = stage === 'camp' ? `${family}-camp` : stage === 'city' ? `${family}-city` : family;
   return alt && stage !== 'camp' ? `${base}-annex-row` : base;
 };
+const BRICK_MID = 'brick-block-3-mid', BRICK_END = 'brick-block-3-end', BRICK = [BRICK_MID, BRICK_END], BRICK_MAX = 2;   // blocks in one row
 const sizeOf = (caps, id) => caps?.[id]?.sizeMeters || [6, 9];
 // The town's stage on a date (f9): the stage rule (region.js stageOf) over the efforts that existed then, each effort's
 // merged PRs counted as accrued evenly from its start to the snapshot, a sub-effort closed if closed by then.
@@ -196,6 +197,24 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
     if (!reached[stage]) continue; // the town never got there
     const model = caps?.[`${type}-${stage}`] ? `${type}-${stage}` : `${type}-railroad-town`;
     place({ id: `ambient:${type}`, kind: 'ambient', model, stageAtBuild: stage, firstSeen: reached[stage], gap: 1.5 }, side);
+  }
+  // Brick block rows (pack 2.0.3, city era): the frontage still free after the businesses above. The block's +X wall is
+  // blank (a party wall), so it has to meet a building, never the street or an open gap: +X points east on the north
+  // side (rot 0) and west on the south side (rot pi), so a row starts at the end of a free range that touches a building
+  // and grows away from it. Blocks that have a block after them are mid (blank both sides); the last is the end block.
+  if (reached.city && BRICK.every(m => caps?.[m])) {
+    const [w, d] = sizeOf(caps, BRICK_END);
+    for (const side of ['N', 'S']) for (const r of cursor[side]) {
+      const touch = side === 'N' ? r[1] : r[0], mainSide = buildings.filter(b => b.side === side && b.district === 'main');
+      if (!mainSide.some(b => Math.abs((side === 'N' ? b.x - b.size[0] / 2 : b.x + b.size[0] / 2) - touch) < 1.6)) continue;
+      const n = Math.min(BRICK_MAX, Math.floor((r[1] - r[0] + 1e-6) / w));
+      for (let k = 0; k < n; k++) {
+        const x0 = side === 'N' ? touch - (k + 1) * w : touch + k * w;
+        buildings.push({ id: `ambient:brick-block:${side}${k}:${Math.round(x0)}`, kind: 'ambient', model: k < n - 1 ? BRICK_MID : BRICK_END, stageAtBuild: 'city', firstSeen: reached.city,
+          x: r3(x0 + w / 2), z: r3(side === 'N' ? frontN - d / 2 : frontS + d / 2), rot: side === 'N' ? 0 : Math.PI, size: [w, d], side, front: side === 'N' ? frontN : frontS, district: 'main' });
+      }
+      if (side === 'N') r[1] -= n * w; else r[0] += n * w;
+    }
   }
   // Civic square (south side, west end): open ground; town hall on its far side, courthouse on its west side,
   // the telegraph office on its Main Street corner.

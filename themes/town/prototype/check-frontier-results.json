@@ -1,16 +1,16 @@
 {
- "pack": "2.0.1",
- "at": "2026-12-15T19:07:10.893Z",
+ "pack": "2.0.3",
+ "at": "2026-12-16T04:15:58.819Z",
  "determinism": {
   "plan": [
-   "edaf8cabe1ba8f90",
-   "edaf8cabe1ba8f90"
+   "43becca7407c559a",
+   "43becca7407c559a"
   ],
   "terrain": [
-   "f84a1703529ca09c",
-   "f84a1703529ca09c"
+   "b6dcfb1e4ac5b57b",
+   "b6dcfb1e4ac5b57b"
   ],
-  "key": "frontier:sh8ia8:2169",
+  "key": "frontier:1xrw7om:2247",
   "size": [
    225,
    249
@@ -206,7 +206,7 @@
   "pass": true
  },
  "lots": {
-  "buildings": 51,
+  "buildings": 55,
   "surveyed": 2,
   "entrancesBlocked": 0,
   "noRoute": 0,
