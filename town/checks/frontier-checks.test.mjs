@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { selectParts, walkFailures, gaugeFailures, railSeparation, FRONTIER_PARTS } from '../../themes/town/prototype/frontier-checks.mjs';
+import { selectParts, walkChecks, gaugeFailures, railSeparation, FRONTIER_PARTS } from '../../themes/town/prototype/frontier-checks.mjs';
 import { judge, failedChecks, networkPass, KNOWN_3D } from '../../themes/town/prototype/check-verdict.mjs';
 import { RAIL_OFFSETS } from '../scene/rail-gauge.js';
 import { planFrontier, frontierLayout, RAIL } from '../engine/frontier/plan.js';
@@ -16,7 +16,6 @@ const snap = JSON.parse(readFileSync(new URL('data/sample.json', W), 'utf8'));
 const active = JSON.parse(readFileSync(new URL('assets/packs/active.json', W), 'utf8'));
 const caps = JSON.parse(readFileSync(new URL(`assets/packs/${active.version}/asset-capabilities.json`, W), 'utf8')).assets;
 const plan = planFrontier({ snap, caps }), layout = frontierLayout(plan);
-const walks = () => structuredClone(plan.walks);
 
 // ---- part selection
 test('selectParts: no argument is every part; an unknown or empty selection is an error', () => {
@@ -35,36 +34,33 @@ test('check-frontier.mjs exits non-zero on an unknown or empty part and runs not
   assert.equal(statSync(results).mtimeMs, before, 'no results are written for a rejected selection');
 });
 
-// ---- walks: two full rows, both end steps, their orientation
-test('walkFailures: the planned walks are whole', () => assert.deepEqual(walkFailures(plan.walks), []));
-
-test('walkFailures: one whole row removed from a run fails', () => {
-  const w = walks(), r = w.runs[0], zs = [...new Set(w.modules.filter(m => !m.end && m.side === r.side && m.x > r.x0 && m.x < r.x1).map(m => m.z))];
-  w.modules = w.modules.filter(m => m.end || m.side !== r.side || m.x < r.x0 || m.x > r.x1 || m.z !== zs[0]);
-  const f = walkFailures(w); assert.ok(f.length, 'a missing row must fail'); assert.match(f[0], /walk run 0/);
+// ---- walks: the real plan through the real rule (decks are the walk, modules join the gaps, 12 m clear)
+const walkPlan = () => ({ walks: structuredClone(plan.walks), empty: structuredClone(plan.empty), lines: plan.lines, numbers: plan.numbers });
+test('walkChecks: the planned Main Street walks pass every verify point, and the measurements are the plan\'s own', () => {
+  const r = walkChecks(plan); assert.deepEqual(r.fails, []);
+  assert.equal(r.measured.clearRoadwayM, plan.numbers.street.clear); assert.equal(r.measured.maxOverlapM2, 0); assert.equal(r.measured.runGaps, 0); assert.equal(r.measured.doorsOnDecks, r.measured.decks);
 });
-
-test('walkFailures: a gap in one row fails (the old unique-x count hid it when the other row filled the x)', () => {
-  const w = walks(), r = w.runs[0], victim = w.modules.findIndex(m => !m.end && m.side === r.side && m.x > r.x0 + 6 && m.x < r.x1 - 6);
-  w.modules.splice(victim, 1);
-  assert.ok(walkFailures(w).some(m => /breaks at module|modules, not/.test(m)));
+test('walkChecks: a missing joining module, an overlapping one, a narrowed roadway, and a walk on open frontage each fail', () => {
+  let p = walkPlan(); p.walks.modules.splice(p.walks.modules.findIndex(m => !m.end), 1);
+  assert.match(walkChecks(p).fails.join(), /no walk from x/);
+  p = walkPlan(); const g = p.walks.modules.find(m => !m.end); p.walks.modules.push({ ...g });
+  assert.match(walkChecks(p).fails.join(), /overlaps/);
+  p = walkPlan(); for (const d of p.walks.decks) if (d.side === 'N') d.z = d.z.map(v => v + 0.5);
+  assert.match(walkChecks(p).fails.join(), /roadway|not on the street edge/);
+  p = walkPlan(); const e = p.empty[0], x = (e.rect[0] + e.rect[2]) / 2; p.walks.modules.push({ model: 'walk-straight', x, z: (e.rect[1] + e.rect[3]) / 2, rot: Math.PI / 2, side: e.side, gap: true });
+  assert.match(walkChecks(p).fails.join(), /must stay open/);
 });
-
-test('walkFailures: all steps removed fails', () => {
-  const w = walks(); w.modules = w.modules.filter(m => !m.end);
-  assert.equal(walkFailures(w).filter(m => /end steps/.test(m)).length, 2 * w.runs.length);
+test('walkChecks: planks along the street, and a door off its deck, fail', () => {
+  let p = walkPlan(); p.walks.modules.find(m => !m.end).rot = 0;
+  assert.match(walkChecks(p).fails.join(), /planks must run across/);
+  p = walkPlan(); p.walks.decks[0].door = [p.walks.decks[0].x[1] + 3, p.walks.decks[0].z[0]];
+  assert.match(walkChecks(p).fails.join(), /off its deck/);
 });
-
-test('walkFailures: one end step removed, or turned the wrong way, or off the street edge fails', () => {
-  let w = walks(); w.modules.splice(w.modules.findIndex(m => m.end), 1);
-  assert.match(walkFailures(w).join(), /0 west end steps|0 east end steps/);
-  w = walks(); w.modules.find(m => m.end).rot += Math.PI;
-  assert.match(walkFailures(w).join(), /step turned/);
-  w = walks(); w.modules.find(m => m.end).z += 1.5;
-  assert.match(walkFailures(w).join(), /end steps/);
+test('walkChecks: no runs fails', () => assert.deepEqual(walkChecks({ walks: { runs: [] } }).fails, ['no walk runs']));
+test('decks.js still matches the active pack\'s models (run themes/town/tools/decks.mjs after a pack change)', () => {
+  const r = spawnSync('node', [`${new URL('../../themes/town/tools/decks.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout);
 });
-
-test('walkFailures: no runs fails', () => assert.deepEqual(walkFailures({ runs: [], modules: [] }), ['no walk runs']));
 
 // ---- gauge: measured from the renderer's own offsets
 test('gauge: the frontier rails measure the stated gauge from the renderer offsets', () => {

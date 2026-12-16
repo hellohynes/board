@@ -138,7 +138,7 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
     if (rect) { boxes.push(rect); audit.solid(`${id}:model`, id, [rect[0], y, rect[1]], [rect[2], y + m.box.max.y, rect[3]]); }
     return { y, m };
   };
-  for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.x, b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces
+  for (const b of plan.buildings) if (b.model) put(b.id, b.model, b.mx ?? b.x, b.mz ?? b.z, b.rot, b.rect, b.kind);   // graybox stand-ins are drawn with the pieces; a Main Street building stands where its deck meets the street edge (plan.js walksOf)
   for (const w of plan.walks.modules) put(`walk:${w.x},${w.z}`, w.model, w.x, w.z, w.rot);
   for (const e of plan.empty) { // a surveyed lot: tripods at its two front corners
     const [x0, z0, x1, z1] = e.rect, zf = e.side === 'N' ? z1 - 0.6 : z0 + 0.6;
@@ -155,8 +155,8 @@ function placeModels(group, plan, caps, kitModels, ground, audit) {
     // the bed's front 0.6 m behind the horses' rumps (1.5 m behind their centers), its tongue running up between them
     wagons.push({ id: `wagon:${dir > 0 ? 'east' : 'west'}`, at: [x - dir * (1.5 + 0.6 + 2.1), z], dir, length: 4.2, width: 1.9 });
   }
-  // people on the walks: each on the straight walk module nearest the x it asks for
-  const onWalk = (x, side) => plan.walks.modules.filter(m => !m.end && m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
+  // people on the walks: each on the deck (or joining module) nearest the x it asks for
+  const onWalk = (x, side) => plan.walks.spots.filter(m => m.side === side).reduce((b, m) => (!b || Math.abs(m.x - x) < Math.abs(b.x - x) ? m : b), null);
   [['passenger', -70, 'N', 0.4], ['passenger', -45, 'S', 2.9], ['worker', -90, 'S', -1.6], ['porter', -77, 'N', 1.2], ['passenger', -40, 'N', -2.2]]
     .forEach(([m, x, side, rot], k) => { const w = onWalk(x, side); if (w) put(`folk:${k}`, m, w.x, w.z, rot); });   // no walks, no people, in D3
   // foundations and the fallback wagons (no standalone wagon export yet: a code-built box wagon)

@@ -6,14 +6,16 @@
 // The plan feeds the shared terrain generator and network drawing through a planned layout (frontierLayout).
 import { TILE_M, hash32, stageOf } from '../region.js';
 import { WATER_LEVEL, findCrossings } from '../terrain-gen.js';
+import { DECKS } from './decks.js';
 
-export const FRONTIER_VERSION = 'frontier-5';
+export const FRONTIER_VERSION = 'frontier-6';
 export const SITE = { x0: -168, x1: 168, z0: -186, z1: 186 }; // one region's size (336 x 372 m), so costs compare
 // Rail numbers (f3): a 39 m train, a 75 m station corridor with 39 m of straight approach at each end (153 m),
 // switches and curves outside it, curves 150 m or more preferred and 90 m enforced, grade under 2%.
 export const RAIL = { train: 39, corridor: 75, approach: 39, straight: 153, rMin: 90, rPref: 150, grade: 0.02, held: 0.019, gauge: 1.44, sidingR: 90, reverseTangent: 8, spacing: 4.5, easement: 25 };
-// Main Street (f5): 12 m clear between boardwalk edges, boardwalks two 1.5 m modules deep.
-export const STREET = { z: -20, clear: 12, walk: 3, lotDepth: 15 };
+// Main Street (f5): 12 m clear between the finished boardwalk edges. Lots start at that edge (walk 0): each building's own
+// 0.30 m porch deck is the walk, set so its front edge is the edge, and 1.5 m modules join only the gaps between decks.
+export const STREET = { z: -20, clear: 12, walk: 0, lotDepth: 15 };
 export const RAIL_Z = -64, RIVER_X = 95;
 const YARD_Z = -84, YARD_FRONT = -78; // the yard track, and the yard's fronts facing it
 const DEPOT_FRONT = 10.2; // the depot's front, from the main track: 1.6 m to the platform edge, 2.6 m of platform, 6 m of depot
@@ -218,7 +220,7 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
   }
   // Civic square (south side, west end): open ground; town hall on its far side, courthouse on its west side,
   // the telegraph office on its Main Street corner.
-  const square = [-128, frontS - STREET.walk, -98, frontS + 22];
+  const square = [-128, frontS, -98, frontS + 25];
   const civic = [
     { id: 'civic:town-hall', model: 'town-hall', x: -113, rot: Math.PI, front: square[3] },
     { id: 'civic:telegraph-office', model: stageModel('telegraph-office', 'camp'), x: -101, rot: Math.PI, front: frontS, stage: 'camp' },
@@ -270,24 +272,52 @@ function lotsOf(efforts, caps, seed, rail, asOf, recorded) {
   ];
   return { buildings, empty, areas, square, reached };
 }
-// Boardwalks along Main Street's occupied frontage (f5): 1.5 m modules two deep, joining occupied neighbors (a gap
-// of 3 m or less between buildings is bridged); steps where a run ends; an alley opening is a gap left open.
-function walksOf(buildings) {
-  const z = STREET.z, hs = STREET.clear / 2, runs = [];
+// Boardwalks along Main Street (f5, revised): a building's own porch deck (decks.js, read from its model) is the walk, so
+// no second walk is laid in front of it. Each building is set so its deck's front edge is the street edge (12 m clear
+// between the finished edges), planks running front to back. Neighbors on adjoining lots are joined: the later one is
+// moved along the street until the gap between the two decks is whole 1.5 m modules (and at least the two roofs'
+// overhang), and those modules fill it. Frontage with no neighbor stays open (alleys, the depot street, surveyed lots);
+// each run of joined decks ends in a step, unless a surveyed lot or the depot street lies beyond it. Brick buildings get brick walks (BRICK_RE).
+export const MODULE = 1.5;
+const BRICK_RE = /^(brick-block|office-block|skyscraper|tower-clock)/;
+export const isBrick = model => BRICK_RE.test(model || '');
+const WALK = { wood: { straight: 'walk-straight', steps: 'walk-steps' } };
+export const deckOf = b => DECKS[b.model] || { x: [-b.size[0] / 2, b.size[0] / 2], z: [b.size[1] / 2 - MODULE, b.size[1] / 2], body: [-b.size[0] / 2, b.size[0] / 2] };
+// the deck, body width and door of a placed building (origin mx, mz), in world meters
+export function deckWorld(b) {
+  const D = deckOf(b), n = b.side === 'N', mx = b.mx ?? b.x, mz = b.mz ?? b.z, X = r => n ? [mx + r[0], mx + r[1]] : [mx - r[1], mx - r[0]], Z = r => n ? [mz + r[0], mz + r[1]] : [mz - r[1], mz - r[0]];
+  return { x: X(D.x), z: Z(D.z), body: X(D.body), door: D.door ? [n ? mx + D.door[0] : mx - D.door[0], n ? mz + D.door[1] : mz - D.door[1]] : null };
+}
+function walksOf(buildings, opens) {
+  const z = STREET.z, hs = STREET.clear / 2, edge = { N: z - hs, S: z + hs }, runs = [], modules = [], decks = [], spots = [];
+  const put = (model, x, zz, rot, side, extra = {}) => modules.push({ model, x: r3(x), z: r3(zz), rot, side, ...extra });
   for (const side of ['N', 'S']) {
-    const fronts = buildings.filter(b => b.district === 'main' && b.side === side).map(b => [b.x - b.size[0] / 2, b.x + b.size[0] / 2]).sort((a, b) => a[0] - b[0]);
-    for (const f of fronts) { const last = runs.findLast?.(r => r.side === side) || runs.filter(r => r.side === side).at(-1); if (last && f[0] - last.x1 <= 3.01) last.x1 = Math.max(last.x1, f[1]); else runs.push({ side, x0: f[0], x1: f[1] }); }
+    const E = edge[side], rowZ = side === 'N' ? E - MODULE / 2 : E + MODULE / 2, row = buildings.filter(b => b.district === 'main' && b.side === side).sort((a, b) => a.x - b.x);
+    let prev = null, run = null;
+    const close = () => { if (!run) return; const w = WALK.wood; // steps at both ends, turned to face along the street
+      // a step goes only where the frontage beyond the run is not held open (a surveyed lot, the depot street)
+      for (const [x, yaw] of [[run.x0 - MODULE / 2, -Math.PI / 2], [run.x1 + MODULE / 2, Math.PI / 2]]) { const rect = [x - MODULE / 2, rowZ - MODULE / 2, x + MODULE / 2, rowZ + MODULE / 2]; if (!opens.some(o => o[0] < rect[2] - 0.01 && o[2] > rect[0] + 0.01 && o[1] < rect[3] - 0.01 && o[3] > rect[1] + 0.01)) put(w.steps, x, rowZ, yaw, side, { end: true }); else (run.openEnds ||= []).push(r3(x)); }
+      run.x0 = r3(run.x0); run.x1 = r3(run.x1); runs.push(run); run = null; };
+    for (const b of row) {
+      b.mx = b.x; const D = deckOf(b);
+      b.mz = r3(side === 'N' ? E - D.z[1] : E + D.z[1]); // the deck's front edge on the street edge
+      let w = deckWorld(b);
+      const joined = prev && (b.x - b.size[0] / 2) - (prev.b.x + prev.b.size[0] / 2) <= 1.6; // adjoining lots (an ambient gap is 1.5 m)
+      if (joined) {
+        const over = (prev.w.body[1] - prev.w.x[1]) + (w.x[0] - w.body[0]), g0 = w.x[0] - prev.w.x[1];
+        let n = Math.max(0, Math.round(g0 / MODULE)); while (n * MODULE < over - 1e-9) n++;
+        b.mx = r3(b.mx + n * MODULE - g0); w = deckWorld(b);
+        for (let k = 0; k < n; k++) put(WALK.wood.straight, prev.w.x[1] + MODULE / 2 + k * MODULE, rowZ, Math.PI / 2, side, { gap: true });
+      } else { close(); }
+      if (!run) run = { side, x0: w.x[0], x1: w.x[1], edge: E, ids: [] };
+      run.x1 = w.x[1]; run.ids.push(b.id);
+      decks.push({ id: b.id, side, x: w.x.map(r3), z: w.z.map(r3), door: w.door?.map(r3) || null, brick: isBrick(b.model) });
+      spots.push({ side, x: r3((w.x[0] + w.x[1]) / 2), z: r3(side === 'N' ? E - 0.7 : E + 0.7) });
+      prev = { b, w };
+    }
+    close();
   }
-  const modules = [];
-  for (const r of runs) {
-    // snap the run to whole 1.5 m modules, outward (a reservation rounds out)
-    const n = Math.ceil((r.x1 - r.x0) / 1.5), x0 = (r.x0 + r.x1) / 2 - n * 0.75; r.x0 = r3(x0); r.x1 = r3(x0 + n * 1.5); r.n = n;
-    const zIn = r.side === 'N' ? z - hs - 0.75 : z + hs + 0.75, zOut = r.side === 'N' ? z - hs - 2.25 : z + hs + 2.25;
-    for (let k = 0; k < n; k++) for (const zz of [zIn, zOut]) modules.push({ model: 'walk-straight', x: r3(x0 + 0.75 + k * 1.5), z: r3(zz), rot: 0, side: r.side });
-    // steps down to the street at both ends of the run, on its street edge (they descend toward +Z: turned to face the street)
-    for (const [x, yaw] of [[x0 - 0.75, -Math.PI / 2], [x0 + n * 1.5 + 0.75, Math.PI / 2]]) modules.push({ model: 'walk-steps', x: r3(x), z: r3(zIn), rot: yaw, side: r.side, end: true });
-  }
-  return { runs, modules };
+  return { runs, modules, decks, spots, edge };
 }
 
 // ---- the plan -------------------------------------------------------------------------------------------------
@@ -307,7 +337,8 @@ export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada
   const rail = railOf();
   const roads = roadsOf(rail, land.creek);
   const lots = lotsOf(efforts, caps, seed, rail, asOf, recorded);
-  const walks = walksOf(lots.buildings);
+  const opens = [...lots.empty.map(e => [e.x - e.size[0] / 2, e.z - e.size[1] / 2, e.x + e.size[0] / 2, e.z + e.size[1] / 2]), [rail.depotX - 3, -1e9, rail.depotX + 3, 1e9]];
+  const walks = walksOf(lots.buildings, opens);
   const lines = [
     { id: 'river:main', kind: 'river', half: 7.5, halves: riverHalves, pts: riverPts },
     { id: 'river:creek', kind: 'river', half: 3.4, halves: land.creek.map((_, k, a) => r3(2.4 + 1.4 * k / (a.length - 1))), pts: land.creek.map(p => [r3(p[0]), r3(p[1])]) },
@@ -338,7 +369,7 @@ export function planFrontier({ seed = 20261214, snap, caps = null, region = 'ada
 // buildings.js buildRegionPieces): no towns, the plan's network, lots, pads, land and islands.
 export function frontierLayout(plan) {
   const lotRects = [...plan.buildings, ...plan.empty].map(b => ({ town: 'frontier', id: b.id, rect: b.rect }))
-    .concat(plan.walks.runs.map((r, k) => ({ town: 'frontier', id: `walk:${k}`, rect: r.side === 'N' ? [r.x0, STREET.z - STREET.clear / 2 - STREET.walk, r.x1, STREET.z - STREET.clear / 2] : [r.x0, STREET.z + STREET.clear / 2, r.x1, STREET.z + STREET.clear / 2 + STREET.walk] })));
+    .concat(plan.walks.runs.map((r, k) => ({ town: 'frontier', id: `walk:${k}`, rect: r.side === 'N' ? [r.x0 - MODULE, r.edge - MODULE, r.x1 + MODULE, r.edge] : [r.x0 - MODULE, r.edge, r.x1 + MODULE, r.edge + MODULE] })));
   const keep = [...plan.buildings.map(b => b.rect), ...plan.areas.map(a => a.rect), ...plan.pads];
   return {
     region: 'frontier', seed: plan.seed, platVersion: plan.version,

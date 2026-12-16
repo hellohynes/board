@@ -4,7 +4,7 @@
 // file and prints one line per part; exits non-zero when any part fails.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { selectParts, walkFailures, gaugeFailures, railSeparation } from './frontier-checks.mjs';
+import { selectParts, walkChecks, gaugeFailures, railSeparation } from './frontier-checks.mjs';
 const W = new URL('../../../town/', import.meta.url);
 const { planFrontier, frontierLayout, RAIL, STATION, SITE } = await import(new URL('engine/frontier/plan.js', W));
 const TG = await import(new URL('engine/terrain-gen.js', W));
@@ -215,8 +215,8 @@ if (parts.includes('lots')) {
     if (!ok && b.kind !== 'service') noRoute.push(b.id); // engine servicing is reached from its track
   }
   for (const id of noRoute) fail('lots', `${id}: no route within 14 m of its door`);
-  // walks: each run has two full rows of modules end to end and a step at each end, turned to face the street
-  for (const m of walkFailures(plan.walks)) fail('lots', m);
+  // walks: building decks are the walk; joining modules leave no gap or overlap; 12 m clear; doors on decks; open frontage clear
+  const wc = walkChecks(plan); for (const m of wc.fails) fail('lots', m); out.lots.walks = wc.measured;
   // no same model side by side along Main Street
   for (const side of ['N', 'S']) {
     const row = plan.buildings.filter(b => b.district === 'main' && b.side === side).sort((a, b) => a.x - b.x);
