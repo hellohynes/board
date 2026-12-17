@@ -15,7 +15,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { loadStreamFiles, mergeStreams } from './lib/streams.mjs';
-import { applyColumns, agentCards } from './lib/columns.mjs';
+import { agentCards } from './lib/columns.mjs';
+import { applyColumns, applyPauseOrHold } from './lib/placement.mjs';
 import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards, sendContext } from './lib/decisions.mjs';
 import { parseBoard } from './lib/validate.mjs';
 import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs';
@@ -48,7 +49,6 @@ import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
-import { applyHold } from './lib/hold.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
 import { listDocuments, getDocument } from './lib/documents.mjs';
@@ -304,9 +304,9 @@ export async function startBoard(opts = {}) {
       .map(c => umbrellaOutOfReview(c, isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamNames.get(c.stream) : null)));
     // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
-    // A held card works the same way in its own On hold column, right after Paused, until its time passes (lib/hold.mjs, read time).
+    // A held card works the same way in its own On hold column, right after Paused, until its time passes (lib/placement.mjs, read time).
     const nowMs = Date.now();
-    const shown = cards.map(c => (c.pausedAt ? { ...c, pausedFrom: c.col, paused: { at: c.pausedAt, reason: c.pausedReason || null }, col: 'paused' } : applyHold(c, nowMs)));
+    const shown = cards.map(c => applyPauseOrHold(c, nowMs));
     // A newer round of the same work supersedes an older open card (lib/supersede.mjs): only the newest round is shown.
     // The superseded list rides along so the state read can write each one's single resolution event.
     const superseded = supersededCards(shown.map(c => ({ id: c.id, stream: c.stream, title: c.title, at: (c.decision && c.decision.updatedAt) || c.updatedAt, archived: !!c.archived, done: c.col === 'done' })));

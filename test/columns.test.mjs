@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveColumn, applyColumns, allLinkedFinished, agentCards, selectAgents } from '../lib/columns.mjs';
+import { deriveColumn, applyColumns, allLinkedFinished } from '../lib/placement.mjs';
+import { agentCards, selectAgents } from '../lib/columns.mjs';
 import { tmpdir } from 'node:os';
 import { createDeriver, changesBy } from '../lib/derive.mjs';
 

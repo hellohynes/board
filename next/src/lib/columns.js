@@ -1,5 +1,5 @@
 // The one column list: this order is the board's order, left to right (top to bottom on a narrow screen).
-// Blocked and With chief ids match BLOCKED_COL and WITH_CHIEF_COL in lib/columns.mjs. A column is open when it has cards, except Done (open only when you open it).
+// Blocked and With chief ids match BLOCKED_COL and WITH_CHIEF_COL in lib/placement.mjs. A column is open when it has cards, except Done (open only when you open it).
 // The server's stages (editable in Settings) replace this list; it stays as the fallback when the server sends none.
 export const COLS = [
   { id: 'responding', title: 'Responding', kind: 'responding', color: 'var(--dt-color-surface-ai)' },

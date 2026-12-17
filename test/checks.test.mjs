@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { countChecks } from '../lib/checks.mjs';
-import { classifyPr } from '../lib/columns.mjs';
+import { classifyPr } from '../lib/placement.mjs';
 
 const run = (name, conclusion, at, extra = {}) => ({ __typename: 'CheckRun', name, workflowName: 'ci', status: conclusion ? 'COMPLETED' : 'IN_PROGRESS', conclusion: conclusion || '', startedAt: at, completedAt: conclusion ? at : null, ...extra });
 

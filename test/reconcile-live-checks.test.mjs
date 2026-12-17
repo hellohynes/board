@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDeriver } from '../lib/derive.mjs';
-import { classifyPr } from '../lib/columns.mjs';
+import { classifyPr } from '../lib/placement.mjs';
 
 // The list says what each PR's review state is; only the detailed view carries checks and who asked for changes.
 const LIST = [

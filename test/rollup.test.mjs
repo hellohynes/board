@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../lib/db.mjs';
 import { applyModelToCards } from '../lib/modelstate.mjs';
-import { rollupCards, rollupEffort, rollupFromStore, saveEffortCols } from '../lib/rollup.mjs';
+import { rollupCards, rollupFromStore, saveEffortCols } from '../lib/rollup.mjs';
+import { rollupEffort } from '../lib/placement.mjs';
 
 const open = { id: 'e', title: 'E', state: 'open' };
 const item = (id, col, more = {}) => ({ id, effortId: 'e', col, ...more });

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb, addEvent } from '../lib/db.mjs';
-import { allLinkedFinished, applyColumns } from '../lib/columns.mjs';
+import { allLinkedFinished, applyColumns } from '../lib/placement.mjs';
 import { createDeriver } from '../lib/derive.mjs';
 import { readEvents } from '../lib/events.mjs';
 import { exportBoard } from '../lib/exporter.mjs';

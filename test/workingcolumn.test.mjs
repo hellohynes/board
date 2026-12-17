@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveColumn, applyColumns } from '../lib/columns.mjs';
+import { deriveColumn, applyColumns } from '../lib/placement.mjs';
 import { openDb, migrate } from '../lib/db.mjs';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z'), fresh = new Date(NOW - 864e5).toISOString();

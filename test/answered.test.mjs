@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyAnswered, isAnswered } from '../lib/answered.mjs';
-import { WITH_CHIEF_COL, WITH_CHIEF_STATUS } from '../lib/columns.mjs';
+import { WITH_CHIEF_COL, WITH_CHIEF_STATUS } from '../lib/placement.mjs';
 import { applyResponding } from '../lib/responding.mjs';
 import { readFolder, contentKey } from '../lib/decisions.mjs';
 
