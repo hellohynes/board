@@ -42,6 +42,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { toNodeHandler, localhostHostValidation, localhostOriginValidation } from '@modelcontextprotocol/node';
 import { boardMcpServer } from './lib/mcp.mjs';
+import { buildReferencePage } from './bin/agent-reference.mjs';
 import { codeBook, resolveCardRef, looksLikeCode } from './lib/cardcodes.mjs';
 import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
@@ -1784,6 +1785,11 @@ export async function startBoard(opts = {}) {
         const rel = decodeURIComponent(url.pathname.slice('/town/'.length)) || 'index.html';
         const p = inside(TOWN, rel); if (!p || rel.startsWith('checks/') || rel.split('/').some(s => s.startsWith('.'))) { res.writeHead(404); return res.end('not found'); }
         return serveFile(res, p, rel === 'index.html' ? { 'content-security-policy': CSP, 'cache-control': 'no-store', 'x-frame-options': 'DENY' } : { 'cache-control': 'no-cache' });
+      }
+      // The agent reference page, built from the sources each time it is opened (bin/agent-reference.mjs); nothing is written.
+      if (req.method === 'GET' && url.pathname === '/agents') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'cache-control': 'no-store', 'x-frame-options': 'DENY' });
+        return res.end(buildReferencePage());
       }
       if (req.method === 'GET') {
         const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
