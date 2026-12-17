@@ -227,6 +227,7 @@
   .card:hover { border-color: var(--dt-color-border-bold); }
   .card[draggable='true'] { cursor: grab; }
   .card--dragging { opacity: 0.5; }
+  .card--target { border-style: dashed; border-color: var(--dt-color-border-brand); }
   .card--drop { border-color: var(--dt-color-border-brand); box-shadow: 0 0 0 var(--dt-size-border-300, 3px) var(--dt-color-border-brand); background: var(--dt-color-surface-secondary); }
   .card--selected { border-color: var(--dt-color-border-brand); box-shadow: 0 0 0 var(--dt-size-border-100) var(--dt-color-border-brand); }
   .card--answered { border-color: var(--dt-color-border-positive); }
