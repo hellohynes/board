@@ -1,7 +1,7 @@
-/* Organize: one section per area, a row per effort, the cards that sit in no effort listed under their stream. Read only. */
+/* Organize: one section per area, a row per effort, the cards that sit in no effort listed under their stream. Rows carry the controls that change them. */
 @layer board {
   .organize { position: relative; z-index: 0; isolation: isolate; flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: var(--dt-spacing-200); display: flex; flex-direction: column; gap: var(--dt-spacing-200); }
-  .organize__note { margin: 0; font-size: var(--dt-font-size-200); font-weight: var(--dt-font-weight-semi-bold); }
+  .organize__note { margin: 0; font-size: var(--dt-font-size-200); }
   .organize__warn { margin: 0; color: var(--dt-color-foreground-critical); }
   .ocounts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-200); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
   .ocounts b { color: var(--dt-color-foreground-primary); font-variant-numeric: tabular-nums; }
@@ -27,4 +27,17 @@
   .ocard { display: flex; align-items: baseline; gap: var(--dt-spacing-100); padding: var(--dt-spacing-25) 0; border-top: var(--dt-size-border-100) solid var(--dt-color-border-subtle); overflow-wrap: anywhere; }
   .ocard:first-child { border-top: 0; }
   .ocard .orow__id { margin-inline-start: auto; white-space: nowrap; }
+  .orow__hint { font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
+  .orow__tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); margin-block-start: var(--dt-spacing-50); }
+  .orow__area { min-inline-size: 12rem; }
+  .orow__form { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dt-spacing-50) var(--dt-spacing-100); margin-block-start: var(--dt-spacing-50); }
+  .orow__input { min-inline-size: 16rem; flex: 0 1 24rem; }
+  .otag--suggested { border-style: dashed; }
+  .otag__x { background: none; border: 0; padding: 0 0 0 var(--dt-spacing-50); font: inherit; color: var(--dt-color-foreground-tertiary); cursor: pointer; }
+  .otag__x:hover { color: var(--dt-color-foreground-critical); }
+  .otag__x:focus-visible { outline: var(--dt-size-border-200) solid var(--dt-color-border-focus); outline-offset: var(--dt-spacing-25); }
+  .ocard__title { flex: 1 1 14rem; min-inline-size: 0; }
+  .ocard__pick { min-inline-size: 14rem; }
+  .ocard { flex-wrap: wrap; align-items: center; }
+  .ocard .orow__id { margin-inline-start: 0; }
 }

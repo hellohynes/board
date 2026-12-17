@@ -24,6 +24,19 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/State' }
+  /api/organize:
+    get:
+      summary: The Organize page's sorting (read only)
+      description: |
+        Efforts sorted into areas (a saved `organize_area` wins over organize/draft-areas.json), with card counts, quiet flags and the live cards that sit in no effort.
+        Changes are not made here: the page runs `set_organize_area`, `merge_efforts`, `move_item`, `keep_effort`, `park_effort`, `close_effort`, `add_tag` and `remove_tag`
+        through `POST /api/op` and `POST /api/batch` as a person (see SPEC.md, Organize view).
+      responses:
+        '200':
+          description: "{ ok, suggested, asOf, quietDays, keepDays, counts, areas: [{ id, name, efforts: [row] }], noEffortNoStream, streamWithoutEffort }"
+          content:
+            application/json:
+              schema: { type: object }
   /api/events:
     get:
       summary: Live updates (Server-Sent Events)
