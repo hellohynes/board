@@ -16,4 +16,9 @@ if [ "$dirty" = " D firebase-debug.log" ]; then
   git -C "$p" restore firebase-debug.log
   echo "restored firebase-debug.log"
 fi
+# Dialtone's nx build daemon stays alive after a dev server or build and keeps the folder "in use".
+# Stop it the way nx does; it is per worktree and restarts on demand. Other processes still block.
+if [ -x "$p/node_modules/.bin/nx" ]; then
+  (cd "$p" && ./node_modules/.bin/nx daemon --stop >/dev/null 2>&1) && echo "stopped the nx daemon of this worktree" || true
+fi
 BOARD_APPROVED_BY="Joshua (ran rmwt himself)" exec node "$HOME/notes/board/bin/remove-worktree.mjs" "$p"
