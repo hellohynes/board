@@ -109,6 +109,20 @@
   .rule-note__jobs li, .rule-note__moves li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-100); }
   .rule-note__why { flex-basis: 100%; overflow-wrap: anywhere; }
   .rule-note__what code { overflow-wrap: anywhere; }
+  /* worker status strip: one row per linked agent, the card's newest event under them. The state is always a text label; the dot only repeats it. */
+  .worker-strip { margin-block-end: var(--dt-spacing-200); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .worker-strip p { margin: 0; }
+  .worker-strip__rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
+  .worker-strip__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--dt-spacing-100); }
+  .worker-strip__dot { align-self: center; flex: none; width: var(--dt-layout-8px); height: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-bold); }
+  .worker-strip__row--working .worker-strip__dot { background: var(--dt-color-surface-info-strong); }
+  .worker-strip__row--waiting .worker-strip__dot { background: var(--dt-color-surface-warning-strong); }
+  .worker-strip__row--done .worker-strip__dot { background: var(--dt-color-surface-positive-strong); }
+  .worker-strip__row--stale .worker-strip__dot { background: var(--dt-color-border-default); }
+  .worker-strip__row--stale .worker-strip__name, .worker-strip__row--stale .worker-strip__state { color: var(--dt-color-foreground-tertiary); font-weight: normal; }
+  .worker-strip__note { overflow-wrap: anywhere; }
+  .worker-strip__event { overflow-wrap: anywhere; }
+  .worker-strip__kind { text-transform: uppercase; font-size: var(--dt-font-size-100); letter-spacing: 0.04em; }
 
   /* decision cards */
   /* No border on the fieldset: a legend sits on a fieldset's top border and the line would run out from the heading. Space separates the questions instead. */

@@ -3,7 +3,7 @@
 // then the conversation and comment form. The caller keys it by card id, so opening another card starts clean (drafts are in the store).
 import { computed, onMounted } from 'vue';
 import { DtBadge, DtButton } from '@dialpad/dialtone-vue';
-import { effortCards, postJson, streamById } from '../../store.js';
+import { effortCards, postJson, streamById, ui, workerStatus } from '../../store.js';
 import { stamp } from '../../lib/clock.js';
 import { setArchived, setHold, setLater } from '../../lib/drawer.js';
 import { cardSub } from '../../lib/cardstatus.js';
@@ -24,6 +24,7 @@ import CardCode from './CardCode.vue';
 import CardMenu from './CardMenu.vue';
 import HistorySection from './HistorySection.vue';
 import RuleNotes from './RuleNotes.vue';
+import WorkerStrip from './WorkerStrip.vue';
 import Markdown from './Markdown.vue';
 import Hl from '../Hl.vue';
 
@@ -84,6 +85,7 @@ onMounted(() => {
     <p class="muted"><hl :text="`${where} No reply from the chief yet.`.trim()" /></p>
   </section>
   <place-effort v-if="unplaced" :card="c" />
+  <worker-strip :entry="workerStatus[c.id]" :now="ui.now" />
   <rule-notes :card="c" />
   <p v-if="c.scribed" class="muted scribe-note"><hl :text="`Card text written automatically ${stamp(c.scribed.at)} from the recorded facts.`" /></p>
   <component :is="body" :card="c" />

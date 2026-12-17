@@ -78,6 +78,7 @@ export const activeCards = computed(() => board.value.cards.filter(c => !c.archi
 // One card per effort (the server rolls it up from its items), then the items that sit on no effort. An item that belongs to an effort with a card is drawn
 // in that card's drawer, not as a card of its own. Without effort cards (an older server, or no efforts) every item is a card, as before.
 export const effortCards = computed(() => server.value.effortCards || []);
+export const workerStatus = computed(() => server.value.workerStatus || {}); // { card id: { agents, lastEvent } } for the status strip (lib/workerstatus.js)
 export const effortCardById = computed(() => Object.fromEntries(effortCards.value.map(e => [e.id, e])));
 const carded = computed(() => new Set(effortCards.value.flatMap(e => [e.id, ...(e.sections || []).map(s => s.id)])));
 // An effort with nothing live in it (the server flags it `empty`) is not a card on the columns: the Efforts table lists it with an Empty tag, and its drawer still opens.
@@ -253,6 +254,7 @@ export function applyState(p) {
     items: p.items === undefined ? cur.items : p.items,
     efforts: p.efforts === undefined ? cur.efforts : p.efforts,
     effortCards: p.effortCards === undefined ? cur.effortCards : p.effortCards,
+    workerStatus: p.workerStatus === undefined ? cur.workerStatus : p.workerStatus,
     cardQueue: p.cardQueue === undefined ? cur.cardQueue : p.cardQueue,
     reviewSession: p.reviewSession === undefined ? cur.reviewSession : p.reviewSession,
     queue: p.queue === undefined ? cur.queue : p.queue,

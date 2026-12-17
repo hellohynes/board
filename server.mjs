@@ -93,6 +93,7 @@ import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
 import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
+import { workerStatusByCard } from './lib/workerstatus.mjs';
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
 import { createRules } from './lib/rules.mjs';
@@ -458,7 +459,7 @@ export async function startBoard(opts = {}) {
     // through `items`; `queue` is the single ranked view of both. A parked or resolved branch item
     // is not queued (a due snooze reads as new again in toItem).
     const queue = useDb() ? combinedQueue(efforts, items.filter(i => i.source === 'branch' && i.group !== 'parked' && i.group !== 'resolved')) : [];
-    return { board: withEffort, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, effortCards, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], model: useDb() ? modelPayload(db) : { efforts: [], tags: [] }, effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
+    return { board: withEffort, workerStatus: useDb() ? workerStatusByCard(db) : {}, stages: useDb() ? listStages(db) : defaultStages(), items, queueCheck: gated ? { dropped: gated.dropped, unchecked: gated.unchecked, at: new Date().toISOString() } : null, efforts, effortCards, cardQueue: cardQueue(efforts), reviewSession: reviewSession(efforts), queue, otherSuggestions: useDb() && !efforted ? otherSuggestions(db) : [], unassigned: efforted ? unassignedCards(db, placement) : [], effortOptions: efforted ? effortOptions(db) : [], model: useDb() ? modelPayload(db) : { efforts: [], tags: [] }, effortAliases: efforted ? Object.fromEntries(loadAliases(db)) : {}, look: useDb() ? getLook(db) : null, seenAt: useDb() ? getSeenAt(db) : null, error: S.error, warnings: [...S.decisions.errors, ...S.streamFiles.errors, ...(S.repliesError ? [S.repliesError] : []), ...(S.archiveError ? [S.archiveError] : []), ...S.cardFiles.errors, ...(S.scribe ? S.scribe.warnings : [])], boardAt: lastActivityAt(), scribe: S.scribe && { ...S.scribe, warnings: undefined }, live: liveObject(), chatReplies: chatReplies(), serverTime: new Date().toISOString() };
   }
   // The page's search box over the log: FTS5 with prefix matching in store mode, a plain term match on events.jsonl otherwise.
   // Terms are quoted for FTS5, so user text can never be read as query syntax.
@@ -581,9 +582,19 @@ export async function startBoard(opts = {}) {
   const readDataVersion = () => db.prepare('PRAGMA data_version').get().data_version;
   if (useDb()) {
     dataVersion = readDataVersion();
+    // The worker status strips (lib/workerstatus.mjs) are read from the store when the payload is built, not held in S, so the signature cannot see them:
+    // the poll compares them to what it last saw and pushes on a change (a script's agent-status.mjs write, a new event on a card with a worker).
+    let workersSeen = JSON.stringify(workerStatusByCard(db));
     externalTimer = setInterval(() => {
-      try { const v = readDataVersion(); if (v !== dataVersion) { dataVersion = v; deriveItems(db); const before = stateSignature(); reloadAll(); if (stateSignature() !== before) { broadcast(); refreshLive(false); } } }
-      catch (e) { log('store poll failed:', e.message); }
+      try {
+        const v = readDataVersion();
+        if (v !== dataVersion) {
+          dataVersion = v; deriveItems(db);
+          const before = stateSignature(), workers = JSON.stringify(workerStatusByCard(db)), workersMoved = workers !== workersSeen;
+          workersSeen = workers; reloadAll();
+          if (stateSignature() !== before) { broadcast(); refreshLive(false); } else if (workersMoved) broadcast();
+        }
+      } catch (e) { log('store poll failed:', e.message); }
     }, 1000);
     if (externalTimer.unref) externalTimer.unref();
   }

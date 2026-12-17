@@ -4,7 +4,7 @@
 // An item opens its own drawer (the card the board always had); this one stays the effort's.
 import { computed, ref } from 'vue';
 import { DtButton, DtKeyboardShortcut } from '@dialpad/dialtone-vue';
-import { cardById, effortCardById, prsOf, stages } from '../../store.js';
+import { cardById, effortCardById, prsOf, stages, ui, workerStatus } from '../../store.js';
 import { effortById, runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
 import { itemPrs } from '../../lib/effortcards.js';
@@ -13,6 +13,7 @@ import { openCard, toast } from '../../lib/drawer.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import CardMenu from '../drawer/CardMenu.vue';
 import HistorySection from '../drawer/HistorySection.vue';
+import WorkerStrip from '../drawer/WorkerStrip.vue';
 import CommentsSection from '../drawer/CommentsSection.vue';
 import CopyButton from '../drawer/CopyButton.vue';
 import StatusBadge from '../StatusBadge.vue';
@@ -59,6 +60,8 @@ async function run(op, text, extra = {}) {
         <div v-if="ec.code" class="effort-drawer__code"><span class="card-code__chip">{{ ec.code }}</span><copy-button :text="ec.code" label="Copy" /></div>
       </template>
     </drawer-head>
+
+    <worker-strip :entry="workerStatus[id] || workerStatus[ec.id]" :now="ui.now" />
 
     <section class="effort-drawer__state" aria-label="This effort">
       <p class="effort-drawer__line"><status-badge :status="ec.status" /> <span v-if="ec.badge">{{ ec.badge }}</span></p>

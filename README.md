@@ -109,6 +109,18 @@ node bin/board-register.mjs --role chief:dialpad --address t1 [--name "Dialpad c
 
 or the MCP tool `board_register`, or `POST /api/agents/register {role, address, name?, session?}`. `POST /api/agents/release {role|address}`, `POST /api/agents/reassign {from, to}` (from a role or an address) and `GET /api/agents` do the rest. The tables are `agents` (the holders) and a `role` column on `inbox`.
 
+### Worker status on a card
+
+A card's drawer (and an effort's) shows one row per worker linked to it: name, state, how long, a one-line note, and the card's newest event under them. The board owns the model and no terminal program is assumed. Any tool writes the same fields:
+
+```sh
+node bin/agent-status.mjs --card <card id or short code> --agent <name> --state working|idle|waiting|done [--note "one line"]
+```
+
+or the MCP tool `board_agent_status`. It upserts by agent name and counts as a sign of life; call it again on each change. `waiting` means waiting on the user. Stale is never stored: the page shows a worker as stale when nothing has been written for 10 minutes (a finished worker is never stale), and the server stops sending a row after a day. The rows live in `agent_status`, apart from the role registry.
+
+`bin/adapters/herdr-sync.mjs` is an optional adapter for Herdr: it reads `hc ls --json` and writes the same fields for terminals it can match to a card (the card whose terminal it is, else the effort whose worktree it works in, else the effort it leads). Nothing in the server, store or page uses it. Any other terminal tool can do the same with `agent-status.mjs`.
+
 ### Agent messages and the Stop hook
 
 `send_message` only stores a message. The receiver gets it at the end of its next turn through a Claude Code Stop hook that asks the board `POST /api/hooks/stop`, or by calling `check_inbox`. A Stop hook only runs when a turn ends, so it cannot wake an idle agent: a board-started agent is resumed instead, and if a message is still unread after 20 seconds and Herdr says the terminal is live, the board types one line with `hc`, `inbox: N unread, run check_inbox`, never the message. The setting `inbox_hook` (Settings, Rules) turns the endpoint off without touching any settings file.
