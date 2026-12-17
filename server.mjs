@@ -102,6 +102,7 @@ import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 import { createSweeper } from './lib/sweeper.mjs';
 import { runOp, runBatch, listOps } from './lib/ops.mjs';
+import { addIdeaAndAsk, ideasByEffort } from './lib/ideas.mjs';
 import { findMatches, findEfforts, resolveEffort, survivorOf } from './lib/matches.mjs';
 import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
 import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
@@ -444,7 +445,9 @@ export async function startBoard(opts = {}) {
     let effortCards = [];
     if (withEffort && efforted) { try { effortCards = rollupFromCards(db, withEffort.cards); saveEffortCols(db, effortCards); } catch (e) { log('effort roll-up failed:', e.message); } }
     // An effort's drawer has a comment form like a card's: where it goes (route) and its thread (replies stored under effort:<id>, as reply.mjs writes them).
-    effortCards = effortCards.map(ec => ({ ...ec, route: effortRoute(ec), comments: S.replies['effort:' + ec.id] || [] }));
+    // Ideas are listed apart from the item groups (they are not items and never count toward a next step).
+    const ideas = useDb() ? ideasByEffort(db) : new Map();
+    effortCards = effortCards.map(ec => ({ ...ec, route: effortRoute(ec), comments: S.replies['effort:' + ec.id] || [], ideas: ideas.get(ec.id) || [] }));
     // Branch items are checked against live PR state every time the state is built: a merged or closed PR drops out.
     const gated = useDb() ? liveGate(listItems(db, { limit: 200 }), (S.derived && S.derived.prs) || {}) : null;
     // An item the live check could not verify carries the time its ledger rows were last updated, so the page can say "as of".
@@ -1263,6 +1266,17 @@ export async function startBoard(opts = {}) {
     log('op', b.op, r.itemId || r.effortId || '');
     return json(res, 200, r);
   }
+  // POST /api/idea { effort, title, note? }: "Send to chief to evaluate". Adds the idea (status potential) and stores one message for the effort's chief
+  // (the send_message path: nothing is typed into a terminal). Setting accepted or dropped, or any other status, is POST /api/op set_idea_status.
+  async function handleIdea(req, res) {
+    if (!useDb()) return storeOnly(res);
+    let b; try { b = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { ok: false, error: 'bad request body' }); }
+    const r = addIdeaAndAsk(db, { effort: String(b.effort || ''), title: b.title, note: b.note, dir: DIR });
+    if (!r.ok) return json(res, OP_STATUS[r.code] || 400, r);
+    afterWrite(() => { loadBoard(); reloadCardFiles(); rescanDecisions(); });
+    log('idea', r.ideaId, 'to', r.to);
+    return json(res, 200, r);
+  }
   // POST /api/batch { ops: [{ op, args }], confirm? }: several operations as a person, one transaction, one undo ({ op: 'undo', args: { batch } } on /api/op).
   async function handleBatch(req, res) {
     if (!useDb()) return storeOnly(res);
@@ -1745,6 +1759,7 @@ export async function startBoard(opts = {}) {
       if (req.method === 'POST' && url.pathname === '/api/later') return await handleLater(req, res);
       if (req.method === 'POST' && url.pathname === '/api/hold') return await handleHold(req, res);
       if (req.method === 'POST' && url.pathname === '/api/op') return await handleOp(req, res);
+      if (req.method === 'POST' && url.pathname === '/api/idea') return await handleIdea(req, res);
       if (req.method === 'POST' && url.pathname === '/api/batch') return await handleBatch(req, res);
       if (req.method === 'POST' && url.pathname === '/api/command') return await handleCommand(req, res);
       if (req.method === 'GET' && url.pathname === '/api/find') return handleFind(res, url);

@@ -37,6 +37,19 @@
   .effort-drawer__none, .effort-drawer__hidden { margin: 0; }
   .effort-drawer__intro { margin: 0; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-200); }
 
+  /* upcoming ideas: above the item groups, apart from them; a list of small bordered rows like the items */
+  .ideas { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .ideas__hint { margin: 0; font-size: var(--dt-font-size-200); }
+  .ideas__list { display: flex; flex-direction: column; gap: var(--dt-spacing-100); margin: 0; padding: 0; list-style: none; }
+  .ideas__item { display: flex; flex-direction: column; gap: var(--dt-spacing-100); min-width: 0; padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
+  .ideas__top { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-100); min-width: 0; }
+  .ideas__title { min-width: 0; overflow-wrap: anywhere; font-weight: var(--dt-font-weight-bold); }
+  .ideas__note, .ideas__meta, .ideas__eval-h { margin: 0; font-size: var(--dt-font-size-200); overflow-wrap: anywhere; }
+  .ideas__meta, .ideas__eval-h { font-size: var(--dt-font-size-100); }
+  .ideas__eval { min-width: 0; overflow-wrap: anywhere; padding-inline-start: var(--dt-spacing-200); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-subtle); }
+  .ideas__actions { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-100); }
+  .ideas__form { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+
   /* New effort: matches that already exist */
   .effort__matches { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding: var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-warning, var(--dt-color-border-default)); border-radius: var(--board-radius); }
   .effort__matches-title { margin: 0; font-weight: var(--dt-font-weight-bold); }

@@ -15,6 +15,7 @@ import CardMenu from '../drawer/CardMenu.vue';
 import HistorySection from '../drawer/HistorySection.vue';
 import WorkerStrip from '../drawer/WorkerStrip.vue';
 import CommentsSection from '../drawer/CommentsSection.vue';
+import IdeasSection from '../drawer/IdeasSection.vue';
 import CopyButton from '../drawer/CopyButton.vue';
 import StatusBadge from '../StatusBadge.vue';
 import PrChip from '../PrChip.vue';
@@ -72,6 +73,8 @@ async function run(op, text, extra = {}) {
       </div>
       <p v-if="error" class="card-menu__error" role="alert">{{ error }}</p>
     </section>
+
+    <ideas-section :effort="ec" />
 
     <p v-if="itemCount" class="effort-drawer__intro" data-effort-intro>{{ intro }}</p>
     <section v-for="g in groups" :key="g.key" class="effort-drawer__group" :data-group="g.key" :aria-label="g.title">
