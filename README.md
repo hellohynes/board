@@ -8,7 +8,7 @@ It is a single-user tool that runs on your machine: a plain Node server (`server
 
 ## What it does
 
-- **Columns for the state of work:** Responding, Building, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Parked, Done. An effort that asked in several rounds is one card; its older rounds are on its History.
+- **Columns for the state of work:** Responding, Working, Waiting on you, Blocked, With chief, In review, Needs changes, Ready to merge, Parked, Done. An effort that asked in several rounds is one card; its older rounds are on its History.
 - **Cards that build themselves** from what your agents report: open decision folders, stream files (ingested into the database), the event ledger, PRs, Jira tickets and live terminals. The database is the source; `board.json`, `cards/`, `inbox/`, `replies.json`, `archive.json` and `events.jsonl` are read-only copies written from it.
 - **A drawer to act on a card:** answer a decision form, leave a comment, attach files, archive it, or retry a failed send.
 - **Rules that move cards:** a merged PR archives its card by itself, then the worktree is removed through the guard (a refusal brings the card back to Needs you), and a `Done` line is added to the stream summary. No rule archives a card because time passed: a card leaves when its PR merges, when a newer round replaces it, or when you or an agent archive it. Switches are in Settings; see `SPEC.md` (Rules).
