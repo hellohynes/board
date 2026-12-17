@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Remove a finished git worktree, by you, from your own terminal.
+#   rmwt <path>                    e.g. rmwt ~/.herdr/worktrees/dialtone/tooltip-enter-delay
+#   rmwt <repo>/<name>             e.g. rmwt dialtone/tooltip-enter-delay  (under ~/.herdr/worktrees)
+# A deleted tracked firebase-debug.log (Dialtone writes and removes it) makes a worktree look
+# dirty, so it is restored first, and only when it is the one dirty thing.
+# Then the guarded remover runs: it still refuses unpushed or in-use work and has no force option.
+set -euo pipefail
+[ $# -eq 1 ] || { echo "usage: rmwt <path | repo/name>" >&2; exit 1; }
+p="$1"
+[ -d "$p" ] || p="$HOME/.herdr/worktrees/$1"
+[ -d "$p" ] || { echo "no such worktree: $1" >&2; exit 1; }
+p="$(cd "$p" && pwd -P)"
+dirty="$(git -C "$p" status --porcelain)"
+if [ "$dirty" = " D firebase-debug.log" ]; then
+  git -C "$p" restore firebase-debug.log
+  echo "restored firebase-debug.log"
+fi
+BOARD_APPROVED_BY="Joshua (ran rmwt himself)" exec node "$HOME/notes/board/bin/remove-worktree.mjs" "$p"
