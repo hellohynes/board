@@ -1,16 +1,16 @@
 {
- "pack": "2.0.5",
- "at": "2026-12-16T05:54:42.324Z",
+ "pack": "2.0.7",
+ "at": "2026-12-16T19:10:09.866Z",
  "determinism": {
   "plan": [
-   "93d00da23ed5f32e",
-   "93d00da23ed5f32e"
+   "eeeaf6aad54cc0f9",
+   "eeeaf6aad54cc0f9"
   ],
   "terrain": [
-   "50f1030e935dc3fb",
-   "50f1030e935dc3fb"
+   "cd868b053637f566",
+   "cd868b053637f566"
   ],
-  "key": "frontier:bgc456:2373",
+  "key": "frontier:cs1bip:2339",
   "size": [
    225,
    249
@@ -213,28 +213,28 @@
    "runs": 5,
    "decks": 22,
    "joinFills": 13,
-   "apronFills": 8,
-   "steps": 11,
+   "apronFills": 7,
+   "steps": 8,
    "maxOverlapM2": 0.002,
    "runGaps": 0,
    "doorsOnDecks": 22,
    "walkingDepthM": {
-    "min": 1.8,
-    "max": 3,
+    "min": 1.78,
+    "max": 2,
     "samples": 3822
    },
    "seams": {
-    "count": 82,
-    "min": 1.8,
-    "max": 3
+    "count": 78,
+    "min": 1.78,
+    "max": 2
    },
    "brickJoints": {
     "count": 11,
     "maxGapM": 0,
     "maxTopDiffM": 0
    },
-   "fillAreaM2": 94.78,
-   "deckAreaM2": 362.9
+   "fillAreaM2": 94.51,
+   "deckAreaM2": 254.9
   },
   "entrancesBlocked": 0,
   "noRoute": 0,

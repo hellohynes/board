@@ -44,22 +44,22 @@ float landField(vec2 p,uint seed){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);ivec2 c=
 float landSoft(float t){t=clamp(t,0.,1.);return t*t*(3.-2.*t);}
 vec3 landBlend(vec3 a,vec3 b,float t){return mix(a,b,clamp(t,0.,1.));}
 // The frontier town's built-up ground (style in buildGround): rects where grass gives way to packed dirt, and the streets' own
-// surface (the pack's cobblestone at the city stage, its packed dirt before). All off (count 0, no street kind) for every other
+// surface (the pack's cobblestone at the city stage, its packed dirt before, each with its normal map). All off (count 0, no street kind) for every other
 // page, so they draw as before.
 uniform float uCoreAmt;uniform int uCoreN;uniform vec4 uCore[6];
 float landCore(vec2 p){float c=0.;for(int i=0;i<6;i++){if(i>=uCoreN)break;vec4 r=uCore[i];vec2 e=max(max(r.xy-p,p-r.zw),vec2(0.));c=max(c,1.-landSoft(length(e)/7.));}return c;}
-// The streets' own surface (pack 2.0.5 road textures, 3 m repeat): a street is a straight run along X or Z (axis, center, from, to).
-// The texture's travel direction is +X and its wheel lanes sit 0.75 m either side of the travel center, so U is the distance along the
-// street and V the signed distance across it from the centerline, offset by 1.5 m (one repeat is 3 m). On an east-west street that
-// is (x, -(z - c)); on a north-south one (z, x - c): both right handed, so the normal map's +Y follows +V. World-continuous, so no
-// seam appears where two surfaces meet. A pixel takes the street whose centerline it is nearest within the street's own run.
-uniform sampler2D uStreetTex;uniform sampler2D uStreetNorm;uniform int uStreetKind;uniform int uStreetN;uniform vec4 uStreets[8];uniform float uStreetNormScale;
+// The streets' own surface (pack 2.0.7 road textures, repeat in meters from roads.json: 24 x 12 cobblestone, 12 x 12 packed dirt): a
+// street is a straight run along X or Z (axis, center, from, to). U is the distance along the street over the repeat's length and V
+// the negative signed offset from the centerline over its width (the pack's streetUV). On an east-west street that is (x, -(z - c));
+// on a north-south one (z, x - c): both right handed, so the normal map's +Y follows +V. World-continuous, so no seam appears where
+// two surfaces meet. A pixel takes the street whose centerline it is nearest within the street's own run.
+uniform sampler2D uStreetTex;uniform sampler2D uStreetNorm;uniform int uStreetKind;uniform int uStreetN;uniform vec4 uStreets[8];uniform float uStreetNormScale;uniform vec2 uStreetRepeat;
 struct StreetMap{vec2 uv;vec2 tu;vec2 tv;};
 StreetMap streetMap(vec2 w){
- StreetMap m;m.uv=vec2(w.x,-w.y)/3.;m.tu=vec2(1.,0.);m.tv=vec2(0.,-1.);float best=1e9;
+ StreetMap m;m.uv=vec2(w.x,-w.y)/uStreetRepeat;m.tu=vec2(1.,0.);m.tv=vec2(0.,-1.);float best=1e9;
  for(int i=0;i<8;i++){if(i>=uStreetN)break;vec4 s=uStreets[i];bool ew=s.x<.5;float along=ew?w.x:w.y,across=ew?w.y-s.y:w.x-s.y;
   if(along<s.z||along>s.w||abs(across)>=best)continue;best=abs(across);
-  if(ew){m.uv=vec2(w.x,-across+1.5)/3.;m.tu=vec2(1.,0.);m.tv=vec2(0.,-1.);}else{m.uv=vec2(w.y,across+1.5)/3.;m.tu=vec2(0.,1.);m.tv=vec2(1.,0.);}}
+  if(ew){m.uv=vec2(w.x,-across)/uStreetRepeat;m.tu=vec2(1.,0.);m.tv=vec2(0.,-1.);}else{m.uv=vec2(w.y,across)/uStreetRepeat;m.tu=vec2(0.,1.);m.tv=vec2(1.,0.);}}
  return m;
 }
 StreetMap streetM;
@@ -110,15 +110,15 @@ const LAND_COLOR = `{
  rgb=min(vec3(255.),rgb*fac)/255.;landH=rgb.r;
  diffuseColor.rgb*=mix(pow(rgb*.9478673+.0521327,vec3(2.4)),rgb*.0773993808,vec3(lessThanEqual(rgb,vec3(.04045))));
  streetMix=paved;streetM=streetMap(vLandW.xz);
- {vec2 gx=vec2(dot(dFdx(vLandW.xz),streetM.tu),dot(dFdx(vLandW.xz),streetM.tv))/3.,gy=vec2(dot(dFdy(vLandW.xz),streetM.tu),dot(dFdy(vLandW.xz),streetM.tv))/3.;
+ {vec2 gx=vec2(dot(dFdx(vLandW.xz),streetM.tu),dot(dFdx(vLandW.xz),streetM.tv))/uStreetRepeat,gy=vec2(dot(dFdy(vLandW.xz),streetM.tu),dot(dFdy(vLandW.xz),streetM.tv))/uStreetRepeat;
   diffuseColor.rgb=mix(diffuseColor.rgb,textureGrad(uStreetTex,streetM.uv,gx,gy).rgb,paved);streetGx=gx;streetGy=gy;}
  landH=mix(landH,.5,paved);
  landContact=.53*exp(-lot*3.6);
 }
 `;
-// The cobblestone's normal map (OpenGL +Y, tangent space) laid on the street's own tangent frame: +U and +V as the street's UV runs
+// The street's normal map (cobblestone or packed dirt, OpenGL +Y, tangent space) laid on the street's own tangent frame: +U and +V as the street's UV runs
 // them, taken to view space and squared to the surface normal.
-const STREET_NORMAL = `if(uStreetKind==2&&streetMix>0.){
+const STREET_NORMAL = `if(uStreetKind>0&&streetMix>0.){
  vec3 mapN=textureGrad(uStreetNorm,streetM.uv,streetGx,streetGy).xyz*2.-1.;mapN.xy*=uStreetNormScale;
  vec3 Tv=mat3(viewMatrix)*vec3(streetM.tu.x,0.,streetM.tu.y),Bv=mat3(viewMatrix)*vec3(streetM.tv.x,0.,streetM.tv.y);
  vec3 Tn=normalize(Tv-normal*dot(Tv,normal));vec3 Bn=normalize(Bv-normal*dot(Bv,normal)-Tn*dot(Bv,Tn));
@@ -131,7 +131,7 @@ function hookLand(material, textures, style = NO_STYLE) {
     shader.uniforms.landA = { value: textures.landA }; shader.uniforms.landB = { value: textures.landB };
     const st = style.street, sk = st ? st.kind : 0;
     shader.uniforms.uStreetKind = { value: sk }; shader.uniforms.uStreetTex = { value: st?.color || NO_TEX }; shader.uniforms.uStreetNorm = { value: st?.normal || NO_TEX };
-    shader.uniforms.uStreetNormScale = { value: st?.normalScale ?? 0 }; shader.uniforms.uStreetN = { value: Math.min(8, st?.streets.length || 0) };
+    shader.uniforms.uStreetNormScale = { value: st?.normalScale ?? 0 }; shader.uniforms.uStreetRepeat = { value: new T.Vector2(...(st?.repeat || [3, 3])) }; shader.uniforms.uStreetN = { value: Math.min(8, st?.streets.length || 0) };
     shader.uniforms.uStreets = { value: Array.from({ length: 8 }, (_, k) => new T.Vector4(...(st?.streets[k] || [0, 0, 0, 0]))) };
     shader.uniforms.uCoreAmt = { value: style.coreAmt }; shader.uniforms.uCoreN = { value: Math.min(6, style.core.length) };
     shader.uniforms.uCore = { value: Array.from({ length: 6 }, (_, k) => new T.Vector4(...(style.core[k] || [0, 0, 0, 0]))) };
@@ -142,12 +142,12 @@ function hookLand(material, textures, style = NO_STYLE) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + STREET_NORMAL)
       .replace('#include <aomap_fragment>', shaderChunk('aomap_fragment').replace('texture2D( aoMap, vUv2 ).r', 'max(0.,texture2D( aoMap, vUv2 ).r-landContact*.88)'));
   };
-  material.customProgramCacheKey = () => 'town-land-3';
+  material.customProgramCacheKey = () => 'town-land-4';
 }
 const shaderChunk = name => T.ShaderChunk[name];
 
 // style (the frontier page's): { coreAmt: how far the grass gives way, core: [[x0, z0, x1, z1], ...], street: { kind: 1 packed dirt or 2
-// cobblestone, color, normal (textures), normalScale, streets: [[axis 0 east-west or 1 north-south, centerline, from, to], ...] } }
+// cobblestone, color, normal (textures), normalScale, repeat: [along, across] in meters, streets: [[axis 0 east-west or 1 north-south, centerline, from, to], ...] } }
 export function buildGround(group, t, { sun, clock, kit, style }) {
   const sizeX = t.x1 - t.x0, sizeZ = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, rect = [t.x0, t.z0, sizeX, sizeZ];
   const fieldsTex = dataTex(t.fields, t.tex), flowTex = dataTex(t.flow, t.tex), landA = dataTex(t.landA, t.tex), landB = dataTex(t.landB, t.tex), landC = dataTex(t.landC, t.tex);

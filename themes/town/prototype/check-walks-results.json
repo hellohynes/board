@@ -1,41 +1,43 @@
 {
- "at": "2026-12-16T05:59:11.185Z",
- "pack": "2.0.5",
+ "at": "2026-12-16T19:06:24.657Z",
+ "brickDepth": 1.8,
+ "pack": "2.0.7",
  "brickModels": {
+  "panelId": "walk-brick-1-5",
   "panel": {
-   "hi": 0.3,
-   "lo": 0
+   "top": 0.3,
+   "x": 1.5,
+   "z": 1.8
   },
+  "stepId": "walk-brick-step",
   "step": {
-   "hi": 0.3,
-   "lo": 0
+   "top": 0.3,
+   "x": 1.8,
+   "z": 1.5
   },
-  "capsTop": 0.3
+  "capsTop": 0.3,
+  "treadMeters": 0.15
  },
  "deckFree": [
   {
    "model": "brick-block-3-end-nodeck",
    "woodFloorInModel": false,
-   "pavingBackZ": 5.77,
-   "pavingLipZ": 8.77,
+   "pavingBackZ": 5.7,
+   "pavingLipZ": 7.5,
    "panels": 10
   },
   {
    "model": "brick-block-3-mid-nodeck",
    "woodFloorInModel": false,
-   "pavingBackZ": 5.77,
-   "pavingLipZ": 8.77,
+   "pavingBackZ": 5.7,
+   "pavingLipZ": 7.5,
    "panels": 10
   }
  ],
  "deckMetadata": {
   "models": 12,
-  "matching": 10,
+  "matching": 12,
   "worstMatchingDiffM": 0.003,
-  "known": [
-   "bank-camp: differs by 0.561 m (metadata deck inside the model's boards)",
-   "land-office-camp: differs by 0.538 m (metadata deck inside the model's boards)"
-  ],
   "rows": [
    {
     "model": "assay-office-camp",
@@ -56,9 +58,9 @@
    {
     "model": "bank-camp",
     "glb": [
-     -1.865,
-     1.665,
-     3.96,
+     -1.541,
+     1.101,
+     4.14,
      6.14
     ],
     "meta": [
@@ -67,7 +69,7 @@
      4.14,
      6.14
     ],
-    "diff": 0.561
+    "diff": 0.003
    },
    {
     "model": "bank-railroad-town",
@@ -136,9 +138,9 @@
    {
     "model": "land-office-camp",
     "glb": [
-     -1.77,
-     1.57,
-     3.19,
+     -1.47,
+     1.03,
+     3.37,
      5.28
     ],
     "meta": [
@@ -147,7 +149,7 @@
      3.37,
      5.28
     ],
-    "diff": 0.538
+    "diff": 0.003
    },
    {
     "model": "livery-stable-railroad-town",
@@ -233,20 +235,20 @@
  },
  "realDecks": {
   "fillOnRealDeckM2": 0,
-  "fillOnKnownMetadataGapM2": 2.798,
   "worst": null,
-  "deckOnDeckM2": 0
+  "deckOnDeckM2": 0,
+  "deckTriangles": 556
  },
  "page": {
   "misses": [],
   "drawn": {
-   "planks": 365,
-   "boxes": 489,
-   "woodFills": 20,
+   "planks": 334,
+   "boxes": 449,
+   "woodFills": 19,
    "planksAcross": 334,
-   "planksOnSlivers": 31,
-   "surfaces": 54,
-   "pairs": 1431,
+   "planksOnSlivers": 0,
+   "surfaces": 50,
+   "pairs": 1225,
    "maxOverlapM2": 0,
    "maxPlankOverlapM2": 0,
    "deckHeightDiffM": {
@@ -254,14 +256,14 @@
     "seams": 24
    },
    "seams": {
-    "count": 82,
-    "min": 1.8,
-    "max": 3
+    "count": 78,
+    "min": 1.78,
+    "max": 2
    },
    "steps": {
-    "planned": 11,
-    "placed": 11,
-    "brick": 6
+    "planned": 8,
+    "placed": 8,
+    "brick": 3
    },
    "panels": {
     "planned": 60,
@@ -277,7 +279,7 @@
    "brick": {
     "fills": 1,
     "fillsDrawn": 1,
-    "steps": 6,
+    "steps": 3,
     "oldMesh": false
    }
   },

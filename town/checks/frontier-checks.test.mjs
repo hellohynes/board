@@ -39,7 +39,7 @@ const walkPlan = () => ({ walks: structuredClone(plan.walks), empty: structuredC
 test('walkChecks: the planned Main Street walks pass every verify point, and the measurements are the plan\'s own', () => {
   const r = walkChecks(plan); assert.deepEqual(r.fails, []);
   assert.equal(r.measured.clearRoadwayM, plan.numbers.street.clear); assert.ok(r.measured.maxOverlapM2 < 0.01); assert.equal(r.measured.runGaps, 0); assert.equal(r.measured.doorsOnDecks, r.measured.decks);
-  assert.ok(r.measured.walkingDepthM.min >= 1.8 - 0.011 && r.measured.walkingDepthM.max <= 3.0 + 0.011, 'walking depth 1.8 m or more; the brick walk is the pack\'s 3 m panel');
+  assert.ok(r.measured.walkingDepthM.min >= 1.78 - 0.011 && r.measured.walkingDepthM.max <= 2.0 + 0.011, 'walking depth 1.78 to 2 m: the wooden decks and the pack\'s 1.8 m brick walk');
   assert.ok(r.measured.brickJoints.count > 0 && r.measured.brickJoints.maxGapM < 0.011 && r.measured.brickJoints.maxTopDiffM < 0.001, 'every brick joint has no gap and no height difference');
 });
 test('walkChecks: a missing fill, an overlapping one, a narrowed roadway, and a walk on open frontage or an alley mouth each fail', () => {
@@ -78,13 +78,26 @@ test('paving.js still matches the active pack\'s helper (run themes/town/tools/p
   const r = spawnSync('node', [`${new URL('../../themes/town/tools/paving.mjs', import.meta.url).pathname}`, '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
 });
-test('brick frontage: the plan puts every deck-free block and its ten panels where the pack\'s brickFrontage says, and the walk joins its neighbors with no gap', async () => {
-  const { brickFrontage } = await import('../engine/frontier/paving.js'), E = plan.walks.edge;
-  for (const b of plan.buildings.filter(b => b.model?.endsWith('-nodeck'))) {
-    const f = brickFrontage(b.model, b.x, E[b.side], b.side, 0), mine = plan.walks.panels.filter(p => p.id === b.id);
-    assert.ok(Math.abs(b.mz - f.building.z) < 1e-3, `${b.id} stands at z ${b.mz}, the pack says ${f.building.z}`);
-    assert.deepEqual(mine.map(p => [p.x, p.z, p.rot]), f.modules.map(m => [+m.x.toFixed(3), +m.z.toFixed(3), m.rot]), `${b.id} panels`);
-    assert.equal(mine.length, 10, `${b.id} has ten panels`);
+test('brick frontage: at each walk depth the plan puts every deck-free block, its ten panels and its end steps where the pack\'s brickFrontage and brickEnd say', async () => {
+  const { brickFrontage, brickEnd } = await import('../engine/frontier/paving.js');
+  for (const depth of [1.8, 2]) {
+    const pl = planFrontier({ snap, caps, brickDepth: depth }), E = pl.walks.edge, blocks = pl.buildings.filter(b => /-nodeck(-2m)?$/.test(b.model || ''));
+    assert.ok(blocks.length > 0 && blocks.every(b => b.model.endsWith('-2m') === (depth === 2)), `${depth} m: the deck-free blocks are the ${depth} m ones`);
+    for (const b of blocks) {
+      const f = brickFrontage(b.model, b.x, E[b.side], b.side, 0), mine = pl.walks.panels.filter(p => p.id === b.id);
+      assert.ok(Math.abs(b.mz - f.building.z) < 1e-3, `${b.id} stands at z ${b.mz}, the pack says ${f.building.z}`);
+      assert.deepEqual(mine.map(p => [p.model, p.x, p.z, p.rot]), f.modules.map(m => [m.model, +m.x.toFixed(3), +m.z.toFixed(3), m.rot]), `${b.id} panels`);
+      assert.equal(mine.length, 10, `${b.id} has ten panels`);
+    }
+    // a run that ends on a brick block ends in the pack's one step across the whole walk
+    const brickRunEnds = pl.walks.runs.flatMap(r => [['left', r.x0, r.ids[0]], ['right', r.x1, r.ids[r.ids.length - 1]]].map(([end, x, id]) => ({ r, end, x, b: pl.buildings.find(q => q.id === id) }))).filter(e => /brick/.test(e.b.model));
+    assert.ok(brickRunEnds.length > 0, `${depth} m: a run ends on a brick block`);
+    for (const e of brickRunEnds) {
+      const want = brickEnd(e.x, e.r.edge, e.r.side, e.end, depth, 0), got = pl.walks.modules.find(m => m.side === e.r.side && Math.abs(m.x - want.x) < 1e-3);
+      if (e.r.openEnds?.some(x => Math.abs(x - want.x) < 1e-3)) continue;
+      assert.ok(got && got.model === want.model && Math.abs(got.z - want.z) < 1e-3 && Math.abs(got.rot - want.rot) < 1e-6, `${e.b.id}: ${e.end} end step`);
+    }
+    assert.ok(pl.walks.modules.some(m => m.model.startsWith('walk-brick-step')), `${depth} m: the plan has a brick step`);
   }
 });
 test('walkChecks: a gap at a brick joint fails', () => {
@@ -97,10 +110,15 @@ test('the vendored planner reproduces the asset agent\'s recorded trial (boardwa
   for (const t of rec.trialRuns) {
     const r = planWalkRun({ assets: caps }, lots, { side: t.side, streetZ: -20, clear: rec.roadClearanceM, grade: 0, minDepth: 1.8 });
     assert.equal(r.curb, t.curb);
-    assert.deepEqual(r.joints.map(j => [j.from, j.to, j.depth].map(v => +v.toFixed(3))), t.joins.map(j => [j.from, j.to, j.depth].map(v => +v.toFixed(3))), `${t.side} joints`);
-    assert.deepEqual(r.placements.map(p => +p.depth.toFixed(3)), t.depths, `${t.side} depths`);
+    // the record is from 2.0.4, when every walk was padded to 1.8 m; since 2.0.6 the planner keeps an inherited 1.78 m porch as it is
+    const same = (got, want) => got === want || (want === 1.8 && got >= 1.78 && got < 1.8);
+    assert.deepEqual(r.joints.map(j => [j.from, j.to].map(v => +v.toFixed(3))), t.joins.map(j => [j.from, j.to].map(v => +v.toFixed(3))), `${t.side} joints`);
+    r.joints.forEach((j, i) => assert.ok(same(+j.depth.toFixed(3), +t.joins[i].depth.toFixed(3)), `${t.side} joint ${i} depth ${j.depth}, recorded ${t.joins[i].depth}`));
+    r.placements.forEach((p, i) => assert.ok(same(+p.depth.toFixed(3), t.depths[i]), `${t.side} placement ${i} depth ${p.depth}, recorded ${t.depths[i]}`));
+    assert.equal(r.placements.length, t.depths.length, `${t.side} placements`);
   }
-  for (const [id, piece] of Object.entries(rec.pieces)) { const a = caps[id]; assert.deepEqual(a.deckEdges, piece.sockets, `${id} sockets`); assert.equal(a.triangles, piece.triangles, `${id} triangles`); assert.deepEqual(a.sizeMeters, [1.5, 1.5], `${id} size`); }
+  // 2.0.6 rebuilt the timber step (planks across the street), so the 2.0.4 record's triangle count no longer applies to it
+  for (const [id, piece] of Object.entries(rec.pieces)) { const a = caps[id]; assert.deepEqual(a.deckEdges, piece.sockets, `${id} sockets`); if (id !== 'walk-steps') assert.equal(a.triangles, piece.triangles, `${id} triangles`); assert.deepEqual(a.sizeMeters, [1.5, 1.5], `${id} size`); }
 });
 
 // ---- gauge: measured from the renderer's own offsets
