@@ -1,11 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { removeWorktree } from '../lib/worktree-guard.mjs';
+import { removeWorktree, run as realRun } from '../lib/worktree-guard.mjs';
 import { openDb } from '../lib/db.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/remove-worktree.mjs', import.meta.url));
@@ -109,4 +109,53 @@ test('the CLI exits 2 with every reason for a dirty worktree and 0 for a clean o
   assert.equal(r.stderr.split('\n').filter(l => l.startsWith('refused:')).length, 2); assert.ok(existsSync(dirty));
   const clean = worktree(); const ok = cli(clean);
   assert.equal(ok.status, 0); assert.match(ok.stdout, /^removed: /); assert.ok(!existsSync(clean));
+});
+
+// ---- a removal that fails halfway ----
+// Ignored paths (never shown by status) that the tests plant in worktrees; the shared exclude file covers every worktree of the primary.
+before(() => { const ex = join(primary, '.git', 'info', 'exclude'); writeFileSync(ex, 'cache/\nnode_modules/\n', { flag: 'a' }); });
+const isRemove = args => args[0] === 'worktree' && args[1] === 'remove';
+const lockedDir = dir => { const d = join(dir, 'cache', 'locked'); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'f'), 'x'); return d; }; // git cannot delete a file in a read-only folder
+const trackedStatus = dir => git(dir, 'status', '--porcelain=v1', '--untracked-files=no');
+
+test('a removal that git fails halfway restores the deleted tracked files and reports git\'s message', async () => {
+  const dir = worktree(), locked = lockedDir(dir);
+  // Stand in for the part of git's deletion that happened before it hit the error: the tracked file and the .git pointer are gone when git fails.
+  const runner = (cmd, args, o) => { if (isRemove(args)) { rmSync(join(dir, 'a.txt')); rmSync(join(dir, '.git')); } return realRun(cmd, args, o); };
+  chmodSync(locked, 0o555);
+  try {
+    const r = await removeWorktree(dir, { run: runner });
+    assert.equal(r.ok, false); assert.equal(r.refused, true);
+    assert.match(r.reasons[0], /^git refused to remove it: .+/); assert.doesNotMatch(r.reasons[0], /Command failed/);
+    assert.ok(r.reasons[0].length <= 'git refused to remove it: '.length + 300);
+    assert.equal(r.reasons[1], 'removal failed, folder restored (ignored files such as node_modules may be partly gone)');
+    assert.ok(existsSync(join(dir, 'a.txt')) && existsSync(join(dir, '.git')));
+    assert.equal(trackedStatus(dir), ''); // no deleted tracked files, so a retry is not blocked by a dirty tree
+    assert.ok(existsSync(join(locked, 'f'))); // the ignored file was never touched by the restore
+  } finally { chmodSync(locked, 0o755); }
+  assert.equal((await removeWorktree(dir)).ok, true); // the retry goes through
+  assert.ok(!existsSync(dir));
+});
+
+test('git stopped by the time limit prints nothing: the result says how it ended and the folder is intact', async () => {
+  const dir = worktree();
+  const runner = (cmd, args, o) => realRun(cmd, args, isRemove(args) ? { ...o, timeout: 1 } : o); // the real kill path of execFile
+  const r = await removeWorktree(dir, { run: runner });
+  assert.equal(r.refused, true); assert.match(r.reasons[0], /^git refused to remove it: no message from git; it was stopped after the time limit \(SIGTERM\)$/);
+  assert.match(r.reasons[1], /^removal failed, folder (restored|left intact)/);
+  assert.equal(trackedStatus(dir), ''); assert.ok(existsSync(join(dir, 'a.txt')));
+  assert.equal((await removeWorktree(dir)).ok, true);
+});
+
+test('the nx daemon of a clean, pushed worktree is stopped before the in-use check; a refused worktree is left alone', async () => {
+  const marker = join(base, `nx-marker-${++n}`);
+  const plant = dir => { const bin = join(dir, 'node_modules', '.bin'); mkdirSync(bin, { recursive: true }); writeFileSync(join(bin, 'nx'), `require('node:fs').appendFileSync(${JSON.stringify(marker)}, process.argv.slice(2).join(' ') + '\\n');\n`); };
+  const dirty = worktree(); plant(dirty); writeFileSync(join(dirty, 'new.txt'), 'n\n');
+  assert.equal((await removeWorktree(dirty)).refused, true);
+  assert.ok(!existsSync(marker)); // refused for its changes: nx was not touched
+  const clean = worktree(); plant(clean);
+  const seen = []; // the in-use check runs after the daemon stop
+  const r = await removeWorktree(clean, { inUse: async () => { seen.push(existsSync(marker)); return { reasons: [] }; } });
+  assert.equal(r.ok, true); assert.deepEqual(seen, [true]);
+  assert.equal(readFileSync(marker, 'utf8'), 'daemon --stop\n');
 });
