@@ -7,12 +7,12 @@ import { rollupCards, rollupEffort, rollupFromStore, saveEffortCols } from '../l
 const open = { id: 'e', title: 'E', state: 'open' };
 const item = (id, col, more = {}) => ({ id, effortId: 'e', col, ...more });
 
-test('an effort card sits in the column of its item that needs the most attention: Building above In review', () => {
+test('an effort card sits in the column of its item that needs the most attention: Working above In review', () => {
   assert.equal(rollupEffort(open, [item('a', 'review'), item('b', 'building')]).col, 'building');
   assert.equal(rollupEffort(open, [item('a', 'review'), item('b', 'building'), item('c', 'waiting')]).col, 'waiting');
   assert.equal(rollupEffort(open, [item('a', 'review'), item('b', 'building'), item('c', 'idle', { pausedAt: 'x' })]).col, 'building', 'a parked item counts only when nothing else is open');
   const r = rollupEffort(open, [item('a', 'waiting'), item('b', 'building'), item('c', 'review')]);
-  assert.equal(r.badge, '1 waiting on you · 1 building · 1 in review');
+  assert.equal(r.badge, '1 waiting on you · 1 working · 1 in review');
 });
 
 test('a parked effort stays Parked whatever is inside, and a question inside still shows in Now', () => {

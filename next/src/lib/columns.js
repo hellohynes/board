@@ -3,7 +3,7 @@
 // The server's stages (editable in Settings) replace this list; it stays as the fallback when the server sends none.
 export const COLS = [
   { id: 'responding', title: 'Responding', kind: 'responding', color: 'var(--dt-color-surface-ai)' },
-  { id: 'building', title: 'Building', kind: 'building', color: 'var(--dt-color-surface-info-strong)' },
+  { id: 'building', title: 'Working', kind: 'building', color: 'var(--dt-color-surface-info-strong)' },
   { id: 'waiting', title: 'Waiting on you', kind: 'waiting', color: 'var(--dt-color-surface-warning-strong)' },
   { id: 'blocked', title: 'Blocked', kind: 'blocked', color: 'var(--dt-color-surface-critical-strong, var(--dt-color-surface-warning-strong))' },
   { id: 'chief', title: 'With chief', kind: 'responding', color: 'var(--dt-color-magenta-300)' },
@@ -17,7 +17,7 @@ export const COLS = [
 
 // The stage kinds automation targets, with the names Settings shows. Same set as STAGE_KINDS in lib/stages.mjs.
 export const KIND_LABELS = {
-  responding: 'Responding', building: 'Building', waiting: 'Waiting on you', blocked: 'Blocked', review: 'In review',
+  responding: 'Responding', building: 'Working', waiting: 'Waiting on you', blocked: 'Blocked', review: 'In review',
   needs: 'Needs changes', ready: 'Ready to merge', idle: 'Parked', done: 'Done',
 };
 export const STAGE_KINDS = Object.keys(KIND_LABELS);

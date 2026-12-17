@@ -49,7 +49,7 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   assert.equal(a.name, 'Alpha'); assert.equal(a.status, 'active');
   assert.deepEqual(a.tasks.map(t => t.id), ['a6', 'a1', 'a2', 'a4', 'a3'], 'stage order, then recency inside a stage; archived left out');
   assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'umbrella', 'updatedAt', 'waitingSince', 'waitsOnUser']);
-  assert.equal(a.tasks[0].stage, 'Building');
+  assert.equal(a.tasks[0].stage, 'Working');
   assert.equal(a.tasks[2].owner, 'you');
 
   const b = efforts[1];
@@ -113,7 +113,7 @@ test('GET /api/state and GET /api/efforts carry the same effort shape, and file 
   assert.equal(e.area, null); assert.equal(e.tier, null); assert.equal(e.serves, null);
   assert.deepEqual(e.counts, { events: 1, openTasks: 2, openPrs: 1, waiting: 1 }, 'the old event and the done PR do not count');
   assert.equal(e.score, 1 + 4 + 3 + 4);
-  assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Building before Waiting on you');
+  assert.deepEqual(e.tasks.map(t => t.id), ['c2', 'c1'], 'Working before Waiting on you');
   assert.deepEqual(Object.keys(e.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'umbrella', 'updatedAt', 'waitingSince', 'waitsOnUser']);
 
   const files = await getEfforts({ dir, streamsDir: streams, sessions, store: 'files' });
@@ -288,6 +288,6 @@ test('a card the board now draws in Done shows as Done in its effort, not in the
   const tasks = Object.fromEntries(buildEfforts(db, { now: new Date('2026-12-07T12:00:00.000Z') })[0].tasks.map(t => [t.id, t]));
   assert.equal(tasks['merged-pr'].stage, 'Done'); assert.equal(tasks['merged-pr'].done, true);
   assert.equal(tasks['still-open'].stage, 'In review');
-  assert.equal(tasks['paused-card'].stage, 'Building', 'a column that is not a stage (paused) falls back to the filed stage');
+  assert.equal(tasks['paused-card'].stage, 'Working', 'a column that is not a stage (paused) falls back to the filed stage');
   db.close();
 });

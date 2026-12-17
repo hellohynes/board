@@ -12,7 +12,7 @@ Each card sits in a stage (a column) and has an owner: who owes the next move. T
 - Waiting on you (`waiting`): a decision or an option to answer. Owner: you.
 - Ready to merge (`ready`): approved and clean. Owner: you.
 - Responding (`responding`) and With chief (`chief`): you sent something and the chief owes a reply. They share one kind.
-- Building (`building`): an agent or terminal is working.
+- Working (`building`): an agent or terminal is working.
 - In review (`review`): an open PR with no decision yet.
 - Needs changes (`needs`): changes requested, conflicts or failing checks.
 - Blocked (`blocked`): a terminal or an event says it is stuck.

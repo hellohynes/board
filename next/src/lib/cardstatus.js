@@ -1,5 +1,5 @@
 // The drawer's Status menu and the line under a card's title, as plain data so they can be checked without a browser.
-// A card's own status (Building, In review, Needs changes, Done ...) is derived from live evidence: the menu shows it as text
+// A card's own status (Working, In review, Needs changes, Done ...) is derived from live evidence: the menu shows it as text
 // and never offers it as a choice. The menu only sets what a person can decide: hold, pause, archive and their undo.
 import { dateOnly, dateTime } from './clock.js';
 
