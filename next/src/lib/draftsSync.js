@@ -81,6 +81,12 @@ export function fitDrafts(cardOf) {
     if (JSON.stringify(have) !== JSON.stringify(fit)) d.dec = fillDec(fit);
   });
 }
+// Whose drafts are still wanted after a push: lane cards, and effort cards (their drawer's comment box is keyed 'effort:<id>', which is never a lane card id).
+export function draftIsLive(cards, effortCards) {
+  const ids = new Set((cards || []).map(c => c.id));
+  (effortCards || []).forEach(e => ids.add('effort:' + e.id));
+  return id => ids.has(id);
+}
 // A card that is gone takes its drafts with it. Call only after a clean board load, so a read error never wipes them.
 export function pruneDrafts(isLive) {
   store.prune(isLive);

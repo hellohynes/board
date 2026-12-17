@@ -4,7 +4,7 @@ import { computed, nextTick, reactive, shallowRef } from 'vue';
 import { stageCols } from './lib/columns.js';
 import { nowRows, queueCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
-import { confirmSend, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
+import { confirmSend, draftIsLive, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 import { isNoteOnly } from './lib/rounds.js';
 import { sameEffort } from './lib/efforts.js';
 import { asLaneCard, effortMatchText } from './lib/effortcard.js';
@@ -272,7 +272,7 @@ export function applyState(p) {
     // drafts follow the card as it is now; a card that is gone takes its drafts with it, but only after a clean read
     const byId = Object.fromEntries(p.board.cards.map(c => [c.id, c]));
     fitDrafts(id => byId[id]);
-    if (!next.error) pruneDrafts(id => !!byId[id]);
+    if (!next.error) pruneDrafts(draftIsLive(p.board.cards, next.effortCards));
   }
   server.value = next;
   if (focused) nextTick(() => restoreFocus(focused));
