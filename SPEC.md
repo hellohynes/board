@@ -329,14 +329,27 @@ Agents reach the board through a small set of MCP tools. The old names keep work
   - **What it writes.** An item gets the usual `archive` row with `by: chief` and the reason, so the Archived view shows `Archived by chief: <reason>`. An effort gets `state: archived`, `state_by: chief` and `state_reason`. One `op` event records the actor (the chief's address), `refs.by: chief` and the undo steps. The user's Undo (by seq) and Restore (`restore_item`, `restore_effort`) work on it as on the user's own archive. The same entry points: MCP `archive_effort { effort, reason, approved_by?, role, address }` and `archive_item { item, reason, approved_by?, role, address }`; CLI `node bin/op.mjs archive_effort '{"effort":"<id>","reason":"<why>"}' --role chief:dialpad --address t1 [--approved-by "<who>"]` (and `archive_item '{"item":"<id or code>",...}'`).
   - **Not checked.** The board cannot see a live terminal on a done item, and the stored PR state can be a refresh behind: both are the chief's to look at, and `approved_by` is the way past a stale not-done answer.
 
-## Organize view (read only)
+## Organize view
 
-The Organize tab shows a suggested sorting of efforts into areas. `GET /api/organize` (`lib/organize.mjs`) reads `organize/draft-areas.json` (area order, which effort id sits in which area, extra tags) and the store, and writes nothing. The `efforts.area` column is not used: it means the login org.
+The Organize tab sorts efforts into areas and lets a person change the sorting. `GET /api/organize` (`lib/organize.mjs`) reads the store and `organize/draft-areas.json` (area order, which effort id sits in which area, suggested tags) and writes nothing. The `efforts.area` column is not used: it means the login org.
 
-- An effort the file does not list lands in the last area (Unsorted); a listed id with no effort is skipped.
-- An effort with a parent is a milestone of that parent (the board-rebuild phases): listed in order under it, and its cards count toward the parent.
-- A live card is not archived, not done and not merged. Last activity is the newest `tasks.updated_at` of the effort's cards. Quiet means open with no card activity for 14 days (an open effort with no cards is quiet).
-- Unplaced cards are live cards with no effort. Each is listed under the effort whose id is its stream; the ones with no stream are the final list.
+**What is saved and what is only a suggestion.** The page says so under its title.
+- **Area.** `efforts.organize_area` (new column) holds the area a person picked (the nine areas or Unsorted; the dropdown on each row). Until an effort has one, the draft file's area is the suggestion (the row says `suggested`; a saved one says `saved`). A saved area wins. An effort the file does not list lands in Unsorted.
+- **Tags.** Saved tags are the `effort_tags` rows (the board's existing tag table). Until an effort has any, the draft file's tags show as suggestions (dashed). The Tags form saves one batch of `add_tag` / `remove_tag` (one Undo), and the first edit saves the suggested tags with it. A suggested tag has no remove button until saved.
+- **Everything else on the page is a saved change**, each its own operation in the History with an Undo toast: merge, put a card in an effort, Keep, Park, Close.
+
+**Operations.** The page runs them as a person through `POST /api/op` and `POST /api/batch` (the board's Origin and `X-Board-Request` gate); there is no Organize-only route. All are person-only: an agent that tries any of them is refused (`WHO` and `AGENT_NEVER` in `lib/ops.mjs`), and no role rule was loosened.
+- `set_organize_area { effort, area }`: sets `organize_area`. The area must be one of the draft file's area ids. A milestone has none (it follows its parent).
+- `merge_efforts { effort, into, reason, no_milestones: true }` (existing op): the source's cards, tags and links move to the target; the source becomes `merged` with `merged_into` naming the target and the reason (`Merged into "<target>" (<id>) from the Organize page.`) as its `state_reason`; its id stays an alias of the target. With `no_milestones` a milestone (an effort with a parent), an effort that has milestones, or a target that is a milestone is refused. A merged effort is not listed.
+- `move_item { item, to }` (existing op): "Put in effort" for a loose card. The picker starts on the effort whose id is the card's stream when there is one.
+- `keep_effort { effort }`: sets `efforts.quiet_until` to now + 14 days. Open efforts only. It changes nothing else; the quiet flag is hidden until then and the row says `kept until <day>`.
+- `park_effort`, `close_effort { effort, reason }` (existing ops): Park, and Close. The page asks for the reason and will not send an empty one; it is stored as the effort's `state_reason`. Nothing closes by itself.
+
+**Reading.** An effort row carries `area`, `areaSaved`, `tags`, `tagsSaved`, `state`, `stateReason`, `keptUntil`.
+- An effort with a parent is a milestone of that parent (the board-rebuild phases): listed in order under it, and its cards count toward the parent. It has no merge button.
+- A live card is not archived, not done and not merged. Last activity is the newest `tasks.updated_at` of the effort's cards. Quiet means open, not kept, and no card activity for 14 days (an open effort with no cards is quiet).
+- Unplaced cards are live cards with no effort. Each is listed under the effort whose id is its stream; the ones with no stream are the final list; one that names a stream with no effort is listed apart.
+- Migration: `migrateModel` (`lib/modelschema.mjs`) adds `organize_area` and `quiet_until` to `efforts` on server start, only when missing; it never rewrites a value.
 
 ## Worktree sweeper
 

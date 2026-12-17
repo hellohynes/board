@@ -35,10 +35,10 @@ test('GET /api/organize returns the areas, counts and unplaced cards for a tiny 
     try {
       const j = await (await fetch(`http://127.0.0.1:${board.port}/api/organize`)).json();
       assert.equal(j.ok, true);
-      assert.deepEqual(Object.keys(j).sort(), ['areas', 'asOf', 'counts', 'noEffortNoStream', 'ok', 'quietDays', 'streamWithoutEffort', 'suggested']);
+      assert.deepEqual(Object.keys(j).sort(), ['areas', 'asOf', 'counts', 'keepDays', 'noEffortNoStream', 'ok', 'quietDays', 'streamWithoutEffort', 'suggested']);
       assert.deepEqual(j.areas.map(a => a.id), ['a', 'empty', 'unsorted']);
       const alpha = j.areas[0].efforts[0];
-      assert.deepEqual(Object.keys(alpha).sort(), ['id', 'lastActivity', 'liveCards', 'milestones', 'quiet', 'state', 'tags', 'title', 'totalCards', 'unplaced']);
+      assert.deepEqual(Object.keys(alpha).sort(), ['area', 'areaSaved', 'id', 'keptUntil', 'lastActivity', 'liveCards', 'milestones', 'quiet', 'state', 'stateReason', 'tags', 'tagsSaved', 'title', 'totalCards', 'unplaced']);
       assert.deepEqual([alpha.liveCards, alpha.totalCards, alpha.quiet, alpha.tags], [2, 3, false, ['kits']]); // the phase's card counts toward the parent
       assert.deepEqual(alpha.milestones.map(m => m.id), ['alpha-1']);
       assert.deepEqual(alpha.unplaced.map(c => c.id), ['t4']);
