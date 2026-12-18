@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openAsk } from '../src/lib/openask.js';
+
+const items = [
+  { id: 'a', title: '1. Size', question: 'Keep the  figure\nat true size?' },
+  { id: 'b', title: '2. Next', question: 'Ship it?' },
+];
+
+test('shows the first open question and how many more are open', () => {
+  assert.deepEqual(openAsk({ decision: { items, open: ['a', 'b'] } }), { text: 'Keep the figure at true size?', title: '1. Size', more: 1 });
+});
+
+test('skips answered questions: the first open one leads', () => {
+  assert.equal(openAsk({ decision: { items, open: ['b'] } }).text, 'Ship it?');
+});
+
+test('has nothing for an answered or non-decision card', () => {
+  assert.equal(openAsk({ decision: { items, open: [] } }), null);
+  assert.equal(openAsk({}), null);
+});

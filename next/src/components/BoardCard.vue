@@ -11,6 +11,7 @@ import Hl from './Hl.vue';
 import { COL_STATUS } from '../lib/columns.js';
 import { ACTIVITY_WORD } from '../lib/stages.js';
 import { TYPE_LABEL, waitType } from '../lib/effortcards.js';
+import { openAsk } from '../lib/openask.js';
 import StatusBadge from './StatusBadge.vue';
 import CardMenu from './drawer/CardMenu.vue';
 import PrChip from './PrChip.vue';
@@ -50,6 +51,8 @@ const summary = computed(() => {
   const s = props.card.line || String((props.card.drawer && props.card.drawer.summary) || '').replace(/^TL;?DR:?\s*/i, '');
   return /^[a-z]/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 });
+// A decision card says the question it is waiting on, so the face shows what to answer; the summary is only the fallback.
+const ask = computed(() => openAsk(props.card));
 // The two PRs that matter most: open ones before merged or closed ones, in their own order.
 const shownPrs = computed(() => [...prs.value].sort((a, b) => rank(a) - rank(b)).slice(0, 2));
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
@@ -100,7 +103,11 @@ function filterStream() {
           <pr-chip v-for="p in shownPrs" :key="`${p.repo}#${p.n}`" :pr="p" />
           <span v-if="morePrs > 0" class="prs__more" :title="`${morePrs} more in the drawer`">+{{ morePrs }}</span>
         </div>
-        <dt-text v-if="summary" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="card__line" :title="summary"><hl :text="summary" /></dt-text>
+        <div v-if="ask" class="card__ask" data-ask>
+          <dt-text as="p" variant="body-sm" size="100" :max-lines="3" class="card__line" :title="ask.text"><strong class="card__ask-label">Your question</strong> <hl :text="ask.text" /></dt-text>
+          <span v-if="ask.more > 0" class="card__ask-more" :title="`${ask.more} more in the drawer`">+{{ ask.more }} more {{ ask.more === 1 ? 'question' : 'questions' }}</span>
+        </div>
+        <dt-text v-else-if="summary" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="card__line" :title="summary"><hl :text="summary" /></dt-text>
         <div class="card__row">
           <span v-if="isNew" class="new-mark">New</span>
           <span class="age" :data-ts="t || ''"><hl :text="waiting || (t ? rel(t) : '')" /></span>
