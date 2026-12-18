@@ -42,12 +42,12 @@ test('Delete and Backspace archive the focused board card; a field, a modifier o
   assert.deepEqual(calls, []);
 });
 
-test('with no card focused, the open drawer is archived; an effort goes through the Archive button action', async () => {
+test('the open panel is never archived by the key; a focused effort card goes through the Archive button action', async () => {
   const { calls, deps } = mk();
-  const page = el({ tag: 'aside' });
-  assert.equal(await onArchiveKey(key('Delete', page), { ...deps, view: { type: 'card', id: 'c1' } }), true);
-  assert.equal(await onArchiveKey(key('Delete', page), { ...deps, view: { type: 'effortcard', id: 'effort:e1' } }), true);
-  assert.equal(await onArchiveKey(key('Delete', page), { ...deps, view: { type: 'effortcard', id: 'effort:e2' } }), false, 'a done effort has no Archive button, so no key');
-  assert.equal(await onArchiveKey(key('Delete', page), { ...deps, view: { type: 'settings' } }), false);
-  assert.deepEqual(calls, [['card', 'c1'], ['effort', 'e1']]);
+  const panel = el({ tag: 'aside' });
+  assert.equal(await onArchiveKey(key('Delete', panel), { ...deps, view: { type: 'card', id: 'c1' } }), false, 'focus on the panel, the state right after every open');
+  assert.equal(await onArchiveKey(key('Backspace', panel), { ...deps, view: { type: 'effortcard', id: 'effort:e1' } }), false);
+  assert.equal(await onArchiveKey(key('Delete', el({ id: 'effort:e1' })), deps), true);
+  assert.equal(await onArchiveKey(key('Delete', el({ id: 'effort:e2' })), deps), false, 'a done effort has no Archive button, so no key');
+  assert.deepEqual(calls, [['effort', 'e1']]);
 });

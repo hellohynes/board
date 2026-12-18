@@ -1,7 +1,7 @@
 // The drawer's state machine: which view is open, where focus goes on open and close, the #card= address, toasts, archive and restore.
 // Ported from app/src/board.js (openView, closeDrawer, syncHash, openFromHash, toast, setArchived).
 import { computed, nextTick, ref } from 'vue';
-import { cardById, effortCards, postJson, reloadState, ui } from '../store.js';
+import { atId, cardById, effortCards, postJson, reloadState, ui } from '../store.js';
 import { findCard, format, parse } from './hash.js';
 import { isEffortId } from './effortcard.js';
 import { resolveCard } from './effortcards.js';
@@ -62,6 +62,30 @@ export async function openView(view, from) {
   await nextTick();
   // The drawer itself takes focus (no ring, it is not a control); chat and new effort open on their text field.
   focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
+  await afterLayout();
+  revealCard(atId.value);
+}
+
+// ---------- keep the open card in sight ----------
+// The panel narrows the board, so the card you clicked can end up under it. Two animation frames after the open the new width is laid out
+// (the panel measures its work area once mounted): then the card's column is scrolled into the board, and the card into its list.
+const afterLayout = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const REVEAL_PAD = 16; // px of air kept around the card
+export function revealCard(id) {
+  const btn = id && document.querySelector(`#board [data-open="${CSS.escape(id)}"]`);
+  const card = btn && btn.closest('.card'), col = card && card.closest('.col'), board = document.getElementById('board');
+  if (!card || !col || !board) return;
+  // sideways: the whole column, so the card is not cut by the board's edge or by the panel (a column wider than the board lines up with its left edge)
+  const b = board.getBoundingClientRect(), c = col.getBoundingClientRect();
+  if (c.width + 2 * REVEAL_PAD > b.width || c.left < b.left + REVEAL_PAD) board.scrollLeft += c.left - (b.left + REVEAL_PAD);
+  else if (c.right > b.right - REVEAL_PAD) board.scrollLeft += c.right - (b.right - REVEAL_PAD);
+  // up or down: the card inside its own list (a card taller than the list lines up with the list's top)
+  const list = card.closest('.col__cards');
+  if (list) {
+    const l = list.getBoundingClientRect(), k = card.getBoundingClientRect();
+    if (k.height > l.height || k.top < l.top) list.scrollTop += k.top - l.top;
+    else if (k.bottom > l.bottom) list.scrollTop += k.bottom - l.bottom;
+  }
 }
 // An older round that was folded into its effort opens the effort's card, with that round named so its History group opens.
 // An effort whose only open item is one question waiting on you opens straight to that question (its header links back to the effort).
@@ -80,7 +104,7 @@ export const openCard = id => {
 
 export async function closeDrawer() {
   if (!ui.view) return;
-  const id = ui.sel, ret = returnEl;
+  const id = atId.value || ui.sel, ret = returnEl; // the board card that stands for the open view (an effort with one question: the effort card)
   ui.view = null; ui.sel = null; returnEl = null;
   syncHash();
   await nextTick(); // the page must be live again (not inert) before focus goes back

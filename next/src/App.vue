@@ -53,8 +53,10 @@ watch(() => ui.loaded, ok => { if (ok) openFromHash(setPage); });
 
 const onHash = () => openFromHash(setPage);
 // Esc closes the topmost layer: the image preview, then the stream filter (which closes itself and returns focus), then the drawer.
+// Esc does nothing while a field has focus: a person typing a comment or an answer must not lose the panel by reaching for Esc.
+const inField = el => !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 function onEscape(e) {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || inField(e.target)) return;
   if (closeZoom()) { e.stopPropagation(); return; }
   if (document.querySelector('.d-popover__dialog[aria-label="Streams"]:not([aria-hidden="true"])')) return; // the stream filter is open: it closes itself on this Esc, the drawer stays
   closeDrawer();
@@ -73,9 +75,9 @@ const newEffort = e => {
   if (ui.view && ui.view.type === 'effort') document.getElementById('effort-text')?.focus();
   else openView({ type: 'effort' }, null);
 };
-// Delete or Backspace archives the focused card, else the open drawer's card (lib/archiveKey.js has the rules).
+// Delete or Backspace archives the board card that has focus, never the open panel's card (lib/archiveKey.js has the rules).
 const archiveKey = e => onArchiveKey(e, {
-  view: ui.view, cardById: cardById.value, effortCardById: effortCardById.value,
+  cardById: cardById.value, effortCardById: effortCardById.value,
   archiveCard: id => setArchived(id, true), archiveEffort,
 });
 let stopAtt = null;

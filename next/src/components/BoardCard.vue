@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import { DtBadge, DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch, DtIconMessage } from '@dialpad/dialtone-icons/vue';
-import { ageMs, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
+import { ageMs, atId, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, streamById, ui } from '../store.js';
 import { clock } from '../lib/clock.js';
 import { setArchived } from '../lib/drawer.js';
 import { drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
@@ -61,7 +61,7 @@ function filterStream() {
     <dt-box
       as="article" class="card" :data-id="card.id" position="relative" surface="primary-opaque" border-color="default" border-width="100"
       draggable="true" @dragstart="dragStart(card, $event)" @dragend="dragEnd" @dragover="dragOver(card, $event)" @dragleave="dragLeave(card)" @drop="drop(card, $event)"
-      :class="{ 'card--drop': drag.over === card.id, 'card--dragging': drag.id === card.id, 'card--selected': ui.sel === card.id, 'card--answered': answered, 'card--responding': card.respond, 'card--newreply': newReply }"
+      :class="{ 'card--drop': drag.over === card.id, 'card--dragging': drag.id === card.id, 'card--selected': atId === card.id, 'card--answered': answered, 'card--responding': card.respond, 'card--newreply': newReply }"
     >
       <dt-button class="card__archive" importance="clear" kind="muted" size="100" :data-archive="card.id" :aria-label="`Archive: ${card.title}`" title="Archive (not moving forward with this). Key: Delete" @click.stop="setArchived(card.id, true)"><template #startIcon><dt-icon-archive size="200" /></template></dt-button>
       <span class="card__menu"><card-menu :card="card" @history="emit('open', card.id)" /></span>

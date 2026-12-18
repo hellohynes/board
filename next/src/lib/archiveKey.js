@@ -1,5 +1,5 @@
-// Delete or Backspace archives the card you are looking at. Pure: no store or Vue import, so a test can drive it with plain objects.
-// Which card: the board card with keyboard focus, else the open drawer's card or effort. The page has no hover selection, so none is invented.
+// Delete or Backspace archives the board card that has keyboard focus, and only that one. Pure: no store or Vue import, so a test can drive it with plain objects.
+// The open panel is not a target: the panel takes focus when a card opens, so one stray key right after opening would otherwise archive it. The page has no hover selection, so none is invented.
 // The action is the page's own (setArchived for an item, the Archive button's archive_effort for an effort), so the toast and its Undo are the same.
 import { effortIdOf, isEffortId } from './effortcard.js';
 
@@ -19,9 +19,9 @@ export const focusedCardId = el => {
   return card ? card.getAttribute('data-id') : '';
 };
 
-// What the key would archive, or null. `ctx`: { view, cardById, effortCardById, focusedId }.
+// What the key would archive, or null. `ctx`: { cardById, effortCardById, focusedId }.
 export function archiveTarget(ctx) {
-  const id = ctx.focusedId || (ctx.view && (ctx.view.type === 'card' || ctx.view.type === 'effortcard') ? ctx.view.id : '');
+  const id = ctx.focusedId;
   if (!id) return null;
   if (isEffortId(id)) {
     const ec = ctx.effortCardById[effortIdOf(id)];
@@ -31,7 +31,7 @@ export function archiveTarget(ctx) {
   return card && !card.archived ? { kind: 'card', id } : null;
 }
 
-// The keydown handler. `deps`: { view, cardById, effortCardById, archiveCard(id), archiveEffort(effort) }. Returns true when it archived (or started to).
+// The keydown handler. `deps`: { cardById, effortCardById, archiveCard(id), archiveEffort(effort) }. Returns true when it archived (or started to).
 // A held key repeats, and after one archive focus moves to the next card, so a repeat would clear the lane: it is ignored, and so is a second press while one runs.
 let running = false;
 export async function onArchiveKey(e, deps) {

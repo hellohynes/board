@@ -83,6 +83,14 @@ export const effortCardById = computed(() => Object.fromEntries(effortCards.valu
 const carded = computed(() => new Set(effortCards.value.flatMap(e => [e.id, ...(e.sections || []).map(s => s.id)])));
 // An effort with nothing live in it (the server flags it `empty`) is not a card on the columns: the Efforts table lists it with an Empty tag, and its drawer still opens.
 export const laneCards = computed(() => [...activeCards.value.filter(c => !c.effortId || !carded.value.has(c.effortId)), ...effortCards.value.filter(e => !e.empty).map(asLaneCard)]);
+// The lane card that stands for what the panel shows: the card itself, or its effort card when the open card is an item inside one (an effort with one
+// waiting question opens as that question). Null when nothing on the board stands for it. Highlight, scroll-into-view and focus return all use this id.
+export const atId = computed(() => {
+  const id = ui.sel; if (!id) return null;
+  if (laneCards.value.some(c => c.id === id)) return id;
+  const e = effortCards.value.find(x => (x.itemIds || []).includes(id) || (x.sections || []).some(sec => (sec.itemIds || []).includes(id)));
+  return e && laneCards.value.some(c => c.id === 'effort:' + e.id) ? 'effort:' + e.id : null;
+});
 // The Now panel's rows, and the one queue number the Now tab badge, the header count and
 // "N more need you" + 1 all read.
 export const nowItems = computed(() => server.value.items || []);
