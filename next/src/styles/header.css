@@ -11,10 +11,16 @@
   .refresh { flex: none; white-space: nowrap; }
   .panel-mode__check { display: inline-flex; margin-inline-end: var(--dt-spacing-50); }
 
+  /* One row from 1240 px up: when the bar is tight the search field gives up room first (a stale or offline indicator adds a button). Narrower, the bar wraps to a second row so nothing is cut off. */
+  @media (min-width: 1240px) {
+    .top { flex-wrap: nowrap; }
+    .search { min-width: var(--dt-layout-200); }
+    .top .d-btn { white-space: nowrap; }
+  }
+
   @media (max-width: 760px) {
     .view-tabs { order: 1; }
-    .fresh, .waiting-count, #settings-btn, #chat-btn { order: 2; }
-    .fresh__when { display: none; }
+    .fresh, #menu-btn, #chat-btn { order: 2; }
     .panel-mode { display: none; } /* Beside and Over mean nothing on a phone: the panel is full screen */
   }
 

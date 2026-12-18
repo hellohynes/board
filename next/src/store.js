@@ -226,7 +226,10 @@ function openArrivals() {
   if (changed) persist();
 }
 // cards that match the search and the stream filter, whether or not their column is open
-export const shownCount = computed(() => { const ids = new Set(boardStages.value.map(c => c.id)); return laneCards.value.filter(c => ids.has(c.col) && visible(c)).length; });
+// The cards the board draws: the stages without Done, plus Paused and On hold. The header counts these, never the Done cards that are not drawn.
+const drawnIds = computed(() => new Set([...boardStages.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
+export const drawnCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col)).length);
+export const shownCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col) && visible(c)).length);
 // There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
 
 // ---------- applying the server's state ----------
