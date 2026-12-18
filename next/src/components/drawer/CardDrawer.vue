@@ -41,7 +41,7 @@ const body = computed(() => {
 const where = computed(() => (c.value.pin ? `This card is pinned, so it stays in ${colTitle(c.value.col)}.` : c.value.was ? `It goes back to ${colTitle(c.value.was.col)} when the chief replies.` : ''));
 // A live card no effort holds is drawn on its own (marked No effort yet); its drawer places it. Only once the board has efforts at all.
 const unplaced = computed(() => !c.value.effortId && !c.value.archived && !c.value.collapsedInto && c.value.col !== 'done' && effortCards.value.length > 0);
-const toHistory = () => document.getElementById('card-history')?.scrollIntoView({ block: 'start' });
+const toHistory = () => { const el = document.getElementById('card-history'); const acc = el && el.querySelector('details'); if (acc) acc.open = true; el?.scrollIntoView({ block: 'start' }); };
 // Opening a decision card is one card_opened event; the server ignores a second post for the same open.
 onMounted(() => {
   if (!c.value.decision) return;

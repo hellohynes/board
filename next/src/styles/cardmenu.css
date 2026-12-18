@@ -33,6 +33,14 @@
   .place-effort__pick { flex: 1 1 16rem; min-inline-size: 0; }
   .card__tag { font-size: var(--dt-font-size-100); padding-inline: var(--dt-spacing-200); border-radius: var(--dt-size-radius-pill, 999px); background: var(--dt-color-surface-secondary); color: var(--dt-color-foreground-secondary); }
   .card-history { padding: var(--dt-spacing-400); border-block-start: 1px solid var(--dt-color-border-subtle); }
+  .card-history__sum { cursor: pointer; list-style: none; display: block; }
+  .card-history__sum::-webkit-details-marker { display: none; }
+  .card-history__sum .card-history__title { display: inline-flex; align-items: baseline; gap: var(--dt-spacing-200); margin: 0; }
+  .card-history__sum .card-history__title::before { content: "\25B8"; display: inline-block; transition: transform 0.12s; }
+  .card-history__acc[open] > .card-history__sum .card-history__title::before { transform: rotate(90deg); }
+  .card-history__acc[open] > .card-history__sum { margin-block-end: var(--dt-spacing-300); }
+  .card-history__sum:focus-visible { outline: 2px solid var(--dt-color-border-focus); outline-offset: 2px; }
+  .card-history__n { color: var(--dt-color-foreground-tertiary); font-weight: normal; }
   .card-history__title { margin: 0 0 var(--dt-spacing-300); font-size: var(--dt-font-size-200); }
   .card-history__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-300); }
   .card-history__row { display: grid; grid-template-columns: 1fr auto; gap: var(--dt-spacing-100) var(--dt-spacing-300); align-items: start; }

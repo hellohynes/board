@@ -23,11 +23,13 @@ async function undo(o) {
   if (!r.ok) error.value = r.error;
 }
 const shown = computed(() => ops.value);
+
 </script>
 
 <template>
   <section id="card-history" class="card-history" aria-label="History">
-    <h3 class="card-history__title">History</h3>
+    <details class="card-history__acc">
+      <summary class="card-history__sum"><h3 class="card-history__title">History <span class="card-history__n">{{ shown.length }}</span></h3></summary>
     <p v-if="!shown.length" class="muted">Nothing has been merged, moved, parked or tagged here yet.</p>
     <ul v-else class="card-history__list">
       <li v-for="o in shown" :key="o.seq" class="card-history__row" :class="{ 'card-history__row--undone': o.undone }" :data-op="o.op" :data-seq="o.seq">
@@ -37,5 +39,6 @@ const shown = computed(() => ops.value);
       </li>
     </ul>
     <p v-if="error" class="card-menu__error" role="alert">{{ error }}</p>
+    </details>
   </section>
 </template>

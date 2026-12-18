@@ -9,6 +9,7 @@ import { effortById, runWithUndo } from '../../lib/model.js';
 import { effortIdOf, groupItems } from '../../lib/effortcard.js';
 import { itemPrs } from '../../lib/effortcards.js';
 import { COL_STATUS } from '../../lib/columns.js';
+import { ACTIVITY_WORD } from '../../lib/stages.js';
 import { openCard, toast } from '../../lib/drawer.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import CardMenu from '../drawer/CardMenu.vue';
@@ -86,6 +87,7 @@ async function run(op, text, extra = {}) {
             <span v-if="rowPrs(c).length" class="prs effort-drawer__prs"><pr-chip v-for="p in rowPrs(c).slice(0, ROW_PRS)" :key="`${p.repo}#${p.n}`" :pr="p" /><span v-if="rowPrs(c).length > ROW_PRS" class="prs__more">+{{ rowPrs(c).length - ROW_PRS }}</span></span>
           </span>
           <span class="effort-drawer__col">{{ c.ownCol && c.ownCol !== c.col ? stageName(c.ownCol) : stageName(c.col) }}</span>
+          <span v-if="ACTIVITY_WORD[c.activity]" class="live effort-drawer__live" :data-activity="c.activity"><span class="live__dot" aria-hidden="true" /><span class="live__t">{{ ACTIVITY_WORD[c.activity] }}</span></span>
           <status-badge v-if="(c.ownStatus || c.status) && (c.ownStatus || c.status) !== COL_STATUS[c.ownCol || c.col]" :status="c.ownStatus || c.status" />
         </li>
       </ul>
