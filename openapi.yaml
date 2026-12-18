@@ -24,6 +24,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/State' }
+  /api/town/effort/{id}:
+    get:
+      summary: One effort and its tasks for the town's detail panel (read only)
+      description: |
+        Built from the same state the page reads; it writes nothing. `stage` is the column name, `label` the card's status line
+        (the stage name when it has none), `since` when the card entered its column. Tasks come in column order, newest first inside a column.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: "{ ok: true, effort: { id, title, area, state, code, since }, tasks: [{ id, title, stage, label, since }] }"
+          content:
+            application/json:
+              schema: { type: object }
+        '404': { description: "{ ok: false, error: 'no such effort' }" }
   /api/organize:
     get:
       summary: The Organize page's sorting (read only)

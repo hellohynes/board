@@ -1,10 +1,15 @@
-// The details panel (round 5 item 7). One click on a building, or on a telegram, opens it with that effort's
-// board facts and nothing else: what the snapshot carries (state, merged PRs, open questions, runs, parent,
-// sub-efforts, dates) and a link to its card. A telegram opens it on the effort's open questions, its link on the
-// decision card. Esc, the close button or a click on empty ground closes it.
+// The details panel: one click on a building, or on a telegram, opens it. It is a floating, non-modal sheet in Look 4
+// (weathered paper, engraved header band; look4.css). Buildings listed in REAL_EFFORTS show the board's real tasks,
+// fetched when they are clicked; every other building shows the board facts the sample snapshot carries.
+// If the real data cannot be fetched, the panel falls back to the sample facts and says so in a plain note.
+// A telegram opens it on the effort's open questions, its link on the decision card. Esc, the close button or a click on empty ground closes it.
+import { REAL_EFFORTS, REAL_EFFORT_URL, tierFor } from './config.js';
+import { headerBand, initialsOf } from './look4.js';
+
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const day = iso => { const d = iso && new Date(iso); return d && !isNaN(d) ? DATE.format(d) : null; };
 const STATE = { active: 'Active', 'needs-you': 'Needs you', closed: 'Closed', paused: 'Paused', blocked: 'Blocked' };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // The rows for one effort, from the snapshot only. Exported so the check can rebuild them independently of the DOM.
 export function effortFacts(snap, e, { question = false } = {}) {
@@ -22,25 +27,98 @@ export function effortFacts(snap, e, { question = false } = {}) {
   return rows;
 }
 
-export function createPanel({ snap, cards, onClose }) {
-  const el = document.createElement('aside'); el.id = 'panel'; el.hidden = true; el.setAttribute('aria-live', 'polite');
+const BADGE = { 'Waiting on you': 'warn', 'Awaiting you': 'warn', Blocked: 'crit', 'Needs changes': 'crit', 'Changes requested': 'crit', 'Ready to merge': 'pos', Mergeable: 'pos', Answered: 'pos', Working: 'info', Responding: 'info' };
+const ago = iso => { const t = Date.parse(iso); if (isNaN(t)) return ''; const m = Math.floor(Math.max(0, Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return `${m} min`; const h = Math.floor(m / 60); return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`; };
+const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+// The real task list, grouped by stage in the order the endpoint sends (column order). The Done group starts folded.
+export function tasksHtml(tasks, { doneOpen = false } = {}) {
+  if (!tasks.length) return '<p class="note note--quiet">No tasks in this effort yet.</p>';
+  const groups = []; for (const t of tasks) { const g = groups.find(x => x.stage === t.stage); g ? g.items.push(t) : groups.push({ stage: t.stage, items: [t] }); }
+  return groups.map(g => {
+    const done = g.stage === 'Done';
+    const head = done ? `<h3 class="h"><button type="button" class="fold" aria-expanded="${doneOpen}">${esc(g.stage)} <span class="n">${g.items.length}</span></button></h3>` : `<h3 class="h">${esc(g.stage)} <span class="n">${g.items.length}</span></h3>`;
+    const rows = !done || doneOpen ? `<ul class="tasks">${g.items.map(t => `<li class="task" data-task="${esc(t.id)}"><span class="task__title">${esc(t.title)}</span><span class="task__meta">${t.label && t.label !== t.stage ? `<span class="badge" data-t="${BADGE[t.label] || 'neutral'}">${esc(t.label)}</span>` : ''}${t.since ? `<span title="${esc(t.since)}">since ${esc(ago(t.since))}</span>` : ''}</span></li>`).join('')}</ul>` : '';
+    return `<section aria-label="${esc(g.stage)}">${head}${rows}</section>`;
+  }).join('');
+}
+
+export function createPanel({ snap, cards, onClose, fetchJson = u => fetch(u).then(r => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); }) }) {
+  const el = document.createElement('aside'); el.id = 'panel'; el.hidden = true; el.setAttribute('aria-live', 'polite'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-labelledby', 'ov-title');
   document.body.append(el);
-  let current = null;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  function open(effort, { question = false, others = [] } = {}) {
-    const s = snap(), which = question ? 'decision' : 'effort', id = question ? (effort.decisionCardId || effort.cardId) : effort.cardId;
-    current = { effort, question };
-    el.dataset.effortId = effort.id; el.dataset.which = which;
-    el.innerHTML = `<header><h2>${esc(effort.name)}</h2><button type="button" class="close" aria-label="Close">×</button></header>
-      <dl>${effortFacts(s, effort, { question }).map(([k, v]) => `<div data-fact="${esc(k)}"${question && k === 'Open questions' ? ' class="focus"' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      ${others.length ? `<p class="others">Also here: ${others.map(o => `<button type="button" class="other" data-effort-id="${esc(o.id)}">${esc(o.name)}</button>`).join(' ')}</p>` : ''}
-      ${id ? `<a class="open-card" href="/#card=${encodeURIComponent(id)}">${question ? 'Open decision card' : 'Open card'}</a>` : '<p class="nocard">No card</p>'}`;
-    el.hidden = false;
-    el.querySelector('.close').onclick = () => close();
-    for (const b of el.querySelectorAll('button.other')) b.onclick = () => { const o = s.efforts.find(x => x.id === b.dataset.effortId); if (o) open(o, { others: [effort, ...others.filter(x => x !== o)] }); };
-    const a = el.querySelector('a.open-card');
-    if (a) { a.onclick = ev => { ev.preventDefault(); cards.open(effort, ev, which); }; a.onauxclick = ev => { if (ev.button === 1) { ev.preventDefault(); cards.open(effort, ev, which); } }; a.focus({ preventScroll: true }); }
+  let current = null, seq = 0, doneOpen = false, redraw = null;
+
+  // The bottom edge stops above the map inset, so the panel never covers a scene control.
+  function place() {
+    const inset = document.getElementById('inset'), r = inset && inset.getBoundingClientRect();
+    el.style.setProperty('--panel-bottom', r && r.height ? `${Math.round(innerHeight - r.top + 12)}px` : '24px');
   }
-  function close() { if (el.hidden) return; el.hidden = true; current = null; onClose?.(); }
+  addEventListener('resize', () => { if (!el.hidden) place(); });
+
+  function frame({ tier, name, initials, area, code, since, metaHtml, bodyHtml }) {
+    const tools = '<div class="tools"><button type="button" class="iconbtn close" aria-label="Close panel">&#10005;</button></div>';
+    const band = headerBand({ tier, initials, area, name, code: code || '', since });
+    return `<div class="sheet-wrap"><div class="sheet"><div class="grain" aria-hidden="true"></div>
+      <header class="head">${tier === 0 ? `<div class="hbrow">${band}${tools}</div>` : `<div class="hbrow hbrow--end">${tools}</div>${band}`}<div class="meta">${metaHtml}</div></header>
+      <div class="body" tabindex="0" role="region" aria-label="Details, scrollable">${bodyHtml}</div></div></div>`;
+  }
+
+  function show(html, effort, which, others, { focusTitle = true } = {}) {
+    const s = snap(), keep = el.querySelector('.body')?.scrollTop || 0;
+    el.dataset.effortId = effort.id; el.dataset.which = which;
+    el.innerHTML = html;
+    el.hidden = false; place();
+    const b = el.querySelector('.body'); if (b && !focusTitle) b.scrollTop = keep;
+    el.querySelector('.close').onclick = () => close();
+    for (const x of el.querySelectorAll('button.other')) x.onclick = () => { const o = s.efforts.find(y => y.id === x.dataset.effortId); if (o) open(o, { others: [effort, ...others.filter(y => y !== o)] }); };
+    const a = el.querySelector('a.open-card');
+    if (a) { a.onclick = ev => { ev.preventDefault(); cards.open(effort, ev, which); }; a.onauxclick = ev => { if (ev.button === 1) { ev.preventDefault(); cards.open(effort, ev, which); } }; }
+    const f = el.querySelector('.fold'); if (f) f.onclick = () => { doneOpen = !doneOpen; redraw?.({ focusTitle: false }); el.querySelector('.fold')?.focus({ preventScroll: true }); };
+    if (focusTitle) el.querySelector('#ov-title')?.focus({ preventScroll: true });
+  }
+
+  const linkHtml = (which, id) => id ? `<a class="open-card" href="/#card=${encodeURIComponent(id)}">${which === 'decision' ? 'Open decision card' : 'Open card'}</a>` : '<p class="nocard">No card</p>';
+  const othersHtml = others => others.length ? `<p class="others">Also here: ${others.map(o => `<button type="button" class="linkbtn other" data-effort-id="${esc(o.id)}">${esc(o.name)}</button>`).join(' ')}</p>` : '';
+
+  // What the sample snapshot says about one effort: the header band by its sub-effort count, and the fact rows.
+  function sampleView(effort, { question, others, note }, opts) {
+    const s = snap(), which = question ? 'decision' : 'effort', id = question ? (effort.decisionCardId || effort.cardId) : effort.cardId;
+    const subs = s.efforts.filter(x => x.parentId === effort.id), top = effort.parentId ? s.efforts.find(x => x.id === effort.parentId) : effort;
+    const region = (s.regions || []).find(r => r.id === (top && top.region));
+    const rows = effortFacts(s, effort, { question }).map(([k, v]) => `<div data-fact="${esc(k)}"${question && k === 'Open questions' ? ' class="focus"' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+    show(frame({
+      tier: tierFor(subs.length), name: effort.name, initials: initialsOf(effort.name), area: (region && region.name) || 'Town', since: effort.createdAt,
+      metaHtml: `<span>${esc(STATE[effort.state] || effort.state)}</span><span>Sample data</span>`,
+      bodyHtml: `${note ? `<p class="note" role="status" data-note="fallback">${esc(note)}</p>` : ''}<dl>${rows}</dl>${othersHtml(others)}${linkHtml(which, id)}`,
+    }), effort, which, others, opts);
+  }
+
+  // The real building: the header band by task count, the board's code and area, and its tasks.
+  function realView(effort, real, { others }, opts) {
+    const e = real.effort, n = real.tasks.length, cardEffort = { ...effort, cardId: e.id };
+    show(frame({
+      tier: tierFor(n), name: e.title, initials: initialsOf(e.title), area: capital(e.area || 'Dialpad'), code: e.code, since: e.since,
+      metaHtml: `<span class="code">${esc(e.code || e.id)}</span><span>${esc(e.area ? capital(e.area) + ' · ' : '')}${esc(e.state)}</span><span data-source="live">Live from the board</span>`,
+      bodyHtml: `<p class="intro" data-count="${n}">${n} ${n === 1 ? 'task' : 'tasks'}.</p>${tasksHtml(real.tasks, { doneOpen })}${othersHtml(others)}<p style="margin-top:var(--sp-4)">${linkHtml('effort', e.id)}</p>`,
+    }), cardEffort, 'effort', others, opts);
+  }
+
+  async function open(effort, { question = false, others = [] } = {}) {
+    const my = ++seq, realId = !question && REAL_EFFORTS[effort.id];
+    current = { effort, question };
+    if (!realId) { redraw = opts => sampleView(effort, { question, others }, opts); redraw(); return; }
+    // A real building: the sample header at once with a loading line, then the board's tasks.
+    redraw = null; sampleView(effort, { question, others, note: 'Loading this effort from the board…' });
+    try {
+      const real = await fetchJson(REAL_EFFORT_URL + encodeURIComponent(realId));
+      if (!real || !real.ok || !Array.isArray(real.tasks) || !real.effort) throw new Error('unexpected answer');
+      if (my !== seq) return;
+      redraw = opts => realView(effort, real, { others }, opts); redraw();
+    } catch (err) {
+      if (my !== seq) return;
+      redraw = opts => sampleView(effort, { question, others, note: `Could not reach the board (${err.message}). Showing sample data instead.` }, opts); redraw();
+    }
+  }
+  function close() { if (el.hidden) return; seq++; el.hidden = true; current = null; redraw = null; onClose?.(); }
   return { open, close, get current() { return current; }, el };
 }

@@ -1,0 +1,145 @@
+{
+ "board": {
+  "cards": [
+   {
+    "id": "board-maintenance",
+    "title": "Board maintenance: SQLite store, MCP server, card redesign",
+    "col": "idle",
+    "status": "Parked",
+    "colSince": "2026-12-17T22:13:09.846Z",
+    "touchedAt": "2026-12-17T22:23:00.752Z",
+    "createdAt": "2026-12-05T04:36:28.448Z",
+    "code": "C-7VE4",
+    "effortId": "board"
+   },
+   {
+    "id": "worker:board/review-overlay-for-the-real-local-app-small-version-branch-r",
+    "title": "Review overlay for the real local app, small version (branch review-overlay)",
+    "col": "idle",
+    "colSince": "2026-12-18T06:34:22.503Z",
+    "touchedAt": "2026-12-18T06:34:22.503Z",
+    "createdAt": "2026-12-18T06:34:22.503Z",
+    "code": "C-EXRA",
+    "effortId": "board"
+   },
+   {
+    "id": "decision:2026-12-14/town-trunk-line",
+    "title": "Town: the trunk line that leaves the map",
+    "col": "done",
+    "status": "Answered",
+    "colSince": "2026-12-15T12:21:34.364Z",
+    "touchedAt": "2026-12-15T12:21:34.123Z",
+    "createdAt": "2026-12-14T20:00:00.000Z",
+    "code": "C-8RHG",
+    "effortId": "board"
+   },
+   {
+    "id": "decision:2026-12-08/effort-tiers",
+    "title": "Effort tiers: side or paused?",
+    "col": "done",
+    "status": "Answered",
+    "colSince": "2026-12-11T04:29:00.774Z",
+    "touchedAt": "2026-12-10T19:16:49.531Z",
+    "createdAt": "2026-12-08T16:37:46.012Z",
+    "code": "C-A795",
+    "effortId": "board"
+   }
+  ]
+ },
+ "stages": [
+  {
+   "id": "responding",
+   "name": "Responding",
+   "kind": "responding",
+   "sort": 10
+  },
+  {
+   "id": "building",
+   "name": "Working",
+   "kind": "building",
+   "sort": 20
+  },
+  {
+   "id": "waiting",
+   "name": "Waiting on you",
+   "kind": "waiting",
+   "sort": 30
+  },
+  {
+   "id": "blocked",
+   "name": "Blocked",
+   "kind": "blocked",
+   "sort": 40
+  },
+  {
+   "id": "chief",
+   "name": "With chief",
+   "kind": "responding",
+   "sort": 50
+  },
+  {
+   "id": "local-review",
+   "name": "Local review",
+   "kind": "review",
+   "sort": 55
+  },
+  {
+   "id": "review",
+   "name": "In review",
+   "kind": "review",
+   "sort": 60
+  },
+  {
+   "id": "needs",
+   "name": "Needs changes",
+   "kind": "needs",
+   "sort": 70
+  },
+  {
+   "id": "ready",
+   "name": "Ready to merge",
+   "kind": "ready",
+   "sort": 80
+  },
+  {
+   "id": "idle",
+   "name": "Parked",
+   "kind": "idle",
+   "sort": 90
+  },
+  {
+   "id": "done",
+   "name": "Done",
+   "kind": "done",
+   "sort": 100
+  }
+ ],
+ "effortCards": [
+  {
+   "id": "board",
+   "title": "Board",
+   "area": "dialpad",
+   "state": "open",
+   "parentId": null,
+   "code": "C-5NK2",
+   "since": "2026-12-18T07:38:20.943Z",
+   "itemIds": [
+    "board-maintenance",
+    "worker:board/review-overlay-for-the-real-local-app-small-version-branch-r",
+    "decision:2026-12-14/town-trunk-line",
+    "decision:2026-12-08/effort-tiers",
+    "gone-card"
+   ]
+  },
+  {
+   "id": "ada-byron-dialtone",
+   "title": "Ada byron dialtone",
+   "area": null,
+   "state": "open",
+   "parentId": null,
+   "code": "C-A6DA",
+   "since": "2026-12-16T05:12:22.053Z",
+   "itemIds": []
+  }
+ ]
+}
