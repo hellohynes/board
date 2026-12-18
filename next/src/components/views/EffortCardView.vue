@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import { DtButton, DtKeyboardShortcut } from '@dialpad/dialtone-vue';
 import { cardById, effortCardById, prsOf, stages, ui, workerStatus } from '../../store.js';
 import { effortById, runWithUndo } from '../../lib/model.js';
-import { effortIdOf, groupItems } from '../../lib/effortcard.js';
+import { effortIdOf, groupItems, groupsWithIdeas } from '../../lib/effortcard.js';
 import { itemPrs } from '../../lib/effortcards.js';
 import { COL_STATUS } from '../../lib/columns.js';
 import { ACTIVITY_WORD } from '../../lib/stages.js';
@@ -17,6 +17,7 @@ import HistorySection from '../drawer/HistorySection.vue';
 import WorkerStrip from '../drawer/WorkerStrip.vue';
 import CommentsSection from '../drawer/CommentsSection.vue';
 import IdeasSection from '../drawer/IdeasSection.vue';
+import IdeaRow from '../drawer/IdeaRow.vue';
 import CopyButton from '../drawer/CopyButton.vue';
 import StatusBadge from '../StatusBadge.vue';
 import PrChip from '../PrChip.vue';
@@ -29,7 +30,8 @@ const menuCard = computed(() => (ec.value ? { id: props.id, title: ec.value.titl
 const commentCard = computed(() => (ec.value ? { id: props.id, title: ec.value.title, stream: ec.value.id, about: ec.value.title, route: ec.value.route || null } : null));
 const stageName = col => (stages.value.find(s => s.id === col) || {}).title || col;
 
-const groups = computed(() => (ec.value ? groupItems(ec.value.itemIds, cardById.value) : []));
+// Accepted, proceeding and researching ideas are rows of In Progress (lib/effortcard.js groupsWithIdeas); the header count includes them.
+const groups = computed(() => (ec.value ? groupsWithIdeas(groupItems(ec.value.itemIds, cardById.value), ec.value.ideas) : []));
 const sections = computed(() => (ec.value ? ec.value.sections.map(s => ({ ...s, groups: groupItems(s.itemIds, cardById.value) })) : []));
 const doneOpen = ref(false);
 // An item row names its PRs by number, as its card does: two chips, the rest as +N.
@@ -79,8 +81,9 @@ async function run(op, text, extra = {}) {
 
     <p v-if="itemCount" class="effort-drawer__intro" data-effort-intro>{{ intro }}</p>
     <section v-for="g in groups" :key="g.key" class="effort-drawer__group" :data-group="g.key" :aria-label="g.title">
-      <h3 class="effort-drawer__h"><button v-if="g.key === 'done'" type="button" class="effort-drawer__fold" :aria-expanded="doneOpen" @click="doneOpen = !doneOpen">{{ g.title }} <span class="effort-drawer__n">{{ g.cards.length }}</span></button><template v-else>{{ g.title }} <span class="effort-drawer__n">{{ g.cards.length }}</span></template></h3>
+      <h3 class="effort-drawer__h"><button v-if="g.key === 'done'" type="button" class="effort-drawer__fold" :aria-expanded="doneOpen" @click="doneOpen = !doneOpen">{{ g.title }} <span class="effort-drawer__n">{{ g.n }}</span></button><template v-else>{{ g.title }} <span class="effort-drawer__n">{{ g.n }}</span></template></h3>
       <ul v-if="g.key !== 'done' || doneOpen" class="effort-drawer__items">
+        <idea-row v-for="i in g.ideas" :key="i.id" :idea="i" :card="commentCard" />
         <li v-for="c in g.cards" :key="c.id" class="effort-drawer__item" :data-item="c.id">
           <span class="effort-drawer__what">
             <button type="button" class="effort-drawer__open" :data-open-item="c.id" @click="openCard(c.id)"><hl :text="c.title" /></button>

@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { runOp } from '../lib/ops.mjs';
 import { addIdeaAndAsk, ideasForEffort } from '../lib/ideas.mjs';
@@ -90,4 +93,56 @@ test('Send to chief keeps nothing when the message cannot be stored', () => {
   assert.equal(r.ok, false);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM ideas').get().n, 0);
   assert.equal(addIdeaAndAsk(db, { effort: 'nope', title: 'x' }).ok, false);
+});
+
+test('a person sets proceeding, researching and archived; a chief is refused all three; an unknown status is refused; Undo restores the status', () => {
+  const db = seed();
+  const { itemId } = addIdea(db);
+  as(db, 'human', 'set_idea_status', { item: itemId, status: 'accepted' });
+  for (const status of ['proceeding', 'researching', 'archived']) {
+    const chief = as(db, 'agent', 'set_idea_status', { item: itemId, status }, { chief: CHIEF });
+    assert.equal(chief.code, 'refused', `a chief never sets ${status}`);
+    const r = as(db, 'human', 'set_idea_status', { item: itemId, status });
+    assert.equal(r.ok, true, r.error);
+    assert.equal(idea(db, itemId).status, status);
+  }
+  assert.equal(as(db, 'human', 'set_idea_status', { item: itemId, status: 'launched' }).code, 'invalid');
+  assert.equal(idea(db, itemId).status, 'archived');
+  assert.equal(as(db, 'agent', 'evaluate_idea', { item: itemId, evaluation: 'x' }, { chief: CHIEF }).code, 'refused', 'the user already took it up');
+
+  const proceed = as(db, 'human', 'set_idea_status', { item: itemId, status: 'proceeding' });
+  assert.equal(as(db, 'human', 'undo', { seq: proceed.seq }).ok, true);
+  assert.equal(idea(db, itemId).status, 'archived');
+});
+
+test('opening a store whose ideas table has the old status list widens it and keeps every idea', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ideas-mig-'));
+  const file = join(dir, 'board.db');
+  try {
+    const first = openDb(file);
+    first.prepare("INSERT INTO efforts (id, title, created_at, source, state, state_at) VALUES ('board', 'The board', '2026-12-01', 'test', 'open', '2026-12-01')").run();
+    // Put the table back as an older build made it: the five statuses only.
+    first.exec(`DROP TABLE ideas; CREATE TABLE ideas (
+      id TEXT PRIMARY KEY, effort_id TEXT NOT NULL REFERENCES efforts(id) ON DELETE CASCADE, title TEXT NOT NULL, note TEXT,
+      status TEXT NOT NULL DEFAULT 'potential' CHECK (status IN ('potential', 'evaluating', 'evaluated', 'accepted', 'dropped')),
+      evaluation TEXT, evaluated_at TEXT, evaluated_by TEXT, message_id TEXT, created_at TEXT NOT NULL, created_by TEXT, status_at TEXT, status_by TEXT);
+      CREATE INDEX ideas_effort ON ideas(effort_id);`);
+    const ins = first.prepare("INSERT INTO ideas (id, effort_id, title, note, status, evaluation, created_at) VALUES (?, 'board', ?, ?, ?, ?, '2026-12-02')");
+    ins.run('i1', 'Keep me', 'a note', 'accepted', null);
+    ins.run('i2', 'Me too', null, 'evaluated', 'how it could be done');
+    assert.throws(() => first.prepare("UPDATE ideas SET status = 'proceeding' WHERE id = 'i1'").run(), /CHECK/, 'the old table refuses the new status');
+    first.close();
+
+    const db = openDb(file);
+    assert.deepEqual(db.prepare('SELECT id, title, note, status, evaluation FROM ideas ORDER BY id').all().map(r => ({ ...r })), [
+      { id: 'i1', title: 'Keep me', note: 'a note', status: 'accepted', evaluation: null },
+      { id: 'i2', title: 'Me too', note: null, status: 'evaluated', evaluation: 'how it could be done' },
+    ]);
+    assert.equal(as(db, 'human', 'set_idea_status', { item: 'i1', status: 'proceeding' }).ok, true);
+    assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'ideas_effort'").get() !== undefined, true);
+    assert.equal(readdirSync(join(dir, 'backups')).length, 1, 'a copy of the store was taken first');
+    db.close();
+    openDb(file).close(); // a second open finds the table already wide and takes no second backup
+    assert.equal(readdirSync(join(dir, 'backups')).length, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -331,7 +331,7 @@ paths:
   /api/idea:
     post:
       summary: Add an idea to an effort and ask its chief to evaluate it
-      description: Creates the idea (status potential) and stores one message for the effort's chief (chief:ada for an Ada effort), through the same inbox as send_message. The chief writes the result back with the evaluate_idea operation. Accepting, dropping or any other status change is POST /api/op set_idea_status.
+      description: Creates the idea (status potential) and stores one message for the effort's chief (chief:ada for an Ada effort), through the same inbox as send_message. The chief writes the result back with the evaluate_idea operation. Accepting, dropping, proceeding, researching, archiving or any other status change is POST /api/op set_idea_status.
       parameters: [{ $ref: '#/components/parameters/BoardOrigin' }, { $ref: '#/components/parameters/BoardRequest' }]
       requestBody:
         required: true

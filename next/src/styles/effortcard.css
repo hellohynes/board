@@ -37,18 +37,27 @@
   .effort-drawer__none, .effort-drawer__hidden { margin: 0; }
   .effort-drawer__intro { margin: 0; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-200); }
 
-  /* upcoming ideas: above the item groups, apart from them; a list of small bordered rows like the items */
+  /* upcoming ideas: one small line per idea (title, badge, buttons); the rest shows when a row is expanded */
   .ideas { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .ideas__head { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-100); }
+  .ideas__h { flex: 1 1 auto; min-width: 0; }
   .ideas__hint { margin: 0; font-size: var(--dt-font-size-200); }
-  .ideas__list { display: flex; flex-direction: column; gap: var(--dt-spacing-100); margin: 0; padding: 0; list-style: none; }
-  .ideas__item { display: flex; flex-direction: column; gap: var(--dt-spacing-100); min-width: 0; padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
-  .ideas__top { display: flex; align-items: center; justify-content: space-between; gap: var(--dt-spacing-100); min-width: 0; }
-  .ideas__title { min-width: 0; overflow-wrap: anywhere; font-weight: var(--dt-font-weight-bold); }
-  .ideas__note, .ideas__meta, .ideas__eval-h { margin: 0; font-size: var(--dt-font-size-200); overflow-wrap: anywhere; }
-  .ideas__meta, .ideas__eval-h { font-size: var(--dt-font-size-100); }
-  .ideas__eval { min-width: 0; overflow-wrap: anywhere; padding-inline-start: var(--dt-spacing-200); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-subtle); }
-  .ideas__actions { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-100); }
+  .ideas__list { display: flex; flex-direction: column; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; }
+  .ideas__more { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--dt-color-link-primary, inherit); font: inherit; font-size: var(--dt-font-size-100); cursor: pointer; }
+  .ideas__more:hover { text-decoration: underline; }
   .ideas__form { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .idea-line { display: flex; flex-direction: column; gap: var(--dt-spacing-50); min-width: 0; padding: var(--dt-spacing-50) var(--dt-spacing-100); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
+  .idea-line__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50) var(--dt-spacing-100); min-width: 0; }
+  .idea-line__toggle { flex: 1 1 12ch; min-width: 12ch; display: flex; align-items: center; gap: var(--dt-spacing-50); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .idea-line__chev { flex: none; color: var(--dt-color-foreground-tertiary); }
+  .idea-line__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--dt-font-weight-bold); font-size: var(--dt-font-size-200); }
+  .idea-line__title--wrap { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  .idea-line__row > :is([data-idea-status], .idea-line__actions) { flex: none; }
+  .idea-line__actions { display: flex; gap: var(--dt-spacing-50); }
+  .idea-line__more { display: flex; flex-direction: column; gap: var(--dt-spacing-100); min-width: 0; padding-inline-start: var(--dt-spacing-300); }
+  .idea-line__note, .idea-line__h { margin: 0; font-size: var(--dt-font-size-200); overflow-wrap: anywhere; }
+  .idea-line__h { font-size: var(--dt-font-size-100); }
+  .idea-line__eval { min-width: 0; overflow-wrap: anywhere; padding-inline-start: var(--dt-spacing-200); border-inline-start: var(--dt-size-border-200) solid var(--dt-color-border-subtle); }
 
   /* New effort: matches that already exist */
   .effort__matches { display: flex; flex-direction: column; gap: var(--dt-spacing-100); padding: var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-warning, var(--dt-color-border-default)); border-radius: var(--board-radius); }
