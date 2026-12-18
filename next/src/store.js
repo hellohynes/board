@@ -9,6 +9,7 @@ import { isNoteOnly } from './lib/rounds.js';
 import { canonicalId, sameEffort } from './lib/efforts.js';
 import { AREAS, UNPLACED, areaMapFromOrganize, areaName, cardAreaId, cardEffortId, passesChipFilters } from './lib/areas.js';
 import { normalizeCard } from './lib/stages.js';
+import { AREA_COLS, areaColId, groupOrDefault } from './lib/areaview.js';
 
 export const HDR = { 'x-board-request': '1' };
 
@@ -52,8 +53,11 @@ export const ui = reactive({
   opsRev: 0, tags: {}, // opsRev counts operations run from a menu (History lists re-read when it changes); tags is the board's tag filter
   // The two chip filters: click an effort chip or an area chip on a card and the board narrows in place. Each is an id, or null when off (area may be 'unplaced').
   fEffort: null, fArea: null,
+  // How the board's columns are grouped: 'stage' (the five stages) or 'area' (one column per area). Kept in this browser (localStorage) and named in the address.
+  groupBy: groupOrDefault(lget('board.groupBy')),
 });
 export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, colMode: ui.colMode, advance: ui.advance, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
+export function setGroupBy(v) { ui.groupBy = groupOrDefault(v); lput('board.groupBy', ui.groupBy); }
 export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
 export function setColAsk(v) { ui.colAsk = !!v; persist(); }
 export function setAdvance(v) { ui.advance = !!v; persist(); }
@@ -243,7 +247,16 @@ export function highlightParts(text) {
 }
 
 // ---------- columns ----------
-const totals = computed(() => { const n = {}; stages.value.forEach(c => { n[c.id] = 0; }); laneCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
+// A card's column key in each mode: its stage id, or its area's column (Unplaced when its effort has none).
+const areaColOf = c => areaColId((chipsOf(c).area || {}).id);
+export const columnOf = c => (ui.groupBy === 'area' ? areaColOf(c) : c.col);
+// Counts for both modes at once (the keys never collide), so switching mode never needs a recount.
+const totals = computed(() => {
+  const n = {};
+  stages.value.forEach(c => { n[c.id] = 0; }); AREA_COLS.forEach(c => { n[c.id] = 0; });
+  laneCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; n[areaColOf(c)] += 1; });
+  return n;
+});
 export const colTotal = id => totals.value[id];
 export const colMode = id => ui.colMode[id] || 'show';
 // Open or a narrow strip. Your click on a header wins for this page. Paused and On hold (closedByDefault) stay strips until you open them. Otherwise 'show' is open and
@@ -259,20 +272,32 @@ export function setColMode(id, mode) {
   persist();
 }
 export const colHidden = id => colMode(id) === 'hide';
-// The columns the board draws: every stage except Done and the ones you hid.
-export const shownStages = computed(() => boardStages.value.filter(c => !colHidden(c.id)));
-export const hiddenStages = computed(() => boardStages.value.filter(c => colHidden(c.id)));
+// The columns of the current mode: the stages without Done, or the areas. The Columns menu lists these, and Show, Auto and Hide apply to them.
+export const boardCols = computed(() => (ui.groupBy === 'area' ? AREA_COLS : boardStages.value));
+// The columns the board draws: every column of the mode except the ones you hid.
+export const shownCols = computed(() => boardCols.value.filter(c => !colHidden(c.id)));
+export const hiddenCols = computed(() => boardCols.value.filter(c => colHidden(c.id)));
 export const colWidth = id => Math.max(COL_MIN, Math.min(COL_MAX, ui.colW[id] || colDefault()));
 // An 'auto' column looks only at the cards it had the first time the board saw it (the first load, or a stage added later).
 function seedAutoOpen() {
   if (!ui.loaded) return;
-  stages.value.forEach(col => { if (!(col.id in ui.autoOpen)) ui.autoOpen[col.id] = (totals.value[col.id] || 0) > 0; });
+  [...stages.value, ...AREA_COLS].forEach(col => { if (!(col.id in ui.autoOpen)) ui.autoOpen[col.id] = (totals.value[col.id] || 0) > 0; });
+}
+// The stage a card is in, for its chip in the Area view: the stage's name and color. A card out of its stage (paused, on hold) says so.
+export function stageChipOf(c) {
+  const st = stages.value.find(s => s.id === c.col);
+  if (st) return { id: st.id, kind: st.kind, title: st.title, color: st.color };
+  if (c.col === PAUSED_COL.id) return { id: c.col, kind: 'paused', title: PAUSED_COL.title, color: PAUSED_COL.color };
+  if (c.col === HOLD_COL.id) return { id: c.col, kind: 'hold', title: HOLD_COL.title, color: HOLD_COL.color };
+  return { id: c.col, kind: c.col, title: String(c.col || ''), color: PAUSED_COL.color };
 }
 // cards that match the search and the stream filter, whether or not their column is open
-// The cards the board draws: the stages without Done and without the columns you hid, plus Paused and On hold. The header counts these.
-const drawnIds = computed(() => new Set([...shownStages.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
-export const drawnCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col)).length);
-export const shownCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col) && visible(c)).length);
+// The cards the board draws. Stage view: the stages without Done and without the columns you hid, plus Paused and On hold. Area view: every card (Done last in its column) in a column you did not hide.
+// The header counts these.
+const drawnIds = computed(() => new Set([...shownCols.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
+const drawn = c => (ui.groupBy === 'area' ? !colHidden(areaColOf(c)) : drawnIds.value.has(c.col));
+export const drawnCount = computed(() => laneCards.value.filter(drawn).length);
+export const shownCount = computed(() => laneCards.value.filter(c => drawn(c) && visible(c)).length);
 // There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
 
 // ---------- applying the server's state ----------

@@ -1,9 +1,9 @@
 <script setup>
 // The header: brand, view tabs, Now (with its one waiting count), search, stream filter, then (right) card count, freshness indicator, a menu (Command box, Settings) and New effort. One row, each fact once.
 import { computed, nextTick, ref, watch } from 'vue';
-import { DtBadge, DtButton, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
+import { DtBadge, DtButton, DtButtonGroup, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
 import { DtIconAlertCircle, DtIconArrowLeft, DtIconArrowRight, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconMoreHorizontal, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconCommand, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { drawnCount, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
+import { drawnCount, filtering, nowQueueCount, reconnectNow, setGroupBy, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import { nav } from '../lib/history.js';
@@ -23,6 +23,7 @@ const shown = computed(() => {
   return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
+const GROUPS = [['stage', 'Stage'], ['area', 'Area']]; // "Columns:" is in the group's label; each button says what the columns are
 const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['organize', 'Organize'], ['streams', 'Streams'], ['archived', 'Archived']];
 // DtTabGroup: manual activation (arrows move focus and wrap, Home/End, Enter or Space open the focused tab), roving tabindex.
 const onTabs = e => { if (e.selected && e.selected !== ui.page) emit('page', e.selected); };
@@ -70,6 +71,10 @@ watch(() => fresh.value.needButton, (now, was) => {
     </div>
     <stream-filter />
     <chip-filters />
+    <span v-if="ui.page === 'board'" class="groupby__l" aria-hidden="true">Columns</span>
+    <dt-button-group v-if="ui.page === 'board'" class="groupby" role="group" aria-label="Columns: Stage or Area">
+      <dt-button v-for="[id, name] in GROUPS" :key="id" importance="outlined" size="200" :data-group-by="id" :aria-pressed="String(ui.groupBy === id)" :active="ui.groupBy === id" :title="`Columns: ${name}`" @click="setGroupBy(id)">{{ name }}</dt-button>
+    </dt-button-group>
     <columns-menu />
     <span class="top__spacer" />
     <span id="shown" class="shown" aria-live="polite" :data-active="filtering ? '' : null">{{ shown }}</span>

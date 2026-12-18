@@ -11,6 +11,7 @@
   .refresh { flex: none; white-space: nowrap; }
   /* the Columns menu: one row per column, name and count on the left, Auto / Show / Hide on the right */
   .cols-menu { flex: none; position: relative; }
+  .groupby__l { flex: none; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .navbtns { display: flex; flex: none; gap: var(--dt-spacing-25); }
   .chipf { display: flex; flex: 0 1 auto; align-items: center; gap: var(--dt-spacing-50); min-width: 0; }
   .chipf__on { display: flex; align-items: center; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; min-width: 0; }

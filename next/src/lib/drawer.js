@@ -154,9 +154,11 @@ export async function closeDrawer() {
 const PAGES = ['board', 'efforts', 'organize', 'streams', 'archived'];
 // Applies the address: the tab, the chip filters and the open card, so a copied link or the browser's Back and Forward return to it. Idempotent: what already matches is left alone.
 // A card ref an unknown id only shows a notice; the board stays as it is. setPage is passed in by App (it owns the page switch).
-export function openFromHash(setPage) {
+export function openFromHash(setPage, { initial = false } = {}) {
   if (!ui.loaded) return;
   const n = parseNav(location.hash);
+  // The Stage or Area choice rides in the address. The page's first load with none in it keeps the one saved in this browser; Back and Forward to an entry with none means Stage.
+  if (n.by || !initial) ui.groupBy = n.by === 'area' ? 'area' : 'stage';
   const tab = PAGES.includes(n.tab) ? n.tab : '';
   ui.fEffort = n.effort || null; ui.fArea = n.area || null;
   if (!n.card) { if (ui.page !== (tab || 'board')) setPage(tab || 'board'); if (ui.view && (ui.view.type === 'card' || ui.view.type === 'effortcard')) closeDrawer(); return; }

@@ -1,11 +1,11 @@
 // The address bar names what is open and how the board is filtered, so a copied link or the browser's back button returns to it:
-//   #card=<id>&tab=<page>&effort=<id>&area=<id>      each part is left out when it is the default (no card, the board tab, no filter).
+//   #card=<id>&tab=<page>&effort=<id>&area=<id>&by=area      each part is left out when it is the default (no card, the board tab, no filter, columns by stage).
 // A plain #card=<id> link, which is all the page used to write, still works. Same rules as app/src/link.cjs for the card part.
-const KEYS = ['card', 'tab', 'effort', 'area'];
+const KEYS = ['card', 'tab', 'effort', 'area', 'by'];
 
 // The parts of a hash: { card, tab, effort, area }, each '' when absent. A hash that is not ours reads as all empty.
 export function parseNav(hash) {
-  const out = { card: '', tab: '', effort: '', area: '' };
+  const out = { card: '', tab: '', effort: '', area: '', by: '' };
   const h = String(hash || '');
   if (!h.startsWith('#')) return out;
   let params;
@@ -15,7 +15,7 @@ export function parseNav(hash) {
 }
 export function formatNav(nav) {
   const n = nav || {};
-  const parts = KEYS.filter(k => n[k] && !(k === 'tab' && n[k] === 'board')).map(k => `${k}=${encodeURIComponent(n[k])}`);
+  const parts = KEYS.filter(k => n[k] && !(k === 'tab' && n[k] === 'board') && !(k === 'by' && n[k] === 'stage')).map(k => `${k}=${encodeURIComponent(n[k])}`);
   return parts.length ? '#' + parts.join('&') : '';
 }
 export const sameNav = (a, b) => formatNav(a) === formatNav(b);

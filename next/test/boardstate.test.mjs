@@ -7,6 +7,7 @@ const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.ge
 globalThis.window = { localStorage: mem(), sessionStorage: mem(), addEventListener() {}, innerWidth: 1440, matchMedia: () => ({ matches: false, addEventListener() {} }) };
 globalThis.document = { addEventListener() {}, documentElement: { style: { setProperty() {} } }, hidden: false };
 const S = await import('../src/store.js');
+const { orderByStage } = await import('../src/lib/areaview.js');
 
 const FIVE = [['todo', 'To Do', 'todo', 10], ['progress', 'In Progress', 'progress', 20], ['blocked', 'Blocked', 'blocked', 30], ['review', 'Review', 'review', 40], ['done', 'Done', 'done', 50]]
   .map(([id, name, kind, sort]) => ({ id, name, kind, sort, color: 'bold', builtin: true }));
@@ -70,5 +71,40 @@ test('an area chip filters by the effort\'s area, and Unplaced finds tasks whose
   assert.deepEqual(laneIds(), ['b']);
   S.clearChipFilters();
   assert.deepEqual(laneIds(), ['a', 'b', 'c']);
+  S.areaByEffort.value = {};
+});
+
+test('Columns: Area regroups the same tasks by area, Unplaced holds the area-less ones, each card says its stage, and the order is stage then recency', () => {
+  S.areaByEffort.value = { e1: 'dialtone', e2: 'ada' };
+  const t = (id, col, status, hours, extra = {}) => card(id, col, status, { updatedAt: new Date(Date.UTC(2026, 11, 17, 12) - hours * 36e5).toISOString(), ...extra });
+  S.applyState(payload([
+    t('todo-new', 'todo', 'Parked', 1, { effortId: 'e1' }), t('done-old', 'done', 'Done', 9, { effortId: 'e1' }), t('rev', 'review', 'Awaiting review', 5, { effortId: 'e1' }),
+    t('blk', 'blocked', 'Needs decision', 8, { effortId: 'e1' }), t('prog', 'progress', 'Working', 2, { effortId: 'e1' }), t('prog-older', 'progress', 'Working', 6, { effortId: 'e1' }),
+    t('ada', 'progress', 'Working', 3, { effortId: 'e2' }), t('loose', 'todo', 'Parked', 4),
+  ]));
+  S.setGroupBy('stage');
+  assert.equal(S.columnOf(S.cardById.value.ada), 'progress', 'Stage is the default view: the column is the stage');
+  assert.deepEqual(S.shownCols.value.map(c => c.id), ['todo', 'progress', 'blocked', 'review']);
+
+  S.setGroupBy('area');
+  assert.equal(S.ui.groupBy, 'area');
+  assert.deepEqual(S.shownCols.value.map(c => c.title), ['Dialtone', 'Ada', 'Beacon', 'Studio', 'Board', 'Dialpad', 'Agent Skills', 'Design Tools', 'Unplaced']);
+  const inCol = id => S.laneCards.value.filter(c => S.columnOf(c) === id);
+  assert.deepEqual(inCol('area-ada').map(c => c.id), ['ada']);
+  assert.deepEqual(inCol('area-unplaced').map(c => c.id), ['loose'], 'a task whose effort has no area is in Unplaced');
+  assert.equal(S.colTotal('area-dialtone'), 6);
+  assert.equal(S.drawnCount.value, 8, 'every task is drawn once, Done included');
+  assert.deepEqual(S.stageChipOf(S.cardById.value.blk), { id: 'blocked', kind: 'blocked', title: 'Blocked', color: S.stages.value.find(s => s.id === 'blocked').color });
+  assert.equal(S.stageChipOf(S.cardById.value['done-old']).title, 'Done');
+
+  const at = c => Date.parse(c.updatedAt);
+  assert.deepEqual(orderByStage(inCol('area-dialtone'), c => S.stageChipOf(c).kind, at).map(c => c.id), ['blk', 'prog', 'prog-older', 'rev', 'todo-new', 'done-old'],
+    'Blocked, In Progress, Review, To Do, Done last; newest first inside a stage');
+
+  S.setChipFilter('effort', 'e2'); // the chip filters work in this view too
+  assert.deepEqual(S.laneCards.value.filter(S.visible).map(c => c.id), ['ada']);
+  S.clearChipFilters();
+  S.setGroupBy('stage');
+  assert.equal(S.ui.groupBy, 'stage');
   S.areaByEffort.value = {};
 });

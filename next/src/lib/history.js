@@ -10,7 +10,7 @@ export const nav = createNav({ history: window.history, location: window.locatio
 // The state the address bar should name now. Settings, chat and the new-effort form are panels, not places: they take no entry.
 export const currentNav = () => ({
   card: ui.view && (ui.view.type === 'card' || ui.view.type === 'effortcard') ? ui.view.id : '',
-  tab: ui.page, effort: ui.fEffort || '', area: ui.fArea || '',
+  tab: ui.page, effort: ui.fEffort || '', area: ui.fArea || '', by: ui.groupBy,
 });
 
 // Called once by App. After the page has applied the address it opened with, start() begins recording; a change of state after that is one entry.

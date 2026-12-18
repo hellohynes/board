@@ -64,7 +64,9 @@ test('a new change after Back drops the forward entries; stepping with J and K r
 });
 
 test('an address with no part of ours reads as the plain board, and an old #card= link still names its card', () => {
-  assert.deepEqual(parseNav(''), { card: '', tab: '', effort: '', area: '' });
+  assert.deepEqual(parseNav(''), { card: '', tab: '', effort: '', area: '', by: '' });
   assert.equal(parseNav('#card=C-4F2A').card, 'C-4F2A');
-  assert.equal(formatNav({ card: '', tab: 'board', effort: '', area: '' }), '');
+  assert.equal(formatNav({ card: '', tab: 'board', effort: '', area: '', by: 'stage' }), '');
+  assert.equal(formatNav({ by: 'area' }), '#by=area', 'the Area view is named in the address; Stage is the default and is left out');
+  assert.equal(parseNav('#tab=efforts&by=area&area=ada').by, 'area');
 });

@@ -52,7 +52,7 @@ watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardBy
 // Opening a card clears its New marker (lib/lanes.js).
 watch(card, c => { if (c) { markSeen(c); markLaneSeen(c.id, enteredAt(c, ageMs(c))); } });
 // The first load applies the address (a copied link, a reload), then history starts recording: from here each change of card, tab or chip filter is one entry.
-watch(() => ui.loaded, ok => { if (ok) { openFromHash(setPage); nav.start(currentNav()); } });
+watch(() => ui.loaded, ok => { if (ok) { openFromHash(setPage, { initial: true }); nav.start(currentNav()); } });
 bindNav();
 
 const onHash = () => openFromHash(setPage);

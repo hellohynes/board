@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import { DtBadge, DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch } from '@dialpad/dialtone-icons/vue';
-import { ageMs, atId, chipsOf, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, setChipFilter, streamById, ui } from '../store.js';
+import { ageMs, atId, chipsOf, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, setChipFilter, stageChipOf, streamById, ui } from '../store.js';
 import { setArchived } from '../lib/drawer.js';
 import { drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
 import Hl from './Hl.vue';
@@ -42,6 +42,9 @@ const activityWord = computed(() => ACTIVITY_WORD[props.card.activity] || '');
 const showBadge = computed(() => !!props.card.status && props.card.status !== COL_STATUS[props.card.col] && props.card.status !== activityWord.value);
 // The effort this task belongs to and that effort's area: two chips that filter the board in place.
 const chips = computed(() => chipsOf(props.card));
+// In the Area view the column already says the area, so its chip is left out; the card says its stage instead.
+const byArea = computed(() => ui.groupBy === 'area');
+const stageChip = computed(() => (byArea.value ? stageChipOf(props.card) : null));
 // What the card says under its PRs: the writer's one-line summary, else the decision page's summary (without its "TL;DR" label).
 const summary = computed(() => {
   const s = props.card.line || String((props.card.drawer && props.card.drawer.summary) || '').replace(/^TL;?DR:?\s*/i, '');
@@ -84,10 +87,10 @@ function filterStream() {
             <span v-else class="branch" :title="card.branch"><dt-icon-branch size="200" /> <hl :text="card.branch" /></span>
           </template>
         </div>
-        <div v-if="chips.effort || chips.area || noEffort" class="card__chips">
+        <div v-if="chips.effort || (chips.area && !byArea) || noEffort" class="card__chips">
           <button v-if="chips.effort" type="button" class="chip chip--effort" data-chip="effort" :data-chip-id="chips.effort.id" :aria-pressed="String(ui.fEffort === chips.effort.id)" :title="`Show only the ${chips.effort.title} effort`" @click.stop="setChipFilter('effort', chips.effort.id)"><hl :text="chips.effort.title" /></button>
           <span v-else-if="noEffort" class="card__noeffort" data-no-effort title="No effort holds this card yet. Open it to place it on one.">No effort yet</span>
-          <button v-if="chips.area" type="button" class="chip chip--area" data-chip="area" :data-chip-id="chips.area.id" :aria-pressed="String(ui.fArea === chips.area.id)" :title="`Show only the ${chips.area.name} area`" @click.stop="setChipFilter('area', chips.area.id)">{{ chips.area.name }}</button>
+          <button v-if="chips.area && !byArea" type="button" class="chip chip--area" data-chip="area" :data-chip-id="chips.area.id" :aria-pressed="String(ui.fArea === chips.area.id)" :title="`Show only the ${chips.area.name} area`" @click.stop="setChipFilter('area', chips.area.id)">{{ chips.area.name }}</button>
         </div>
         <ul v-if="card.effortTags && card.effortTags.length" class="card__tags" aria-label="Tags"><li v-for="t in card.effortTags" :key="t" class="card__tag" :data-tag="t">{{ t }}</li></ul>
         <div v-if="card.ref && card.branch" class="card__meta"><dt-icon-branch size="200" /><span class="branch"><hl :text="card.branch" /></span></div>
@@ -110,6 +113,7 @@ function filterStream() {
             <span v-if="card.stale" class="stale-mark"><hl text="Stale" /></span>
             <span v-if="newReply" class="reply-dot" title="New reply from the chief"><span class="reply-dot__dot" aria-hidden="true" /><span class="reply-dot__t"><hl text="New reply" /></span></span>
             <dt-badge v-if="type" :type="type === 'decide' ? 'bulletin' : undefined" :data-type="type" :text="TYPE_LABEL[type]" />
+            <span v-if="stageChip" class="stagechip" data-stage-chip :data-stage="stageChip.id"><span class="stagechip__dot" :style="{ background: stageChip.color }" aria-hidden="true" />{{ stageChip.title }}</span>
             <span v-if="activityWord" class="live" :data-activity="card.activity"><span class="live__dot" aria-hidden="true" /><span class="live__t">{{ activityWord }}</span></span>
             <status-badge v-if="showBadge" :status="card.status" />
           </div>

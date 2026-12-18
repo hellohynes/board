@@ -1,5 +1,5 @@
 // Back and forward through what you opened. Browser history holds one entry for each change of the open card, the tab or a chip filter; nothing is stored on the server.
-// The address bar is the record (#card=..&tab=..&effort=..&area=.., see hash.js) and each entry also carries its position, so the header's Back and Forward buttons
+// The address bar is the record (#card=..&tab=..&effort=..&area=..&by=.., see hash.js) and each entry also carries its position, so the header's Back and Forward buttons
 // know whether there is somewhere to go. The controller takes `history` and `location` as arguments so a test can drive it without a browser.
 import { reactive } from 'vue';
 import { formatNav, parseNav, sameNav } from './hash.js';
