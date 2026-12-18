@@ -10,6 +10,7 @@ import { laneCards, ageMs, colOpen, colWidth, filtering, server, streamById, tog
 import { SORTS, enteredAt, sortLane } from '../lib/lanesort.js';
 import { setSort, sortOf } from '../lib/lanes.js';
 import { laneShowsType } from '../lib/effortcards.js';
+import { isWaitingOnYou } from '../lib/stages.js';
 import LaneCards from './LaneCards.vue';
 import Hl from './Hl.vue';
 import ColumnHandle from './ColumnHandle.vue';
@@ -20,14 +21,14 @@ const emit = defineEmits(['open']);
 const open = computed(() => colOpen(props.col));
 const mode = computed(() => sortOf(props.col.id));
 const list = computed(() => laneCards.value.filter(c => c.col === props.col.id && visible(c)));
-// Cards waiting on you: the card queue's rows, plus any card whose own state says it awaits you.
+// Cards that need you: the card queue's rows, plus any card whose own state says it needs a decision.
 const mine = computed(() => new Set((server.value.cardQueue || []).map(r => r.cardId)));
-const needsMe = c => mine.value.has(c.id) || c.status === 'Awaiting you';
+const needsMe = c => mine.value.has(c.id) || isWaitingOnYou(c);
 // The sorts use the time the card shows, so the order always matches the age labels.
 const shownAt = c => { const t = ageMs(c); return Number.isFinite(t) ? t : enteredAt(c, null); };
 const sorted = ls => sortLane(ls, mode.value, { at: shownAt, needsMe, streamName: id => (streamById.value[id] || {}).name });
 const groups = computed(() => sorted(list.value));
-// Waiting on you holds Decide and Do cards; a lane that holds only one of them does not repeat it on every card.
+// Blocked holds Decide and Do cards (the ones that need a decision); a lane that holds only one of them does not repeat it on every card.
 const showType = computed(() => laneShowsType(list.value));
 const split = computed(() => {
   if (props.col.kind !== 'done') return null;

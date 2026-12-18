@@ -8,11 +8,13 @@ export function resolveCard(byId, id) {
   return { id: c.collapsedInto, round: id };
 }
 
+import { isWaitingOnYou } from './stages.js';
+
 export const isCollapsed = c => !!(c && c.collapsedInto);
 
-// What a card in Waiting on you asks of you: Decide (a decision with open questions) or Do (anything else: it is yours to do, even a hand card that lists options).
+// What a card that needs a decision asks of you: Decide (a decision with open questions) or Do (anything else: it is yours to do, even a hand card that lists options).
 export function waitType(c) {
-  if (!c || c.col !== 'waiting') return null;
+  if (!isWaitingOnYou(c)) return null;
   return c.decision && (c.decision.open || []).length ? 'decide' : 'do';
 }
 export const TYPE_LABEL = { decide: 'Decide', do: 'Do' };

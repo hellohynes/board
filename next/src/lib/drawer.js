@@ -3,9 +3,11 @@
 import { computed, nextTick, ref } from 'vue';
 import { atId, cardById, effortCards, laneCards, postJson, reloadState, ui } from '../store.js';
 import { stepIndex } from './step.js';
-import { findCard, format, parse } from './hash.js';
+import { findCard, parseNav } from './hash.js';
+import { nav } from './history.js';
 import { isEffortId } from './effortcard.js';
 import { resolveCard } from './effortcards.js';
+import { isWaitingOnYou } from './stages.js';
 
 // Width of the drawer in px. Min 320; the most it can be dragged to is half the work area (DrawerShell). With no saved width (ui.drawerW is 0) it opens at
 // --board-drawer-width (board.css: a third of the window by default), kept inside the same min and max. A width the user dragged and saved (localStorage board.layout) always wins.
@@ -54,18 +56,12 @@ export function toast(text, undoIdOrAction) {
 export function hideToast() { clearTimeout(toastTimer); ui.toast = null; }
 
 // ---------- open and close ----------
-// The address bar names the open card so it can be copied. replaceState: no history entry and no hashchange.
-function syncHash() {
-  const cur = ui.view && (ui.view.type === 'card' || ui.view.type === 'effortcard') ? ui.view.id : '';
-  if (parse(location.hash) === cur) return;
-  try { history.replaceState(null, '', location.pathname + location.search + (cur ? format(cur) : '')); } catch { /* sandboxed frame */ }
-}
+// The address bar follows the open card, the tab and the chip filters: lib/history.js watches them and writes one history entry per change.
 const focusEl = (el, opts) => { if (el && el.focus) el.focus({ preventScroll: true, ...opts }); };
 
 export async function openView(view, from) {
   ui.view = view; ui.sel = view.type === 'card' || view.type === 'effortcard' ? view.id : null;
   returnEl = from || null;
-  syncHash();
   await nextTick();
   // The drawer itself takes focus (no ring, it is not a control); chat and new effort open on their text field.
   focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
@@ -103,29 +99,30 @@ export async function stepCard(dir) {
   const btns = drawnButtons(), ids = btns.map(b => b.getAttribute('data-open'));
   const i = stepIndex(btns.length, atId.value ? ids.indexOf(atId.value) : -1, dir);
   if (i < 0) return false;
+  nav.replaceNext(); // stepping through the cards is one place in history, not one entry per card
   await openCard(ids[i]);
   const back = document.querySelector(`#board [data-open="${CSS.escape(ids[i])}"]`);
   if (back) focusEl(back);
   return true;
 }
-// Settings, "Open the next waiting card after I answer": when an answer to the open card has gone out, remember the waiting cards in the order they are drawn;
-// once the board's next update moves the answered card out of Waiting, open the first one after it that still waits (else the nearest one before it).
+// Settings, "Open the next card that needs a decision after I answer": when an answer to the open card has gone out, remember the cards that need a decision in the order they are drawn;
+// once the board's next update moves the answered card out of Needs decision, open the first one after it that still needs one (else the nearest one before it).
 // It does nothing if you opened another card meanwhile, or if the card still waits on you (more questions to answer).
 let advance = null; // { id: the card on the board, sel: the open card, order: waiting card ids, at }
 export function armAdvance(cardId) {
   if (!ui.advance || ui.sel !== cardId) return;
-  const drawn = [...document.querySelectorAll('#col-waiting .card [data-open]')].map(b => b.getAttribute('data-open'));
-  advance = { id: atId.value || cardId, sel: cardId, order: drawn.length ? drawn : laneCards.value.filter(c => c.col === 'waiting').map(c => c.id), at: Date.now() };
+  const drawn = [...document.querySelectorAll('#col-blocked .card [data-open]')].map(b => b.getAttribute('data-open'));
+  advance = { id: atId.value || cardId, sel: cardId, order: drawn.length ? drawn : laneCards.value.filter(isWaitingOnYou).map(c => c.id), at: Date.now() };
 }
 export function checkAdvance() {
   const a = advance; if (!a) return;
   if (ui.sel !== a.sel || Date.now() - a.at > 120000) { advance = null; return; }
   const lane = id => laneCards.value.find(c => c.id === id);
   const here = lane(a.id);
-  if (here && here.col === 'waiting') return;
+  if (here && isWaitingOnYou(here)) return;
   advance = null;
   const i = a.order.indexOf(a.id);
-  const next = [...a.order.slice(i + 1), ...a.order.slice(0, Math.max(i, 0)).reverse()].find(id => { const c = lane(id); return c && c.col === 'waiting'; });
+  const next = [...a.order.slice(i + 1), ...a.order.slice(0, Math.max(i, 0)).reverse()].find(id => { const c = lane(id); return c && isWaitingOnYou(c); });
   if (next) openCard(next);
 }
 
@@ -135,7 +132,7 @@ export function soleQuestion(effortId) {
   const ec = effortCards.value.find(e => e.id === effortId);
   if (!ec || (ec.sections || []).some(x => (x.itemIds || []).length)) return null;
   const open = (ec.itemIds || []).map(i => cardById.value[i]).filter(c => c && (c.ownCol || c.col) !== 'done');
-  return open.length === 1 && open[0].decision && (open[0].ownCol || open[0].col) === 'waiting' ? open[0].id : null;
+  return open.length === 1 && open[0].decision && isWaitingOnYou({ col: open[0].ownCol || open[0].col, status: open[0].ownStatus || open[0].status }) ? open[0].id : null;
 }
 // The effort's own drawer, never redirected: the back link in a card's header.
 export const openEffort = effortId => openView({ type: 'effortcard', id: 'effort:' + effortId }, null);
@@ -148,23 +145,31 @@ export async function closeDrawer() {
   if (!ui.view) return;
   const id = atId.value || ui.sel, ret = returnEl; // the board card that stands for the open view (an effort with one question: the effort card)
   ui.view = null; ui.sel = null; returnEl = null;
-  syncHash();
   await nextTick(); // the page must be live again (not inert) before focus goes back
   const back = id ? document.querySelector(`#board [data-open="${CSS.escape(id)}"]`) : ret;
   focusEl(back);
 }
 
-// Opens the card a link names. An unknown id only shows a notice; the board stays as it is.
-// setPage is passed in by App (it owns the page switch).
+// The pages the tab part of a link may name.
+const PAGES = ['board', 'efforts', 'organize', 'streams', 'archived'];
+// Applies the address: the tab, the chip filters and the open card, so a copied link or the browser's Back and Forward return to it. Idempotent: what already matches is left alone.
+// A card ref an unknown id only shows a notice; the board stays as it is. setPage is passed in by App (it owns the page switch).
 export function openFromHash(setPage) {
-  const ref = parse(location.hash); if (!ref || !ui.loaded) return;
+  if (!ui.loaded) return;
+  const n = parseNav(location.hash);
+  const tab = PAGES.includes(n.tab) ? n.tab : '';
+  ui.fEffort = n.effort || null; ui.fArea = n.area || null;
+  if (!n.card) { if (ui.page !== (tab || 'board')) setPage(tab || 'board'); if (ui.view && (ui.view.type === 'card' || ui.view.type === 'effortcard')) closeDrawer(); return; }
+  const want = tab; // a link that names a tab keeps it; an older #card= link goes to the board, or to Archived for an archived card
+  const ref = n.card;
   const ec = effortCards.value.find(e => 'effort:' + e.id === ref || (e.code && e.code.toLowerCase() === ref.toLowerCase())); // an effort card, by its id or its short code
-  if (ec) { if (ui.page !== 'board') setPage('board'); if (!(ui.view && ui.view.type === 'effortcard' && ui.view.id === 'effort:' + ec.id)) openCard('effort:' + ec.id); return; }
+  if (ec) { setPage(want || 'board'); if (!(ui.view && ui.view.type === 'effortcard' && ui.view.id === 'effort:' + ec.id)) openCard('effort:' + ec.id); return; }
   const c = findCard(Object.values(cardById.value), ref); // the link may carry a short code (#card=C-4F2A)
   if (!c) { toast('No card with this id or code: ' + ref); return; }
   const r = resolveCard(cardById.value, c.id), shownCard = cardById.value[r.id] || c;
+  const page = want || (shownCard.archived ? 'archived' : 'board');
+  if (ui.page !== page) setPage(page);
   if (ui.sel === r.id && ui.view && ui.view.type === 'card') return;
-  if (shownCard.archived) setPage('archived'); else if (ui.page !== 'board') setPage('board');
   openCard(c.id);
 }
 

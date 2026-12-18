@@ -11,7 +11,7 @@ test('an older round opens its head, with the round that was asked for', () => {
 });
 
 test('a card waiting on you is Decide only when a decision has open questions, else Do', () => {
-  const w = extra => ({ col: 'waiting', ...extra });
+  const w = extra => ({ col: 'blocked', status: 'Needs decision', ...extra });
   assert.equal(waitType(w({ decision: { open: ['q1'] } })), 'decide');
   assert.equal(waitType(w({ drawer: { options: [{ id: 'a' }] } })), 'do', 'a hand card with options is still yours to do');
   assert.equal(waitType(w({ drawer: { summary: 'Run the GitHub test from local Beacon' } })), 'do');
@@ -20,7 +20,7 @@ test('a card waiting on you is Decide only when a decision has open questions, e
 });
 
 test('the lane shows the chip only when it holds both types', () => {
-  const decide = { col: 'waiting', decision: { open: ['q'] } }, doIt = { col: 'waiting', drawer: {} };
+  const decide = { col: 'blocked', status: 'Needs decision', decision: { open: ['q'] } }, doIt = { col: 'blocked', status: 'Needs decision', drawer: {} };
   assert.equal(laneShowsType([decide, decide]), false);
   assert.equal(laneShowsType([doIt]), false);
   assert.equal(laneShowsType([decide, doIt]), true);
@@ -40,16 +40,16 @@ const cardFor = items => {
 };
 
 test('an effort with no PR shows none; one open PR shows one', () => {
-  const none = cardFor([item('a', 'building')]);
+  const none = cardFor([item('a', 'progress')]);
   assert.deepEqual(effortPrs(none.ec, none.byId, prsOf), []);
-  const one = cardFor([item('a', 'ready', [pr(1881)])]);
+  const one = cardFor([item('a', 'review', [pr(1881)], { status: 'Ready to merge' })]);
   assert.deepEqual(effortPrs(one.ec, one.byId, prsOf).map(p => p.n), [1881]);
 });
 
 test('five open PRs come back in full (the card cuts to three and says +N), the driving item first', () => {
-  const items = [item('a', 'review', [pr(1), pr(2)]), item('bb', 'building', [pr(3)]), item('ccc', 'ready', [pr(4)]), item('dddd', 'review', [pr(5)])];
+  const items = [item('a', 'review', [pr(1), pr(2)]), item('bb', 'progress', [pr(3)]), item('ccc', 'review', [pr(4)], { status: 'Ready to merge' }), item('dddd', 'review', [pr(5)])];
   const { ec, byId } = cardFor(items);
-  assert.equal(ec.col, 'ready');
+  assert.equal(ec.col, 'review');
   assert.equal(ec.driverItemId, 'ccc');
   const all = effortPrs(ec, byId, prsOf).map(p => p.n);
   assert.deepEqual(all, [4, 1, 2, 3, 5], 'the PR of the item that sets the column leads, the rest follow in item order');
@@ -57,7 +57,7 @@ test('five open PRs come back in full (the card cuts to three and says +N), the 
 });
 
 test('a merged or closed PR is not shown, and the same PR on two items shows once', () => {
-  const items = [item('a', 'ready', [pr(7, 'merged'), pr(8, 'closed'), pr(9)]), item('bb', 'review', [pr(9), pr(9, 'open', 'c/d')])];
+  const items = [item('a', 'review', [pr(7, 'merged'), pr(8, 'closed'), pr(9)]), item('bb', 'review', [pr(9), pr(9, 'open', 'c/d')])];
   const { ec, byId } = cardFor(items);
   assert.deepEqual(effortPrs(ec, byId, prsOf).map(p => `${p.repo}#${p.n}`), ['a/b#9', 'c/d#9']);
 });

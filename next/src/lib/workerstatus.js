@@ -1,7 +1,7 @@
 // The worker status strip on a card: one row per linked agent, and the card's newest board event under them.
 // The server sends the raw rows (lib/workerstatus.mjs); "stale" is never stored, it is worked out here from the time of the last write.
 export const STALE_MS = 10 * 60 * 1000;
-const LABEL = { working: 'Working', idle: 'Idle', waiting: 'Waiting on you', done: 'Done', stale: 'Stale' };
+const LABEL = { working: 'Working', idle: 'Idle', waiting: 'Needs decision', done: 'Done', stale: 'Stale' };
 
 // "12 min", "3 h", "2 d"; under a minute reads "under 1 min".
 export function ago(ms) {

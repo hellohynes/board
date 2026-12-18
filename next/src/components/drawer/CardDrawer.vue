@@ -1,5 +1,5 @@
 <script setup>
-// The drawer for one card: title bar (with the Status menu, or Restore), the archived and Responding banners, the card's own body (decision, waiting, or facts),
+// The drawer for one card: title bar (with the Status menu, or Restore), the archived and Chief replying banners, the card's own body (decision, waiting, or facts),
 // then the conversation and comment form. The caller keys it by card id, so opening another card starts clean (drafts are in the store).
 import { computed, onMounted } from 'vue';
 import { DtBadge, DtButton } from '@dialpad/dialtone-vue';
@@ -15,6 +15,7 @@ import StatusMenu from './StatusMenu.vue';
 import DecisionBody from './DecisionBody.vue';
 import DecisionQuick from './DecisionQuick.vue';
 import WaitingBody from './WaitingBody.vue';
+import { isWaitingOnYou } from '../../lib/stages.js';
 import OtherBody from './OtherBody.vue';
 import CommentsSection from './CommentsSection.vue';
 import PlaceEffort from './PlaceEffort.vue';
@@ -35,7 +36,7 @@ const sub = computed(() => cardSub(c.value, stream.value.name));
 const type = computed(() => waitType(c.value)); // Decide or Do: the drawer always says it
 const body = computed(() => {
   if (c.value.decision) return DecisionBody;
-  return (c.value.was ? c.value.was.col : c.value.col) === 'waiting' && c.value.drawer && c.value.drawer.options && c.value.drawer.options.length ? WaitingBody : OtherBody;
+  return isWaitingOnYou(c.value.was || c.value) && c.value.drawer && c.value.drawer.options && c.value.drawer.options.length ? WaitingBody : OtherBody;
 });
 const where = computed(() => (c.value.pin ? `This card is pinned, so it stays in ${colTitle(c.value.col)}.` : c.value.was ? `It goes back to ${colTitle(c.value.was.col)} when the chief replies.` : ''));
 // A live card no effort holds is drawn on its own (marked No effort yet); its drawer places it. Only once the board has efforts at all.
@@ -68,7 +69,7 @@ onMounted(() => {
   </drawer-head>
   <section v-if="c.archived" class="arch-banner" role="status" aria-label="Archived">
     <p><dt-badge><hl text="Archived" /></dt-badge> <span class="muted"><hl :text="stamp(c.archived.at)" /></span><template v-if="c.archived.newActivity"> <span class="newact"><hl text="New activity" /></span></template></p>
-    <p class="muted"><hl :text="'Hidden from the board and not counted as Waiting or Done. ' + (c.archived.newActivity ? 'A reply or update arrived after you archived it; it stays archived until you restore it.' : 'Restore it to put it back on the board.')" /></p>
+    <p class="muted"><hl :text="'Hidden from the board and not counted as Blocked or Done. ' + (c.archived.newActivity ? 'A reply or update arrived after you archived it; it stays archived until you restore it.' : 'Restore it to put it back on the board.')" /></p>
   </section>
   <section v-if="c.paused" class="arch-banner" role="status" aria-label="Paused">
     <p><dt-badge><hl text="Paused" /></dt-badge> <span class="muted"><hl :text="stamp(c.paused.at)" /></span></p>
@@ -79,8 +80,8 @@ onMounted(() => {
     <p class="muted"><hl :text="(c.hold.reason ? c.hold.reason + ' ' : '') + 'It is out of its column and not counted as waiting. It comes back by itself when the time passes.'" /></p>
     <p><dt-button importance="outlined" size="100" :data-unhold="c.id" @click="setHold(c.id, null)">Bring back now</dt-button></p>
   </section>
-  <section v-if="c.respond" class="resp-banner" role="status" aria-label="Responding">
-    <p class="resp-banner__head"><dt-badge type="ai"><hl :text="`Responding to your ${c.respond.kind === 'answer' ? 'answers' : 'comment'}`" /></dt-badge><span class="auto-mark">auto</span><span class="muted"><hl :text="stamp(c.respond.at)" /></span></p>
+  <section v-if="c.respond" class="resp-banner" role="status" aria-label="Chief replying">
+    <p class="resp-banner__head"><dt-badge type="ai"><hl :text="`Chief replying to your ${c.respond.kind === 'answer' ? 'answers' : 'comment'}`" /></dt-badge><span class="auto-mark">auto</span><span class="muted"><hl :text="stamp(c.respond.at)" /></span></p>
     <blockquote v-if="c.respond.kind === 'comment' && c.respond.text" class="resp-banner__q"><markdown :text="c.respond.text" /></blockquote>
     <p class="muted"><hl :text="`${where} No reply from the chief yet.`.trim()" /></p>
   </section>

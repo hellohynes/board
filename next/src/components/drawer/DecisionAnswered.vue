@@ -25,7 +25,7 @@ const note = computed(() => {
   if (!last.value) return '';
   if (failed.value) return sent.value + 'Delivery failed and it is saved in the inbox. Send it again below.';
   if (stale.value) return sent.value + 'They were for an earlier version of this card, so they do not count for it. Answer below.';
-  if (left.value.length) return sent.value + 'Still open: ' + left.value.join('; ') + '. The card stays in Waiting on you until every question has an answer.';
+  if (left.value.length) return sent.value + 'Still open: ' + left.value.join('; ') + '. The card stays in Needs decision until every question has an answer.';
   return sent.value + 'The chief has it. This card goes away when the chief closes it.';
 });
 const open = computed(() => last.value && (failed.value || stale.value || left.value.length));

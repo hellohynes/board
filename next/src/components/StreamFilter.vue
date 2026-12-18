@@ -6,6 +6,7 @@ import { DtButton, DtCheckbox, DtPopover, DtSplitButton } from '@dialpad/dialton
 import { DtIconChevronUp, DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
 import { activeCards, sameStream, server, streamById, ui } from '../store.js';
 import { allTags } from '../lib/model.js';
+import { isWaitingOnYou } from '../lib/stages.js';
 
 const open = ref(false);
 const list = ref(null);
@@ -20,7 +21,7 @@ const streams = computed(() => server.value.board.streams
   .sort((x, y) => x.name.localeCompare(y.name))
   .map(s => {
     const mine = activeCards.value.filter(c => sameStream(c.stream, s.id));
-    return { id: s.id, name: s.name, open: mine.filter(c => c.col !== 'done').length, waits: mine.some(c => c.col === 'waiting') };
+    return { id: s.id, name: s.name, open: mine.filter(c => c.col !== 'done').length, waits: mine.some(isWaitingOnYou) };
   }));
 
 const toggle = (id, on) => { if (on) ui.streams[id] = true; else delete ui.streams[id]; };
