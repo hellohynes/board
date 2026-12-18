@@ -14,6 +14,7 @@ import { parseSlackTeams } from '../lib/briefing/deeplink.mjs';
 import { readHolding, defaultHoldingPath } from '../lib/briefing/holding.mjs';
 import { validateBriefing } from '../lib/briefing/shape.mjs';
 import { sourcesMarkdown } from '../lib/briefing/sources-md.mjs';
+import { writeFileAtomic } from '../lib/atomic.mjs';
 
 const args = process.argv.slice(2);
 const flag = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
@@ -42,7 +43,7 @@ const briefing = buildBriefing({ state, inputs, holding: holding.items, topicMap
 const problems = validateBriefing(briefing);
 if (problems.length) { console.error('the briefing does not match the contract:\n  ' + problems.join('\n  ')); process.exit(1); }
 
-const write = (name, text) => { const f = join(resolve(outDir), name); mkdirSync(dirname(f), { recursive: true }); const t = f + '.tmp'; writeFileSync(t, text); renameSync(t, f); return f; };
+const write = (name, text) => { const f = join(resolve(outDir), name); mkdirSync(dirname(f), { recursive: true }); writeFileAtomic(f, text); return f; };
 const files = [
   write('briefing.json', JSON.stringify(briefing, null, 2) + '\n'),
   write('topic-map.json', JSON.stringify(topicMap, null, 2) + '\n'),
