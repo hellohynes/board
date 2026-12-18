@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds parchment-looks.html: template.html with one real effort from the live board inlined as JSON.
+// Builds parchment-looks.html: template.html with one real effort from the live board inlined as JSON, plus Look 4's SVG textures from look4/*.svg.
 // Read-only: two GETs (/api/state, /api/ops) against the running board; nothing is written to the board.
 // usage: node build.mjs [board-url]   (default http://127.0.0.1:4177)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -51,12 +51,23 @@ const data = scrub({
   prIcons,
 });
 
-const tpl = readFileSync(join(here, 'template.html'), 'utf8');
+// Look 4's textures live as plain SVG files in look4/. Each becomes a CSS data URL, one per placeholder in template.html.
+const ART = { __SVG_PAPER_SHEET__: 'paper-sheet', __SVG_PAPER_TILE__: 'paper-tile', __SVG_EDGE_TORN__: 'edge-torn' };
+const dataUrl = svg => 'data:image/svg+xml;utf8,' + svg.replace(/\s*\n\s*/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/%/g, '%25').replace(/#/g, '%23').replace(/"/g, "'").trim();
+const assets = [];
+let tpl = readFileSync(join(here, 'template.html'), 'utf8');
+for (const [ph, file] of Object.entries(ART)) {
+  const url = dataUrl(readFileSync(join(here, 'look4', file + '.svg'), 'utf8'));
+  assets.push({ name: file + '.svg', raw: Buffer.byteLength(url), gz: gzipSync(url).length });
+  tpl = tpl.replace(ph, () => url);
+}
 // CSS cost per look: the text between its /*[look-n]*/ markers (tokens plus rules); shared is the rest of the stylesheet.
 const css = tpl.slice(tpl.indexOf('<style>') + 7, tpl.indexOf('</style>'));
 const size = t => ({ raw: Buffer.byteLength(t), gz: gzipSync(t).length });
 const SIZES = {};
-for (const n of [1, 2, 3]) SIZES[n] = size([...css.matchAll(new RegExp(`/\\*\\[look-${n}\\]\\*/([\\s\\S]*?)/\\*\\[/look-${n}\\]\\*/`, 'g'))].map(m => m[1]).join(''));
+for (const n of [1, 2, 3, 4]) SIZES[n] = size([...css.matchAll(new RegExp(`/\\*\\[look-${n}\\]\\*/([\\s\\S]*?)/\\*\\[/look-${n}\\]\\*/`, 'g'))].map(m => m[1]).join(''));
+SIZES.l4 = { assets };
+SIZES.hb = size((tpl.match(/\/\*\[hb\]\*\/([\s\S]*?)\/\*\[\/hb\]\*\//) || [, ''])[1]);
 SIZES.shared = size(css.replace(/\/\*\[look-(\d)\]\*\/[\s\S]*?\/\*\[\/look-\1\]\*\//g, ''));
 const out = tpl.replace('__DATA__', () => JSON.stringify(data).replace(/</g, '\\u003c')).replace('__SIZES__', JSON.stringify(SIZES));
 writeFileSync(join(here, 'parchment-looks.html'), out);
