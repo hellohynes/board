@@ -74,3 +74,11 @@ export const COL_STATUS = {
   responding: 'Responding', building: 'Working', waiting: 'Awaiting you', blocked: 'Blocked', chief: 'With chief',
   review: 'Awaiting review', ready: 'Mergeable', idle: 'Parked', done: 'Done',
 };
+
+// Whether a column is drawn open or as a narrow strip. `touched` is your click on its header (true or false), `mode` is its Columns-menu setting (show, auto, hide),
+// `autoOpen` is whether an auto column had cards when the board first saw it. Nothing here takes the live card count, so a card arriving never changes the layout.
+export function columnOpen({ touched, mode, closedByDefault, autoOpen }) {
+  if (typeof touched === 'boolean') return touched;
+  if (closedByDefault) return false;
+  return mode === 'auto' ? !!autoOpen : true;
+}

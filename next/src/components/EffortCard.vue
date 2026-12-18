@@ -3,7 +3,7 @@
 // Under the counts sit the PR chips of its open items (same chip as an item card). The items themselves are in the drawer. The menu has what a person can do to the effort (park, close, archive, merge, tag, History).
 import { computed } from 'vue';
 import { DtBox } from '@dialpad/dialtone-vue';
-import { cardById, rel, ageMs, prsOf, ui } from '../store.js';
+import { atId, cardById, rel, ageMs, prsOf } from '../store.js';
 import { canMove, drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
 import { MAX_EFFORT_PRS, effortPrs } from '../lib/effortcards.js';
 import Hl from './Hl.vue';
@@ -32,7 +32,7 @@ const showBadge = computed(() => !(inWaiting.value && props.card.status === 'Awa
   <li>
     <dt-box as="article" class="card card--effort" :data-id="card.id" :data-effort="card.effortId" position="relative" surface="primary-opaque" border-color="default" border-width="100"
       draggable="true" @dragstart="dragStart(card, $event)" @dragend="dragEnd" @dragover="dragOver(card, $event)" @dragleave="dragLeave(card)" @drop="drop(card, $event)"
-      :class="{ 'card--drop': drag.over === card.id, 'card--target': canMove(card.id), 'card--dragging': drag.id === card.id, 'card--selected': ui.sel === card.id }">
+      :class="{ 'card--drop': drag.over === card.id, 'card--target': canMove(card.id), 'card--dragging': drag.id === card.id, 'card--selected': atId === card.id }">
       <span class="card__menu"><card-menu :card="card.menuCard" effort-only @history="emit('open', card.id)" /></span>
       <div class="card__head">
         <h3 class="card__title">
