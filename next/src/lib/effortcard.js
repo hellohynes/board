@@ -38,3 +38,21 @@ export function groupItems(itemIds, cardById) {
   const cards = itemIds.map(id => cardById[id]).filter(Boolean);
   return GROUPS.map(g => ({ ...g, cards: cards.filter(c => groupOf(c) === g.key) })).filter(g => g.cards.length);
 }
+
+// Ideas the user has taken up (accepted, proceeding, researching) are active work: the drawer lists them as rows in In Progress, with Proceed, Research and
+// Archive. The rest wait under Upcoming ideas (dropped ones stay there with their badge); an archived idea is gone from the drawer.
+export const ACTIVE_IDEA_STATUSES = ['accepted', 'proceeding', 'researching'];
+export const isActiveIdea = i => ACTIVE_IDEA_STATUSES.includes(i.status);
+export const upcomingIdeas = ideas => (ideas || []).filter(i => !isActiveIdea(i) && i.status !== 'archived');
+
+// The drawer groups with the active ideas added to In Progress (made if there is no item there). Each group gets `ideas` and `n`, the count its header shows.
+export function groupsWithIdeas(groups, ideas) {
+  const active = (ideas || []).filter(isActiveIdea);
+  const out = groups.map(g => ({ ...g, ideas: g.key === 'progress' ? active : [], n: g.cards.length + (g.key === 'progress' ? active.length : 0) }));
+  if (active.length && !out.some(g => g.key === 'progress')) {
+    const at = GROUPS.findIndex(g => g.key === 'progress');
+    const before = out.filter(g => GROUPS.findIndex(x => x.key === g.key) < at).length;
+    out.splice(before, 0, { ...GROUPS[at], cards: [], ideas: active, n: active.length });
+  }
+  return out;
+}

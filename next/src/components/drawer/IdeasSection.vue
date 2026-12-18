@@ -7,18 +7,19 @@ import { DtBadge, DtButton, DtInput } from '@dialpad/dialtone-vue';
 import { postJson, reloadState, ui } from '../../store.js';
 import { runWithUndo } from '../../lib/model.js';
 import { toast } from '../../lib/drawer.js';
+import { upcomingIdeas } from '../../lib/effortcard.js';
 import Markdown from './Markdown.vue';
 
 const props = defineProps({ effort: { type: Object, required: true } });
-const ideas = computed(() => props.effort.ideas || []);
-const open = i => !['accepted', 'dropped'].includes(i.status);
+// Accepted ideas (and the ones being started or researched) are rows in In Progress, not here; archived ones are gone.
+const ideas = computed(() => upcomingIdeas(props.effort.ideas));
+const open = i => i.status !== 'dropped';
 
 // The status word says what is going on; the badge color only repeats it.
 const STATUS = {
   potential: { label: 'New', badge: {} },
   evaluating: { label: 'Chief is looking', badge: { type: 'info' } },
   evaluated: { label: 'Evaluated', badge: { type: 'warning' } },
-  accepted: { label: 'Accepted', badge: { type: 'positive' } },
   dropped: { label: 'Dropped', badge: {} },
 };
 const statusOf = i => STATUS[i.status] || STATUS.potential;

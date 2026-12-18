@@ -33,6 +33,9 @@
   .effort-drawer__open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .effort-drawer__what > .effort-drawer__open { flex: 0 1 auto; }
   .effort-drawer__open:hover { text-decoration: underline; }
+  .effort-drawer__idea { grid-template-columns: minmax(0, 1fr) auto; }
+  .effort-drawer__idea-title { min-width: 0; overflow-wrap: anywhere; }
+  .effort-drawer__idea-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--dt-spacing-100); }
   .effort-drawer__col { color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); white-space: nowrap; }
   .effort-drawer__none, .effort-drawer__hidden { margin: 0; }
   .effort-drawer__intro { margin: 0; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-200); }
