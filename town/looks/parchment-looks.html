@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Town: three parchment looks for the board-detail overlay</title>
+<style>
+/* ============================================================
+   DESIGN TOKENS, one block per look. Lift a block straight into the town.
+   Every color is a hex so the contrast table on this page can read it.
+   ============================================================ */
+
+/* Look 1: vellum. Light cream paper, fine grain, soft inner edge, serif headings, sans body, warm gray ink. */
+/*[look-1]*/
+[data-look="1"] {
+  --paper: #fbf6e9;   --paper-2: #f3ecd9;   --paper-3: #ebe2c8;
+  --ink: #2e2a24;     --ink-2: #5a5346;     --ink-h: #231e16;
+  --rule: #bfb393;    --rule-soft: #d9cfb4;
+  --link: #6b3f0e;    --focus: #1d56b3;
+  --btn-bg: #3a3226;  --btn-fg: #fbf6e9;    --btn2-bg: #fbf6e9; --btn2-fg: #2e2a24; --btn2-bd: #6f6552;
+  --warn-bg: #f3d98a; --warn-fg: #4a3400;   --warn-bd: #b58a12;
+  --crit-bg: #f5d0c8; --crit-fg: #86170c;   --crit-bd: #b9402f;
+  --pos-bg: #cfe6c8;  --pos-fg: #1b5421;    --pos-bd: #4f8a45;
+  --merged-bg: #e1d6f6; --merged-fg: #47279a; --merged-bd: #7a5cc8;
+  --info-bg: #d1e2f5; --info-fg: #164a84;   --info-bd: #4a82bf;
+  --neutral-bg: #e7dfca; --neutral-fg: #4a4337; --neutral-bd: #9b917a;
+  --input-bg: #fffdf6; --input-bd: #6f6552;
+  --grain: #7a6540; --grain-a: 0.07;
+  --radius: 6px; --radius-sm: 4px;
+  --shadow: 0 18px 60px rgba(20, 14, 6, .55), 0 2px 6px rgba(20, 14, 6, .35);
+  --font-head: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --h-case: none; --h-track: 0; --title-fs: 1.7;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem;
+}
+/*[/look-1]*/
+
+/* Look 2: aged map parchment. Darker tan, torn and burned edge, ink brown, ribbon title, wax-seal Send. */
+/*[look-2]*/
+[data-look="2"] {
+  --paper: #e3cfa6;   --paper-2: #d9c294;   --paper-3: #cdb482;
+  --ink: #2b1a0a;     --ink-2: #4b3319;     --ink-h: #231406;
+  --rule: #8b6a3b;    --rule-soft: #b99d68;
+  --link: #6a1d12;    --focus: #0f3f8f;
+  --btn-bg: #7d1c16;  --btn-fg: #fdf1d6;    --btn2-bg: #ecdab4; --btn2-fg: #2b1a0a; --btn2-bd: #5a3d1c;
+  --warn-bg: #efbd4b; --warn-fg: #3a2500;   --warn-bd: #7a5300;
+  --crit-bg: #e8a595; --crit-fg: #6a0f05;   --crit-bd: #7a1d10;
+  --pos-bg: #b3cf94;  --pos-fg: #173f10;    --pos-bd: #34602a;
+  --merged-bg: #cdb9ea; --merged-fg: #3a1b82; --merged-bd: #5c3bb0;
+  --info-bg: #adc5dd; --info-fg: #0f3a66;   --info-bd: #2f5f92;
+  --neutral-bg: #cbb68c; --neutral-fg: #33220f; --neutral-bd: #6d5530;
+  --input-bg: #f2e6c8; --input-bd: #5a3d1c;
+  --ribbon-bg: #7d1c16; --ribbon-fg: #fdf1d6; --seal-bg: #8a1913; --seal-fg: #fdf1d6;
+  --grain: #5b3a14; --grain-a: 0.12;
+  --radius: 3px; --radius-sm: 2px;
+  --shadow: 0 22px 54px rgba(10, 6, 2, .65);
+  --font-head: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, serif;
+  --font-body: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --h-case: none; --h-track: .01em; --title-fs: 1.55;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2.25rem;
+}
+/*[/look-2]*/
+
+/* Look 3: telegram and ledger. Off-white ruled paper, typewriter headings, stamped labels, perforated edge. */
+/*[look-3]*/
+[data-look="3"] {
+  --paper: #faf8f1;   --paper-2: #f1eee2;   --paper-3: #e8e4d4;
+  --ink: #1e2226;     --ink-2: #444c54;     --ink-h: #14181c;
+  --rule: #8e99a4;    --rule-soft: #c9d3dd;
+  --link: #0f4c9c;    --focus: #0b57d0;
+  --btn-bg: #1e2226;  --btn-fg: #faf8f1;    --btn2-bg: #faf8f1; --btn2-fg: #1e2226; --btn2-bd: #1e2226;
+  --warn-bg: #faf8f1; --warn-fg: #7a4300;   --warn-bd: #b36a00;
+  --crit-bg: #faf8f1; --crit-fg: #a3160f;   --crit-bd: #a3160f;
+  --pos-bg: #faf8f1;  --pos-fg: #185f27;    --pos-bd: #185f27;
+  --merged-bg: #faf8f1; --merged-fg: #5428b8; --merged-bd: #5428b8;
+  --info-bg: #faf8f1; --info-fg: #0f4c9c;   --info-bd: #0f4c9c;
+  --neutral-bg: #faf8f1; --neutral-fg: #444c54; --neutral-bd: #444c54;
+  --input-bg: #ffffff; --input-bd: #1e2226;
+  --margin-line: #cf4b41;
+  --grain: #5a6e82; --grain-a: 0.10;
+  --radius: 0px; --radius-sm: 0px;
+  --shadow: 0 16px 48px rgba(6, 8, 12, .6);
+  --font-head: "American Typewriter", "Courier New", Courier, "Nimbus Mono PS", monospace;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "American Typewriter", "Courier New", Courier, monospace;
+  --h-case: uppercase; --h-track: .06em; --title-fs: 1.45;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem;
+}
+/*[/look-3]*/
+
+/* ============================================================
+   PAGE (review chrome, not part of the looks)
+   ============================================================ */
+:root { --u: clamp(15px, calc(0.45vw + 8.5px), 19px); color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0d1210; color: #e9e6dc; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: var(--u); }
+button, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
+.stage { position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: #16241c; }
+.stage svg.town { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: absolute; left: 16px; top: 76px; display: flex; gap: 8px; z-index: 1; }
+.hud span { background: rgba(244, 241, 226, .92); color: #332f23; border-radius: 999px; padding: 4px 12px; font-size: .94rem; }
+.hud span b { color: #a8310a; }
+.hint { position: absolute; left: 16px; bottom: 14px; background: rgba(244, 241, 226, .92); color: #332f23; padding: 6px 12px; border-radius: 6px; font-size: .94rem; z-index: 1; }
+.openwrap { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 2; text-align: center; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 16px; background: rgba(13, 18, 16, .94); color: #e9e6dc; border-bottom: 1px solid #3a4a40; }
+.bar--page { position: absolute; left: 0; right: 0; top: 0; z-index: 3; }
+.bar .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bar .lbl { font-size: .94rem; color: #b9c2b5; margin-right: 2px; }
+.bar button, .btn-open { border: 1px solid #6f7f73; background: #1d2a22; color: #f1eee3; border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: .94rem; }
+.bar button[aria-selected="true"], .bar button[aria-pressed="true"] { background: #f1e7c8; color: #22190c; border-color: #f1e7c8; font-weight: 600; }
+.btn-open { background: #f1e7c8; color: #22190c; border-color: #f1e7c8; font-size: 1.1rem; padding: 12px 22px; font-weight: 600; }
+.about { max-width: 1200px; margin: 0 auto; padding: 32px 24px 80px; }
+.about h2 { font-size: 1.4rem; margin: 0 0 4px; }
+.about h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+.about p, .about li { max-width: 80ch; }
+.about .look { border: 1px solid #34463b; border-radius: 10px; padding: 16px 20px; margin: 18px 0; background: #121a16; }
+.about table { border-collapse: collapse; width: 100%; font-size: .94rem; margin: 8px 0; }
+.about th, .about td { text-align: left; padding: 5px 10px; border-bottom: 1px solid #2c3a31; vertical-align: top; }
+.about td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pass { color: #8fe3a0; } .fail { color: #ff9b8f; font-weight: 700; }
+/* tokens apply inside .swatches through its data-look */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; margin: 6px 0 10px; background: var(--paper); border-radius: 8px; font-family: var(--font-body); }
+.sw { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; vertical-align: -0.2em; margin-right: 6px; border: 1px solid #fff4; }
+code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1em; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ============================================================
+   THE OVERLAY: one <dialog>, the same markup for every look
+   ============================================================ */
+dialog#ov { padding: 0; border: 0; background: transparent; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; color: var(--ink); overflow: hidden; }
+dialog#ov::backdrop { background: rgba(8, 6, 4, .66); }
+dialog#ov[open] { display: flex; flex-direction: column; }
+.ov-bar { flex: none; }
+.ov-stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: clamp(16px, 3vh, 40px) clamp(12px, 3vw, 48px); }
+.sheet-wrap { width: clamp(680px, 46vw, 1040px); max-width: 100%; max-height: 100%; display: flex; flex-direction: column; min-height: 0; filter: drop-shadow(0 18px 38px rgba(0, 0, 0, .55)); }
+.sheet { position: relative; display: flex; flex-direction: column; min-height: 0; max-height: 100%; color: var(--ink); font-family: var(--font-body); font-size: var(--u); line-height: 1.5; background-color: var(--paper); border-radius: var(--radius); overflow: hidden; }
+.sheet > * { position: relative; z-index: 1; }
+.sheet .grain { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.head { flex: none; padding: var(--sp-5) var(--sp-6) var(--sp-3); border-bottom: 1px solid var(--rule); }
+.crumb { margin: 0 0 var(--sp-2); font-size: .94rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.titlebar { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-head); font-size: calc(var(--title-fs) * 1rem); line-height: 1.2; font-weight: 700; color: var(--ink-h); letter-spacing: var(--h-track); overflow-wrap: anywhere; }
+.title:focus { outline: none; }
+.title:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.tools { display: flex; gap: var(--sp-2); flex: none; }
+.iconbtn { min-width: 2.5rem; height: 2.5rem; border: 1px solid var(--btn2-bd); background: var(--btn2-bg); color: var(--btn2-fg); border-radius: var(--radius-sm); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0 var(--sp-2); }
+.meta { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-2); font-size: .94rem; color: var(--ink-2); }
+.code { font-family: var(--font-mono); font-size: .94rem; padding: 2px 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--paper-2); color: var(--ink); }
+.linkbtn { background: none; border: 0; padding: 2px 4px; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: .94rem; border-radius: var(--radius-sm); }
+.body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-4) var(--sp-6) var(--sp-5); scrollbar-gutter: stable; overscroll-behavior: contain; }
+.body:focus-visible, .linkbtn:focus-visible, .iconbtn:focus-visible, .btn:focus-visible, .row__open:focus-visible, .opt input:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sec { margin: var(--sp-5) 0 0; }
+.sec:first-child { margin-top: 0; }
+.h { margin: 0 0 var(--sp-2); font-family: var(--font-head); font-size: 1.15rem; line-height: 1.3; font-weight: 700; color: var(--ink-h); text-transform: var(--h-case); letter-spacing: var(--h-track); display: flex; align-items: baseline; gap: var(--sp-2); }
+.n { font-family: var(--font-body); font-size: .94rem; font-weight: 600; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
+.muted { color: var(--ink-2); }
+.small { font-size: .94rem; }
+p { margin: 0 0 var(--sp-2); }
+
+/* workers */
+.workers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.workers li { display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); align-items: baseline; padding: var(--sp-2) var(--sp-3); background: var(--paper-2); border: 1px solid var(--rule-soft); border-radius: var(--radius-sm); }
+.dot { width: .7rem; height: .7rem; border-radius: 50%; flex: none; align-self: center; border: 2px solid var(--ink-2); }
+.workers .working .dot { background: var(--info-fg); border-color: var(--info-fg); }
+.workers .wname { font-weight: 700; }
+.workers .wnote { flex-basis: 100%; padding-left: 1.4rem; color: var(--ink-2); font-size: .94rem; }
+.event { margin: var(--sp-2) 0 0; font-size: .94rem; color: var(--ink-2); }
+.event .k { font-family: var(--font-mono); font-size: .94rem; padding: 0 6px; border: 1px solid var(--rule); border-radius: var(--radius-sm); margin-right: 4px; }
+
+/* status labels: badges (Look 1, 2) or stamps (Look 3) */
+.badge { display: inline-flex; align-items: center; gap: .35em; padding: 1px .65em; border-radius: 999px; font-size: .94rem; font-weight: 600; line-height: 1.5; border: 1px solid var(--bd, transparent); background: var(--bg); color: var(--fg); white-space: nowrap; }
+.badge[data-t="warn"] { --bg: var(--warn-bg); --fg: var(--warn-fg); --bd: var(--warn-bd); }
+.badge[data-t="crit"] { --bg: var(--crit-bg); --fg: var(--crit-fg); --bd: var(--crit-bd); }
+.badge[data-t="pos"] { --bg: var(--pos-bg); --fg: var(--pos-fg); --bd: var(--pos-bd); }
+.badge[data-t="merged"] { --bg: var(--merged-bg); --fg: var(--merged-fg); --bd: var(--merged-bd); }
+.badge[data-t="info"] { --bg: var(--info-bg); --fg: var(--info-fg); --bd: var(--info-bd); }
+.badge[data-t="neutral"] { --bg: var(--neutral-bg); --fg: var(--neutral-fg); --bd: var(--neutral-bd); }
+.pr { display: inline-flex; align-items: center; gap: 4px; padding: 0 .5em; border-radius: var(--radius-sm); font-size: .94rem; font-weight: 600; text-decoration: none; background: var(--bg); color: var(--fg); border: 1px solid var(--bd); }
+.pr[data-s="open"] { --bg: var(--pos-bg); --fg: var(--pos-fg); --bd: var(--pos-bd); }
+.pr[data-s="merged"] { --bg: var(--merged-bg); --fg: var(--merged-fg); --bd: var(--merged-bd); }
+.pr[data-s="closed"] { --bg: var(--crit-bg); --fg: var(--crit-fg); --bd: var(--crit-bd); }
+.pr[data-s="draft"] { --bg: var(--neutral-bg); --fg: var(--neutral-fg); --bd: var(--neutral-bd); }
+.pr svg { width: .8em; height: .8em; flex: none; }
+.stateline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.btn { border: 1px solid var(--btn2-bd); background: var(--btn2-bg); color: var(--btn2-fg); border-radius: var(--radius-sm); padding: .4rem .9rem; font-size: .94rem; font-weight: 600; cursor: pointer; min-height: 2.5rem; }
+.btn--primary { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
+kbd { font-family: var(--font-mono); font-size: .94rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0 5px; margin-left: 6px; background: var(--paper-2); color: var(--ink-2); }
+
+/* items */
+.intro { color: var(--ink-2); font-size: .94rem; }
+.items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-soft); }
+.row { padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule-soft); }
+.row__line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-1) var(--sp-3); align-items: center; }
+.row__what { min-width: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; }
+.row__open { background: none; border: 0; padding: 2px 0; text-align: left; font-weight: 600; color: var(--ink); cursor: pointer; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.row__open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.row__col { color: var(--ink-2); font-size: .94rem; white-space: nowrap; }
+.row--you { border-left: 4px solid var(--warn-bd); padding-left: var(--sp-3); margin-left: -4px; }
+.fold { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; gap: var(--sp-2); align-items: baseline; font-family: var(--font-head); font-size: 1.15rem; font-weight: 700; text-transform: var(--h-case); letter-spacing: var(--h-track); border-radius: var(--radius-sm); }
+.fold:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* decision */
+.dec { margin: var(--sp-3) 0 var(--sp-2); padding: var(--sp-4); background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius-sm); font-size: max(16px, 1.07rem); }
+.dec .ctx { font-size: .94rem; color: var(--ink-2); margin-bottom: var(--sp-3); }
+.dec .ctx p, .dec .ctx ul { margin: 0 0 var(--sp-2); }
+.q { border: 0; border-top: 1px solid var(--rule); margin: var(--sp-3) 0 0; padding: var(--sp-3) 0 0; min-width: 0; }
+.q legend { padding: 0 var(--sp-2) 0 0; font-weight: 700; font-family: var(--font-head); font-size: 1.05em; color: var(--ink-h); }
+.q__text { margin: var(--sp-1) 0 var(--sp-2); }
+.opt { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); min-height: 2.75rem; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; }
+.opt:hover { background: var(--paper-3); }
+.opt:has(input:checked) { border-color: var(--ink-2); background: var(--paper-3); }
+.opt input { appearance: none; -webkit-appearance: none; flex: none; width: 1.3rem; height: 1.3rem; margin: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--input-bg); display: grid; place-content: center; cursor: pointer; }
+.opt input::before { content: ""; width: .62rem; height: .62rem; border-radius: 50%; background: var(--ink); transform: scale(0); transition: transform 90ms ease-out; }
+.opt input:checked::before { transform: scale(1); }
+.rec { font-size: .94rem; font-weight: 600; padding: 0 .55em; border: 1px solid var(--ink-2); border-radius: 999px; color: var(--ink); }
+.note { margin-top: var(--sp-2); }
+.note label { display: block; font-size: .94rem; color: var(--ink-2); margin-bottom: 4px; }
+textarea { width: 100%; min-height: 4.5rem; padding: var(--sp-2) var(--sp-3); background: var(--input-bg); color: var(--ink); border: 1px solid var(--input-bd); border-radius: var(--radius-sm); font-family: var(--font-body); font-size: max(16px, 1.07rem); line-height: 1.45; resize: vertical; }
+textarea::placeholder { color: var(--ink-2); opacity: 1; }
+.dec__foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 10px -8px rgba(40, 30, 10, .35); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); padding: var(--sp-3) 0 0; border-top: 1px solid var(--rule); background: var(--paper-2); }
+.count, .sendline { font-size: .94rem; color: var(--ink-2); }
+
+/* inside the decision form every word is at least 16px */
+.dec .ctx, .dec .rec, .dec .count, .dec .sendline, .dec .note label, .dec .linkbtn, .dec .cmt__meta, .dec .n, .dec .btn { font-size: 1em; }
+/* comments + history */
+.thread { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: var(--sp-3); }
+.cmt { padding: var(--sp-3) var(--sp-4); background: var(--paper-2); border: 1px solid var(--rule-soft); border-left: 4px solid var(--rule); border-radius: var(--radius-sm); }
+.cmt--you { border-left-color: var(--link); }
+.cmt__meta { display: flex; gap: var(--sp-3); flex-wrap: wrap; font-size: .94rem; color: var(--ink-2); margin-bottom: var(--sp-1); }
+.cmt__who { font-weight: 700; color: var(--ink); }
+.cmt p, .cmt ul { margin: 0 0 var(--sp-2); } .cmt ul { padding-left: 1.3rem; } .cmt li { margin: 2px 0; }
+.cmt :last-child { margin-bottom: 0; }
+.cmt code, .ctx code { font-family: var(--font-mono); font-size: .96em; background: var(--paper-3); padding: 0 4px; border-radius: var(--radius-sm); }
+.compose label { display: block; font-size: .94rem; color: var(--ink-2); margin-bottom: 4px; }
+.compose .foot { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); flex-wrap: wrap; }
+.hist { list-style: none; margin: 0; padding: 0; }
+.hist li { padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule-soft); }
+.hist .what { overflow-wrap: anywhere; }
+.hist .when { font-size: .94rem; color: var(--ink-2); }
+.empty { padding: var(--sp-4); border: 1px dashed var(--rule); border-radius: var(--radius-sm); color: var(--ink-2); }
+
+/*[look-1]*/
+/* ---- Look 1: vellum ---- */
+[data-look="1"] .sheet { box-shadow: inset 0 0 0 1px rgba(122, 101, 64, .35), inset 0 0 28px rgba(122, 101, 64, .22); }
+[data-look="1"] .sheet .grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .48  0 0 0 0 .40  0 0 0 0 .25  0 0 0 .55 0'/></filter><rect width='220' height='220' filter='url(%23n)' opacity='.5'/></svg>"); opacity: .55; mix-blend-mode: multiply; }
+[data-look="1"] .head { border-bottom-color: var(--rule-soft); }
+[data-look="1"] .title { font-weight: 600; }
+[data-look="1"] .h { font-weight: 600; }
+[data-look="1"] .btn--primary { border-radius: 999px; padding-inline: 1.3rem; }
+/*[/look-1]*/
+
+/*[look-2]*/
+/* ---- Look 2: aged map parchment ---- */
+[data-look="2"] .sheet-wrap { filter: drop-shadow(0 20px 36px rgba(0, 0, 0, .6)); }
+[data-look="2"] .sheet { border-radius: 0; clip-path: var(--tear); background-image: radial-gradient(ellipse at 18% 12%, rgba(120, 78, 30, .22), transparent 38%), radial-gradient(ellipse at 84% 88%, rgba(100, 60, 18, .26), transparent 42%), radial-gradient(ellipse at 70% 20%, rgba(255, 240, 200, .2), transparent 40%); box-shadow: inset 0 0 22px 2px rgba(88, 48, 14, .55), inset 0 0 70px rgba(88, 48, 14, .3); }
+[data-look="2"] .sheet .grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .36  0 0 0 0 .23  0 0 0 0 .08  0 0 0 .75 0'/></filter><rect width='260' height='260' filter='url(%23n)' opacity='.55'/></svg>"); opacity: .6; mix-blend-mode: multiply; }
+[data-look="2"] .head { border-bottom: 2px double var(--rule); }
+[data-look="2"] .head { padding-top: var(--sp-4); }
+[data-look="2"] .tools { position: absolute; top: var(--sp-3); right: var(--sp-5); }
+[data-look="2"] .crumb { padding-right: 6.5rem; }
+[data-look="2"] .title { background: var(--ribbon-bg); color: var(--ribbon-fg); padding: .5rem 2.2rem; margin: var(--sp-3) -2.3rem 0; width: auto; flex: 1; clip-path: polygon(0 0, 100% 0, calc(100% - 1.1rem) 50%, 100% 100%, 0 100%, 1.1rem 50%); text-align: center; font-style: italic; box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+[data-look="2"] .titlebar { gap: var(--sp-4); }
+[data-look="2"] .crumb, [data-look="2"] .meta { font-style: italic; }
+[data-look="2"] .h { font-style: italic; border-bottom: 1px solid var(--rule-soft); padding-bottom: 2px; }
+[data-look="2"] .code, [data-look="2"] .cmt, [data-look="2"] .workers li, [data-look="2"] .dec { border-color: var(--rule); }
+[data-look="2"] .btn--primary { background: var(--seal-bg); }
+[data-look="2"] .send { width: 5.2rem; height: 5.2rem; border-radius: 50%; padding: 0; min-height: 0; font-family: var(--font-head); font-style: italic; font-size: max(16px, 1.05rem); line-height: 1.1; color: var(--seal-fg); background: radial-gradient(circle at 35% 30%, #b5342a, var(--seal-bg) 55%, #5e0f0b); border: 3px solid #5e0f0b; box-shadow: 0 3px 0 rgba(0, 0, 0, .35), inset 0 0 0 4px rgba(255, 220, 190, .18), inset 0 0 0 6px rgba(0, 0, 0, .12); text-align: center; }
+[data-look="2"] .send:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+[data-look="2"] .badge { box-shadow: 0 1px 0 rgba(0, 0, 0, .15); }
+/*[/look-2]*/
+
+/*[look-3]*/
+/* ---- Look 3: telegram and ledger ---- */
+[data-look="3"] .sheet-wrap { filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .55)); }
+[data-look="3"] .sheet { border-radius: 0; -webkit-mask: radial-gradient(circle 7px at 11px 0, #0000 97%, #000) top / 22px 52% repeat-x, radial-gradient(circle 7px at 11px 100%, #0000 97%, #000) bottom / 22px 52% repeat-x; mask: radial-gradient(circle 7px at 11px 0, #0000 97%, #000) top / 22px 52% repeat-x, radial-gradient(circle 7px at 11px 100%, #0000 97%, #000) bottom / 22px 52% repeat-x; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(80, 112, 145, .2) 27px, rgba(80, 112, 145, .2) 28px); padding-left: 3.4rem; }
+[data-look="3"] .sheet::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; width: 3.4rem; background: radial-gradient(circle 8px at 1.55rem 50%, #14181c 0 7px, transparent 8px) 0 0 / 100% 5.2rem repeat-y; background-color: var(--paper-3); border-right: 2px dashed var(--ink-2); pointer-events: none; }
+[data-look="3"] .sheet::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 3.4rem; width: 2px; background: var(--margin-line); opacity: .75; pointer-events: none; margin-left: 5px; }
+[data-look="3"] .sheet .grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .42  0 0 0 0 .5  0 0 0 .5 0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='.5'/></svg>"); opacity: .45; mix-blend-mode: multiply; }
+[data-look="3"] .head { padding-left: calc(var(--sp-6) + 12px); border-bottom: 3px double var(--ink); }
+[data-look="3"] .body { padding-left: calc(var(--sp-6) + 12px); }
+[data-look="3"] .title { text-transform: uppercase; font-size: calc(var(--title-fs) * 1rem); }
+[data-look="3"] .crumb { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .08em; font-size: .94rem; }
+[data-look="3"] .badge, [data-look="3"] .pr { border-radius: 2px; border-width: 2px; text-transform: uppercase; letter-spacing: .08em; font-family: var(--font-mono); font-weight: 700; transform: rotate(-1.5deg); background: transparent; }
+[data-look="3"] .pr { transform: none; letter-spacing: .02em; text-transform: none; }
+[data-look="3"] .badge[data-t="warn"], [data-look="3"] .badge[data-t="merged"] { box-shadow: inset 0 0 0 1px var(--bd); }
+[data-look="3"] .cmt, [data-look="3"] .workers li, [data-look="3"] .dec, [data-look="3"] .code { background: transparent; border-radius: 0; border-color: var(--ink-2); }
+[data-look="3"] .cmt { border-left: 4px solid var(--margin-line); }
+[data-look="3"] .h, [data-look="3"] .fold { font-size: 1.02rem; border-bottom: 2px solid var(--ink); padding-bottom: 3px; }
+[data-look="3"] .fold { border: 0; }
+[data-look="3"] .btn, [data-look="3"] .iconbtn { border-width: 2px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+[data-look="3"] .btn--primary { box-shadow: 4px 4px 0 var(--ink-2); }
+[data-look="3"] .dec__foot { background: var(--paper); }
+[data-look="3"] .dec { background: var(--paper); }
+/*[/look-3]*/
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 760px) { .sheet-wrap { width: 100%; } .head, .body { padding-inline: var(--sp-4); } .row__line { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+
+<main class="stage" id="stage">
+  <svg class="town" id="town" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1600 900"></svg>
+  <div class="hud" aria-hidden="true"><span>Ada <b>5 waiting</b></span><span>Dialpad</span><span>My tools</span></div>
+  <div class="hint" aria-hidden="true">Click a building to open its board detail (sample backdrop)</div>
+  <div class="bar bar--page" id="bar-page"></div>
+  <div class="openwrap"><button type="button" class="btn-open" id="open">Open the board detail</button></div>
+</main>
+
+<dialog id="ov" aria-labelledby="ov-title" data-look="1">
+  <div class="bar ov-bar" id="bar-ov"></div>
+  <div class="ov-stage" id="ov-stage">
+    <div class="sheet-wrap" id="sheet-wrap"></div>
+  </div>
+</dialog>
+
+<section class="about" id="about" aria-label="About the three looks">
+  <h2>What this page is</h2>
+  <p>The same board-detail overlay in three parchment looks. Everything on it is real data from one real effort (<span class="mono">ada-config-agent</span>), read once with a GET from the running board. Nothing here writes to the board: Send only shows a preview line. <span id="built"></span></p>
+  <p>How to read the contrast tables: each row is a text color on the paper it sits on. The paper is shown at its worst case, mixed with the grain at full strength. Thresholds: 4.5 for text, 3 for focus rings and borders you need to see.</p>
+  <div id="looks"></div>
+</section>
+
+<script type="application/json" id="data">{"builtAt":"2026-12-18T05:51:51.637Z","source":"GET http://127.0.0.1:4177/api/state and /api/ops?effort=ada-config-agent","stages":{"responding":"Responding","building":"Working","waiting":"Waiting on you","blocked":"Blocked","chief":"With chief","local-review":"Local review","review":"In review","needs":"Needs changes","ready":"Ready to merge","idle":"Parked","done":"Done"},"effort":{"id":"ada-config-agent","title":"Ada config agent","area":null,"state":"open","status":"Awaiting you","badge":"5 waiting on you · 2 need a next step · 1 in review","badges":[{"key":"waiting","n":5,"label":"waiting on you"},{"key":"nextstep","n":2,"label":"need a next step"},{"key":"review","n":1,"label":"in review"}],"code":"C-JUUZ","since":"2026-12-17T18:38:23.348Z","counts":{"done":33,"nextstep":2,"review":1,"waiting":5},"hiddenItems":0,"route":"the Ada chief of staff","comments":[{"who":"Chief of staff","at":"2026-12-17T20:49:35.869Z","text":"**It's the card \"Coa panel follow-up PR: modal full view, menu icons, composer spacing\"; it had dropped to Answered, so I put it back in Waiting on you.**\n\n- **Where:** on this effort, under Waiting on you, with the PR link (17915) and one question: ready for review once CI is green, or keep it a draft.\n- **PR card:** 17915's own card is under Unassigned on the Efforts tab. Only you can link it to this effort; accept the suggested effort there.\n- **Preview looks good:** noted. I haven't checked CI on 17915 yet; I'll do that next."},{"who":"Chief of staff","at":"2026-12-17T20:49:46.566Z","text":"**Correction: the card was not actually back in Waiting on you when I said so, because the board refused the first attempt. It is now.**\n\n- **CI:** the PR's checks all skip while it is a draft, so CI has not run. Marking it ready is what starts it. The card's question is about exactly that."}]},"items":[{"id":"ada-daily-seed","title":"Ada daily seed","col":"done","status":"Done","code":"C-SJY4","prs":[]},{"id":"ada-effort-20261203-163614-i-ve-been-asked-to-put-togethe","title":"Ask Ada surface strategy","col":"done","status":"Done","code":"C-XE4D","prs":[]},{"id":"loop-4518-list-settings","title":"Loop 4518 list settings","col":"done","status":"Done","code":"C-JNDD","prs":[]},{"id":"ada-ga-calls","title":"Ada ga calls","col":"done","status":"Done","code":"C-CZ4V","prs":[{"n":16573,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"pr-adasupport-monorepo-17605","title":"Dock the Coa column to the window edge and slide it open and closed","col":"done","status":"Done","code":"C-5AMC","prs":[{"n":17605,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"pr-adasupport-monorepo-17575","title":"Joshua: approach A, fix A B C, draft both tickets; fix worker launched (brief 226)","col":"idle","code":"C-QW7W","prs":[]},{"id":"worker:ada-config-agent/coa-composer-spacing-with-the-panel-open-local-branch-jh-loo","title":"Coa composer spacing with the panel open (local branch jh/LOOP-5155-coa-follow-ups, worker coa-composer, one local commit on top of PR 17793)","col":"idle","code":"C-BZEC","prs":[]},{"id":"pr-adasupport-monorepo-17901","title":"Mask card data in a page without changing the rest of the text","col":"review","status":"Awaiting review","code":"C-U8EA","prs":[{"n":17901,"repo":"AdaSupport/monorepo","state":"open"}]},{"id":"pr-adasupport-monorepo-17915","title":"Open the full-width Coa chat as a modal, tidy the chats menu and the composer","col":"done","status":"Done","code":"C-5PZU","prs":[{"n":17915,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-10/usage-notice-copy","title":"Usage notices: all 54 strings are on the page for you to edit. Three calls first.","col":"done","status":"Answered","code":"C-HTD3","prs":[]},{"id":"decision:2026-12-10/ada-prs-16143-16144","title":"Ada PRs #16143 and #16144 are open. Is each ready, and what do you need to do?","col":"done","status":"Answered","code":"C-T8QB","prs":[]},{"id":"decision:2026-12-10/chat-organization-r11","title":"Chat organization round 11: header hover removed, menu spacing and Pinned rebuilt. Five calls.","col":"done","status":"Answered","code":"C-JEJB","prs":[]},{"id":"decision:2026-12-10/chat-record-plan","title":"Chat record plan (LOOP-4819): five calls before the api is built","col":"done","status":"Answered","code":"C-TED6","prs":[{"n":16409,"repo":"AdaSupport/monorepo","state":"merged"},{"n":16416,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-10/minimap-byron-block","title":"Minimap (LOOP-4820): the repo's lint blocks the proposal's look. How do we build it?","col":"done","status":"Answered","code":"C-AWMR","prs":[{"n":16671,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-14/loop-4909-needs-input-icon","title":"LOOP-4909: icon for a chat that waits for your input","col":"done","status":"Answered","code":"C-G5MU","prs":[{"n":17068,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-14/pr-16998-ready","title":"PR 16998: ready to go up, three calls","col":"done","status":"Answered","code":"C-HVC4","prs":[]},{"id":"decision:2026-12-14/loop-5041-tooltip-choices","title":"LOOP-5041: keyboard focus tooltip, one choice to confirm","col":"done","status":"Answered","code":"C-BJQF","prs":[{"n":17160,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-14/loop-4988-close","title":"LOOP-4988: close it, the findings are already fixed","col":"done","status":"Answered","code":"C-JWR3","prs":[]},{"id":"decision:2026-12-14/loop-5069-nav-choices","title":"LOOP-5069: two naming choices for the Coa nav item","col":"done","status":"Answered","code":"C-YT8R","prs":[{"n":17150,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-15/coa-every-page","title":"Coa on every page: page context proposal","col":"done","status":"Answered","code":"C-F5FJ","prs":[]},{"id":"decision:2026-12-15/coa-column-dock-review","title":"Coa column docked to the window edge (LOOP-5155): look, then push?","col":"done","status":"Answered","code":"C-4MEA","prs":[]},{"id":"decision:2026-12-15/coa-page-context-api-push","title":"Coa page context on the api (LOOP-5161): push and open a draft PR?","col":"done","status":"Answered","code":"C-WN57","prs":[{"n":17438,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-16/proactive-coa-routines-proposal-and-mock","title":"Proactive Coa: routines proposal and mockup for LOOP-5132, 7 decisions","col":"done","status":"Answered","code":"C-ENEW","prs":[]},{"id":"decision:2026-12-16/loop-5158-the-coa-composer-spacing-is-pa","title":"LOOP-5158: the Coa composer spacing is partly built (local branch). What next?","col":"done","status":"Answered","code":"C-7MYA","prs":[{"n":17610,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-16/pr-17575-card-numbers-encoded-3-times-ar","title":"PR 17575: card numbers encoded 3+ times are not masked. Fix the mask?","col":"done","status":"Answered","code":"C-WGBZ","prs":[]},{"id":"decision:2026-12-16/pr-17528-second-review-found-the-onboard","title":"PR 17528: second review found the onboarding break. How should the CLI return titles?","col":"done","status":"Answered","code":"C-XY83","prs":[{"n":17528,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-17/pr-17575-mask-fix-is-pushed-two-new-revi","title":"PR 17575: mask fix is pushed. Two new review suggestions from Ryan: fix them here?","col":"done","status":"Answered","code":"C-VT4A","prs":[{"n":17575,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-17/pr-17605-coa-dock-the-auto-review-wants","title":"PR 17605 (Coa dock): the auto-review wants changes; one blocking, six suggestions","col":"done","status":"Answered","code":"C-W6SR","prs":[{"n":17793,"repo":"AdaSupport/monorepo","state":"merged"}]},{"id":"decision:2026-12-17/coa-panel-layout-fixes-before-today-s-ro","title":"Coa panel layout fixes before today's rollout, plus Back-button memory","col":"done","status":"Answered","code":"C-H5DE","prs":[]},{"id":"decision:2026-12-17/coa-header-spacing-how-do-i-find-and-fix","title":"Coa header spacing: how do I find and fix what is still off","col":"done","status":"Answered","code":"C-VF2X","prs":[]},{"id":"decision:2026-12-17/two-coa-panel-follow-up-tickets-fullscre","title":"Two Coa panel follow-up tickets: fullscreen modal and floating window","col":"done","status":"Answered","code":"C-ZJY3","prs":[]},{"id":"decision:2026-12-17/split-coa-panel-work-from-the-walkthroug","title":"Split Coa panel work from the walkthrough","col":"done","status":"Answered","code":"C-GK83","prs":[]},{"id":"decision:2026-12-17/coa-composer-spacing-is-still-off-loop-5","title":"Coa composer spacing is still off (LOOP-5158)","col":"done","status":"Answered","code":"C-YUWQ","prs":[]},{"id":"decision:2026-12-17/coa-layout-metrics-table-loop-5277","title":"Coa layout: Metrics table (LOOP-5277)","col":"waiting","status":"Awaiting you","code":"C-83M5","prs":[]},{"id":"decision:2026-12-17/coa-layout-conversations-list-loop-5278","title":"Coa layout: Conversations list (LOOP-5278)","col":"waiting","status":"Awaiting you","code":"C-T2TW","prs":[]},{"id":"decision:2026-12-17/coa-layout-simulations-columns-loop-5279","title":"Coa layout: Simulations columns (LOOP-5279)","col":"waiting","status":"Awaiting you","code":"C-QZBC","prs":[]},{"id":"decision:2026-12-17/coa-layout-settings-menu-loop-5280","title":"Coa layout: Settings menu (LOOP-5280)","col":"done","status":"Answered","code":"C-G6VC","prs":[]},{"id":"decision:2026-12-17/coa-header-and-full-page-work-in-pr-1779","title":"Coa header and full-page work in PR 17793","col":"done","status":"Answered","code":"C-6WQR","prs":[]},{"id":"decision:2026-12-17/coa-panel-follow-up-pr-modal-full-view-m","title":"Coa panel follow-up PR: modal full view, menu icons, composer spacing","col":"done","status":"Answered","code":"C-27BP","prs":[]},{"id":"decision:2026-12-18/a-way-to-review-the-real-app-and-send-ba","title":"A way to review the real app and send back picked changes and comments","col":"waiting","status":"Awaiting you","code":"C-B23K","prs":[]},{"id":"decision:2026-12-18/loop-5320-coa-panel-review-the-real-app","title":"LOOP-5320 Coa panel: review the real app","col":"waiting","status":"Awaiting you","code":"C-5TWT","prs":[]}],"workers":{"agents":[{"name":"ci-rerun","state":"working","since":"2026-12-17T22:22:14.673Z","lastSeenAt":"2026-12-17T22:22:14.673Z","note":"CI re-run attempt 2 on the failed shards"},{"name":"loop-5320","state":"working","since":"2026-12-18T00:27:16.366Z","lastSeenAt":"2026-12-18T00:27:16.366Z","note":"LOOP-5320 panel follow-ups in the real app"},{"name":"pr-17915-r2","state":"done","since":"2026-12-17T22:55:51.881Z","lastSeenAt":"2026-12-17T22:55:51.881Z","note":"Round 2 pushed, replies posted"}],"lastEvent":{"kind":"note","facts":"Wrote a line to the ada-config-agent stream: Done 2026-12-17: Open the full-width Coa chat as a modal, tidy the chats menu and the composer; PR merged: AdaSuppo","at":"2026-12-17T23:42:10.365Z"}},"decision":{"id":"decision:2026-12-18/loop-5320-coa-panel-review-the-real-app","title":"LOOP-5320 Coa panel: review the real app","code":"C-5TWT","summary":"**All five points are built and running in the real local app. Nothing is pushed.**\n- **Review it:** open http://test.localhost:7023 and sign in with the local test sign-in click Skip on onboarding; open Simulations; click Ask Coa at the bottom of the rail; use the maximize and minimize buttons.\n- **Maximized:** the same panel at full width, no chat list or sidebar. Cause of the pushed content: the panel still rendered a collapsed 320px sidebar slot.\n- **Side panel:** ready for a new chat, greeting centered, message box at the bottom, no starters. Dialtone maximize and minimize icons. Clear history is gone from the panel and only on the Coa home page.\n- **Vanishing panel bug:** dragging past the minimum closed the chat, and dragging back reopened the slot while the app still said closed. Fixed with four lines in the chat widget; before and after measured.\n- **Checks:** 24 suites, 1084 tests pass; 6 new tests each fail on the old code; strict types and lint pass; docs updated. Report: board document 328.","questions":[{"id":"chat-list-in-the-maximized-title-menu","title":"Chat list in the maximized title menu","question":"The maximized view keeps the panel's title menu, which lists chats only when opened. Is that fine, or should the chat list be gone from there too?","recommended":"fine-keep-the-title-menu","options":[{"id":"fine-keep-the-title-menu","label":"Fine, keep the title menu"},{"id":"remove-the-chat-list-from-it-too","label":"Remove the chat list from it too"}]},{"id":"maximized-size","title":"Maximized size","question":"The maximized view keeps the 24px inset, dim backdrop and usage bars as merged. Keep it, or go edge to edge?","recommended":"keep-as-is","options":[{"id":"keep-as-is","label":"Keep as is"},{"id":"edge-to-edge","label":"Edge to edge"}]},{"id":"next-step","title":"Next step","question":"After you try it: push the branch and open a draft PR on main?","recommended":"yes-push-and-open-a-draft-pr","options":[{"id":"yes-push-and-open-a-draft-pr","label":"Yes, push and open a draft PR"},{"id":"change-something-first-say-what-in-the-n","label":"Change something first (say what in the note)"},{"id":"not-yet","label":"Not yet"}]}],"comments":[{"who":"Chief of staff","at":"2026-12-18T01:07:03.753Z","text":"**Got it: the maximized panel stacks its own inset on the app's frame. A worker is fixing it so it sits exactly over the page.**\n\n- **Cause (from your screenshot):** the maximized view keeps a 24px inset and a dim backdrop, on top of the app's own outer padding, so the gap is doubled.\n- **Fix:** the maximized panel gets the same bounds as the page's main content area (right of the nav rail), whether the side panel was open or not. It is anchored to that container, not hard-coded pixels.\n- **Proof:** the worker measures panel minus content area at 1440, 2576 and 800 wide, and checks it stays equal on resize. The result is 0 on all four sides.\n- **Kept:** the same panel, no chat list, the minimize and close buttons, and the centered composer.\n- **This answers your \"keep 24px inset or edge to edge\" question.** It is a new commit on the same local branch, not pushed. The running app at http://test.localhost:7023 picks it up when the worker finishes."},{"who":"Chief of staff","at":"2026-12-18T01:52:52.840Z","text":"**Fixed: the maximized panel now matches the page's content area to 0 px on all four sides, at 1440, 2576 and 800 wide.**\n\n**Review it** (http://test.localhost:7023, the local test sign-in click Skip):\n1. Click **Simulations**, then **Ask Coa**. Note the white content card and the 12 px gray frame around it.\n2. Click **Open as a full page**. The panel covers the content card and the side panel's area exactly. The rail, the frame and the edges don't move, and the cursor is in the message box.\n3. Resize the window while maximized: it keeps following the page.\n4. Esc or **Open in the side panel** puts the layout back. Clicking the rail or the frame also minimizes.\n\n**Why it looked doubled:** the app already has a 12 px frame around the page. The old panel added 24 px from the window edge on top, and stopped 12 px short of the right edge. Before, the gaps were -60, +12, -12, -12 at 1440 (left, top, right, bottom).\n\n**What I chose:**\n- **Anchor:** the panel reads the page content area's rect and follows it with a resize observer. No hard-coded pixels.\n- **Corners:** square next to the rail, 8 px on the window side, like the page card.\n- **Dim backdrop and shadow removed:** they would tint the rail and frame. An invisible layer still lets a click outside minimize.\n- **Focus:** the message box takes focus when you maximize.\n\n**Checks:** 24 suites, 1063 tests pass; 2 new tests fail on the old code; strict types and lint pass. Resize, Esc and minimize all return exactly 0.\n\n**Not checked:** at 800 wide the page is partly off the left edge already, and after a resize round trip the page shifted 120 px when leaving maximize (I did not test the old code for that); the nav rail has no collapse toggle to test; no human hand on the mouse.\n\nLocal commit d4ec26418c1 on the same branch, not pushed. Report: document 337."},{"who":"Chief of staff","at":"2026-12-18T05:03:06.944Z","text":"**Understood, and I got it wrong: the full-width view should cover the whole window, including the left menu. A worker is changing it.**\n\n- **My mistake:** last round I kept the nav rail and the gray frame visible and only matched the content area. Your screenshot shows exactly that.\n- **New behavior:** the maximized panel is a full-window layer, top, left, right and bottom at 0, over the rail, header and frame. No radius, no shadow, no gap.\n- **Kept:** the same panel, title menu, minimize and close, Esc, Dialtone icons, no chat list, and the centered composer.\n- **Accessibility:** the page behind can't be tabbed into while maximized, and focus returns when you minimize.\n- **Proof:** the worker checks panel rect = viewport at 1440, 2576 and 800, and that the point at the rail's center now lands inside the panel.\n- **Same local branch, new commit, not pushed.** I will post the review steps when it passes."},{"who":"Chief of staff","at":"2026-12-18T05:20:30.277Z","text":"**Fixed: the maximized panel now covers the whole window, over the left menu and the gray frame.**\n\n**Review it** (http://test.localhost:7023, the local test sign-in click Skip if shown):\n1. Click **Simulations**, then **Ask Coa**.\n2. Click **Open as a full page**. The panel covers the whole window: no rail, no frame, no gap, no radius, no shadow.\n3. Press **Tab** a few times: focus stays in the panel, and the first stop is the message box.\n4. Resize the window: it keeps filling it.\n5. **Esc** or **Open in the side panel** returns the page and side panel to exactly where they were, with focus back on the maximize button.\n\n**Measured** (real mouse): the panel is 0, 0, width, height at 1440x900, 2576x1593 and 800x700; the rail's center and corners land inside the panel; 25 of 25 Tab presses stay inside; the page behind doesn't scroll; Esc and minimize restore the old rects exactly.\n\n**Changed:** a fixed layer at inset 0 and z-index 9999 (same as Byron's modal, so a confirm dialog opened from inside still sits on top). I deleted the content-area measuring and the click-outside layer, and added a scroll lock.\n\n**Checks:** 24 suites, 1063 tests pass; strict types and lint pass; docs say the full-page view covers the whole window.\n\n**Not checked:** a few page editors set z-index 10000 (email and Playbooks toolbars), and I did not open them while maximized; at 800 wide the rail is off screen already; no confirm dialog from inside the panel; no human hand on the mouse.\n\nLocal commit b4f7fb7e948 on the same branch, not pushed. Report: document 340. Push and open a draft PR when you are happy."},{"who":"Chief of staff","at":"2026-12-18T05:39:18.553Z","text":"**Got it, that screenshot settles it: the full-screen Coa panel is a white card floating 8px from every edge, 16px radius, with a 1px Byron light border. A worker is building exactly that.**\n\n- **Your DevTools values:** top, left, right and bottom 8px, border-radius 16px, and the Byron light border semantic color instead of lightgray.\n- **Worker's job:** find the Byron light border token (and say which one and its hex), reproduce the gap color you see around the card without adding a dim or a shadow, and keep everything else (focus, Esc, the page behind inert, a confirm dialog still on top).\n- **Proof:** panel rect = 8, 8, W-8, H-8 at 1440, 2576 and 800 wide, the border color from the token, radius 16, and a pixel comparison of the gap color against your screenshot.\n- **Same local branch, new commit, not pushed.** I will post the review steps when it passes."},{"who":"Chief of staff","at":"2026-12-18T05:51:38.607Z","text":"**Got it. I sent the three composer changes to the worker already building the full-screen card, so one worker owns that file.**\n\n- **Composer column (your third screenshot):** inline padding 1rem instead of 1.5rem, with the 720px max width and centered column unchanged.\n- **Footer slot (your second screenshot):** padding 0.5rem 0.5rem 0.5rem 0.75rem, so the bottom padding is 0.5rem, and the 2rem minimum height removed.\n- **Target look (your first screenshot):** the message box spans nearly the full panel width with an even small side margin and a smaller bottom gap.\n- **Where it applies:** the side panel and the full-screen card, so both match.\n- **Proof:** the worker reports the box's left and right inset, the bottom gap and the footer row height before and after, at 1440 and 800 wide in both layouts.\n- **Still the same local commit, not pushed.** I will post the review steps when it passes."}]},"ops":[{"seq":16236282,"at":"2026-12-18T01:00:18.034Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: LOOP-5320 Coa panel: review the real app","reason":null,"undone":false},{"seq":16236270,"at":"2026-12-18T00:27:05.556Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: A way to review the real app and send back picked changes and comments","reason":null,"undone":false},{"seq":16236267,"at":"2026-12-17T23:42:06.544Z","actor":"rule:archive-on-merge","actorKind":"rule","op":"mark_item_done","facts":"Marked done: Open the full-width Coa chat as a modal, tidy the chats menu and the composer","reason":"PR merged: AdaSupport/monorepo#17915","undone":false},{"seq":16236196,"at":"2026-12-17T19:56:31.222Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa panel follow-up PR: modal full view, menu icons, composer spacing","reason":null,"undone":false},{"seq":16236189,"at":"2026-12-17T19:42:48.129Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa header and full-page work in PR 17793","reason":null,"undone":false},{"seq":16236171,"at":"2026-12-17T19:22:55.653Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa layout: Settings menu (LOOP-5280)","reason":null,"undone":false},{"seq":16236169,"at":"2026-12-17T19:22:55.525Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa layout: Simulations columns (LOOP-5279)","reason":null,"undone":false},{"seq":16236167,"at":"2026-12-17T19:22:55.389Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa layout: Conversations list (LOOP-5278)","reason":null,"undone":false},{"seq":16236165,"at":"2026-12-17T19:22:55.275Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa layout: Metrics table (LOOP-5277)","reason":null,"undone":false},{"seq":16236162,"at":"2026-12-17T19:22:35.401Z","actor":"chief:dialpad","actorKind":"agent","op":"add_item","facts":"worker added: Coa composer spacing with the panel open (local branch jh/LOOP-5155-coa-follow-ups, worker coa-composer, one local commit on top of PR 17793)","reason":null,"undone":false},{"seq":16236151,"at":"2026-12-17T19:13:48.885Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa composer spacing is still off (LOOP-5158)","reason":null,"undone":false},{"seq":16236129,"at":"2026-12-17T18:38:21.737Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Split Coa panel work from the walkthrough","reason":null,"undone":false},{"seq":16236080,"at":"2026-12-17T17:47:12.587Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Two Coa panel follow-up tickets: fullscreen modal and floating window","reason":null,"undone":false},{"seq":16236060,"at":"2026-12-17T16:08:52.523Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa header spacing: how do I find and fix what is still off","reason":null,"undone":false},{"seq":16236058,"at":"2026-12-17T15:51:37.664Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: Coa panel layout fixes before today's rollout, plus Back-button memory","reason":null,"undone":false},{"seq":16236056,"at":"2026-12-17T11:13:58.336Z","actor":"script","actorKind":"agent","op":"attach_key","facts":"pr AdaSupport/monorepo#17793 attached to PR 17605 (Coa dock): the auto-review wants changes; one blocking, six suggestions","reason":null,"undone":false},{"seq":16236011,"at":"2026-12-17T06:29:08.475Z","actor":"script","actorKind":"agent","op":"attach_key","facts":"pr AdaSupport/monorepo#17575 attached to Joshua: approach A, fix A B C, draft both tickets; fix worker launched (brief 226)","reason":null,"undone":false},{"seq":16235975,"at":"2026-12-17T05:43:06.939Z","actor":"script","actorKind":"agent","op":"add_item","facts":"todo added: Joshua: approach A, fix A B C, draft both tickets; fix worker launched (brief 226)","reason":null,"undone":false},{"seq":16235821,"at":"2026-12-17T01:51:17.747Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: PR 17605 (Coa dock): the auto-review wants changes; one blocking, six suggestions","reason":null,"undone":false},{"seq":16235819,"at":"2026-12-17T01:49:43.001Z","actor":"script","actorKind":"agent","op":"attach_key","facts":"pr AdaSupport/monorepo#17575 attached to PR 17575: mask fix is pushed. Two new review suggestions from Ryan: fix them here?","reason":null,"undone":false},{"seq":16235761,"at":"2026-12-17T01:22:32.438Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: PR 17575: mask fix is pushed. Two new review suggestions from Ryan: fix them here?","reason":null,"undone":false},{"seq":16235753,"at":"2026-12-16T19:48:05.915Z","actor":"agent","actorKind":"agent","op":"add_item","facts":"decision placed on Ada config agent: PR 17528: second review found the onboarding break. How should the CLI return titles?","reason":null,"undone":false}],"empty":{"id":"ada-byron-dialtone","title":"Ada byron dialtone","area":null,"state":"open","status":"Nothing in this effort yet","badge":"","badges":[],"code":"C-A6DA","since":"2026-12-16T05:12:22.053Z","counts":{},"hiddenItems":0,"route":"the Ada chief of staff","comments":[]},"longTitle":"PR cards go to Working while an agent works on their branch, and Building is renamed Working (local branch working-column, worker board-working)","prIcons":{"open":"M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z","merged":"M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z","closed":"M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 5.5a.75.75 0 0 1 .75.75v3.378a2.251 2.251 0 1 1-1.5 0V7.25a.75.75 0 0 1 .75-.75Zm-2.03-5.273a.75.75 0 0 1 1.06 0l.97.97.97-.97a.748.748 0 0 1 1.265.332.75.75 0 0 1-.205.729l-.97.97.97.97a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-.97-.97-.97.97a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l.97-.97-.97-.97a.75.75 0 0 1 0-1.06ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z","draft":"M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 14a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM14 7.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm0-4.25a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"}}</script>
+<script>
+'use strict';
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- tiny markdown: paragraphs, bullets, **bold**, `code` ---------- */
+const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+function md(src) {
+  const out = []; let list = null;
+  for (const line of String(src || '').split('\n')) {
+    const b = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (b) { (list = list || []).push(b[1]); continue; }
+    if (list) { out.push('<ul>' + list.map(x => `<li>${inline(x)}</li>`).join('') + '</ul>'); list = null; }
+    if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push('<ul>' + list.map(x => `<li>${inline(x)}</li>`).join('') + '</ul>');
+  return out.join('');
+}
+const stamp = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const ago = (ms) => { const m = Math.floor(Math.max(0, ms) / 60000); if (m < 1) return 'under 1 min'; if (m < 60) return m + ' min'; const h = Math.floor(m / 60); return h < 24 ? h + ' h' : Math.floor(h / 24) + ' d'; };
+
+/* ---------- vocabulary ---------- */
+const LOOKS = { 1: { name: 'Vellum' }, 2: { name: 'Aged map' }, 3: { name: 'Telegram and ledger' } };
+const BADGE = { 'Awaiting you': 'warn', Blocked: 'crit', Mergeable: 'pos', Working: 'info', Responding: 'info', 'Awaiting review': 'neutral', Done: 'neutral', Parked: 'neutral', 'Changes requested': 'crit', Conflicts: 'crit', 'Checks failing': 'crit', Answered: 'pos', 'With chief': 'neutral', 'Nothing in this effort yet': 'neutral', 'Nothing open': 'neutral', 'Needs a next step': 'neutral', 'Local, not pushed': 'neutral' };
+const STAMP = { 'Awaiting you': 'NEEDS YOU', Mergeable: 'MERGEABLE', Blocked: 'BLOCKED', 'Awaiting review': 'IN REVIEW', Working: 'WORKING', Done: 'DONE', Parked: 'PARKED', merged: 'MERGED', open: 'OPEN', closed: 'CLOSED', draft: 'DRAFT' };
+const GROUPS = [
+  { key: 'you', title: 'Waiting on you', cols: ['waiting'] },
+  { key: 'agents', title: 'With the chief and agents', cols: ['local-review', 'blocked', 'needs', 'responding', 'chief', 'building'] },
+  { key: 'review', title: 'Ready and in review', cols: ['ready', 'review'] },
+  { key: 'parked', title: 'Parked', cols: ['idle', 'paused', 'hold'] },
+  { key: 'done', title: 'Done', cols: ['done'] },
+];
+const COL_STATUS = { responding: 'Responding', building: 'Working', waiting: 'Awaiting you', blocked: 'Blocked', chief: 'With chief', review: 'Awaiting review', ready: 'Mergeable', idle: 'Parked', done: 'Done' };
+const groupOf = c => (GROUPS.find(g => g.cols.includes(c.ownCol || c.col)) || GROUPS[1]).key;
+const word = (look, status) => (look === 3 && STAMP[status]) || status;
+const badge = (look, status) => `<span class="badge" data-t="${BADGE[status] || 'neutral'}">${esc(word(look, status))}</span>`;
+const prChip = (look, p) => {
+  const s = p.draft ? 'draft' : ['merged', 'closed'].includes(p.state) ? p.state : 'open';
+  const label = look === 3 ? `#${p.n} ${STAMP[s]}` : `#${p.n}${s === 'merged' ? ' merged' : ''}`;
+  return `<a class="pr" data-s="${s}" href="${esc(p.url || '#')}" ${p.url ? 'target="_blank" rel="noopener noreferrer"' : 'tabindex="-1"'} title="${esc((p.repo || '') + ' #' + p.n + ' · ' + s)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${D.prIcons[s]}" fill="currentColor"/></svg>${esc(label)}</a>`;
+};
+
+/* ---------- example states ---------- */
+const STATES = {
+  full: { label: 'Full effort' },
+  empty: { label: 'Empty effort' },
+  long: { label: 'Long title' },
+  many: { label: '12 tasks, scrolled' },
+};
+let look = 1, stateKey = 'full', histAll = false, doneOpen = false;
+const fakeNow = () => Date.parse(D.workers.agents.reduce((m, a) => (a.lastSeenAt > m ? a.lastSeenAt : m), '0')) + 4 * 60000;
+
+/* ---------- sections ---------- */
+function workersHtml(look) {
+  const w = D.workers; if (!w) return '';
+  const now = fakeNow();
+  const rows = w.agents.map(a => {
+    const lbl = { working: 'Working', done: 'Done', idle: 'Idle', waiting: 'Waiting on you' }[a.state] || a.state;
+    return `<li class="${a.state}"><span class="dot" aria-hidden="true"></span><strong class="wname">${esc(a.name)}</strong>${badge(look, lbl === 'Idle' ? 'Parked' : lbl)}<span class="muted small">since ${ago(now - Date.parse(a.since))}</span>${a.note ? `<span class="wnote">${esc(a.note)}</span>` : ''}</li>`;
+  }).join('');
+  const e = w.lastEvent;
+  return `<section class="sec" aria-label="Workers on this effort"><ul class="workers">${rows}</ul>${e ? `<p class="event"><span class="k">${esc(e.kind)}</span>${esc(String(e.facts).split('\n')[0])} · ${stamp(e.at)}</p>` : ''}</section>`;
+}
+function decisionHtml(look) {
+  const d = D.decision;
+  const qs = d.questions.map((q, qi) => {
+    const opts = q.options.concat([{ id: '__none', label: "None of these / I don't get this" }, { id: '__other', label: 'Other' }]);
+    return `<fieldset class="q" data-q="${esc(q.id)}"><legend>${esc(q.title)}</legend><p class="q__text">${esc(q.question)}</p>
+      ${opts.map(o => `<label class="opt"><input type="radio" name="q-${qi}" value="${esc(o.id)}"><span>${esc(o.label)}</span>${q.recommended === o.id ? '<span class="rec">Recommended</span>' : ''}</label>`).join('')}
+      <button type="button" class="linkbtn" data-note="${qi}" aria-expanded="${qi === 0}" aria-controls="note-${qi}">${qi === 0 ? 'Hide note' : 'Add note'}</button>
+      <div class="note" id="note-${qi}" ${qi === 0 ? '' : 'hidden'}><label for="nt-${qi}">Note (optional)</label><textarea id="nt-${qi}" rows="3" placeholder="Anything the agent should know about this answer."></textarea></div></fieldset>`;
+  }).join('');
+  const cm = d.comments.map(c => cmtHtml(c)).join('');
+  return `<form class="dec" id="decision-form" novalidate aria-label="Decision: ${esc(d.title)}">
+    <div class="ctx">${md(d.summary)}</div>${qs}
+    <div class="dec__foot"><button type="submit" class="btn btn--primary send">Send${look === 2 ? '' : ' answers'}</button><span class="count" id="dec-count">0 of ${d.questions.length} answered</span><span class="sendline" id="dec-line" role="status"></span></div>
+    <h4 class="h" style="margin-top:var(--sp-4)">Thread on this task <span class="n">${d.comments.length}</span></h4><ul class="thread">${cm}</ul>
+  </form>`;
+}
+const cmtHtml = c => `<li class="cmt ${c.who === 'You' ? 'cmt--you' : ''}"><div class="cmt__meta"><span class="cmt__who">${esc(c.who)}</span><span>${stamp(c.at)}</span></div>${md(c.text)}</li>`;
+function rowHtml(look, c, withDec) {
+  const own = c.ownCol || c.col, st = c.ownStatus || c.status;
+  const showBadge = st && st !== COL_STATUS[own];
+  const stage = D.stages[own] || own;
+  return `<li class="row ${groupOf(c) === 'you' ? 'row--you' : ''}" data-item="${esc(c.id)}"><div class="row__line"><span class="row__what"><button type="button" class="row__open" aria-expanded="${withDec ? 'true' : 'false'}">${esc(c.title)}</button>${c.prs.slice(0, 2).map(p => prChip(look, p)).join('')}${c.prs.length > 2 ? `<span class="muted small">+${c.prs.length - 2}</span>` : ''}</span><span class="row__col">${esc(stage)}</span>${showBadge ? badge(look, st) : '<span></span>'}</div>${withDec ? decisionHtml(look) : ''}</li>`;
+}
+function itemsHtml(look, items) {
+  const groups = GROUPS.map(g => ({ ...g, cards: items.filter(c => groupOf(c) === g.key) })).filter(g => g.cards.length);
+  const n = items.length, waiting = items.filter(c => groupOf(c) === 'you').length;
+  const intro = `<p class="intro">This effort holds ${n} ${n === 1 ? 'item' : 'items'}, each with its own status. Open one to act on it.${waiting ? ' Answering a question updates that item; when nothing here waits on you, this effort leaves Waiting on you.' : ''}</p>`;
+  let decShown = false;
+  const body = groups.map(g => {
+    const head = g.key === 'done'
+      ? `<h3 class="h"><button type="button" class="fold" id="fold-done" aria-expanded="${doneOpen}">${esc(g.title)} <span class="n">${g.cards.length}</span></button></h3>`
+      : `<h3 class="h">${esc(g.title)} <span class="n">${g.cards.length}</span></h3>`;
+    const rows = (g.key !== 'done' || doneOpen) ? `<ul class="items">${g.cards.map(c => { const w = !decShown && c.id === D.decision.id; if (w) decShown = true; return rowHtml(look, c, w); }).join('')}</ul>` : '';
+    return `<section class="sec" aria-label="${esc(g.title)}">${head}${rows}</section>`;
+  }).join('');
+  return intro + body;
+}
+function commentsHtml(look, list) {
+  return `<section class="sec" aria-labelledby="cmt-h"><h3 class="h" id="cmt-h">Comments <span class="n">${list.length}</span></h3>
+    ${list.length ? `<ul class="thread">${list.map(cmtHtml).join('')}</ul>` : '<p class="muted small">No comments yet.</p>'}
+    <form class="compose" onsubmit="return false"><label for="cmt-new">Comment for ${esc(D.effort.route || 'the chief of staff')} (about ${esc(D.effort.title)})</label><textarea id="cmt-new" rows="3" placeholder="Feedback, a question, or a change request. Markdown works."></textarea><div class="foot"><button type="submit" class="btn" id="cmt-send">Send comment</button><span class="sendline" id="cmt-line" role="status"></span></div></form></section>`;
+}
+function historyHtml(look, ops) {
+  const shown = histAll ? ops : ops.slice(0, 6);
+  return `<section class="sec" aria-labelledby="hist-h"><h3 class="h" id="hist-h">History <span class="n">${ops.length}</span></h3>${ops.length ? `<ul class="hist">${shown.map(o => `<li><div class="what">${esc(o.facts)}</div><div class="when">${o.actorKind === 'human' ? 'You' : esc(o.actor)} · ${stamp(o.at)}${o.reason ? ' · ' + esc(o.reason) : ''}</div></li>`).join('')}</ul>${ops.length > 6 ? `<button type="button" class="linkbtn" id="hist-more" aria-expanded="${histAll}">${histAll ? 'Show fewer' : `Show ${ops.length - 6} more`}</button>` : ''}` : '<p class="muted small">Nothing has been merged, moved, parked or tagged here yet.</p>'}</section>`;
+}
+function ideasHtml() {
+  return `<section class="sec" aria-labelledby="ideas-h"><h3 class="h" id="ideas-h">Upcoming ideas</h3><p class="muted small">No ideas yet. Add one below and the chief will say how it could be done.</p><label class="small muted" for="idea-new" style="display:block;margin-bottom:4px">Add an idea</label><textarea id="idea-new" rows="2" placeholder="What could come next for this effort?"></textarea><div class="actions"><button type="button" class="btn">Send to chief to evaluate</button></div></section>`;
+}
+
+function sheetHtml() {
+  const kind = stateKey, e = kind === 'empty' ? D.empty : D.effort;
+  const title = kind === 'long' ? D.longTitle : e.title;
+  let items = D.items;
+  if (kind === 'many') { const you = D.items.filter(c => groupOf(c) === 'you'), rest = D.items.filter(c => groupOf(c) !== 'you'); items = you.concat(rest.slice(0, 12 - you.length)); }
+  const empty = kind === 'empty';
+  const status = e.status;
+  const sub = `${e.area ? e.area + ' · ' : ''}${e.state}`;
+  const waitingN = empty ? 0 : D.items.filter(c => groupOf(c) === 'you').length;
+  const head = `<header class="head">
+    <p class="crumb"><span>District: Ada</span><span>Building: ${esc(e.title)}</span>${waitingN ? `<span title="Decisions waiting on you show on the telegram and at the courthouse">&#9993; ${waitingN} waiting at the telegram</span>` : ''}</p>
+    <div class="titlebar"><h2 class="title" id="ov-title" tabindex="-1">${esc(title)}</h2>
+      <div class="tools"><button type="button" class="iconbtn" aria-label="Effort menu" aria-haspopup="menu">&#8943;</button><button type="button" class="iconbtn" id="x" aria-label="Close effort">&#10005;</button></div></div>
+    <div class="meta"><span class="code">${esc(e.code)}</span><button type="button" class="linkbtn" id="copy">Copy</button><span>${esc(sub)}</span></div></header>`;
+  const state = `<section class="sec" aria-label="This effort"><div class="stateline">${badge(look, status)}${(e.badges || []).map(b => `<span class="badge" data-t="${{ waiting: 'warn', nextstep: 'neutral', review: 'neutral', blocked: 'crit', ready: 'pos' }[b.key] || 'neutral'}">${b.n} ${esc(look === 3 ? b.label.toUpperCase() : b.label)}</span>`).join('')}</div>
+    <div class="actions" role="group" aria-label="Effort actions"><button type="button" class="btn">Park</button><button type="button" class="btn">Archive<kbd>Del</kbd></button></div></section>`;
+  const main = empty
+    ? `${state}${ideasHtml()}<p class="empty" style="margin-top:var(--sp-5)">Nothing in this effort yet. It has no card on the board until an agent or you adds an item.</p>${commentsHtml(look, [])}${historyHtml(look, [])}`
+    : `${workersHtml(look)}${state}${ideasHtml()}${itemsHtml(look, items)}${commentsHtml(look, e.comments)}${historyHtml(look, D.ops)}`;
+  return `<div class="sheet" data-state="${kind}"><div class="grain" aria-hidden="true"></div>${head}<div class="body" id="body" tabindex="0" role="region" aria-label="Details, scrollable">${main}</div></div>`;
+}
+
+/* ---------- torn edge for Look 2 (a seeded polygon, percent along the edge, px in) ---------- */
+function tearPolygon() {
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pts = [], n = 46, m = 34;
+  for (let i = 0; i <= n; i++) pts.push(`${(i / n * 100).toFixed(2)}% ${(r() * 7).toFixed(1)}px`);
+  for (let i = 1; i <= m; i++) pts.push(`calc(100% - ${(r() * 7).toFixed(1)}px) ${(i / m * 100).toFixed(2)}%`);
+  for (let i = n; i >= 0; i--) pts.push(`${(i / n * 100).toFixed(2)}% calc(100% - ${(r() * 7).toFixed(1)}px)`);
+  for (let i = m; i >= 1; i--) pts.push(`${(r() * 7).toFixed(1)}px ${(i / m * 100).toFixed(2)}%`);
+  return `polygon(${pts.join(',')})`;
+}
+document.documentElement.style.setProperty('--tear', tearPolygon());
+
+/* ---------- render + wiring ---------- */
+const ov = $('#ov'), wrap = $('#sheet-wrap');
+function render(keepScroll) {
+  const prev = $('#body'), top = keepScroll && prev ? prev.scrollTop : 0;
+  ov.dataset.look = look;
+  wrap.innerHTML = sheetHtml();
+  const body = $('#body'); if (body) body.scrollTop = top;
+  syncBars();
+}
+function syncBars() {
+  document.querySelectorAll('.bar [data-look]').forEach(b => { const on = Number(b.dataset.look) === look; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll('.bar [data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === stateKey));
+}
+function barHtml(id) {
+  return `<div class="grp" role="tablist" aria-label="Parchment look"><span class="lbl">Look</span>${[1, 2, 3].map(n => `<button type="button" role="tab" data-look="${n}" aria-controls="sheet-wrap" id="${id}-t${n}">Look ${n}: ${LOOKS[n].name}</button>`).join('')}</div>
+  <div class="grp" role="group" aria-label="Example state"><span class="lbl">Show</span>${Object.entries(STATES).map(([k, v]) => `<button type="button" data-state="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
+  <div class="grp"><button type="button" data-go="about">Why this look, costs, contrast</button></div>`;
+}
+for (const [id, host] of [['pg', $('#bar-page')], ['ov', $('#bar-ov')]]) host.innerHTML = barHtml(id);
+
+function open(openerEl) {
+  render(false);
+  if (!ov.open) ov.showModal();
+  const t = $('#ov-title'); if (t) t.focus({ preventScroll: true });
+  if (stateKey === 'many') requestAnimationFrame(() => { const b = $('#body'); if (b) b.scrollTop = Math.min(b.scrollHeight, 380); });
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button, [data-go]'); if (!t) { if (ev.target.id === 'ov-stage') ov.close(); return; }
+  if (t.dataset.look) { look = Number(t.dataset.look); ov.open ? render(true) : open(t); updateAbout(); }
+  else if (t.dataset.state) { stateKey = t.dataset.state; doneOpen = stateKey === 'many'; ov.open ? (render(false), stateKey === 'many' && requestAnimationFrame(() => { const b = $('#body'); if (b) b.scrollTop = 380; })) : open(t); }
+  else if (t.dataset.go === 'about') { if (ov.open) ov.close(); $('#about').scrollIntoView({ behavior: 'smooth' }); }
+  else if (t.id === 'open') open(t);
+  else if (t.id === 'x') ov.close();
+  else if (t.id === 'fold-done') { doneOpen = !doneOpen; render(true); const f = $('#fold-done'); if (f) f.focus(); }
+  else if (t.id === 'hist-more') { histAll = !histAll; render(true); const f = $('#hist-more'); if (f) f.focus(); }
+  else if (t.id === 'copy') { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1200); }
+  else if (t.dataset.note != null) { const n = $('#note-' + t.dataset.note), show = n.hidden; n.hidden = !show; t.setAttribute('aria-expanded', show); t.textContent = show ? 'Hide note' : 'Add note'; if (show) n.querySelector('textarea').focus(); }
+  else if (t.classList.contains('row__open')) { const f = t.closest('.row').querySelector('.dec'); if (f) f.scrollIntoView({ block: 'nearest' }); }
+});
+document.addEventListener('change', ev => {
+  if (!ev.target.matches('.opt input')) return;
+  const f = ev.target.form, done = new Set([...f.querySelectorAll('.opt input:checked')].map(i => i.name)).size;
+  $('#dec-count').textContent = `${done} of ${D.decision.questions.length} answered`;
+});
+document.addEventListener('submit', ev => {
+  if (ev.target.id === 'decision-form') { ev.preventDefault(); $('#dec-line').textContent = 'Preview only: nothing was sent.'; }
+});
+document.addEventListener('click', ev => { if (ev.target.id === 'cmt-send') { ev.preventDefault(); $('#cmt-line').textContent = 'Preview only: nothing was sent.'; } });
+
+/* tablist arrows (both bars) */
+document.addEventListener('keydown', ev => {
+  const t = ev.target.closest && ev.target.closest('[role="tab"]');
+  if (t && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+    ev.preventDefault(); look = ((look - 1 + (ev.key === 'ArrowRight' ? 1 : 2)) % 3) + 1; if (ov.open) render(true); syncBars(); updateAbout();
+    const bar = t.closest('.bar'); bar.querySelector(`[data-look="${look}"]`).focus(); return;
+  }
+  /* real focus trap inside the modal dialog: wrap Tab at both ends */
+  if (ev.key === 'Tab' && ov.open) {
+    const f = [...ov.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter(e => !e.disabled && !e.hidden && e.offsetParent !== null && e.tabIndex >= 0);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (ev.shiftKey && (document.activeElement === first || document.activeElement === ov)) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  }
+});
+ov.addEventListener('close', () => { /* the browser returns focus to the control that opened the dialog */ });
+
+/* ---------- the town backdrop (decoration only) ---------- */
+(function town() {
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const svg = $('#town'); let h = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cb7a8"/><stop offset="1" stop-color="#d9d6b4"/></linearGradient></defs><rect width="1600" height="900" fill="#5f7f55"/><rect width="1600" height="260" fill="url(#sky)"/>`;
+  h += `<path d="M0 560 C300 520 520 600 820 560 S1380 520 1600 570 L1600 640 C1300 600 1100 660 800 630 S300 600 0 640Z" fill="#6f95a8"/><path d="M0 700 L1600 640 L1600 668 L0 730Z" fill="#9b8a6a"/>`;
+  const cols = ['#c9b28a', '#b8a07a', '#d6c39d', '#a8957a', '#c2a37c', '#d8cdb0'];
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 12; i++) {
+    const x = 40 + i * 130 + r() * 30 + row * 25, y = 300 + row * 135 + r() * 20, w = 70 + r() * 50, hh = 50 + r() * 80;
+    h += `<g><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${cols[(r() * 6) | 0]}" stroke="#4e4a3a" stroke-width="2"/><path d="M${x - 6} ${y} L${x + w / 2} ${y - 34} L${x + w + 6} ${y}Z" fill="#7c4a37" stroke="#4e4a3a" stroke-width="2"/>${r() > .4 ? `<rect x="${x + 12}" y="${y + 18}" width="14" height="18" fill="#f3d98a"/>` : ''}<rect x="${x + w - 26}" y="${y + 18}" width="14" height="18" fill="#2b3a46"/></g>`;
+  }
+  h += `<g transform="translate(790 380)"><rect width="120" height="110" fill="#e0cfa6" stroke="#332f23" stroke-width="3"/><path d="M-8 0 L60 -52 L128 0Z" fill="#a8310a" stroke="#332f23" stroke-width="3"/><rect x="20" y="30" width="22" height="26" fill="#f3d98a"/><rect x="78" y="30" width="22" height="26" fill="#f3d98a"/><rect x="48" y="62" width="26" height="48" fill="#4e3a2a"/><g transform="translate(86 -30)"><rect width="34" height="24" rx="3" fill="#f4f1e2" stroke="#332f23" stroke-width="2"/><path d="M0 0 L17 14 L34 0" fill="none" stroke="#332f23" stroke-width="2"/><circle cx="34" cy="0" r="11" fill="#a8310a"/><text x="34" y="5" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">5</text></g></g>`;
+  svg.innerHTML = h;
+})();
+
+/* ---------- contrast audit: reads the real tokens ---------- */
+const hex = h => { h = h.trim().replace('#', ''); if (h.length === 3) h = h.replace(/./g, c => c + c); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+function pairs(n) { // bgIsPaper: the background is the textured paper, so use its worst case (paper mixed with the grain at full strength)
+  const probe = document.createElement('div'); probe.dataset.look = n; document.body.appendChild(probe);
+  const v = k => getComputedStyle(probe).getPropertyValue(k).trim();
+  const worst = k => mix(hex(v(k)), hex(v('--grain')), parseFloat(v('--grain-a')));
+  const P = [];
+  const add = (name, fg, bg, need, bgIsPaper) => P.push({ name, fg: v(fg), worstBg: bgIsPaper ? worst(bg) : hex(v(bg)), need });
+  add('Body text on paper', '--ink', '--paper', 4.5, 1); add('Muted text on paper', '--ink-2', '--paper', 4.5, 1); add('Headings on paper', '--ink-h', '--paper', 4.5, 1);
+  add('Body text on inset panel', '--ink', '--paper-2', 4.5, 1); add('Muted text on inset panel', '--ink-2', '--paper-2', 4.5, 1); add('Muted text on deeper inset', '--ink-2', '--paper-3', 4.5, 1);
+  add('Link on paper', '--link', '--paper', 4.5, 1); add('Primary button text', '--btn-fg', '--btn-bg', 4.5);
+  add('Secondary button text', '--btn2-fg', '--btn2-bg', 4.5, 1);
+  add('Textarea text', '--ink', '--input-bg', 4.5); add('Placeholder text', '--ink-2', '--input-bg', 4.5);
+  for (const [k, lbl] of [['warn', 'Needs you'], ['crit', 'Blocked'], ['pos', 'Mergeable'], ['merged', 'Merged'], ['info', 'Working'], ['neutral', 'Done or parked']]) add(`Status: ${lbl}`, `--${k}-fg`, n === 3 ? '--paper' : `--${k}-bg`, 4.5, n === 3);
+  if (n === 2) { add('Ribbon title', '--ribbon-fg', '--ribbon-bg', 4.5); add('Wax seal Send', '--seal-fg', '--seal-bg', 4.5); }
+  add('Focus ring on paper', '--focus', '--paper', 3, 1); add('Input border on paper', '--input-bd', '--paper-2', 3, 1);
+  probe.remove();
+  return P;
+}
+function auditTable(n) {
+  const rows = pairs(n).map(p => {
+    const fg = hex(p.fg), r = ratio(fg, p.worstBg), ok = r >= p.need;
+    return `<tr><td>${esc(p.name)}</td><td><span class="sw" style="background:${p.fg}"></span><span class="mono">${p.fg}</span></td><td><span class="sw" style="background:rgb(${p.worstBg})"></span><span class="mono">rgb(${p.worstBg.join(',')})</span></td><td class="num">${r.toFixed(2)}</td><td class="num">${p.need}</td><td class="${ok ? 'pass' : 'fail'}">${ok ? 'pass' : 'FAIL'}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr><th>Text or line</th><th>Color</th><th>On (worst case)</th><th>Ratio</th><th>Needs</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+window.__audit = () => [1, 2, 3].map(n => ({ look: n, rows: pairs(n).map(p => ({ name: p.name, fg: p.fg, on: p.worstBg, ratio: +ratio(hex(p.fg), p.worstBg).toFixed(2), need: p.need })) }));
+
+/* ---------- the About section ---------- */
+const WHY = {
+  1: ['The quietest: warm cream paper with a faint grain and a soft inner edge. It keeps the board\'s own layout and badge shapes, so the overlay reads as the same detail view in a calmer coat.',
+    ['Textures: 1 inline SVG grain (under 0.5 KB), no images.', 'Fonts: system serif for headings, system sans for body; nothing to load.', 'Ornaments: none. Badges stay pills.', 'Hardest part: none. Closest to the board\'s drawer, so it is the cheapest to keep in step with it.']],
+  2: ['The most storybook: tan map paper with a torn, burned edge, a ribbon for the effort name and a wax seal to send. It sells the town best and costs the most to keep tidy.',
+    ['Textures: 1 inline SVG grain plus 3 CSS stains; the torn edge is a 160-point clip-path made in JS (see the CSS size below).', 'Fonts: system Palatino or Georgia everywhere.', 'Ornaments: ribbon (clip-path), wax seal (radial gradients).', 'Hardest part: the clip-path cuts the box-shadow, so the shadow sits on a wrapper (filter: drop-shadow). Text must stay out of the burn zone: 30 px padding.']],
+  3: ['The most operational: ruled ledger paper, typewriter headings, stamped status words (NEEDS YOU, MERGED) and a perforated left margin. It reads like a clerk\'s desk, and stamps are the quickest to scan.',
+    ['Textures: 1 inline SVG grain, a CSS ruled-line gradient, a punched-hole strip and a scalloped mask on the top and bottom edge.', 'Fonts: system typewriter stack (American Typewriter on Mac, Courier New elsewhere); body stays system sans.', 'Ornaments: stamps (rotated outlined labels), margin line, perforation.', 'Hardest part: the stamp wording is a second vocabulary (Awaiting you becomes NEEDS YOU), so the town needs one word map next to the board\'s labels.']],
+};
+const SIZES = {"1":{"raw":2209,"gz":1112},"2":{"raw":4057,"gz":1676},"3":{"raw":4632,"gz":1672},"shared":{"raw":16515,"gz":4171}};
+function updateAbout() { /* the About section shows all three; this only highlights the current one */
+  document.querySelectorAll('.about .look').forEach(e => { e.style.borderColor = Number(e.dataset.n) === look ? '#f1e7c8' : ''; });
+}
+function buildAbout() {
+  $('#built').textContent = `Data read ${new Date(D.builtAt).toLocaleString('en-US')} from ${D.source}.`;
+  $('#looks').innerHTML = [1, 2, 3].map(n => `<section class="look" data-n="${n}" aria-labelledby="lk${n}"><h3 id="lk${n}" style="margin-top:0">Look ${n}: ${LOOKS[n].name}</h3>
+    <p><strong>Why this look.</strong> ${esc(WHY[n][0])}</p>
+    <p><strong>What it costs to build in the town.</strong></p><ul>${WHY[n][1].map(x => `<li>${esc(x)}</li>`).join('')}<li>CSS for this look: ${SIZES[n].raw} bytes raw, ${SIZES[n].gz} bytes gzipped (tokens plus rules; shared layout is ${SIZES.shared.raw} bytes raw, ${SIZES.shared.gz} gzipped, and is the same for all three).</li></ul>
+    <p><strong>The board's status colors in this look.</strong></p><div class="swatches" data-look="${n}">${[['Awaiting you','warn'],['Blocked','crit'],['Mergeable','pos'],['merged','merged'],['Working','info'],['Done','neutral']].map(([l,t]) => `<span class="badge" data-t="${t}">${esc(n === 3 ? (STAMP[l] || l.toUpperCase()) : l === 'merged' ? 'Merged' : l)}</span>`).join(' ')}</div><p><strong>Contrast.</strong> Every text and line pair, on the worst-case paper.</p>${auditTable(n)}</section>`).join('');
+  updateAbout();
+}
+buildAbout(); syncBars(); render(false);
+</script>
+</body>
+</html>
