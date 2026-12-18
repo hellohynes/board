@@ -58,11 +58,10 @@ test('an effort chip narrows the lanes in place and clearing restores them', () 
   assert.equal(S.chipFilters.value.length, 0);
 });
 
-test('an area chip filters by the effort\'s area, and Unplaced finds tasks whose effort has none', () => {
-  S.areaByEffort.value = { e1: 'dialtone' };
-  S.applyState(payload([card('a', 'progress', 'Working', { effortId: 'e1' }), card('b', 'review', 'Awaiting review', { effortId: 'e2' }), card('c', 'todo', 'Parked')]));
+test('an area chip filters by the area the server sends, and Unplaced finds tasks whose effort has none', () => {
+  S.applyState(payload([card('a', 'progress', 'Working', { effortId: 'e1', area: 'dialtone' }), card('b', 'review', 'Awaiting review', { effortId: 'e2', area: 'meetings' }), card('c', 'todo', 'Parked')]));
   assert.equal(S.chipsOf(S.cardById.value.a).area.name, 'Dialtone');
-  assert.equal(S.chipsOf(S.cardById.value.b).area, null, 'no area, no chip');
+  assert.equal(S.chipsOf(S.cardById.value.b).area, null, 'an area the board does not list, or none, shows no chip');
   S.setChipFilter('area', 'dialtone');
   assert.deepEqual(laneIds(), ['a']);
   S.setChipFilter('area', 'unplaced');
@@ -71,12 +70,10 @@ test('an area chip filters by the effort\'s area, and Unplaced finds tasks whose
   assert.deepEqual(laneIds(), ['b']);
   S.clearChipFilters();
   assert.deepEqual(laneIds(), ['a', 'b', 'c']);
-  S.areaByEffort.value = {};
 });
 
 test('Columns: Area regroups the same tasks by area, Unplaced holds the area-less ones, each card says its stage, and the order is stage then recency', () => {
-  S.areaByEffort.value = { e1: 'dialtone', e2: 'ada' };
-  const t = (id, col, status, hours, extra = {}) => card(id, col, status, { updatedAt: new Date(Date.UTC(2026, 11, 17, 12) - hours * 36e5).toISOString(), ...extra });
+  const t = (id, col, status, hours, extra = {}) => card(id, col, status, { updatedAt: new Date(Date.UTC(2026, 11, 17, 12) - hours * 36e5).toISOString(), area: { e1: 'dialtone', e2: 'ada' }[extra.effortId], ...extra });
   S.applyState(payload([
     t('todo-new', 'todo', 'Parked', 1, { effortId: 'e1' }), t('done-old', 'done', 'Done', 9, { effortId: 'e1' }), t('rev', 'review', 'Awaiting review', 5, { effortId: 'e1' }),
     t('blk', 'blocked', 'Needs decision', 8, { effortId: 'e1' }), t('prog', 'progress', 'Working', 2, { effortId: 'e1' }), t('prog-older', 'progress', 'Working', 6, { effortId: 'e1' }),
@@ -106,5 +103,4 @@ test('Columns: Area regroups the same tasks by area, Unplaced holds the area-les
   S.clearChipFilters();
   S.setGroupBy('stage');
   assert.equal(S.ui.groupBy, 'stage');
-  S.areaByEffort.value = {};
 });

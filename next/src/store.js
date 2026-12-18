@@ -7,7 +7,7 @@ import { stamp, span } from './lib/clock.js';
 import { confirmSend, draftIsLive, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 import { isNoteOnly } from './lib/rounds.js';
 import { canonicalId, sameEffort } from './lib/efforts.js';
-import { AREAS, UNPLACED, areaMapFromOrganize, areaName, cardAreaId, cardEffortId, passesChipFilters } from './lib/areas.js';
+import { AREAS, UNPLACED, areaName, cardAreaId, cardEffortId, passesChipFilters } from './lib/areas.js';
 import { normalizeCard } from './lib/stages.js';
 import { AREA_COLS, areaColId, groupOrDefault } from './lib/areaview.js';
 
@@ -202,13 +202,7 @@ export const sameStream = (a, b) => sameEffort(server.value.effortAliases, a, b)
 const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || keys.some(k => sameStream(k, c.stream)); };
 const tagOk = c => { const keys = Object.keys(ui.tags); return !keys.length || keys.some(k => (c.effortTags || []).includes(k)); };
 // ---------- chips: effort and area ----------
-// Each task shows the effort it belongs to and that effort's area. The area is the effort's (GET /api/organize: the one you saved on the Organize page, else the draft file's
-// suggestion); the state payload does not carry it yet, so the page reads it from there and refreshes it now and then. A task whose own `area` the server sends wins.
-export const areaByEffort = shallowRef({});
-export function loadAreas() {
-  return fetch('/api/organize').then(r => r.json()).then(j => { if (j && j.ok !== false) areaByEffort.value = areaMapFromOrganize(j); }).catch(() => { /* keep the last map: chips just show less */ });
-}
-watch(() => ui.opsRev, () => loadAreas()); // a change made from a menu (a merge, a move) can change an effort's area
+// Each task shows the effort it belongs to and that effort's area; the server sends the area on every card (`area`, from the Organize page's saved choice, else the draft file's).
 const effortIds = computed(() => new Set([...(server.value.model.efforts || []).map(e => e.id), ...effortCards.value.map(e => e.id), ...(server.value.efforts || []).map(e => e.id)]));
 const effortTitles = computed(() => {
   const m = {};
@@ -218,10 +212,10 @@ const effortTitles = computed(() => {
   return m;
 });
 export const effortTitle = id => (id && (effortTitles.value[id] || effortTitles.value[canonicalId(server.value.effortAliases, id)])) || '';
-const chipCtx = computed(() => ({ effortIds: effortIds.value, aliases: server.value.effortAliases, areaByEffort: areaByEffort.value }));
+const chipCtx = computed(() => ({ effortIds: effortIds.value, aliases: server.value.effortAliases }));
 // { effort: { id, title } | null, area: { id, name } | null } for one card face.
 export function chipsOf(c) {
-  const ctx = chipCtx.value, eid = cardEffortId(c, ctx.effortIds, ctx.aliases), aid = cardAreaId(c, eid, ctx.areaByEffort);
+  const ctx = chipCtx.value, eid = cardEffortId(c, ctx.effortIds, ctx.aliases), aid = cardAreaId(c);
   return { effort: eid && effortTitle(eid) ? { id: eid, title: effortTitle(eid) } : null, area: aid ? { id: aid, name: areaName(aid) } : null };
 }
 export const areaOptions = computed(() => [...AREAS.map(a => ({ id: a.id, name: a.name })), { id: UNPLACED, name: areaName(UNPLACED) }]);
@@ -369,8 +363,6 @@ function open() {
 }
 export function connect() {
   fetch('/api/state').then(r => r.json()).then(p => { ui.online = true; applyState(p); }).catch(() => { ui.online = false; ui.everFailed = true; }).then(open);
-  loadAreas();
-  setInterval(loadAreas, 60000); // an area you save on the Organize page reaches the chips within a minute
 }
 export function reconnectNow() {
   return fetch('/api/state').then(r => r.json()).then(p => { ui.online = true; applyState(p); open(); }).catch(() => { ui.online = false; ui.everFailed = true; open(); });

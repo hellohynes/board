@@ -57,7 +57,7 @@ import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, g
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
 import { loadPrLinks, withLinkedPrs } from './lib/prlinks.mjs';
-import { buildOrganize } from './lib/organize.mjs';
+import { buildOrganize, effortAreaMap } from './lib/organize.mjs';
 import { buildEfforts, cardQueue, combinedQueue, effortOptions, reviewSession, unassignedCards } from './lib/efforts.mjs';
 import { effortLinks, hasEfforts, readPlacement } from './lib/effortlink.mjs';
 import { loadAliases } from './lib/effortalias.mjs';
@@ -445,7 +445,10 @@ export async function startBoard(opts = {}) {
     const efforts = useDb() ? buildEfforts(db, { placement }) : [];
     // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
     const links = placement ? effortLinks(db, placement) : new Map();
-    const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
+    // `area` is the Organize area of the card's effort (its stream when the stream names an effort and no link is stored), null when neither is known.
+    let areaOf = new Map();
+    if (efforted) { try { areaOf = effortAreaMap(db, opts.organizeFile); } catch (e) { log('card areas failed:', e.message); } }
+    const withEffort = board && { ...board, cards: board.cards.map(c => { const effortId = links.get(c.id) || null; return { ...c, effortId, area: areaOf.get(effortId) || areaOf.get(c.stream) || null }; }) };
     // One card per effort, rolled up from its items (lib/rollup.mjs). The page reads `cards` until it draws these; effort_cols caches each card's column and since.
     let effortCards = [];
     if (withEffort && efforted) { try { effortCards = rollupFromCards(db, withEffort.cards); saveEffortCols(db, effortCards); } catch (e) { log('effort roll-up failed:', e.message); } }
