@@ -1,6 +1,6 @@
 <script setup>
 // One column: a header button (always reachable by Tab; Enter or Space opens or closes it), a sort control, the cards, and a resize handle on its right edge.
-// A closed column renders no cards, so Tab cannot reach into it. A stage of kind done folds cards older than 24 hours into "Done, earlier".
+// A closed column is a narrow strip with its count, and a dot when cards are inside; it renders no cards, so Tab cannot reach into it. A stage of kind done folds cards older than 24 hours into "Done, earlier".
 // The stage's id keys the cards, the saved open/closed state, the widths and the saved sort; its kind drives the behavior (done folds).
 // Order is the lane's own sort (lib/lanesort.js), newest first by default.
 import { computed } from 'vue';
@@ -45,6 +45,7 @@ const label = computed(() => `${props.col.title}, ${list.value.length} ${list.va
         <span class="col__mark" :style="{ background: col.color }" aria-hidden="true" />
         <span class="col__title">{{ col.title }}</span>
         <span class="count" aria-hidden="true">{{ list.length }}</span>
+        <span v-if="!open && list.length" class="dot" aria-hidden="true" />
         <span class="chev" aria-hidden="true"><dt-icon-chevron-down size="200" /></span>
       </button>
     </h2>

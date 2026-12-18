@@ -5,9 +5,10 @@ import { enteredAt } from './lib/lanesort.js';
 import { markLaneSeen } from './lib/lanes.js';
 import { clock } from './lib/clock.js';
 import { healthItems } from './lib/health.js';
-import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, setArchived } from './lib/drawer.js';
+import { checkAdvance, closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, panelMode, setArchived, stepCard } from './lib/drawer.js';
 import { installAttachmentListeners } from './lib/attachments.js';
-import { onArchiveKey } from './lib/archiveKey.js';
+import { inTextOrMenu, onArchiveKey } from './lib/archiveKey.js';
+import { stepDirection } from './lib/step.js';
 import { archiveEffort } from './lib/model.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
@@ -46,17 +47,19 @@ const card = computed(() => (ui.view && ui.view.type === 'card' ? cardById.value
 const other = computed(() => (ui.view && ui.view.type !== 'card' ? drawerViews.value[ui.view.type] || null : null));
 
 // The open card follows every state push: it closes if the card is gone, and its replies count as seen.
-watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } });
+watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } checkAdvance(); });
 // Opening a card clears its New marker (lib/lanes.js).
 watch(card, c => { if (c) { markSeen(c); markLaneSeen(c.id, enteredAt(c, ageMs(c))); } });
 watch(() => ui.loaded, ok => { if (ok) openFromHash(setPage); });
 
 const onHash = () => openFromHash(setPage);
 // Esc closes the topmost layer: the image preview, then the stream filter (which closes itself and returns focus), then the drawer.
+// Esc does nothing while a field has focus: a person typing a comment or an answer must not lose the panel by reaching for Esc.
+const inField = el => !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 function onEscape(e) {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || inField(e.target)) return;
   if (closeZoom()) { e.stopPropagation(); return; }
-  if (document.querySelector('.d-popover__dialog[aria-label="Streams"]:not([aria-hidden="true"])')) return; // the stream filter is open: it closes itself on this Esc, the drawer stays
+  if (document.querySelector('.d-popover__dialog:is([aria-label="Streams"], [aria-label="Columns"]):not([aria-hidden="true"])')) return; // the stream filter or the Columns menu is open: it closes itself on this Esc, the drawer stays
   closeDrawer();
 }
 const slash = e => {
@@ -73,19 +76,29 @@ const newEffort = e => {
   if (ui.view && ui.view.type === 'effort') document.getElementById('effort-text')?.focus();
   else openView({ type: 'effort' }, null);
 };
-// Delete or Backspace archives the focused card, else the open drawer's card (lib/archiveKey.js has the rules).
+// Delete or Backspace archives the board card that has focus, never the open panel's card (lib/archiveKey.js has the rules).
 const archiveKey = e => onArchiveKey(e, {
-  view: ui.view, cardById: cardById.value, effortCardById: effortCardById.value,
+  cardById: cardById.value, effortCardById: effortCardById.value,
   archiveCard: id => setArchived(id, true), archiveEffort,
 });
+// J or Down opens the next card, K or Up the previous one (lib/drawer.js stepCard), while a card is open beside the board. Only from the board, the panel itself or the page:
+// with focus on a control inside the panel the arrows belong to that control (a choice group), and typing never steps.
+const stepKey = e => {
+  const dir = stepDirection(e);
+  if (!dir || e.repeat || e.defaultPrevented || !ui.view || !['card', 'effortcard'].includes(ui.view.type) || overlayActive.value) return;
+  const t = e.target;
+  if (inTextOrMenu(t) || !(t === document.body || t === document.getElementById('drawer') || (t.closest && t.closest('#board')))) return;
+  e.preventDefault(); // the arrows would also scroll the page
+  stepCard(dir);
+};
 let stopAtt = null;
 onMounted(() => {
   connect(); stopAtt = installAttachmentListeners();
-  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
+  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', stepKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
 });
 onUnmounted(() => {
   if (stopAtt) stopAtt();
-  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
+  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', stepKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
 });
 const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDrawer(); else openView({ type }, el); };
 </script>
@@ -94,7 +107,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
   <div id="app-shell" class="app">
     <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" @command="ui.cmdOpen = !ui.cmdOpen" />
     <command-bar />
-    <div id="work" class="work" :data-mode="ui.mode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
+    <div id="work" class="work" :data-mode="panelMode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
       <now-panel v-if="ui.nowOpen" />
       <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
         <board-view v-if="ui.page === 'board'" @open="openCard" />

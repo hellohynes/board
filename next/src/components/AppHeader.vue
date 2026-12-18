@@ -1,12 +1,13 @@
 <script setup>
-// The header: brand, view tabs, search, stream filter, then (right) card count, freshness indicator, waiting count, Settings, New effort.
+// The header: brand, view tabs, Now (with its one waiting count), search, stream filter, then (right) card count, freshness indicator, a menu (Command box, Settings) and New effort. One row, each fact once.
 import { computed, nextTick, ref, watch } from 'vue';
-import { DtBadge, DtButton, DtInput, DtKeyboardShortcut, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
-import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { laneCards, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
+import { DtBadge, DtButton, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
+import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconMoreHorizontal, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconCommand, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
+import { drawnCount, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
+import ColumnsMenu from './ColumnsMenu.vue';
 import SearchResults from './SearchResults.vue';
 import '../styles/header.css';
 
@@ -16,7 +17,7 @@ const raw = ref('');
 const onSearch = v => { raw.value = v; ui.q = String(v).trim().toLowerCase(); };
 
 const shown = computed(() => {
-  const all = laneCards.value.length;
+  const all = drawnCount.value;
   return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
@@ -25,6 +26,9 @@ const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['organize', 'Organiz
 const onTabs = e => { if (e.selected && e.selected !== ui.page) emit('page', e.selected); };
 
 const ICONS = { connecting: DtIconRefresh, live: DtIconCheckCircleFilled, stale: DtIconAlertCircle, offline: DtIconWifiOff };
+const menuEl = ref(null); // the menu button: Settings returns focus to it when it closes
+const onMenuSettings = close => { close(); emit('settings', menuEl.value && (menuEl.value.$el || menuEl.value)); };
+const onMenuCommand = close => { close(); emit('command'); };
 const onRefresh = () => { if (onRefreshIntent() === 'reconnect') reconnectNow(); else refresh(); };
 
 // Polite line for screen readers: set only when the state or the note changes, never on the 30 s age tick.
@@ -59,12 +63,14 @@ watch(() => fresh.value.needButton, (now, was) => {
       <search-results />
     </div>
     <stream-filter />
+    <columns-menu />
     <span class="top__spacer" />
     <span id="shown" class="shown" aria-live="polite" :data-active="filtering ? '' : null">{{ shown }}</span>
     <div id="fresh" class="fresh" :class="{ 'fresh--warn': fresh.warn }" :data-state="fresh.state">
-      <span id="fresh-status" class="fresh__status" :title="fresh.detail">
+      <!-- icon plus tooltip: the words show only when something needs you (stale, offline, connecting, a refresh note); the detail lives in the tooltip and the footer -->
+      <span id="fresh-status" class="fresh__status" :title="fresh.when ? `${fresh.label}${fresh.when}${fresh.detail ? '\n' + fresh.detail : ''}` : fresh.detail">
         <component :is="ICONS[fresh.state]" class="fresh__ico" size="200" aria-hidden="true" />
-        <span id="fresh-text" class="fresh__text">{{ fresh.flash ? fresh.flash.text : fresh.label }}<span v-if="!fresh.flash" class="fresh__when">{{ fresh.when }}</span></span>
+        <span id="fresh-text" class="fresh__text" :class="{ 'sr-only': fresh.state === 'live' && !fresh.flash }">{{ fresh.flash ? fresh.flash.text : fresh.label }}</span>
       </span>
       <span id="fresh-say" class="sr-only" role="status" aria-live="polite">{{ said }}</span>
       <!-- aria-disabled, not disabled: a disabled button drops keyboard focus mid-refresh -->
@@ -72,9 +78,21 @@ watch(() => fresh.value.needButton, (now, was) => {
         <template #startIcon><dt-icon-refresh size="200" /></template><span class="refresh__text">{{ fresh.state === 'offline' ? 'Retry' : 'Refresh' }}</span>
       </dt-button>
     </div>
-    <span class="waiting-count"><dt-badge type="warning" aria-live="polite"><span id="waiting-count">{{ nowQueueCount }}</span><span class="wc-word">&nbsp;waiting</span></dt-badge></span>
-    <dt-button id="command-btn" kind="muted" importance="clear" size="200" aria-label="Command box" :aria-expanded="String(ui.cmdOpen)" aria-controls="command-bar" title="Command box (press :)" @click="emit('command')">Command</dt-button>
-    <dt-button id="settings-btn" kind="muted" importance="clear" size="200" aria-label="Settings" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'settings')" :disabled="!settingsReady" :title="settingsReady ? undefined : 'Settings are not ported yet'" @click="emit('settings', $event.currentTarget)"><template #startIcon><dt-icon-settings size="200" /></template></dt-button>
+    <dt-dropdown navigation-type="arrow-keys" placement="bottom-end">
+      <template #anchor="a">
+        <dt-button id="menu-btn" ref="menuEl" kind="muted" importance="clear" size="200" aria-label="Command box and Settings" title="Command box and Settings" :aria-expanded="a['aria-expanded']" :aria-controls="a['aria-controls']" :aria-haspopup="a['aria-haspopup']">
+          <template #startIcon><dt-icon-more-horizontal size="200" /></template>
+        </dt-button>
+      </template>
+      <template #list="{ close }">
+        <dt-list-item id="command-btn" role="menuitem" navigation-type="arrow-keys" :aria-expanded="String(ui.cmdOpen)" aria-controls="command-bar" @click="onMenuCommand(close)">
+          <template #left><dt-icon-terminal size="200" /></template>Command box<template #right><dt-keyboard-shortcut shortcut=":" /></template>
+        </dt-list-item>
+        <dt-list-item id="settings-btn" role="menuitem" navigation-type="arrow-keys" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'settings')" :disabled="!settingsReady" @click="onMenuSettings(close)">
+          <template #left><dt-icon-settings size="200" /></template>Settings
+        </dt-list-item>
+      </template>
+    </dt-dropdown>
     <dt-tooltip placement="bottom-end">
       <template #anchor>
         <dt-button id="chat-btn" size="200" aria-controls="drawer" :aria-expanded="String(ui.view?.type === 'effort')" :disabled="!effortReady" :title="effortReady ? undefined : 'New effort is not ported yet'" @click="emit('effort', $event.currentTarget)"><template #startIcon><dt-icon-edit size="200" /></template><span class="task-label">New effort</span></dt-button>
