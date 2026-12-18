@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Town: four parchment looks for the board-detail panel</title>
+<style>
+/* ============================================================
+   DESIGN TOKENS, one block per look. Lift a block straight into the town.
+   Every color is a hex so the contrast table on this page can read it.
+   ============================================================ */
+
+/* Look 1: vellum. Light cream paper, fine grain, soft inner edge, serif headings, sans body, warm gray ink. */
+/*[look-1]*/
+[data-look="1"] {
+  --paper: #fbf6e9;   --paper-2: #f3ecd9;   --paper-3: #ebe2c8;
+  --ink: #2e2a24;     --ink-2: #5a5346;     --ink-h: #231e16;
+  --rule: #bfb393;    --rule-soft: #d9cfb4;
+  --link: #6b3f0e;    --focus: #1d56b3;
+  --btn-bg: #3a3226;  --btn-fg: #fbf6e9;    --btn2-bg: #fbf6e9; --btn2-fg: #2e2a24; --btn2-bd: #6f6552;
+  --warn-bg: #f3d98a; --warn-fg: #4a3400;   --warn-bd: #b58a12;
+  --crit-bg: #f5d0c8; --crit-fg: #86170c;   --crit-bd: #b9402f;
+  --pos-bg: #cfe6c8;  --pos-fg: #1b5421;    --pos-bd: #4f8a45;
+  --merged-bg: #e1d6f6; --merged-fg: #47279a; --merged-bd: #7a5cc8;
+  --info-bg: #d1e2f5; --info-fg: #164a84;   --info-bd: #4a82bf;
+  --neutral-bg: #e7dfca; --neutral-fg: #4a4337; --neutral-bd: #9b917a;
+  --input-bg: #fffdf6; --input-bd: #6f6552;
+  --grain: #7a6540; --grain-a: 0.07;
+  --radius: 6px; --radius-sm: 4px;
+  --shadow: 0 18px 60px rgba(20, 14, 6, .55), 0 2px 6px rgba(20, 14, 6, .35);
+  --font-head: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --h-case: none; --h-track: 0; --title-fs: 1.7;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem;
+}
+/*[/look-1]*/
+
+/* Look 2: aged map parchment. Darker tan, torn and burned edge, ink brown, ribbon title, wax-seal Send. */
+/*[look-2]*/
+[data-look="2"] {
+  --paper: #e3cfa6;   --paper-2: #d9c294;   --paper-3: #cdb482;
+  --ink: #2b1a0a;     --ink-2: #4b3319;     --ink-h: #231406;
+  --rule: #8b6a3b;    --rule-soft: #b99d68;
+  --link: #6a1d12;    --focus: #0f3f8f;
+  --btn-bg: #7d1c16;  --btn-fg: #fdf1d6;    --btn2-bg: #ecdab4; --btn2-fg: #2b1a0a; --btn2-bd: #5a3d1c;
+  --warn-bg: #efbd4b; --warn-fg: #3a2500;   --warn-bd: #7a5300;
+  --crit-bg: #e8a595; --crit-fg: #6a0f05;   --crit-bd: #7a1d10;
+  --pos-bg: #b3cf94;  --pos-fg: #173f10;    --pos-bd: #34602a;
+  --merged-bg: #cdb9ea; --merged-fg: #3a1b82; --merged-bd: #5c3bb0;
+  --info-bg: #adc5dd; --info-fg: #0f3a66;   --info-bd: #2f5f92;
+  --neutral-bg: #cbb68c; --neutral-fg: #33220f; --neutral-bd: #6d5530;
+  --input-bg: #f2e6c8; --input-bd: #5a3d1c;
+  --ribbon-bg: #7d1c16; --ribbon-fg: #fdf1d6; --seal-bg: #8a1913; --seal-fg: #fdf1d6;
+  --grain: #5b3a14; --grain-a: 0.12;
+  --radius: 3px; --radius-sm: 2px;
+  --shadow: 0 22px 54px rgba(10, 6, 2, .65);
+  --font-head: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, serif;
+  --font-body: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --h-case: none; --h-track: .01em; --title-fs: 1.55;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2.25rem;
+}
+/*[/look-2]*/
+
+/* Look 3: telegram and ledger. Off-white ruled paper, typewriter headings, stamped labels, perforated edge. */
+/*[look-3]*/
+[data-look="3"] {
+  --paper: #faf8f1;   --paper-2: #f1eee2;   --paper-3: #e8e4d4;
+  --ink: #1e2226;     --ink-2: #444c54;     --ink-h: #14181c;
+  --rule: #8e99a4;    --rule-soft: #c9d3dd;
+  --link: #0f4c9c;    --focus: #0b57d0;
+  --btn-bg: #1e2226;  --btn-fg: #faf8f1;    --btn2-bg: #faf8f1; --btn2-fg: #1e2226; --btn2-bd: #1e2226;
+  --warn-bg: #faf8f1; --warn-fg: #7a4300;   --warn-bd: #b36a00;
+  --crit-bg: #faf8f1; --crit-fg: #a3160f;   --crit-bd: #a3160f;
+  --pos-bg: #faf8f1;  --pos-fg: #185f27;    --pos-bd: #185f27;
+  --merged-bg: #faf8f1; --merged-fg: #5428b8; --merged-bd: #5428b8;
+  --info-bg: #faf8f1; --info-fg: #0f4c9c;   --info-bd: #0f4c9c;
+  --neutral-bg: #faf8f1; --neutral-fg: #444c54; --neutral-bd: #444c54;
+  --input-bg: #ffffff; --input-bd: #1e2226;
+  --margin-line: #cf4b41;
+  --grain: #5a6e82; --grain-a: 0.10;
+  --radius: 0px; --radius-sm: 0px;
+  --shadow: 0 16px 48px rgba(6, 8, 12, .6);
+  --font-head: "American Typewriter", "Courier New", Courier, "Nimbus Mono PS", monospace;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "American Typewriter", "Courier New", Courier, monospace;
+  --h-case: uppercase; --h-track: .06em; --title-fs: 1.45;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem;
+}
+/*[/look-3]*/
+
+/* Look 4: weathered paper with an engraved header band. Foxed cream paper and a deckled edge; plain board status labels and a normal Send button.
+   The header band is drawn by headerBand({tier 0 to 4, initials, area}): the smaller the building, the less flourish.
+   Every texture is a variable. The default is built in CSS and inline SVG; to use the real art pack, point the variable at an image file:
+   --paper-sheet: url(paper-weathered.png) center / cover;  --paper-tile: url(grain.png);  --edge-torn: url(edge-mask.png). Nothing else in the CSS changes. */
+/*[look-4]*/
+[data-look="4"] {
+  --paper: #ead9b0;   --paper-2: #f2e6c6;   --paper-3: #e0cb9a;
+  --ink: #2b2118;     --ink-2: #3a2f22;     --ink-h: #2b2118;     --eng: #3f4a3d;  --eng-text: #2a3628;
+  --rule: #7a6f52;    --rule-soft: #b5a77e;
+  --link: #5a170e;    --focus: #0f3f8f;
+  --btn-bg: #3a3226;  --btn-fg: #fbf6e9;    --btn2-bg: #f2e6c6; --btn2-fg: #2b2118; --btn2-bd: #6f6552;
+  --warn-bg: #f3d98a; --warn-fg: #4a3400;   --warn-bd: #b58a12;
+  --crit-bg: #f5d0c8; --crit-fg: #86170c;   --crit-bd: #b9402f;
+  --pos-bg: #cfe6c8;  --pos-fg: #1b5421;    --pos-bd: #4f8a45;
+  --merged-bg: #e1d6f6; --merged-fg: #47279a; --merged-bd: #7a5cc8;
+  --info-bg: #d1e2f5; --info-fg: #164a84;   --info-bd: #4a82bf;
+  --neutral-bg: #e7dfca; --neutral-fg: #3a2f22; --neutral-bd: #8a7f5e;
+  --input-bg: #f9f2de; --input-bd: #6f6552;
+  --plate-fill: #f7efd9; --medal: #8c2f24;
+  --grain: #c9a263; --grain-a: 1;
+  --radius: 4px; --radius-sm: 3px;
+  --shadow: 0 18px 44px rgba(10, 8, 4, .6);
+  --font-head: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-slab: "Rockwell", "Roboto Slab", "Courier New", serif;
+  --font-cap: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --h-case: none; --h-track: 0; --title-fs: 1.35;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem;
+  /* the paper textures: CSS-generated defaults, each replaceable by one image */
+  --paper-sheet: url("__SVG_PAPER_SHEET__") 0 0 / 100% 100% no-repeat,
+    radial-gradient(ellipse 62% 20% at 22% 16%, rgba(160, 112, 52, .2), transparent 72%),
+    radial-gradient(ellipse 46% 16% at 80% 46%, rgba(160, 112, 52, .17), transparent 72%),
+    radial-gradient(ellipse 58% 22% at 28% 82%, rgba(160, 112, 52, .2), transparent 72%),
+    radial-gradient(ellipse 30% 13% at 70% 28%, transparent 62%, rgba(150, 104, 48, .15) 67%, transparent 74%),
+    radial-gradient(ellipse 36% 15% at 36% 60%, transparent 60%, rgba(150, 104, 48, .13) 66%, transparent 73%),
+    var(--paper);
+  --paper-tile: url("__SVG_PAPER_TILE__");
+  --edge-torn: url("__SVG_EDGE_TORN__");
+}
+/*[/look-4]*/
+
+/* ============================================================
+   PAGE (review chrome, not part of the looks)
+   ============================================================ */
+:root { --u: clamp(15px, calc(0.45vw + 8.5px), 19px); color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #0d1210; color: #e9e6dc; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: var(--u); }
+button, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
+.stage { position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: #16241c; }
+.stage svg.town { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bldg { cursor: pointer; }
+.bldg:hover .shell { stroke: #fff6d8; stroke-width: 4; }
+.bldg:focus { outline: none; }
+.bldg:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 6px; }
+.bldg text { font: 700 15px/1 "Courier New", monospace; fill: #2b2118; pointer-events: none; }
+.hud { position: absolute; left: 16px; bottom: 64px; display: flex; gap: 8px; z-index: 1; }
+.hud span { background: rgba(244, 241, 226, .92); color: #332f23; border-radius: 999px; padding: 4px 12px; font-size: .94rem; }
+.hud span b { color: #a8310a; }
+.hint { position: absolute; left: 16px; bottom: 14px; background: rgba(244, 241, 226, .92); color: #332f23; padding: 6px 12px; border-radius: 6px; font-size: .94rem; z-index: 1; }
+.openwrap { position: absolute; left: 16px; bottom: 112px; z-index: 2; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 16px; background: rgba(13, 18, 16, .94); color: #e9e6dc; border: 1px solid #3a4a40; }
+.bar--page { position: absolute; left: 16px; top: 16px; z-index: 3; width: min(31rem, calc(100% - 34rem - 72px)); min-width: 16rem; border-radius: 10px; gap: 10px; flex-direction: column; align-items: flex-start; }
+.bar .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bar .lbl { font-size: .94rem; color: #b9c2b5; margin-right: 2px; }
+.tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(34rem, 100%), 1fr)); gap: 28px 20px; margin: 14px 0 6px; }
+.mini { margin: 0; }
+.mini .sheet-wrap { height: 40rem; width: min(34rem, 100%); }
+.mini figcaption { margin-top: 8px; font-size: .94rem; max-width: 34rem; }
+.bar button, .btn-open { border: 1px solid #6f7f73; background: #1d2a22; color: #f1eee3; border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: .94rem; }
+.bar button[aria-selected="true"], .bar button[aria-pressed="true"] { background: #f1e7c8; color: #22190c; border-color: #f1e7c8; font-weight: 600; }
+.btn-open { background: #f1e7c8; color: #22190c; border-color: #f1e7c8; font-size: 1.1rem; padding: 12px 22px; font-weight: 600; }
+.about { max-width: 1200px; margin: 0 auto; padding: 32px 24px 80px; }
+.about h2 { font-size: 1.4rem; margin: 0 0 4px; }
+.about h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+.about p, .about li { max-width: 80ch; }
+.about .look { border: 1px solid #34463b; border-radius: 10px; padding: 16px 20px; margin: 18px 0; background: #121a16; }
+.about table { border-collapse: collapse; width: 100%; font-size: .94rem; margin: 8px 0; }
+.about th, .about td { text-align: left; padding: 5px 10px; border-bottom: 1px solid #2c3a31; vertical-align: top; }
+.about td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pass { color: #8fe3a0; } .fail { color: #ff9b8f; font-weight: 700; }
+/* tokens apply inside .swatches through its data-look */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; margin: 6px 0 10px; background: var(--paper); border-radius: 8px; font-family: var(--font-body); }
+.sw { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; vertical-align: -0.2em; margin-right: 6px; border: 1px solid #fff4; }
+code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1em; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ============================================================
+   THE PANEL: one non-modal <dialog> opened with show(). It floats off to the right, 24px from the top, right and bottom
+   of the window. No scrim, no focus trap: the town behind it stays visible and clickable.
+   ============================================================ */
+dialog#ov { position: absolute; z-index: 10; inset: 24px 24px 24px auto; margin: 0; padding: 0; border: 0; background: transparent; width: var(--panel-w, min(34rem, 92vw)); height: auto; max-width: none; max-height: none; color: var(--ink); overflow: visible; }
+dialog#ov[open] { display: block; }
+.grip { position: absolute; z-index: 6; left: -9px; top: 12%; bottom: 12%; width: 18px; cursor: ew-resize; touch-action: none; border-radius: 9px; }
+.grip::after { content: ""; position: absolute; left: 7px; top: 50%; height: 56px; margin-top: -28px; width: 4px; border-radius: 2px; background: rgba(244, 241, 226, .75); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.sheet-wrap { height: 100%; display: flex; flex-direction: column; min-height: 0; filter: drop-shadow(0 18px 38px rgba(0, 0, 0, .55)); }
+.sheet { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; color: var(--ink); font-family: var(--font-body); font-size: var(--u); line-height: 1.5; background-color: var(--paper); border-radius: var(--radius); overflow: hidden; }
+.sheet > * { position: relative; z-index: 1; }
+.sheet .grain { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.head { flex: none; padding: var(--sp-5) var(--sp-5) var(--sp-3); border-bottom: 1px solid var(--rule); }
+.crumb { margin: 0 0 var(--sp-2); font-size: .94rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.titlebar { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-head); font-size: calc(var(--title-fs) * 1rem); line-height: 1.2; font-weight: 700; color: var(--ink-h); letter-spacing: var(--h-track); overflow-wrap: anywhere; }
+.title:focus { outline: none; }
+.title:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.tools { display: flex; gap: var(--sp-2); flex: none; }
+.iconbtn { min-width: 2.5rem; height: 2.5rem; border: 1px solid var(--btn2-bd); background: var(--btn2-bg); color: var(--btn2-fg); border-radius: var(--radius-sm); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0 var(--sp-2); }
+.meta { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-2); font-size: .94rem; color: var(--ink-2); }
+.code { font-family: var(--font-mono); font-size: .94rem; padding: 2px 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--paper-2); color: var(--ink); }
+.linkbtn { background: none; border: 0; padding: 2px 4px; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: .94rem; border-radius: var(--radius-sm); }
+.body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-4) var(--sp-5) var(--sp-5); scrollbar-gutter: stable; overscroll-behavior: contain; }
+.body:focus-visible, .linkbtn:focus-visible, .iconbtn:focus-visible, .btn:focus-visible, .row__open:focus-visible, .opt input:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sec { margin: var(--sp-5) 0 0; }
+.sec:first-child { margin-top: 0; }
+.h { margin: 0 0 var(--sp-2); font-family: var(--font-head); font-size: 1.15rem; line-height: 1.3; font-weight: 700; color: var(--ink-h); text-transform: var(--h-case); letter-spacing: var(--h-track); display: flex; align-items: baseline; gap: var(--sp-2); }
+.n { font-family: var(--font-body); font-size: .94rem; font-weight: 600; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
+.muted { color: var(--ink-2); }
+.small { font-size: .94rem; }
+p { margin: 0 0 var(--sp-2); }
+
+/* workers */
+.workers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.workers li { display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); align-items: baseline; padding: var(--sp-2) var(--sp-3); background: var(--paper-2); border: 1px solid var(--rule-soft); border-radius: var(--radius-sm); }
+.dot { width: .7rem; height: .7rem; border-radius: 50%; flex: none; align-self: center; border: 2px solid var(--ink-2); }
+.workers .working .dot { background: var(--info-fg); border-color: var(--info-fg); }
+.workers .wname { font-weight: 700; }
+.workers .wnote { flex-basis: 100%; padding-left: 1.4rem; color: var(--ink-2); font-size: .94rem; }
+.event { margin: var(--sp-2) 0 0; font-size: .94rem; color: var(--ink-2); }
+.event .k { font-family: var(--font-mono); font-size: .94rem; padding: 0 6px; border: 1px solid var(--rule); border-radius: var(--radius-sm); margin-right: 4px; }
+
+/* status labels: badges (Look 1, 2) or stamps (Look 3) */
+.badge { display: inline-flex; align-items: center; gap: .35em; padding: 1px .65em; border-radius: 999px; font-size: .94rem; font-weight: 600; line-height: 1.5; border: 1px solid var(--bd, transparent); background: var(--bg); color: var(--fg); white-space: nowrap; }
+.badge[data-t="warn"] { --bg: var(--warn-bg); --fg: var(--warn-fg); --bd: var(--warn-bd); }
+.badge[data-t="crit"] { --bg: var(--crit-bg); --fg: var(--crit-fg); --bd: var(--crit-bd); }
+.badge[data-t="pos"] { --bg: var(--pos-bg); --fg: var(--pos-fg); --bd: var(--pos-bd); }
+.badge[data-t="merged"] { --bg: var(--merged-bg); --fg: var(--merged-fg); --bd: var(--merged-bd); }
+.badge[data-t="info"] { --bg: var(--info-bg); --fg: var(--info-fg); --bd: var(--info-bd); }
+.badge[data-t="neutral"] { --bg: var(--neutral-bg); --fg: var(--neutral-fg); --bd: var(--neutral-bd); }
+.pr { display: inline-flex; align-items: center; gap: 4px; padding: 0 .5em; border-radius: var(--radius-sm); font-size: .94rem; font-weight: 600; text-decoration: none; background: var(--bg); color: var(--fg); border: 1px solid var(--bd); }
+.pr[data-s="open"] { --bg: var(--pos-bg); --fg: var(--pos-fg); --bd: var(--pos-bd); }
+.pr[data-s="merged"] { --bg: var(--merged-bg); --fg: var(--merged-fg); --bd: var(--merged-bd); }
+.pr[data-s="closed"] { --bg: var(--crit-bg); --fg: var(--crit-fg); --bd: var(--crit-bd); }
+.pr[data-s="draft"] { --bg: var(--neutral-bg); --fg: var(--neutral-fg); --bd: var(--neutral-bd); }
+.pr svg { width: .8em; height: .8em; flex: none; }
+.stateline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.btn { border: 1px solid var(--btn2-bd); background: var(--btn2-bg); color: var(--btn2-fg); border-radius: var(--radius-sm); padding: .4rem .9rem; font-size: .94rem; font-weight: 600; cursor: pointer; min-height: 2.5rem; }
+.btn--primary { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); }
+kbd { font-family: var(--font-mono); font-size: .94rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0 5px; margin-left: 6px; background: var(--paper-2); color: var(--ink-2); }
+
+/* items */
+.intro { color: var(--ink-2); font-size: .94rem; }
+.items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-soft); }
+.row { padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule-soft); }
+.row__line { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); align-items: center; }
+.row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
+@container (min-width: 46rem) { .row__line { grid-template-columns: minmax(0, 1fr) auto; } }
+.row__what { min-width: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; }
+.row__open { background: none; border: 0; padding: 2px 0; text-align: left; font-weight: 600; color: var(--ink); cursor: pointer; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.row__open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.row__col { color: var(--ink-2); font-size: .94rem; white-space: nowrap; }
+.row--you { border-left: 4px solid var(--warn-bd); padding-left: var(--sp-3); margin-left: -4px; }
+.fold { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; gap: var(--sp-2); align-items: baseline; font-family: var(--font-head); font-size: 1.15rem; font-weight: 700; text-transform: var(--h-case); letter-spacing: var(--h-track); border-radius: var(--radius-sm); }
+.fold:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* decision */
+.dec { margin: var(--sp-3) 0 var(--sp-2); padding: var(--sp-4); background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius-sm); font-size: max(16px, 1.07rem); }
+.dec .ctx { font-size: .94rem; color: var(--ink-2); margin-bottom: var(--sp-3); }
+.dec .ctx p, .dec .ctx ul { margin: 0 0 var(--sp-2); }
+.q { border: 0; border-top: 1px solid var(--rule); margin: var(--sp-3) 0 0; padding: var(--sp-3) 0 0; min-width: 0; }
+.q legend { padding: 0 var(--sp-2) 0 0; font-weight: 700; font-family: var(--font-head); font-size: 1.05em; color: var(--ink-h); }
+.q__text { margin: var(--sp-1) 0 var(--sp-2); }
+.opt { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); min-height: 2.75rem; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; }
+.opt:hover { background: var(--paper-3); }
+.opt:has(input:checked) { border-color: var(--ink-2); background: var(--paper-3); }
+.opt input { appearance: none; -webkit-appearance: none; flex: none; width: 1.3rem; height: 1.3rem; margin: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--input-bg); display: grid; place-content: center; cursor: pointer; }
+.opt input::before { content: ""; width: .62rem; height: .62rem; border-radius: 50%; background: var(--ink); transform: scale(0); transition: transform 90ms ease-out; }
+.opt input:checked::before { transform: scale(1); }
+.rec { font-size: .94rem; font-weight: 600; padding: 0 .55em; border: 1px solid var(--ink-2); border-radius: 999px; color: var(--ink); }
+.note { margin-top: var(--sp-2); }
+.note label { display: block; font-size: .94rem; color: var(--ink-2); margin-bottom: 4px; }
+textarea { width: 100%; min-height: 4.5rem; padding: var(--sp-2) var(--sp-3); background: var(--input-bg); color: var(--ink); border: 1px solid var(--input-bd); border-radius: var(--radius-sm); font-family: var(--font-body); font-size: max(16px, 1.07rem); line-height: 1.45; resize: vertical; }
+textarea::placeholder { color: var(--ink-2); opacity: 1; }
+.dec__foot { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 10px -8px rgba(40, 30, 10, .35); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); padding: var(--sp-3) 0 0; border-top: 1px solid var(--rule); background: var(--paper-2); }
+.count, .sendline { font-size: .94rem; color: var(--ink-2); }
+
+/* inside the decision form every word is at least 16px */
+.dec .ctx, .dec .rec, .dec .count, .dec .sendline, .dec .note label, .dec .linkbtn, .dec .cmt__meta, .dec .n, .dec .btn { font-size: 1em; }
+/* comments + history */
+.thread { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: var(--sp-3); }
+.cmt { padding: var(--sp-3) var(--sp-4); background: var(--paper-2); border: 1px solid var(--rule-soft); border-left: 4px solid var(--rule); border-radius: var(--radius-sm); }
+.cmt--you { border-left-color: var(--link); }
+.cmt__meta { display: flex; gap: var(--sp-3); flex-wrap: wrap; font-size: .94rem; color: var(--ink-2); margin-bottom: var(--sp-1); }
+.cmt__who { font-weight: 700; color: var(--ink); }
+.cmt p, .cmt ul { margin: 0 0 var(--sp-2); } .cmt ul { padding-left: 1.3rem; } .cmt li { margin: 2px 0; }
+.cmt :last-child { margin-bottom: 0; }
+.cmt code, .ctx code { font-family: var(--font-mono); font-size: .96em; background: var(--paper-3); padding: 0 4px; border-radius: var(--radius-sm); }
+.compose label { display: block; font-size: .94rem; color: var(--ink-2); margin-bottom: 4px; }
+.compose .foot { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); flex-wrap: wrap; }
+.hist { list-style: none; margin: 0; padding: 0; }
+.acc__sum { cursor: pointer; list-style: none; display: block; }
+.acc__sum::-webkit-details-marker { display: none; }
+.acc__sum .h { display: inline-flex; align-items: baseline; gap: var(--sp-2); margin: 0; }
+.acc__sum .h::before { content: '\25B8'; display: inline-block; transition: transform .12s; }
+.acc[open] > .acc__sum .h::before { transform: rotate(90deg); }
+.acc__sum:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.decide { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-top: var(--sp-2); }
+.btn--sm { font-size: .88rem; padding: 2px var(--sp-3); }
+.decide .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper, #fff); }
+.hist li { padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule-soft); }
+.hist .what { overflow-wrap: anywhere; }
+.hist .when { font-size: .94rem; color: var(--ink-2); }
+.empty { padding: var(--sp-4); border: 1px dashed var(--rule); border-radius: var(--radius-sm); color: var(--ink-2); }
+
+/*[look-1]*/
+/* ---- Look 1: vellum ---- */
+[data-look="1"] .sheet { box-shadow: inset 0 0 0 1px rgba(122, 101, 64, .35), inset 0 0 28px rgba(122, 101, 64, .22); }
+[data-look="1"] .sheet .grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .48  0 0 0 0 .40  0 0 0 0 .25  0 0 0 .55 0'/></filter><rect width='220' height='220' filter='url(%23n)' opacity='.5'/></svg>"); opacity: .55; mix-blend-mode: multiply; }
+[data-look="1"] .head { border-bottom-color: var(--rule-soft); }
+[data-look="1"] .title { font-weight: 600; }
+[data-look="1"] .h { font-weight: 600; }
+[data-look="1"] .btn--primary { border-radius: 999px; padding-inline: 1.3rem; }
+/*[/look-1]*/
+
+/*[look-2]*/
+/* ---- Look 2: aged map parchment ---- */
+[data-look="2"] .sheet-wrap { filter: drop-shadow(0 20px 36px rgba(0, 0, 0, .6)); }
+[data-look="2"] .sheet { border-radius: 0; clip-path: var(--tear); background-image: radial-gradient(ellipse at 18% 12%, rgba(120, 78, 30, .22), transparent 38%), radial-gradient(ellipse at 84% 88%, rgba(100, 60, 18, .26), transparent 42%), radial-gradient(ellipse at 70% 20%, rgba(255, 240, 200, .2), transparent 40%); box-shadow: inset 0 0 22px 2px rgba(88, 48, 14, .55), inset 0 0 70px rgba(88, 48, 14, .3); }
+[data-look="2"] .sheet .grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .36  0 0 0 0 .23  0 0 0 0 .08  0 0 0 .75 0'/></filter><rect width='260' height='260' filter='url(%23n)' opacity='.55'/></svg>"); opacity: .6; mix-blend-mode: multiply; }
+[data-look="2"] .head { border-bottom: 2px double var(--rule); }
+[data-look="2"] .head { padding-top: var(--sp-4); }
+[data-look="2"] .tools { position: absolute; top: var(--sp-3); right: var(--sp-5); }
+[data-look="2"] .crumb { padding-right: 6.5rem; }
+[data-look="2"] .title { background: var(--ribbon-bg); color: var(--ribbon-fg); padding: .5rem 1.9rem; margin: var(--sp-3) calc(-1 * var(--sp-5) - .1rem) 0; width: auto; flex: 1; clip-path: polygon(0 0, 100% 0, calc(100% - 1.1rem) 50%, 100% 100%, 0 100%, 1.1rem 50%); text-align: center; font-style: italic; box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+[data-look="2"] .titlebar { gap: var(--sp-4); }
+[data-look="2"] .crumb, [data-look="2"] .meta { font-style: italic; }
+[data-look="2"] .h { font-style: italic; border-bottom: 1px solid var(--rule-soft); padding-bottom: 2px; }
+[data-look="2"] .code, [data-look="2"] .cmt, [data-look="2"] .workers li, [data-look="2"] .dec { border-color: var(--rule); }
+[data-look="2"] .btn--primary { background: var(--seal-bg); }
+[data-look="2"] .send { width: 5.2rem; height: 5.2rem; border-radius: 50%; padding: 0; min-height: 0; font-family: var(--font-head); font-style: italic; font-size: max(16px, 1.05rem); line-height: 1.1; color: var(--seal-fg); background: radial-gradient(circle at 35% 30%, #b5342a, var(--seal-bg) 55%, #5e0f0b); border: 3px solid #5e0f0b; box-shadow: 0 3px 0 rgba(0, 0, 0, .35), inset 0 0 0 4px rgba(255, 220, 190, .18), inset 0 0 0 6px rgba(0, 0, 0, .12); text-align: center; }
+[data-look="2"] .send:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+[data-look="2"] .badge { box-shadow: 0 1px 0 rgba(0, 0, 0, .15); }
+/*[/look-2]*/
+
+/*[look-3]*/
+/* ---- Look 3: telegram and ledger ---- */
+[data-look="3"] .sheet-wrap { filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .55)); }
+[data-look="3"] .sheet { border-radius: 0; -webkit-mask: radial-gradient(circle 7px at 11px 0, #0000 97%, #000) top / 22px 52% repeat-x, radial-gradient(circle 7px at 11px 100%, #0000 97%, #000) bottom / 22px 52% repeat-x; mask: radial-gradient(circle 7px at 11px 0, #0000 97%, #000) top / 22px 52% repeat-x, radial-gradient(circle 7px at 11px 100%, #0000 97%, #000) bottom / 22px 52% repeat-x; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(80, 112, 145, .2) 27px, rgba(80, 112, 145, .2) 28px); padding-left: 2.5rem; }
+[data-look="3"] .sheet::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; width: 2.5rem; background: radial-gradient(circle 8px at 1.1rem 50%, #14181c 0 7px, transparent 8px) 0 0 / 100% 5.2rem repeat-y; background-color: var(--paper-3); border-right: 2px dashed var(--ink-2); pointer-events: none; }
+[data-look="3"] .sheet::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 2.5rem; width: 2px; background: var(--margin-line); opacity: .75; pointer-events: none; margin-left: 5px; }
+[data-look="3"] .sheet .grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .42  0 0 0 0 .5  0 0 0 .5 0'/></filter><rect width='200' height='200' filter='url(%23n)' opacity='.5'/></svg>"); opacity: .45; mix-blend-mode: multiply; }
+[data-look="3"] .head { padding-left: calc(var(--sp-4) + 10px); border-bottom: 3px double var(--ink); }
+[data-look="3"] .body { padding-left: calc(var(--sp-4) + 10px); }
+[data-look="3"] .title { text-transform: uppercase; font-size: calc(var(--title-fs) * 1rem); }
+[data-look="3"] .crumb { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .08em; font-size: .94rem; }
+[data-look="3"] .badge, [data-look="3"] .pr { border-radius: 2px; border-width: 2px; text-transform: uppercase; letter-spacing: .08em; font-family: var(--font-mono); font-weight: 700; transform: rotate(-1.5deg); background: transparent; }
+[data-look="3"] .pr { transform: none; letter-spacing: .02em; text-transform: none; }
+[data-look="3"] .badge[data-t="warn"], [data-look="3"] .badge[data-t="merged"] { box-shadow: inset 0 0 0 1px var(--bd); }
+[data-look="3"] .cmt, [data-look="3"] .workers li, [data-look="3"] .dec, [data-look="3"] .code { background: transparent; border-radius: 0; border-color: var(--ink-2); }
+[data-look="3"] .cmt { border-left: 4px solid var(--margin-line); }
+[data-look="3"] .h, [data-look="3"] .fold { font-size: 1.02rem; border-bottom: 2px solid var(--ink); padding-bottom: 3px; }
+[data-look="3"] .fold { border: 0; }
+[data-look="3"] .btn, [data-look="3"] .iconbtn { border-width: 2px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+[data-look="3"] .btn--primary { box-shadow: 4px 4px 0 var(--ink-2); }
+[data-look="3"] .dec__foot { background: var(--paper); }
+[data-look="3"] .dec { background: var(--paper); }
+/*[/look-3]*/
+
+/*[look-4]*/
+/* ---- Look 4: weathered paper, engraved header band ---- */
+[data-look="4"] .sheet-wrap { filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .6)); }
+[data-look="4"] .sheet { border-radius: 0; background: var(--paper-sheet); -webkit-mask: var(--edge-torn) 0 0 / 100% 100% no-repeat; mask: var(--edge-torn) 0 0 / 100% 100% no-repeat; font-size: calc(var(--u) * 1.04); padding: 1.6rem 0; box-shadow: inset 0 0 0 1px rgba(90, 62, 26, .45), inset 0 0 12px 2px rgba(96, 62, 22, .5); }
+[data-look="4"] .sheet .grain { background-image: var(--paper-tile); mix-blend-mode: multiply; opacity: .7; }
+[data-look="4"] .head { padding-top: var(--sp-3); border-bottom: 1px solid var(--rule); }
+[data-look="4"] .head, [data-look="4"] .body { padding-inline: calc(var(--sp-5) + 2px); }
+[data-look="4"] .grip::after { background: rgba(63, 74, 61, .9); box-shadow: 0 0 0 1px rgba(244, 241, 226, .6); }
+/* header band: one function of (tier, initials, area); ink coverage and motif count grow with the tier */
+[data-look="4"] .title { font-family: var(--font-slab); font-weight: 800; font-size: calc(var(--title-fs) * 1rem); line-height: 1.15; letter-spacing: .01em; }
+.hbrow { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.hbrow--end { justify-content: flex-end; }
+.hbrow .title { flex: 1; }
+.hb { position: relative; margin: 0 0 var(--sp-2); color: var(--eng-text); }
+.hb-art { display: block; flex: none; }
+.hb-art--fluid { width: 100%; height: auto; }
+.hb-rule { border-top: 1px solid var(--eng); margin-top: var(--sp-2); }
+.hb-rule--double { border-top: 3px double var(--eng); }
+.hb--1 { display: flex; align-items: center; gap: var(--sp-3); }
+.hb--1 .title, .hb--2 .title { margin: 0; }
+.hb--2 { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; }
+.hb-mid { text-align: center; min-width: 0; }
+.hb-orn { display: flex; align-items: center; gap: 8px; margin: var(--sp-1) 0; }
+.hb-orn::before, .hb-orn::after { content: ""; flex: 1; border-top: 1px solid var(--eng); }
+.hb-orn i { width: 7px; height: 7px; background: var(--eng); transform: rotate(45deg); }
+.hb-tag { margin: 0; font-family: var(--font-cap); font-style: italic; font-size: calc(var(--u) * 1.02); line-height: 1.3; color: var(--eng-text); }
+.hb-tag .hb-art { display: inline-block; vertical-align: -4px; }
+.hb-tag b { font-variant: small-caps; font-style: normal; letter-spacing: .1em; font-weight: 600; }
+.hb--3, .hb--4 { border: 1px solid var(--eng); padding: var(--sp-3); outline: 1px solid var(--eng); outline-offset: -5px; margin-top: var(--sp-1); }
+.hb--4 { border-width: 3px; border-style: double; padding: var(--sp-4) var(--sp-3) var(--sp-3); outline-offset: -8px; }
+.hb-c { position: absolute; width: 28px; height: 28px; z-index: 2; }
+.hb-c--tl { left: 1px; top: 1px; } .hb-c--tr { right: 1px; top: 1px; transform: scaleX(-1); } .hb-c--bl { left: 1px; bottom: 1px; transform: scaleY(-1); } .hb-c--br { right: 1px; bottom: 1px; transform: scale(-1); }
+.hb-ribbon { margin: var(--sp-2) calc(-1 * var(--sp-3)); padding: .4rem 2.4rem; text-align: center; background: var(--plate-fill); border-block: 2px solid var(--eng); clip-path: polygon(0 0, 100% 0, calc(100% - .8rem) 50%, 100% 100%, 0 100%, .8rem 50%); }
+.hb-ribbon .title { margin: 0; color: var(--ink-h); font-size: calc(var(--title-fs) * .95rem); }
+.hb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.hb-foot .hb-tag { flex: 1; text-align: center; }
+.hb--4 .hb-tag { padding: .4rem .8rem; background: var(--plate-fill); border: 1px solid var(--eng); border-radius: 14px; outline: 1px solid var(--eng); outline-offset: 2px; color: var(--ink-h); }
+.hb-medal { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 2px solid var(--medal); box-shadow: inset 0 0 0 3px var(--plate-fill), inset 0 0 0 4px var(--medal); background: var(--plate-fill); flex: none; }
+.hb-tools { display: flex; gap: var(--sp-2); }
+/*[/look-4]*/
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 760px) { .head, .body { padding-inline: var(--sp-4); } }
+</style>
+</head>
+<body>
+
+<main class="stage" id="stage">
+  <svg class="town" id="town" role="group" aria-label="Sample town backdrop. Four buildings open the board detail panel." preserveAspectRatio="xMidYMid slice" viewBox="0 0 1600 900"></svg>
+  <div class="hud" aria-hidden="true"><span>Ada <b>5 waiting</b></span><span>Dialpad</span><span>My tools</span></div>
+  <div class="hint" aria-hidden="true">Click a building to open the panel; click another while it is open and its content swaps. The town stays clickable.</div>
+  <div class="bar bar--page" id="bar-page"></div>
+  <div class="openwrap"><button type="button" class="btn-open" id="open">Open the board detail</button></div>
+  <dialog id="ov" aria-labelledby="ov-title" aria-modal="false" data-look="1">
+    <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel (drag, or use the left and right arrow keys)" tabindex="0"></div>
+    <div class="sheet-wrap" id="sheet-wrap"></div>
+  </dialog>
+</main>
+
+<section class="about" id="about" aria-label="About the four looks">
+  <h2>What this page is</h2>
+  <p>The same board-detail panel in four parchment looks. It is a floating, non-modal panel: it sits off to the right, 24 px from the top, right and bottom of the window, with no dark scrim and no focus trap, so the town behind it stays visible and clickable. Everything on it is real data from one real effort (<span class="mono">ada-config-agent</span>), read once with a GET from the running board. Nothing here writes to the board: Send only shows a preview line. <span id="built"></span></p>
+  <p>How to read the contrast tables: each row is a text color on the paper it sits on. The paper is shown at its worst case, the darkest stain it can have under text (Look 4: #c9a263). The measured version, taken from rendered pixels, is in the report. Thresholds: 4.5 for text, 3 for focus rings and borders you need to see.</p>
+  <h2 style="margin-top:36px">Look 4: one header band, five tiers</h2>
+  <p>The smaller the building, the less flourish. Each sample is the same real effort on the same paper; only the tier changes. Buildings in the town map to tiers (cabin 0, depot 1, warehouse 2, foundry 3, courthouse 4), and the tier buttons at the top left override that.</p>
+  <div id="tier-table"></div>
+  <div class="tiers" id="tier-samples"></div>
+  <div id="looks"></div>
+</section>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict';
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- tiny markdown: paragraphs, bullets, **bold**, `code` ---------- */
+const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+function md(src) {
+  const out = []; let list = null;
+  for (const line of String(src || '').split('\n')) {
+    const b = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (b) { (list = list || []).push(b[1]); continue; }
+    if (list) { out.push('<ul>' + list.map(x => `<li>${inline(x)}</li>`).join('') + '</ul>'); list = null; }
+    if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push('<ul>' + list.map(x => `<li>${inline(x)}</li>`).join('') + '</ul>');
+  return out.join('');
+}
+const stamp = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const ago = (ms) => { const m = Math.floor(Math.max(0, ms) / 60000); if (m < 1) return 'under 1 min'; if (m < 60) return m + ' min'; const h = Math.floor(m / 60); return h < 24 ? h + ' h' : Math.floor(h / 24) + ' d'; };
+
+/* ---------- vocabulary ---------- */
+const LOOKS = { 1: { name: 'Vellum' }, 2: { name: 'Aged map' }, 3: { name: 'Telegram and ledger' }, 4: { name: 'Weathered lithograph' } };
+const BADGE = { 'Awaiting you': 'warn', Blocked: 'crit', Mergeable: 'pos', Working: 'info', Responding: 'info', 'Awaiting review': 'neutral', Done: 'neutral', Parked: 'neutral', 'Changes requested': 'crit', Conflicts: 'crit', 'Checks failing': 'crit', Answered: 'pos', 'With chief': 'neutral', 'Nothing in this effort yet': 'neutral', 'Nothing open': 'neutral', 'Needs a next step': 'neutral', 'Local, not pushed': 'neutral' };
+const STAMP = { 'Awaiting you': 'NEEDS YOU', Mergeable: 'MERGEABLE', Blocked: 'BLOCKED', 'Awaiting review': 'IN REVIEW', Working: 'WORKING', Done: 'DONE', Parked: 'PARKED', merged: 'MERGED', open: 'OPEN', closed: 'CLOSED', draft: 'DRAFT' };
+/* The board's own stages. Work the chief or an agent is doing is not a group of its own: the row says so in a badge. */
+const GROUPS = [
+  { key: 'you', title: 'Needs decision', cols: ['waiting'] },
+  { key: 'progress', title: 'In Progress', cols: ['progress', 'local-review', 'needs', 'responding', 'chief', 'building'], active: true },
+  { key: 'blocked', title: 'Blocked', cols: ['blocked', 'blocked-open'] },
+  { key: 'review', title: 'Review', cols: ['ready', 'review'] },
+  { key: 'todo', title: 'To Do', cols: ['idle', 'paused', 'hold'] },
+  { key: 'done', title: 'Done', cols: ['done'] },
+];
+const WORK_BADGE = { 'local-review': 'With chief', needs: 'With chief', chief: 'With chief', responding: 'Responding', building: 'Working' };
+/* Upcoming ideas for the sample effort. An accepted idea is no longer a separate list: it becomes an active item in In Progress. */
+const IDEAS = [
+  { id: 'idea-1', title: 'Show the open question on every card face', status: 'evaluated', note: 'Cards in Review say what they wait on.' },
+  { id: 'idea-2', title: 'One-click start for every To Do item', status: 'accepted' },
+  { id: 'idea-3', title: 'Archive an effort from its last item', status: 'accepted' },
+];
+const picks = {}; /* the decision chosen on each active item: proceed, research or archive */
+const COL_STATUS = { responding: 'Responding', building: 'Working', waiting: 'Awaiting you', blocked: 'Blocked', chief: 'With chief', review: 'Awaiting review', ready: 'Mergeable', idle: 'Parked', done: 'Done' };
+const ASKING = ['Awaiting you', 'Needs decision', 'Waiting on you'];
+const groupOf = c => (ASKING.includes(c.ownStatus || c.status) ? 'you' : (GROUPS.find(g => g.cols.includes(c.ownCol || c.col)) || GROUPS[1]).key);
+const word = (look, status) => (look === 3 && STAMP[status]) || status;
+const badge = (look, status) => `<span class="badge" data-t="${BADGE[status] || 'neutral'}">${esc(word(look, status))}</span>`;
+const prChip = (look, p) => {
+  const s = p.draft ? 'draft' : ['merged', 'closed'].includes(p.state) ? p.state : 'open';
+  const label = look === 3 ? `#${p.n} ${STAMP[s]}` : `#${p.n}${s === 'merged' ? ' merged' : ''}`;
+  return `<a class="pr" data-s="${s}" href="${esc(p.url || '#')}" ${p.url ? 'target="_blank" rel="noopener noreferrer"' : 'tabindex="-1"'} title="${esc((p.repo || '') + ' #' + p.n + ' · ' + s)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${D.prIcons[s]}" fill="currentColor"/></svg>${esc(label)}</a>`;
+};
+
+
+/*[hb]*/
+/* ---------- the header band: headerBand({ tier 0..4, initials, area, name, code, since }) returns HTML for the top of the panel.
+   Tier 0 is a plain name line; tier 4 is a full advertisement plate. Everything is drawn here from code (stand-in for the real art pack). ---------- */
+const HB = (() => {
+  const INK = '#3f4a3d', INK_T = '#2a3628', RED = '#8c2f24';
+  let uid = 0;
+  const hash = t => { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+  const rngOf = seed => { let s = (hash(seed) % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+  const svg = (w, h, body, o = {}) => `<svg class="hb-art${o.fluid ? ' hb-art--fluid' : ''}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${o.fluid ? '' : `width="${o.size || w}" height="${o.size ? o.size * h / w : h}"`} fill="none" stroke="${o.color || INK}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+  const defs = id => `<defs><pattern id="${id}h" width="4" height="3.2" patternUnits="userSpaceOnUse"><line x1="0" y1="1" x2="4" y2="1" stroke-width=".7"/></pattern><pattern id="${id}d" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(48)"><line x1="0" y1="0" x2="0" y2="3" stroke-width="1"/></pattern><pattern id="${id}x" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-42)"><line x1="0" y1="0" x2="0" y2="4" stroke-width=".7"/></pattern><pattern id="${id}s" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".6" fill="${INK}" stroke="none"/><circle cx="5.5" cy="5" r=".5" fill="${INK}" stroke="none"/></pattern><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="${id}m"><rect width="100%" height="100%" fill="url(#${id}g)"/></mask></defs>`;
+  const MARKS = {
+    bell: '<path d="M14 3v3M7 20c0-6 1.5-11 7-11s7 5 7 11zM5 20h18M11.5 23a2.5 2.5 0 0 0 5 0"/>',
+    gear: '<circle cx="14" cy="14" r="4"/><circle cx="14" cy="14" r="8.5"/><path d="M14 2.5v3M14 22.5v3M2.5 14h3M22.5 14h3M6 6l2 2M20 20l2 2M22 6l-2 2M8 20l-2 2"/>',
+    lantern: '<path d="M10 6h8M12 3h4M10 6l-2 4v10l2 3h8l2-3V10l-2-4M8 10h12M8 20h12M14 11v8"/>',
+    compass: `<circle cx="14" cy="14" r="10"/><path d="M14 5l3 9-3 9-3-9z"/><circle cx="14" cy="14" r="1.2" fill="currentColor"/>`,
+    scale: '<path d="M14 4v18M8 22h12M5 9h18M5 9l-3 8h6zM23 9l-3 8h6z"/>',
+    star: '<path d="M14 3l3.2 7 7.4.8-5.5 5 1.6 7.4L14 19.3l-6.7 3.9 1.6-7.4-5.5-5 7.4-.8z"/>',
+  };
+  const AREA_MARK = { ada: 'bell', dialtone: 'gear', beacon: 'lantern', studio: 'compass', board: 'scale', dialpad: 'bell' };
+  const mark = (area, size = 28, color) => svg(28, 28, (MARKS[AREA_MARK[String(area).toLowerCase()]] || MARKS.star).replace(/currentColor/g, color || INK), { size, color });
+  const FONT = 'font-family="Rockwell, Roboto Slab, Courier New, serif" font-weight="800" text-anchor="middle" stroke="none"';
+  const monogram = (letters, weight) => {
+    const n = letters.length;
+    if (weight === 'roundel') return svg(34, 34, `<circle cx="17" cy="17" r="15.5"/><circle cx="17" cy="17" r="12.8" stroke-width=".6"/><text x="17" y="24" ${FONT} font-size="20" fill="${INK_T}">${letters[0]}</text>`);
+    if (weight === 'plain') { const w = 24 * n + 12; return svg(w, 48, `<text x="${w / 2}" y="35" ${FONT} font-size="36" fill="${INK_T}">${letters}</text><path d="M4 43H${w - 4}M8 46H${w - 8}" stroke-width=".8"/>`); }
+    const w = 34 * n + 30; /* swash: a framed capital with flourishes */
+    return svg(w, 78, `<rect x="2" y="2" width="${w - 4}" height="74"/><rect x="6" y="6" width="${w - 12}" height="66" stroke-width=".6"/><text x="${w / 2}" y="52" ${FONT} font-size="46" fill="${INK_T}">${letters}</text><path d="M12 62C26 54 38 70 52 62S${w / 2 + 8} 56 ${w - 12} 62M12 14C26 22 38 6 52 14" stroke-width=".8"/><circle cx="${w - 14}" cy="14" r="2" fill="${INK}" stroke="none"/>`, { color: INK });
+  };
+  const corner = () => `<svg class="hb-c HBC" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 26V8Q2 2 8 2h18M7 22V11Q7 7 11 7h11"/><circle cx="4" cy="4" r="1.6" fill="${INK}" stroke="none"/><path d="M12 12l4 4"/></svg>`;
+  const corners = () => ['tl', 'tr', 'bl', 'br'].map(k => corner().replace('HBC', 'hb-c--' + k)).join('');
+  /* engraved building silhouettes; ink coverage grows with the tier */
+  function vignette(tier, seed) {
+    const id = 'v' + (++uid), r = rngOf(seed), U = k => `url(#${id}${k})`, M = `url(#${id}m)`, d = defs(id);
+    const wins = (x, y, c, rows, dx, dy, w, h) => { let t = ''; for (let j = 0; j < rows; j++) for (let i = 0; i < c; i++) t += `<rect x="${x + i * dx}" y="${y + j * dy}" width="${w}" height="${h}" fill="${r() > .78 ? U('d') : 'none'}" stroke-width=".8"/>`; return t; };
+    if (tier === 2) return svg(120, 60, `${d}<rect width="120" height="40" fill="${U('h')}" stroke="none" mask="${M}" opacity=".7"/><path d="M0 54H120"/><rect x="5" y="38" width="22" height="16" fill="${U('x')}"/><rect x="93" y="34" width="22" height="20" fill="${U('x')}"/><rect x="36" y="14" width="48" height="40"/><rect x="66" y="14" width="18" height="40" fill="${U('d')}" opacity=".55" stroke="none"/><path d="M32 14H88M32 10H88M32 10V14M88 10V14"/>${wins(41, 19, 4, 3, 11, 9, 6, 5)}<rect x="55" y="44" width="10" height="10" fill="${U('d')}"/>`, { size: 120 });
+    if (tier === 3) return svg(320, 84, `${d}<rect width="320" height="52" fill="${U('h')}" stroke="none" mask="${M}" opacity=".75"/><path d="M0 78H320"/><rect y="78" width="320" height="6" fill="${U('d')}" stroke="none"/><rect x="40" y="50" width="80" height="28" fill="${U('x')}"/><rect x="200" y="46" width="80" height="32" fill="${U('x')}"/><rect x="120" y="36" width="80" height="42"/><rect x="170" y="36" width="30" height="42" fill="${U('d')}" opacity=".55" stroke="none"/><rect x="142" y="12" width="36" height="24"/><path d="M136 14L160 2L184 14ZM160 2V-1"/><circle cx="160" cy="24" r="6"/><path d="M160 24V20M160 24l3 2"/>${wins(128, 42, 5, 3, 14, 11, 7, 7)}${wins(48, 56, 5, 2, 14, 10, 6, 6)}${wins(208, 52, 5, 2, 14, 10, 6, 6)}<rect x="152" y="66" width="16" height="12" fill="${U('d')}"/>`, { fluid: 1 });
+    let fig = ''; for (let k = 0; k < 6; k++) { const x = 20 + r() * 600; fig += `<circle cx="${x.toFixed(1)}" cy="130" r="1.5"/><path d="M${x.toFixed(1)} 131.5V137"/>`; }
+    return svg(640, 150, `${d}<rect width="640" height="96" fill="${U('h')}" stroke="none" mask="${M}" opacity=".8"/><rect width="130" height="70" fill="${U('s')}" stroke="none"/><rect x="510" width="130" height="80" fill="${U('s')}" stroke="none"/><path d="M0 138H640"/><rect y="138" width="640" height="12" fill="${U('d')}" stroke="none"/><path d="M410 138H600L560 150H400Z" fill="${U('x')}"/><rect x="30" y="92" width="100" height="46" fill="${U('x')}"/><rect x="130" y="78" width="100" height="60"/><rect x="190" y="78" width="40" height="60" fill="${U('d')}" opacity=".5" stroke="none"/><rect x="60" y="74" width="10" height="18"/><circle cx="66" cy="66" r="4"/><circle cx="72" cy="56" r="6"/><circle cx="83" cy="44" r="8"/><circle cx="98" cy="33" r="9"/><rect x="410" y="84" width="90" height="54"/><rect x="460" y="84" width="40" height="54" fill="${U('d')}" opacity=".5" stroke="none"/><rect x="500" y="100" width="90" height="38" fill="${U('x')}"/><rect x="230" y="84" width="180" height="54"/><rect x="258" y="52" width="124" height="32"/><rect x="288" y="24" width="64" height="28"/><path d="M226 84H414M254 52H386M284 24H356M318 24L320 6L322 24M320 6h10v5h-10"/><rect x="350" y="84" width="60" height="54" fill="${U('d')}" opacity=".7" stroke="none"/><rect x="350" y="84" width="60" height="54" fill="${U('x')}" opacity=".6" stroke="none"/><rect x="334" y="52" width="48" height="32" fill="${U('d')}" opacity=".7" stroke="none"/><rect x="322" y="24" width="30" height="28" fill="${U('d')}" opacity=".7" stroke="none"/>${wins(238, 90, 11, 5, 15, 9, 7, 5)}${wins(266, 58, 8, 3, 14, 9, 7, 5)}${wins(296, 30, 4, 2, 14, 9, 7, 5)}${wins(138, 84, 6, 5, 14, 9, 7, 5)}<rect x="312" y="124" width="16" height="14" fill="${U('d')}"/>${fig}`, { fluid: 1 });
+  }
+  const TAG = { 2: (a, y) => `<b>${a}</b> works &middot; est. ${y}`, 3: (a, y) => `Fine work, promptly done.<br><b>${a}</b> &middot; est. ${y}`, 4: (a, y) => `The finest work in the territory<br><b>${a}</b> &middot; est. ${y}` };
+  const orn = '<div class="hb-orn" aria-hidden="true"><i></i></div>';
+  function headerBand({ tier = 0, initials = 'A', area = 'Ada', name = '', code = '', since }) {
+    const t = Math.max(0, Math.min(4, tier | 0)), y = (since && String(since).slice(0, 4)) || '2026', seed = initials + area + code;
+    const title = `<h2 class="title" id="ov-title" tabindex="-1">${esc(name)}</h2>`;
+    if (t === 0) return title;
+    if (t === 1) return `<div class="hb hb--1">${monogram(initials, 'roundel')}${title}</div><div class="hb-rule hb-rule--double"></div>`;
+    if (t === 2) return `<div class="hb hb--2">${monogram(initials, 'plain')}<div class="hb-mid">${title}${orn}<p class="hb-tag">${mark(area, 18)} ${TAG[2](esc(area), y)}</p></div>${vignette(2, seed)}</div>`;
+    if (t === 3) return `<div class="hb hb--3">${corners()}${vignette(3, seed)}<div class="hb-ribbon">${title}</div><div class="hb-foot">${monogram(initials, 'swash')}<p class="hb-tag">${TAG[3](esc(area), y)}</p>${mark(area, 40)}</div></div>`;
+    return `<div class="hb hb--4">${corners()}${vignette(4, seed)}<div class="hb-ribbon">${title}</div><div class="hb-foot">${monogram(initials, 'swash')}<p class="hb-tag">${TAG[4](esc(area), y)}</p><span class="hb-medal">${mark(area, 30, RED)}</span></div></div>`;
+  }
+  const TIERS = [['Camp or cabin', 'a plain name line and nothing else'], ['Small building', 'a roundel initial and a double rule'], ['City building', 'monogram, area mark, ornament rule, tagline and a small vignette'], ['Tower', 'a framed letterhead: wide vignette with sky, ribbon, swash monogram, two-line tagline, mark'], ['Skyscraper', 'the full plate: cross-hatched tower with shadows, smoke and figures, double border with corner pieces, ribbon, swash monogram, tagline cartouche, red medallion']];
+  return { headerBand, TIERS };
+})();
+const headerBand = HB.headerBand;
+const initialsOf = t => String(t).replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 3).map(w => w[0].toUpperCase()).join('') || 'A';
+/*[/hb]*/
+
+/* ---------- example states ---------- */
+const STATES = {
+  full: { label: 'Full effort' },
+  empty: { label: 'Empty effort' },
+  long: { label: 'Long title' },
+  many: { label: '12 tasks, scrolled' },
+};
+let look = 1, stateKey = 'full', tierKey = 4, histAll = false, histOpen = false, doneOpen = false;
+const fakeNow = () => Date.parse(D.workers.agents.reduce((m, a) => (a.lastSeenAt > m ? a.lastSeenAt : m), '0')) + 4 * 60000;
+
+/* ---------- sections ---------- */
+function workersHtml(look) {
+  const w = D.workers; if (!w) return '';
+  const now = fakeNow();
+  const rows = w.agents.map(a => {
+    const lbl = { working: 'Working', done: 'Done', idle: 'Idle', waiting: 'Waiting on you' }[a.state] || a.state;
+    return `<li class="${a.state}"><span class="dot" aria-hidden="true"></span><strong class="wname">${esc(a.name)}</strong>${badge(look, lbl === 'Idle' ? 'Parked' : lbl)}<span class="muted small">since ${ago(now - Date.parse(a.since))}</span>${a.note ? `<span class="wnote">${esc(a.note)}</span>` : ''}</li>`;
+  }).join('');
+  const e = w.lastEvent;
+  return `<section class="sec" aria-label="Workers on this effort"><ul class="workers">${rows}</ul>${e ? `<p class="event"><span class="k">${esc(e.kind)}</span>${esc(String(e.facts).split('\n')[0])} · ${stamp(e.at)}</p>` : ''}</section>`;
+}
+function decisionHtml(look) {
+  const d = D.decision;
+  const qs = d.questions.map((q, qi) => {
+    const opts = q.options.concat([{ id: '__none', label: "None of these / I don't get this" }, { id: '__other', label: 'Other' }]);
+    return `<fieldset class="q" data-q="${esc(q.id)}"><legend>${esc(q.title)}</legend><p class="q__text">${esc(q.question)}</p>
+      ${opts.map(o => `<label class="opt"><input type="radio" name="q-${qi}" value="${esc(o.id)}"><span>${esc(o.label)}</span>${q.recommended === o.id ? '<span class="rec">Recommended</span>' : ''}</label>`).join('')}
+      <button type="button" class="linkbtn" data-note="${qi}" aria-expanded="${qi === 0}" aria-controls="note-${qi}">${qi === 0 ? 'Hide note' : 'Add note'}</button>
+      <div class="note" id="note-${qi}" ${qi === 0 ? '' : 'hidden'}><label for="nt-${qi}">Note (optional)</label><textarea id="nt-${qi}" rows="3" placeholder="Anything the agent should know about this answer."></textarea></div></fieldset>`;
+  }).join('');
+  const cm = d.comments.map(c => cmtHtml(c)).join('');
+  return `<form class="dec" id="decision-form" novalidate aria-label="Decision: ${esc(d.title)}">
+    <div class="ctx">${md(d.summary)}</div>${qs}
+    <div class="dec__foot"><button type="submit" class="btn btn--primary send">Send${look === 2 ? '' : ' answers'}</button><span class="count" id="dec-count">0 of ${d.questions.length} answered</span><span class="sendline" id="dec-line" role="status"></span></div>
+    <h4 class="h" style="margin-top:var(--sp-4)">Thread on this task <span class="n">${d.comments.length}</span></h4><ul class="thread">${cm}</ul>
+  </form>`;
+}
+const cmtHtml = c => `<li class="cmt ${c.who === 'You' ? 'cmt--you' : ''}"><div class="cmt__meta"><span class="cmt__who">${esc(c.who)}</span><span>${stamp(c.at)}</span></div>${md(c.text)}</li>`;
+function rowHtml(look, c, withDec) {
+  const own = c.ownCol || c.col, st = c.ownStatus || c.status;
+  const work = WORK_BADGE[own];
+  const showBadge = work || (st && st !== COL_STATUS[own]);
+  const stage = D.stages[own] || own;
+  return `<li class="row ${groupOf(c) === 'you' ? 'row--you' : ''}" data-item="${esc(c.id)}"><div class="row__line"><span class="row__what"><button type="button" class="row__open" aria-expanded="${withDec ? 'true' : 'false'}">${esc(c.title)}</button>${c.prs.slice(0, 2).map(p => prChip(look, p)).join('')}${c.prs.length > 2 ? `<span class="muted small">+${c.prs.length - 2}</span>` : ''}</span><span class="row__meta"><span class="row__col">${esc(stage)}</span>${showBadge ? badge(look, work || st) : ''}</span></div>${withDec ? decisionHtml(look) : ''}${activeDecisionHtml(c)}</li>`;
+}
+/* Every active item carries its next decision: go on, research it first, or archive it because the work is done. */
+const DECISIONS = [['proceed', 'Proceed'], ['research', 'Research'], ['archive', 'Archive: it is done']];
+function activeDecisionHtml(c) {
+  if (!(GROUPS.find(g => g.active).cols.includes(c.ownCol || c.col))) return '';
+  const pick = picks[c.id];
+  return `<div class="decide" role="group" aria-label="Decide on ${esc(c.title)}" data-decide="${esc(c.id)}">${DECISIONS.map(([k, l]) => `<button type="button" class="btn btn--sm" data-pick="${k}" data-pick-item="${esc(c.id)}" aria-pressed="${pick === k}">${l}</button>`).join('')}${pick ? `<span class="muted small" role="status">${pick === 'archive' ? 'Will be archived.' : pick === 'research' ? 'The chief researches it first.' : 'Goes ahead.'}</span>` : ''}</div>`;
+}
+function ideaRowHtml(i) {
+  return `<li class="row" data-idea="${esc(i.id)}"><div class="row__line"><span class="row__what"><span class="row__open">${esc(i.title)}</span></span><span class="row__meta">${badge(look, i.status === 'accepted' ? 'Working' : 'Awaiting you')}</span></div>${i.note ? `<p class="muted small">${esc(i.note)}</p>` : ''}${activeDecisionHtml({ id: i.id, title: i.title, col: 'building' })}</li>`;
+}
+function itemsHtml(look, items) {
+  const groups = GROUPS.map(g => ({ ...g, cards: items.filter(c => groupOf(c) === g.key) })).filter(g => g.cards.length || (g.active && IDEAS.some(i => i.status === 'accepted')));
+  const n = items.length, waiting = items.filter(c => groupOf(c) === 'you').length;
+  const intro = `<p class="intro">This effort holds ${n} ${n === 1 ? 'item' : 'items'}, each with its own status. Open one to act on it.${waiting ? ' Answering a question updates that item; when nothing here waits on you, this effort leaves Needs decision.' : ''}</p>`;
+  let decShown = false;
+  const body = groups.map(g => {
+    const head = g.key === 'done'
+      ? `<h3 class="h"><button type="button" class="fold" id="fold-done" aria-expanded="${doneOpen}">${esc(g.title)} <span class="n">${g.cards.length}</span></button></h3>`
+      : `<h3 class="h">${esc(g.title)} <span class="n">${g.cards.length + (g.active ? IDEAS.filter(i => i.status === 'accepted').length : 0)}</span></h3>`;
+    const accepted = g.active ? IDEAS.filter(i => i.status === 'accepted') : [];
+    const rows = (g.key !== 'done' || doneOpen) ? `<ul class="items">${g.cards.map(c => { const w = !decShown && c.id === D.decision.id; if (w) decShown = true; return rowHtml(look, c, w); }).join('')}${accepted.map(ideaRowHtml).join('')}</ul>` : '';
+    return `<section class="sec" aria-label="${esc(g.title)}">${head}${rows}</section>`;
+  }).join('');
+  return intro + body;
+}
+function commentsHtml(look, list) {
+  return `<section class="sec" aria-labelledby="cmt-h"><h3 class="h" id="cmt-h">Comments <span class="n">${list.length}</span></h3>
+    ${list.length ? `<ul class="thread">${list.map(cmtHtml).join('')}</ul>` : '<p class="muted small">No comments yet.</p>'}
+    <form class="compose" onsubmit="return false"><label for="cmt-new">Comment for ${esc(D.effort.route || 'the chief of staff')} (about ${esc(D.effort.title)})</label><textarea id="cmt-new" rows="3" placeholder="Feedback, a question, or a change request. Markdown works."></textarea><div class="foot"><button type="submit" class="btn" id="cmt-send">Send comment</button><span class="sendline" id="cmt-line" role="status"></span></div></form></section>`;
+}
+function historyHtml(look, ops) {
+  const shown = histAll ? ops : ops.slice(0, 6);
+  return `<section class="sec" aria-labelledby="hist-h"><details class="acc" id="hist-acc" ${histOpen ? 'open' : ''}><summary class="acc__sum"><h3 class="h" id="hist-h">History <span class="n">${ops.length}</span></h3></summary>${ops.length ? `<ul class="hist">${shown.map(o => `<li><div class="what">${esc(o.facts)}</div><div class="when">${o.actorKind === 'human' ? 'You' : esc(o.actor)} · ${stamp(o.at)}${o.reason ? ' · ' + esc(o.reason) : ''}</div></li>`).join('')}</ul>${ops.length > 6 ? `<button type="button" class="linkbtn" id="hist-more" aria-expanded="${histAll}">${histAll ? 'Show fewer' : `Show ${ops.length - 6} more`}</button>` : ''}` : '<p class="muted small">Nothing has been merged, moved, parked or tagged here yet.</p>'}</details></section>`;
+}
+function ideasHtml() {
+  const open = IDEAS.filter(i => i.status !== 'accepted');
+  const list = open.length ? `<ul class="items">${open.map(i => `<li class="row" data-idea="${esc(i.id)}"><div class="row__line"><span class="row__what"><span class="row__open">${esc(i.title)}</span></span><span class="row__meta"><button type="button" class="btn btn--sm" data-idea-accept="${esc(i.id)}">Accept</button><button type="button" class="btn btn--sm" data-idea-drop="${esc(i.id)}">Drop</button></span></div>${i.note ? `<p class="muted small">${esc(i.note)}</p>` : ''}</li>`).join('')}</ul><p class="muted small">Accepting an idea moves it to In Progress, where you decide: proceed, research, or archive.</p>` : '<p class="muted small">No ideas waiting. Add one below and the chief will say how it could be done.</p>';
+  return `<section class="sec" aria-labelledby="ideas-h"><h3 class="h" id="ideas-h">Upcoming ideas <span class="n">${open.length}</span></h3>${list}<label class="small muted" for="idea-new" style="display:block;margin-bottom:4px">Add an idea</label><textarea id="idea-new" rows="2" placeholder="What could come next for this effort?"></textarea><div class="actions"><button type="button" class="btn">Send to chief to evaluate</button></div></section>`;
+}
+
+function sheetHtml() {
+  const kind = stateKey, e = kind === 'empty' ? D.empty : D.effort;
+  const title = kind === 'long' ? D.longTitle : e.title;
+  let items = D.items;
+  if (kind === 'many') { const you = D.items.filter(c => groupOf(c) === 'you'), rest = D.items.filter(c => groupOf(c) !== 'you'); items = you.concat(rest.slice(0, 12 - you.length)); }
+  const empty = kind === 'empty';
+  const status = e.status;
+  const sub = `${e.area ? e.area + ' · ' : ''}${e.state}`;
+  const waitingN = empty ? 0 : D.items.filter(c => groupOf(c) === 'you').length;
+  const tools = `<div class="tools"><button type="button" class="iconbtn" aria-label="Effort menu" aria-haspopup="menu">&#8943;</button><button type="button" class="iconbtn" id="x" aria-label="Close effort">&#10005;</button></div>`;
+  const band = look === 4 ? headerBand({ tier: tierKey, initials: initialsOf(title), area: e.area || 'Ada', name: title, code: e.code, since: e.since }) : '';
+  const head4 = `<header class="head">${tierKey === 0 ? `<div class="hbrow">${band}${tools}</div>` : `<div class="hbrow hbrow--end">${tools}</div>${band}`}
+    <div class="meta"><span class="code">${esc(e.code)}</span><button type="button" class="linkbtn" id="copy">Copy</button><span>${esc(sub)}</span>${waitingN ? `<span title="Decisions waiting on you show on the telegram and at the courthouse">&#9993; ${waitingN} waiting at the telegram</span>` : ''}</div></header>`;
+  const head = look === 4 ? head4 : `<header class="head">
+    <p class="crumb"><span>District: Ada</span><span>Building: ${esc(e.title)}</span>${waitingN ? `<span title="Decisions waiting on you show on the telegram and at the courthouse">&#9993; ${waitingN} waiting at the telegram</span>` : ''}</p>
+    <div class="titlebar"><h2 class="title" id="ov-title" tabindex="-1">${esc(title)}</h2>${tools}</div>
+    <div class="meta"><span class="code">${esc(e.code)}</span><button type="button" class="linkbtn" id="copy">Copy</button><span>${esc(sub)}</span></div></header>`;
+  const state = `<section class="sec" aria-label="This effort"><div class="stateline">${badge(look, status)}${(e.badges || []).map(b => `<span class="badge" data-t="${{ waiting: 'warn', nextstep: 'neutral', review: 'neutral', blocked: 'crit', ready: 'pos' }[b.key] || 'neutral'}">${b.n} ${esc(look === 3 ? b.label.toUpperCase() : b.label)}</span>`).join('')}</div>
+    <div class="actions" role="group" aria-label="Effort actions"><button type="button" class="btn">Park</button><button type="button" class="btn">Archive<kbd>Del</kbd></button></div></section>`;
+  const main = empty
+    ? `${state}${ideasHtml()}<p class="empty" style="margin-top:var(--sp-5)">Nothing in this effort yet. It has no card on the board until an agent or you adds an item.</p>${commentsHtml(look, [])}${historyHtml(look, [])}`
+    : `${workersHtml(look)}${state}${ideasHtml()}${itemsHtml(look, items)}${commentsHtml(look, e.comments)}${historyHtml(look, D.ops)}`;
+  return `<div class="sheet" data-state="${kind}"><div class="grain" aria-hidden="true"></div>${head}<div class="body" id="body" tabindex="0" role="region" aria-label="Details, scrollable">${main}</div></div>`;
+}
+
+/* ---------- torn edge for Look 2 (a seeded polygon, percent along the edge, px in) ---------- */
+function tearPolygon() {
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pts = [], n = 46, m = 34;
+  for (let i = 0; i <= n; i++) pts.push(`${(i / n * 100).toFixed(2)}% ${(r() * 7).toFixed(1)}px`);
+  for (let i = 1; i <= m; i++) pts.push(`calc(100% - ${(r() * 7).toFixed(1)}px) ${(i / m * 100).toFixed(2)}%`);
+  for (let i = n; i >= 0; i--) pts.push(`${(i / n * 100).toFixed(2)}% calc(100% - ${(r() * 7).toFixed(1)}px)`);
+  for (let i = m; i >= 1; i--) pts.push(`${(r() * 7).toFixed(1)}px ${(i / m * 100).toFixed(2)}%`);
+  return `polygon(${pts.join(',')})`;
+}
+document.documentElement.style.setProperty('--tear', tearPolygon());
+
+/* ---------- render + wiring ---------- */
+const ov = $('#ov'), wrap = $('#sheet-wrap');
+let opener = null; /* the control that opened (or last swapped) the panel; Esc and the close button return focus to it */
+function render(keepScroll) {
+  const prev = $('#body'), top = keepScroll && prev ? prev.scrollTop : 0;
+  ov.dataset.look = look;
+  wrap.innerHTML = sheetHtml();
+  const body = $('#body'); if (body) body.scrollTop = top;
+  syncBars();
+}
+function syncBars() {
+  document.querySelectorAll('.bar [data-look]').forEach(b => { const on = Number(b.dataset.look) === look; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  document.querySelectorAll('.bar [data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === stateKey));
+  document.querySelectorAll('.bar [data-tier]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.tier) === tierKey));
+}
+function barHtml(id) {
+  return `<div class="grp" role="tablist" aria-label="Parchment look"><span class="lbl">Look</span>${[1, 2, 3, 4].map(n => `<button type="button" role="tab" data-look="${n}" aria-controls="sheet-wrap" id="${id}-t${n}">${n}: ${LOOKS[n].name}</button>`).join('')}</div>
+  <div class="grp" role="group" aria-label="Example state"><span class="lbl">Show</span>${Object.entries(STATES).map(([k, v]) => `<button type="button" data-state="${k}" aria-pressed="false">${v.label}</button>`).join('')}</div>
+  <div class="grp" role="group" aria-label="Look 4 header tier"><span class="lbl">Look 4 header tier</span>${[0, 1, 2, 3, 4].map(n => `<button type="button" data-tier="${n}" aria-pressed="false" title="${esc(HB.TIERS[n][0])}">${n}</button>`).join('')}</div>
+  <div class="grp"><button type="button" data-go="about">Why this look, costs, contrast, tiers</button></div>`;
+}
+$('#bar-page').innerHTML = barHtml('pg');
+
+/* open (or swap) the panel. It is opened with show(), never showModal(): nothing behind it is inert. */
+function openPanel(openerEl) {
+  if (openerEl) opener = openerEl;
+  render(false);
+  if (!ov.open) ov.show();
+  const t = $('#ov-title'); if (t) t.focus({ preventScroll: true });
+  if (stateKey === 'many') requestAnimationFrame(() => { const b = $('#body'); if (b) b.scrollTop = Math.min(b.scrollHeight, 380); });
+}
+function closePanel() {
+  if (!ov.open) return;
+  ov.close();
+  const o = opener; opener = null;
+  if (o && o.isConnected) o.focus({ preventScroll: true });
+}
+const BLDG = { courthouse: ['full', 4], foundry: ['long', 3], warehouse: ['many', 2], depot: ['empty', 1], cabin: ['full', 0] }; /* building: [example state, header tier] */
+document.addEventListener('click', ev => {
+  const bl = ev.target.closest('[data-bldg]');
+  if (bl) { [stateKey, tierKey] = BLDG[bl.dataset.bldg]; doneOpen = stateKey === 'many'; openPanel(bl); return; }
+  const t = ev.target.closest('button, [data-go]'); if (!t) return;
+  if (t.dataset.tier != null) { tierKey = Number(t.dataset.tier); look = 4; ov.open ? render(true) : openPanel(t); updateAbout(); }
+  else if (t.dataset.look) { look = Number(t.dataset.look); ov.open ? render(true) : openPanel(t); updateAbout(); }
+  else if (t.dataset.state) { stateKey = t.dataset.state; doneOpen = stateKey === 'many'; openPanel(ov.open ? null : t); }
+  else if (t.dataset.go === 'about') { $('#about').scrollIntoView({ behavior: 'smooth' }); }
+  else if (t.id === 'open') openPanel(t);
+  else if (t.id === 'x') closePanel();
+  else if (t.id === 'fold-done') { doneOpen = !doneOpen; render(true); const f = $('#fold-done'); if (f) f.focus(); }
+  else if (t.dataset.pick) { const id = t.dataset.pickItem; picks[id] = picks[id] === t.dataset.pick ? '' : t.dataset.pick; render(true); const b = document.querySelector(`[data-pick-item="${id}"][data-pick="${t.dataset.pick}"]`); if (b) b.focus(); }
+  else if (t.dataset.ideaAccept) { IDEAS.find(i => i.id === t.dataset.ideaAccept).status = 'accepted'; render(true); }
+  else if (t.dataset.ideaDrop) { IDEAS.splice(IDEAS.findIndex(i => i.id === t.dataset.ideaDrop), 1); render(true); }
+  else if (t.id === 'hist-more') { histAll = !histAll; render(true); const f = $('#hist-more'); if (f) f.focus(); }
+  else if (t.id === 'copy') { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1200); }
+  else if (t.dataset.note != null) { const n = $('#note-' + t.dataset.note), show = n.hidden; n.hidden = !show; t.setAttribute('aria-expanded', show); t.textContent = show ? 'Hide note' : 'Add note'; if (show) n.querySelector('textarea').focus(); }
+  else if (t.classList.contains('row__open')) { const f = t.closest('.row').querySelector('.dec'); if (f) f.scrollIntoView({ block: 'nearest' }); }
+});
+document.addEventListener('change', ev => {
+  if (!ev.target.matches('.opt input')) return;
+  const f = ev.target.form, done = new Set([...f.querySelectorAll('.opt input:checked')].map(i => i.name)).size;
+  $('#dec-count').textContent = `${done} of ${D.decision.questions.length} answered`;
+});
+document.addEventListener('submit', ev => {
+  if (ev.target.id === 'decision-form') { ev.preventDefault(); $('#dec-line').textContent = 'Preview only: nothing was sent.'; }
+});
+document.addEventListener('toggle', ev => { if (ev.target.id === 'hist-acc') histOpen = ev.target.open; }, true); /* toggle does not bubble; the open state survives a redraw */
+document.addEventListener('click', ev => { if (ev.target.id === 'cmt-send') { ev.preventDefault(); $('#cmt-line').textContent = 'Preview only: nothing was sent.'; } });
+
+document.addEventListener('keydown', ev => {
+  /* Esc closes the panel from anywhere on the page and returns focus to the control that opened it */
+  if (ev.key === 'Escape' && ov.open) { ev.preventDefault(); closePanel(); return; }
+  /* buildings are role=button groups: Enter and Space press them */
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[data-bldg]')) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
+  /* tablist arrows */
+  const t = ev.target.closest && ev.target.closest('[role="tab"]');
+  if (t && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+    ev.preventDefault(); look = ((look - 1 + (ev.key === 'ArrowRight' ? 1 : 3)) % 4) + 1; if (ov.open) render(true); syncBars(); updateAbout();
+    t.closest('.bar').querySelector(`[data-look="${look}"]`).focus();
+  }
+});
+
+/* drag the panel's left edge to resize it (the right edge stays 24px from the window) */
+const grip = $('#grip');
+const setW = px => ov.style.setProperty('--panel-w', Math.round(Math.max(22 * parseFloat(getComputedStyle(document.documentElement).fontSize), Math.min(innerWidth * .92, px))) + 'px');
+grip.addEventListener('pointerdown', e => { grip.setPointerCapture(e.pointerId); grip.dataset.on = '1'; });
+grip.addEventListener('pointermove', e => { if (grip.dataset.on) setW(ov.getBoundingClientRect().right - e.clientX); });
+grip.addEventListener('pointerup', () => { delete grip.dataset.on; });
+grip.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setW(ov.offsetWidth + (e.key === 'ArrowLeft' ? 40 : -40)); } });
+
+/* ---------- the town backdrop (decoration only) ---------- */
+(function town() {
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const svg = $('#town'); let h = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cb7a8"/><stop offset="1" stop-color="#d9d6b4"/></linearGradient></defs><rect width="1600" height="900" fill="#5f7f55"/><rect width="1600" height="260" fill="url(#sky)"/>`;
+  h += `<path d="M0 560 C300 520 520 600 820 560 S1380 520 1600 570 L1600 640 C1300 600 1100 660 800 630 S300 600 0 640Z" fill="#6f95a8"/><path d="M0 700 L1600 640 L1600 668 L0 730Z" fill="#9b8a6a"/>`;
+  const cols = ['#c9b28a', '#b8a07a', '#d6c39d', '#a8957a', '#c2a37c', '#d8cdb0'];
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 12; i++) {
+    const x = 40 + i * 130 + r() * 30 + row * 25, y = 300 + row * 135 + r() * 20, w = 70 + r() * 50, hh = 50 + r() * 80;
+    h += `<g><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${cols[(r() * 6) | 0]}" stroke="#4e4a3a" stroke-width="2"/><path d="M${x - 6} ${y} L${x + w / 2} ${y - 34} L${x + w + 6} ${y}Z" fill="#7c4a37" stroke="#4e4a3a" stroke-width="2"/>${r() > .4 ? `<rect x="${x + 12}" y="${y + 18}" width="14" height="18" fill="#f3d98a"/>` : ''}<rect x="${x + w - 26}" y="${y + 18}" width="14" height="18" fill="#2b3a46"/></g>`;
+  }
+  /* four named buildings: each is a real button that opens (or swaps) the panel */
+  const bld = (key, x, y, w, hh, roof, wall, label, extra = '') => `<g class="bldg" data-bldg="${key}" role="button" tabindex="0" aria-label="${label}" transform="translate(${x} ${y})"><rect class="shell" width="${w}" height="${hh}" fill="${wall}" stroke="#332f23" stroke-width="3"/><path d="M-8 0 L${w / 2} -${roof} L${w + 8} 0Z" fill="#a8310a" stroke="#332f23" stroke-width="3"/><rect x="${w * .16}" y="${hh * .26}" width="${w * .18}" height="${hh * .24}" fill="#f3d98a"/><rect x="${w * .66}" y="${hh * .26}" width="${w * .18}" height="${hh * .24}" fill="#f3d98a"/><rect x="${w * .4}" y="${hh * .56}" width="${w * .2}" height="${hh * .44}" fill="#4e3a2a"/><rect x="${w * .08}" y="${hh + 8}" width="${w * .84}" height="24" rx="3" fill="#f4f1e2" stroke="#332f23" stroke-width="2"/><text x="${w / 2}" y="${hh + 25}" text-anchor="middle">${key.toUpperCase()}</text>${extra}</g>`;
+  h += bld('courthouse', 760, 360, 120, 110, 52, '#e0cfa6', 'Courthouse: open the Ada config agent effort', `<g transform="translate(86 -30)"><rect width="34" height="24" rx="3" fill="#f4f1e2" stroke="#332f23" stroke-width="2"/><path d="M0 0 L17 14 L34 0" fill="none" stroke="#332f23" stroke-width="2"/><circle cx="34" cy="0" r="11" fill="#a8310a"/><text x="34" y="5" text-anchor="middle" style="font-size:14px;fill:#fff">5</text></g>`);
+  h += bld('foundry', 540, 500, 110, 96, 40, '#cdb894', 'Foundry: open the effort with the longest title');
+  h += bld('depot', 300, 420, 104, 88, 36, '#d6c39d', 'Depot: open an effort with no items');
+  h += bld('warehouse', 600, 680, 130, 84, 30, '#bba684', 'Warehouse: open an effort with twelve tasks');
+  h += bld('cabin', 140, 640, 80, 52, 22, '#c9b28a', 'Cabin: open an effort with the plainest header');
+  svg.innerHTML = h;
+})();
+
+/* ---------- contrast audit: reads the real tokens ---------- */
+const hex = h => { h = h.trim().replace('#', ''); if (h.length === 3) h = h.replace(/./g, c => c + c); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+function pairs(n) { // bgIsPaper: the background is the textured paper, so use its worst case (paper mixed with the grain at full strength)
+  const probe = document.createElement('div'); probe.dataset.look = n; document.body.appendChild(probe);
+  const v = k => getComputedStyle(probe).getPropertyValue(k).trim();
+  const worst = k => mix(hex(v(k)), hex(v('--grain')), parseFloat(v('--grain-a')));
+  const P = [];
+  const add = (name, fg, bg, need, bgIsPaper) => P.push({ name, fg: v(fg), worstBg: bgIsPaper ? worst(bg) : hex(v(bg)), need });
+  const sl = n === 4 ? 0 : 1; /* Look 4's inset slips are opaque and sit above the grain; the earlier looks keep the conservative worst case */
+  add('Body text on paper', '--ink', '--paper', 4.5, 1); add('Muted text on paper', '--ink-2', '--paper', 4.5, 1); add('Headings on paper', '--ink-h', '--paper', 4.5, 1);
+  add('Body text on inset panel', '--ink', '--paper-2', 4.5, sl); add('Muted text on inset panel', '--ink-2', '--paper-2', 4.5, sl); add('Muted text on deeper inset', '--ink-2', '--paper-3', 4.5, sl);
+  add('Link on paper', '--link', '--paper', 4.5, 1); add('Primary button text', '--btn-fg', '--btn-bg', 4.5);
+  add('Secondary button text', '--btn2-fg', '--btn2-bg', 4.5, sl);
+  add('Textarea text', '--ink', '--input-bg', 4.5); add('Placeholder text', '--ink-2', '--input-bg', 4.5);
+  for (const [k, lbl] of [['warn', 'Needs you'], ['crit', 'Blocked'], ['pos', 'Mergeable'], ['merged', 'Merged'], ['info', 'Working'], ['neutral', 'Done or parked']]) add(`Status: ${lbl}`, `--${k}-fg`, `--${k}-bg`, 4.5);
+  if (n === 2) { add('Ribbon title', '--ribbon-fg', '--ribbon-bg', 4.5); add('Wax seal Send', '--seal-fg', '--seal-bg', 4.5); }
+  if (n === 4) { add('Tagline and name ink on header plate', '--ink-h', '--plate-fill', 4.5); add('Caption and monogram ink on paper', '--eng-text', '--paper', 3, 1); }
+  add('Focus ring on paper', '--focus', '--paper', 3, 1); add('Input border on paper', '--input-bd', '--paper-2', 3, sl);
+  probe.remove();
+  return P;
+}
+function auditTable(n) {
+  const rows = pairs(n).map(p => {
+    const fg = hex(p.fg), r = ratio(fg, p.worstBg), ok = r >= p.need;
+    return `<tr><td>${esc(p.name)}</td><td><span class="sw" style="background:${p.fg}"></span><span class="mono">${p.fg}</span></td><td><span class="sw" style="background:rgb(${p.worstBg})"></span><span class="mono">rgb(${p.worstBg.join(',')})</span></td><td class="num">${r.toFixed(2)}</td><td class="num">${p.need}</td><td class="${ok ? 'pass' : 'fail'}">${ok ? 'pass' : 'FAIL'}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr><th>Text or line</th><th>Color</th><th>On (worst case)</th><th>Ratio</th><th>Needs</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+window.__audit = () => [1, 2, 3, 4].map(n => ({ look: n, rows: pairs(n).map(p => ({ name: p.name, fg: p.fg, on: p.worstBg, ratio: +ratio(hex(p.fg), p.worstBg).toFixed(2), need: p.need })) }));
+
+/* ---------- the About section ---------- */
+const WHY = {
+  1: ['The quietest: warm cream paper with a faint grain and a soft inner edge. It keeps the board\'s own layout and badge shapes, so the overlay reads as the same detail view in a calmer coat.',
+    ['Textures: 1 inline SVG grain (under 0.5 KB), no images.', 'Fonts: system serif for headings, system sans for body; nothing to load.', 'Ornaments: none. Badges stay pills.', 'Hardest part: none. Closest to the board\'s drawer, so it is the cheapest to keep in step with it.']],
+  2: ['The most storybook: tan map paper with a torn, burned edge, a ribbon for the effort name and a wax seal to send. It sells the town best and costs the most to keep tidy.',
+    ['Textures: 1 inline SVG grain plus 3 CSS stains; the torn edge is a 160-point clip-path made in JS (see the CSS size below).', 'Fonts: system Palatino or Georgia everywhere.', 'Ornaments: ribbon (clip-path), wax seal (radial gradients).', 'Hardest part: the clip-path cuts the box-shadow, so the shadow sits on a wrapper (filter: drop-shadow). Text must stay out of the burn zone: 30 px padding.']],
+  3: ['The most operational: ruled ledger paper, typewriter headings, stamped status words (NEEDS YOU, MERGED) and a perforated left margin. It reads like a clerk\'s desk, and stamps are the quickest to scan.',
+    ['Textures: 1 inline SVG grain, a CSS ruled-line gradient, a punched-hole strip and a scalloped mask on the top and bottom edge.', 'Fonts: system typewriter stack (American Typewriter on Mac, Courier New elsewhere); body stays system sans.', 'Ornaments: stamps (rotated outlined labels), margin line, perforation.', 'Hardest part: the stamp wording is a second vocabulary (Awaiting you becomes NEEDS YOU), so the town needs one word map next to the board\'s labels.']],
+};
+WHY[4] = ['Joshua picked this look but only two parts of it: the weathered paper and the engraved header band. Everything else is the plain board look: board status pills, a normal Send button, normal section heads and rows. The band is drawn by one function, headerBand({tier, initials, area}), so a cabin gets a plain name line and a skyscraper gets the full engraved plate.',
+  ['Textures (CSS and inline SVG): paper sheet (cloudy stains plus radial stains), paper tile (grain and foxing) and torn edge (a displaced-rectangle mask). Each is a variable (--paper-sheet, --paper-tile, --edge-torn) that can point at an image file. The ribbon is plain CSS.',
+   'Header band: generated in the page by headerBand(); see the tier table below for what each tier draws and how big its markup is. The real art pack replaces the vignette, monogram, mark and border pieces behind the same function.',
+   'Fonts: system only. The name line and the tagline use Rockwell, then Roboto Slab, then Courier New; body is Iowan Old Style, Palatino or Georgia. Nothing to load.',
+   'Hardest part: contrast on texture. Text sits on stains that vary from about #ead9b0 to #c9a263, so body ink stays #2b2118 and the stain strength is capped; the report has the darkest and lightest patch measured behind every text block.']];
+const SIZES = __SIZES__;
+function updateAbout() { /* the About section shows all three; this only highlights the current one */
+  document.querySelectorAll('.about .look').forEach(e => { e.style.borderColor = Number(e.dataset.n) === look ? '#f1e7c8' : ''; });
+}
+function buildTiers() {
+  const keep = [look, tierKey, stateKey]; let rows = '', figs = '';
+  try {
+    look = 4; stateKey = 'full';
+    for (let t = 0; t <= 4; t++) {
+      tierKey = t;
+      const html = sheetHtml().replace(/\s(id|for|aria-controls|aria-labelledby|tabindex)="[^"]*"/g, '');
+      const bytes = headerBand({ tier: t, initials: initialsOf(D.effort.title), area: D.effort.area || 'Ada', name: D.effort.title, code: D.effort.code, since: D.effort.since }).length;
+      rows += `<tr><td class="num">${t}</td><td>${esc(HB.TIERS[t][0])}</td><td>${esc(HB.TIERS[t][1])}</td><td class="num">${bytes.toLocaleString('en-US')}</td></tr>`;
+      figs += `<figure class="mini" data-look="4"><div class="sheet-wrap" inert>${html}</div><figcaption><strong>Tier ${t}: ${esc(HB.TIERS[t][0])}.</strong> ${esc(HB.TIERS[t][1])}.</figcaption></figure>`;
+    }
+  } finally { [look, tierKey, stateKey] = keep; }
+  $('#tier-table').innerHTML = `<table><thead><tr><th>Tier</th><th>Building</th><th>What the band draws</th><th>Band markup (bytes)</th></tr></thead><tbody>${rows}</tbody></table><p>The band generator itself is ${SIZES.hb.raw.toLocaleString('en-US')} bytes raw, ${SIZES.hb.gz.toLocaleString('en-US')} gzipped (inline in this page).</p>`;
+  $('#tier-samples').innerHTML = figs;
+}
+function buildAbout() {
+  buildTiers();
+  $('#built').textContent = `Data read ${new Date(D.builtAt).toLocaleString('en-US')} from ${D.source}.`;
+  $('#looks').innerHTML = [1, 2, 3, 4].map(n => `<section class="look" data-n="${n}" aria-labelledby="lk${n}"><h3 id="lk${n}" style="margin-top:0">Look ${n}: ${LOOKS[n].name}</h3>
+    <p><strong>Why this look.</strong> ${esc(WHY[n][0])}</p>
+    <p><strong>What it costs to build in the town.</strong></p><ul>${WHY[n][1].map(x => `<li>${esc(x)}</li>`).join('')}<li>CSS for this look: ${SIZES[n].raw} bytes raw, ${SIZES[n].gz} bytes gzipped (tokens plus rules; shared layout is ${SIZES.shared.raw} bytes raw, ${SIZES.shared.gz} gzipped, and is the same for all four).${n === 4 ? ` Of Look 4's CSS, the five generated textures are ${SIZES.l4.assets.map(a => `${a.name} ${a.raw} B raw, ${a.gz} B gzipped`).join('; ')}.` : ''}</li></ul>
+    <p><strong>The board's status colors in this look.</strong></p><div class="swatches" data-look="${n}">${[['Awaiting you','warn'],['Blocked','crit'],['Mergeable','pos'],['merged','merged'],['Working','info'],['Done','neutral']].map(([l,t]) => `<span class="badge" data-t="${t}">${esc(n === 3 ? (STAMP[l] || l.toUpperCase()) : l === 'merged' ? 'Merged' : l)}</span>`).join(' ')}</div><p><strong>Contrast.</strong> Every text and line pair, on the worst-case paper.</p>${auditTable(n)}</section>`).join('');
+  updateAbout();
+}
+buildAbout(); syncBars(); render(false);
+</script>
+</body>
+</html>
