@@ -1,7 +1,7 @@
 // The board's state and the rules the page applies on top of what the server sends (see DATA-FLOW.md).
 // Pure rules are ported unchanged from app/src/board.js; rendering lives in the components.
 import { computed, nextTick, reactive, shallowRef } from 'vue';
-import { stageCols } from './lib/columns.js';
+import { columnOpen, stageCols } from './lib/columns.js';
 import { nowRows, queueCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, draftIsLive, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
@@ -20,6 +20,7 @@ const saved = (() => { try { return JSON.parse(lget('board.layout')) || {}; } ca
 const seenMap = (() => { try { return JSON.parse(window.localStorage.getItem('board.seen')) || {}; } catch { return {}; } })();
 
 export const COL_DEFAULT = 320, COL_MIN = 240, COL_MAX = 640; // px, as in the current page; the resize handle keeps these bounds
+export const COL_MODES = ['auto', 'show', 'hide'];
 // ---------- state ----------
 export const server = shallowRef({
   board: { streams: [], cards: [], asOf: '' }, stages: null, items: [], efforts: [], effortCards: [], cardQueue: [], reviewSession: [], queue: [], otherSuggestions: [], unassigned: [], effortOptions: [], model: { efforts: [], tags: [] }, effortAliases: {}, look: null, seenAt: null, scribe: null, error: null, warnings: [], boardAt: null, chatReplies: {},
@@ -36,17 +37,19 @@ export const ui = reactive({
   colDefault: saved.colDefault || 0, // 0 = the board CSS default (--board-column-width); a width applied to every column is saved here
   colAsk: saved.colAsk !== false, // ask after a column resize whether to use that width for every column
   colPrompt: null, // { width } while that question is showing
-  // columns you opened (true) or closed (false) by hand; a column not listed follows its default (open when it has cards).
-  // Every saved id is kept, so a stage added later keeps its own open/closed choice too (the default ids never change).
-  cols: Object.fromEntries(Object.entries(saved.cols || {}).filter(([, v]) => typeof v === 'boolean')),
-  pending: [], seen: seenMap, lastTotals: null, refreshNote: '', refreshWarn: false, refreshing: false,
+  // How each column is drawn, saved in board.layout: 'show' (the default: always open at full width, even with no cards), 'auto' (open at page load only if it has
+  // cards; a card arriving never opens it) or 'hide' (not drawn; the header says how many are hidden). A stage added later starts as 'show'.
+  colMode: Object.fromEntries(Object.entries(saved.colMode || {}).filter(([, v]) => COL_MODES.includes(v))),
+  colTouch: {}, // columns you opened or closed by clicking their header: true or false, this page only (a reload goes back to the mode)
+  autoOpen: {}, // for 'auto' columns: whether each had cards when it was first seen, which is all 'auto' ever looks at
+  pending: [], seen: seenMap, refreshNote: '', refreshWarn: false, refreshing: false,
   skew: 0, everFailed: false, // server clock minus this page's clock (ms), and whether the live stream has ever dropped: both feed the freshness indicator (lib/fresh.js)
   // drawer: what is open ({ type: 'card', id } | { type: 'chat' } | { type: 'settings' } | null), the chat recipient (kept like the current page does); drafts live in lib/draftsSync.js
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
   cmdOpen: false, // the command box under the header
   opsRev: 0, tags: {}, // opsRev counts operations run from a menu (History lists re-read when it changes); tags is the board's tag filter
 });
-export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, cols: ui.cols, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, colMode: ui.colMode, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
 export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
 export function setColAsk(v) { ui.colAsk = !!v; persist(); }
 // The width every column starts from: the saved default, else the board CSS value (--board-column-width, 320 px).
@@ -216,26 +219,32 @@ export function highlightParts(text) {
 // ---------- columns ----------
 const totals = computed(() => { const n = {}; stages.value.forEach(c => { n[c.id] = 0; }); laneCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
 export const colTotal = id => totals.value[id];
-export const colOpen = col => { const o = ui.cols[col.id]; return typeof o === 'boolean' ? o : !col.closedByDefault && colTotal(col.id) > 0; };
-export function toggleCol(col) { ui.cols[col.id] = !colOpen(col); persist(); }
+export const colMode = id => ui.colMode[id] || 'show';
+// Open or a narrow strip. Your click on a header wins for this page. Paused and On hold (closedByDefault) stay strips until you open them. Otherwise 'show' is open and
+// 'auto' is open only if the column had cards when it was first seen: nothing here reads the live count, so a card arriving never changes the layout.
+export const colOpen = col => columnOpen({ touched: ui.colTouch[col.id], mode: colMode(col.id), closedByDefault: col.closedByDefault, autoOpen: ui.autoOpen[col.id] });
+export function toggleCol(col) { ui.colTouch[col.id] = !colOpen(col); }
+// Your pick in the Columns menu. It is your move, so the layout may change now: the column goes back to following its mode (auto looks at its count at this moment).
+export function setColMode(id, mode) {
+  if (!COL_MODES.includes(mode)) return;
+  if (mode === 'show') delete ui.colMode[id]; else ui.colMode[id] = mode;
+  delete ui.colTouch[id];
+  ui.autoOpen[id] = (colTotal(id) || 0) > 0;
+  persist();
+}
+export const colHidden = id => colMode(id) === 'hide';
+// The columns the board draws: every stage except Done and the ones you hid.
+export const shownStages = computed(() => boardStages.value.filter(c => !colHidden(c.id)));
+export const hiddenStages = computed(() => boardStages.value.filter(c => colHidden(c.id)));
 export const colWidth = id => Math.max(COL_MIN, Math.min(COL_MAX, ui.colW[id] || colDefault()));
-// A card arrives when a column's total goes from 0 to more on a later update (never on the first load). That open wins over a hand-closed column once:
-// the hand choice is dropped, so the column follows its cards again (Done, which never follows them, is opened).
-function openArrivals() {
+// An 'auto' column looks only at the cards it had the first time the board saw it (the first load, or a stage added later).
+function seedAutoOpen() {
   if (!ui.loaded) return;
-  const now = { ...totals.value };
-  let changed = false;
-  if (ui.lastTotals) stages.value.forEach(col => {
-    if (ui.lastTotals[col.id] !== 0 || !(now[col.id] > 0)) return;
-    if (col.closedByDefault) { if (ui.cols[col.id] !== true) { ui.cols[col.id] = true; changed = true; } }
-    else if (ui.cols[col.id] === false) { delete ui.cols[col.id]; changed = true; }
-  });
-  ui.lastTotals = now;
-  if (changed) persist();
+  stages.value.forEach(col => { if (!(col.id in ui.autoOpen)) ui.autoOpen[col.id] = (totals.value[col.id] || 0) > 0; });
 }
 // cards that match the search and the stream filter, whether or not their column is open
-// The cards the board draws: the stages without Done, plus Paused and On hold. The header counts these, never the Done cards that are not drawn.
-const drawnIds = computed(() => new Set([...boardStages.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
+// The cards the board draws: the stages without Done and without the columns you hid, plus Paused and On hold. The header counts these.
+const drawnIds = computed(() => new Set([...shownStages.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
 export const drawnCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col)).length);
 export const shownCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col) && visible(c)).length);
 // There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
@@ -293,7 +302,7 @@ export function applyState(p) {
   const gone = ui.pending.filter(e => (next.live.inbox || []).some(r => r.clientId === e.clientId));
   gone.forEach(e => { confirmSend(e.clientId); (e.files || []).forEach(f => { if (f.url && /^blob:/.test(f.url)) URL.revokeObjectURL(f.url); }); });
   ui.pending = ui.pending.filter(e => !gone.includes(e));
-  openArrivals();
+  seedAutoOpen();
 }
 export const reloadState = () => fetch('/api/state').then(r => r.json()).then(applyState);
 export function postJson(url, body) {

@@ -58,7 +58,7 @@ const inField = el => !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SE
 function onEscape(e) {
   if (e.key !== 'Escape' || inField(e.target)) return;
   if (closeZoom()) { e.stopPropagation(); return; }
-  if (document.querySelector('.d-popover__dialog[aria-label="Streams"]:not([aria-hidden="true"])')) return; // the stream filter is open: it closes itself on this Esc, the drawer stays
+  if (document.querySelector('.d-popover__dialog:is([aria-label="Streams"], [aria-label="Columns"]):not([aria-hidden="true"])')) return; // the stream filter or the Columns menu is open: it closes itself on this Esc, the drawer stays
   closeDrawer();
 }
 const slash = e => {

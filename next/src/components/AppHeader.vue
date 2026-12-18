@@ -7,6 +7,7 @@ import { drawnCount, filtering, nowQueueCount, reconnectNow, shownCount, toggleN
 import { refresh } from '../lib/refresh.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
 import StreamFilter from './StreamFilter.vue';
+import ColumnsMenu from './ColumnsMenu.vue';
 import SearchResults from './SearchResults.vue';
 import '../styles/header.css';
 
@@ -62,6 +63,7 @@ watch(() => fresh.value.needButton, (now, was) => {
       <search-results />
     </div>
     <stream-filter />
+    <columns-menu />
     <span class="top__spacer" />
     <span id="shown" class="shown" aria-live="polite" :data-active="filtering ? '' : null">{{ shown }}</span>
     <div id="fresh" class="fresh" :class="{ 'fresh--warn': fresh.warn }" :data-state="fresh.state">
