@@ -292,6 +292,15 @@ textarea::placeholder { color: var(--ink-2); opacity: 1; }
 .compose label { display: block; font-size: .94rem; color: var(--ink-2); margin-bottom: 4px; }
 .compose .foot { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); flex-wrap: wrap; }
 .hist { list-style: none; margin: 0; padding: 0; }
+.acc__sum { cursor: pointer; list-style: none; display: block; }
+.acc__sum::-webkit-details-marker { display: none; }
+.acc__sum .h { display: inline-flex; align-items: baseline; gap: var(--sp-2); margin: 0; }
+.acc__sum .h::before { content: '\25B8'; display: inline-block; transition: transform .12s; }
+.acc[open] > .acc__sum .h::before { transform: rotate(90deg); }
+.acc__sum:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.decide { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-top: var(--sp-2); }
+.btn--sm { font-size: .88rem; padding: 2px var(--sp-3); }
+.decide .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper, #fff); }
 .hist li { padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule-soft); }
 .hist .what { overflow-wrap: anywhere; }
 .hist .when { font-size: .94rem; color: var(--ink-2); }
@@ -448,15 +457,26 @@ const ago = (ms) => { const m = Math.floor(Math.max(0, ms) / 60000); if (m < 1) 
 const LOOKS = { 1: { name: 'Vellum' }, 2: { name: 'Aged map' }, 3: { name: 'Telegram and ledger' }, 4: { name: 'Weathered lithograph' } };
 const BADGE = { 'Awaiting you': 'warn', Blocked: 'crit', Mergeable: 'pos', Working: 'info', Responding: 'info', 'Awaiting review': 'neutral', Done: 'neutral', Parked: 'neutral', 'Changes requested': 'crit', Conflicts: 'crit', 'Checks failing': 'crit', Answered: 'pos', 'With chief': 'neutral', 'Nothing in this effort yet': 'neutral', 'Nothing open': 'neutral', 'Needs a next step': 'neutral', 'Local, not pushed': 'neutral' };
 const STAMP = { 'Awaiting you': 'NEEDS YOU', Mergeable: 'MERGEABLE', Blocked: 'BLOCKED', 'Awaiting review': 'IN REVIEW', Working: 'WORKING', Done: 'DONE', Parked: 'PARKED', merged: 'MERGED', open: 'OPEN', closed: 'CLOSED', draft: 'DRAFT' };
+/* The board's own stages. Work the chief or an agent is doing is not a group of its own: the row says so in a badge. */
 const GROUPS = [
-  { key: 'you', title: 'Waiting on you', cols: ['waiting'] },
-  { key: 'agents', title: 'With the chief and agents', cols: ['local-review', 'blocked', 'needs', 'responding', 'chief', 'building'] },
-  { key: 'review', title: 'Ready and in review', cols: ['ready', 'review'] },
-  { key: 'parked', title: 'Parked', cols: ['idle', 'paused', 'hold'] },
+  { key: 'you', title: 'Needs decision', cols: ['waiting'] },
+  { key: 'progress', title: 'In Progress', cols: ['progress', 'local-review', 'needs', 'responding', 'chief', 'building'], active: true },
+  { key: 'blocked', title: 'Blocked', cols: ['blocked', 'blocked-open'] },
+  { key: 'review', title: 'Review', cols: ['ready', 'review'] },
+  { key: 'todo', title: 'To Do', cols: ['idle', 'paused', 'hold'] },
   { key: 'done', title: 'Done', cols: ['done'] },
 ];
+const WORK_BADGE = { 'local-review': 'With chief', needs: 'With chief', chief: 'With chief', responding: 'Responding', building: 'Working' };
+/* Upcoming ideas for the sample effort. An accepted idea is no longer a separate list: it becomes an active item in In Progress. */
+const IDEAS = [
+  { id: 'idea-1', title: 'Show the open question on every card face', status: 'evaluated', note: 'Cards in Review say what they wait on.' },
+  { id: 'idea-2', title: 'One-click start for every To Do item', status: 'accepted' },
+  { id: 'idea-3', title: 'Archive an effort from its last item', status: 'accepted' },
+];
+const picks = {}; /* the decision chosen on each active item: proceed, research or archive */
 const COL_STATUS = { responding: 'Responding', building: 'Working', waiting: 'Awaiting you', blocked: 'Blocked', chief: 'With chief', review: 'Awaiting review', ready: 'Mergeable', idle: 'Parked', done: 'Done' };
-const groupOf = c => (GROUPS.find(g => g.cols.includes(c.ownCol || c.col)) || GROUPS[1]).key;
+const ASKING = ['Awaiting you', 'Needs decision', 'Waiting on you'];
+const groupOf = c => (ASKING.includes(c.ownStatus || c.status) ? 'you' : (GROUPS.find(g => g.cols.includes(c.ownCol || c.col)) || GROUPS[1]).key);
 const word = (look, status) => (look === 3 && STAMP[status]) || status;
 const badge = (look, status) => `<span class="badge" data-t="${BADGE[status] || 'neutral'}">${esc(word(look, status))}</span>`;
 const prChip = (look, p) => {
@@ -530,7 +550,7 @@ const STATES = {
   long: { label: 'Long title' },
   many: { label: '12 tasks, scrolled' },
 };
-let look = 1, stateKey = 'full', tierKey = 4, histAll = false, doneOpen = false;
+let look = 1, stateKey = 'full', tierKey = 4, histAll = false, histOpen = false, doneOpen = false;
 const fakeNow = () => Date.parse(D.workers.agents.reduce((m, a) => (a.lastSeenAt > m ? a.lastSeenAt : m), '0')) + 4 * 60000;
 
 /* ---------- sections ---------- */
@@ -563,20 +583,32 @@ function decisionHtml(look) {
 const cmtHtml = c => `<li class="cmt ${c.who === 'You' ? 'cmt--you' : ''}"><div class="cmt__meta"><span class="cmt__who">${esc(c.who)}</span><span>${stamp(c.at)}</span></div>${md(c.text)}</li>`;
 function rowHtml(look, c, withDec) {
   const own = c.ownCol || c.col, st = c.ownStatus || c.status;
-  const showBadge = st && st !== COL_STATUS[own];
+  const work = WORK_BADGE[own];
+  const showBadge = work || (st && st !== COL_STATUS[own]);
   const stage = D.stages[own] || own;
-  return `<li class="row ${groupOf(c) === 'you' ? 'row--you' : ''}" data-item="${esc(c.id)}"><div class="row__line"><span class="row__what"><button type="button" class="row__open" aria-expanded="${withDec ? 'true' : 'false'}">${esc(c.title)}</button>${c.prs.slice(0, 2).map(p => prChip(look, p)).join('')}${c.prs.length > 2 ? `<span class="muted small">+${c.prs.length - 2}</span>` : ''}</span><span class="row__meta"><span class="row__col">${esc(stage)}</span>${showBadge ? badge(look, st) : ''}</span></div>${withDec ? decisionHtml(look) : ''}</li>`;
+  return `<li class="row ${groupOf(c) === 'you' ? 'row--you' : ''}" data-item="${esc(c.id)}"><div class="row__line"><span class="row__what"><button type="button" class="row__open" aria-expanded="${withDec ? 'true' : 'false'}">${esc(c.title)}</button>${c.prs.slice(0, 2).map(p => prChip(look, p)).join('')}${c.prs.length > 2 ? `<span class="muted small">+${c.prs.length - 2}</span>` : ''}</span><span class="row__meta"><span class="row__col">${esc(stage)}</span>${showBadge ? badge(look, work || st) : ''}</span></div>${withDec ? decisionHtml(look) : ''}${activeDecisionHtml(c)}</li>`;
+}
+/* Every active item carries its next decision: go on, research it first, or archive it because the work is done. */
+const DECISIONS = [['proceed', 'Proceed'], ['research', 'Research'], ['archive', 'Archive: it is done']];
+function activeDecisionHtml(c) {
+  if (!(GROUPS.find(g => g.active).cols.includes(c.ownCol || c.col))) return '';
+  const pick = picks[c.id];
+  return `<div class="decide" role="group" aria-label="Decide on ${esc(c.title)}" data-decide="${esc(c.id)}">${DECISIONS.map(([k, l]) => `<button type="button" class="btn btn--sm" data-pick="${k}" data-pick-item="${esc(c.id)}" aria-pressed="${pick === k}">${l}</button>`).join('')}${pick ? `<span class="muted small" role="status">${pick === 'archive' ? 'Will be archived.' : pick === 'research' ? 'The chief researches it first.' : 'Goes ahead.'}</span>` : ''}</div>`;
+}
+function ideaRowHtml(i) {
+  return `<li class="row" data-idea="${esc(i.id)}"><div class="row__line"><span class="row__what"><span class="row__open">${esc(i.title)}</span></span><span class="row__meta">${badge(look, i.status === 'accepted' ? 'Working' : 'Awaiting you')}</span></div>${i.note ? `<p class="muted small">${esc(i.note)}</p>` : ''}${activeDecisionHtml({ id: i.id, title: i.title, col: 'building' })}</li>`;
 }
 function itemsHtml(look, items) {
-  const groups = GROUPS.map(g => ({ ...g, cards: items.filter(c => groupOf(c) === g.key) })).filter(g => g.cards.length);
+  const groups = GROUPS.map(g => ({ ...g, cards: items.filter(c => groupOf(c) === g.key) })).filter(g => g.cards.length || (g.active && IDEAS.some(i => i.status === 'accepted')));
   const n = items.length, waiting = items.filter(c => groupOf(c) === 'you').length;
-  const intro = `<p class="intro">This effort holds ${n} ${n === 1 ? 'item' : 'items'}, each with its own status. Open one to act on it.${waiting ? ' Answering a question updates that item; when nothing here waits on you, this effort leaves Waiting on you.' : ''}</p>`;
+  const intro = `<p class="intro">This effort holds ${n} ${n === 1 ? 'item' : 'items'}, each with its own status. Open one to act on it.${waiting ? ' Answering a question updates that item; when nothing here waits on you, this effort leaves Needs decision.' : ''}</p>`;
   let decShown = false;
   const body = groups.map(g => {
     const head = g.key === 'done'
       ? `<h3 class="h"><button type="button" class="fold" id="fold-done" aria-expanded="${doneOpen}">${esc(g.title)} <span class="n">${g.cards.length}</span></button></h3>`
-      : `<h3 class="h">${esc(g.title)} <span class="n">${g.cards.length}</span></h3>`;
-    const rows = (g.key !== 'done' || doneOpen) ? `<ul class="items">${g.cards.map(c => { const w = !decShown && c.id === D.decision.id; if (w) decShown = true; return rowHtml(look, c, w); }).join('')}</ul>` : '';
+      : `<h3 class="h">${esc(g.title)} <span class="n">${g.cards.length + (g.active ? IDEAS.filter(i => i.status === 'accepted').length : 0)}</span></h3>`;
+    const accepted = g.active ? IDEAS.filter(i => i.status === 'accepted') : [];
+    const rows = (g.key !== 'done' || doneOpen) ? `<ul class="items">${g.cards.map(c => { const w = !decShown && c.id === D.decision.id; if (w) decShown = true; return rowHtml(look, c, w); }).join('')}${accepted.map(ideaRowHtml).join('')}</ul>` : '';
     return `<section class="sec" aria-label="${esc(g.title)}">${head}${rows}</section>`;
   }).join('');
   return intro + body;
@@ -588,10 +620,12 @@ function commentsHtml(look, list) {
 }
 function historyHtml(look, ops) {
   const shown = histAll ? ops : ops.slice(0, 6);
-  return `<section class="sec" aria-labelledby="hist-h"><h3 class="h" id="hist-h">History <span class="n">${ops.length}</span></h3>${ops.length ? `<ul class="hist">${shown.map(o => `<li><div class="what">${esc(o.facts)}</div><div class="when">${o.actorKind === 'human' ? 'You' : esc(o.actor)} · ${stamp(o.at)}${o.reason ? ' · ' + esc(o.reason) : ''}</div></li>`).join('')}</ul>${ops.length > 6 ? `<button type="button" class="linkbtn" id="hist-more" aria-expanded="${histAll}">${histAll ? 'Show fewer' : `Show ${ops.length - 6} more`}</button>` : ''}` : '<p class="muted small">Nothing has been merged, moved, parked or tagged here yet.</p>'}</section>`;
+  return `<section class="sec" aria-labelledby="hist-h"><details class="acc" id="hist-acc" ${histOpen ? 'open' : ''}><summary class="acc__sum"><h3 class="h" id="hist-h">History <span class="n">${ops.length}</span></h3></summary>${ops.length ? `<ul class="hist">${shown.map(o => `<li><div class="what">${esc(o.facts)}</div><div class="when">${o.actorKind === 'human' ? 'You' : esc(o.actor)} · ${stamp(o.at)}${o.reason ? ' · ' + esc(o.reason) : ''}</div></li>`).join('')}</ul>${ops.length > 6 ? `<button type="button" class="linkbtn" id="hist-more" aria-expanded="${histAll}">${histAll ? 'Show fewer' : `Show ${ops.length - 6} more`}</button>` : ''}` : '<p class="muted small">Nothing has been merged, moved, parked or tagged here yet.</p>'}</details></section>`;
 }
 function ideasHtml() {
-  return `<section class="sec" aria-labelledby="ideas-h"><h3 class="h" id="ideas-h">Upcoming ideas</h3><p class="muted small">No ideas yet. Add one below and the chief will say how it could be done.</p><label class="small muted" for="idea-new" style="display:block;margin-bottom:4px">Add an idea</label><textarea id="idea-new" rows="2" placeholder="What could come next for this effort?"></textarea><div class="actions"><button type="button" class="btn">Send to chief to evaluate</button></div></section>`;
+  const open = IDEAS.filter(i => i.status !== 'accepted');
+  const list = open.length ? `<ul class="items">${open.map(i => `<li class="row" data-idea="${esc(i.id)}"><div class="row__line"><span class="row__what"><span class="row__open">${esc(i.title)}</span></span><span class="row__meta"><button type="button" class="btn btn--sm" data-idea-accept="${esc(i.id)}">Accept</button><button type="button" class="btn btn--sm" data-idea-drop="${esc(i.id)}">Drop</button></span></div>${i.note ? `<p class="muted small">${esc(i.note)}</p>` : ''}</li>`).join('')}</ul><p class="muted small">Accepting an idea moves it to In Progress, where you decide: proceed, research, or archive.</p>` : '<p class="muted small">No ideas waiting. Add one below and the chief will say how it could be done.</p>';
+  return `<section class="sec" aria-labelledby="ideas-h"><h3 class="h" id="ideas-h">Upcoming ideas <span class="n">${open.length}</span></h3>${list}<label class="small muted" for="idea-new" style="display:block;margin-bottom:4px">Add an idea</label><textarea id="idea-new" rows="2" placeholder="What could come next for this effort?"></textarea><div class="actions"><button type="button" class="btn">Send to chief to evaluate</button></div></section>`;
 }
 
 function sheetHtml() {
@@ -680,6 +714,9 @@ document.addEventListener('click', ev => {
   else if (t.id === 'open') openPanel(t);
   else if (t.id === 'x') closePanel();
   else if (t.id === 'fold-done') { doneOpen = !doneOpen; render(true); const f = $('#fold-done'); if (f) f.focus(); }
+  else if (t.dataset.pick) { const id = t.dataset.pickItem; picks[id] = picks[id] === t.dataset.pick ? '' : t.dataset.pick; render(true); const b = document.querySelector(`[data-pick-item="${id}"][data-pick="${t.dataset.pick}"]`); if (b) b.focus(); }
+  else if (t.dataset.ideaAccept) { IDEAS.find(i => i.id === t.dataset.ideaAccept).status = 'accepted'; render(true); }
+  else if (t.dataset.ideaDrop) { IDEAS.splice(IDEAS.findIndex(i => i.id === t.dataset.ideaDrop), 1); render(true); }
   else if (t.id === 'hist-more') { histAll = !histAll; render(true); const f = $('#hist-more'); if (f) f.focus(); }
   else if (t.id === 'copy') { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1200); }
   else if (t.dataset.note != null) { const n = $('#note-' + t.dataset.note), show = n.hidden; n.hidden = !show; t.setAttribute('aria-expanded', show); t.textContent = show ? 'Hide note' : 'Add note'; if (show) n.querySelector('textarea').focus(); }
@@ -693,6 +730,7 @@ document.addEventListener('change', ev => {
 document.addEventListener('submit', ev => {
   if (ev.target.id === 'decision-form') { ev.preventDefault(); $('#dec-line').textContent = 'Preview only: nothing was sent.'; }
 });
+document.addEventListener('toggle', ev => { if (ev.target.id === 'hist-acc') histOpen = ev.target.open; }, true); /* toggle does not bubble; the open state survives a redraw */
 document.addEventListener('click', ev => { if (ev.target.id === 'cmt-send') { ev.preventDefault(); $('#cmt-line').textContent = 'Preview only: nothing was sent.'; } });
 
 document.addEventListener('keydown', ev => {
