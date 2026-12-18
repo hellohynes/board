@@ -10,3 +10,12 @@ export function openAsk(card) {
   const text = String(first.question || first.title || '').replace(/\s+/g, ' ').trim();
   return text ? { text, title: first.title || '', more: items.length - 1 } : null;
 }
+
+// A card that waits in To Do and carries no open question has no decision on it yet. The face then offers Go or Archive.
+// Cards that are done, being worked, blocked or in review are left alone, as are cards already waiting on a question.
+export function needsGoOrArchive(card) {
+  if (!card || card.archived) return false;
+  const col = card.ownCol || card.col;
+  if (col !== 'todo') return false;
+  return !openAsk(card);
+}

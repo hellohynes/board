@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openAsk } from '../src/lib/openask.js';
+import { needsGoOrArchive, openAsk } from '../src/lib/openask.js';
 
 const items = [
   { id: 'a', title: '1. Size', question: 'Keep the  figure\nat true size?' },
@@ -18,4 +18,12 @@ test('skips answered questions: the first open one leads', () => {
 test('has nothing for an answered or non-decision card', () => {
   assert.equal(openAsk({ decision: { items, open: [] } }), null);
   assert.equal(openAsk({}), null);
+});
+
+test('a To Do card with no open question needs Go or Archive; others do not', () => {
+  assert.equal(needsGoOrArchive({ col: 'todo' }), true);
+  assert.equal(needsGoOrArchive({ col: 'todo', decision: { items, open: ['a'] } }), false);
+  assert.equal(needsGoOrArchive({ col: 'progress' }), false);
+  assert.equal(needsGoOrArchive({ col: 'done' }), false);
+  assert.equal(needsGoOrArchive({ col: 'todo', archived: true }), false);
 });
