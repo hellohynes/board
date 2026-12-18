@@ -9,15 +9,19 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
-import { openDb, openReadOnly, storeIsSource } from '../lib/db.mjs';
+import { openDb, openReadOnly } from '../lib/db.mjs';
+import { storeFor, refusal } from '../lib/storeguard.mjs';
 import { boardMcpServer } from '../lib/mcp.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf('--' + name); return i >= 0 && args[i + 1] ? args[i + 1] : fallback; };
-const dbFile = resolve(flag('db', process.env.BOARD_DB || resolve(process.cwd(), 'board.db')));
-const dir = resolve(flag('dir', process.env.BOARD_DIR || process.cwd()));
+// The board folder is --dir, BOARD_DIR, else the folder this script lives in: never the working folder (a client started in a repo would write its mirrors there).
+const HERE = fileURLToPath(new URL('..', import.meta.url));
+const env = { ...process.env, BOARD_DIR: flag('dir', process.env.BOARD_DIR), BOARD_DB: flag('db', process.env.BOARD_DB) };
+const { dir, dbFile, files, exists } = storeFor(HERE, env);
 const sessions = resolve(flag('sessions', process.env.BOARD_SESSIONS || resolve(homedir(), 'notes', 'sessions')));
-if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (run: node bin/db.mjs import)'); process.exit(1); }
+if (!files && !exists) { console.error(refusal('mcp.mjs', { dir, dbFile })); process.exit(3); }
+if (!existsSync(dbFile)) { console.error('no database at ' + dbFile + ' (BOARD_STORE=files still needs one to read; run: node bin/db.mjs import)'); process.exit(1); }
 
 const rw = openDb(dbFile), db = openReadOnly(dbFile);
 // The board skills (skills/*/SKILL.md) are served over MCP when the client supports the Skills extension.
@@ -28,7 +32,7 @@ const closeDbs = () => { if (closed) return; closed = true; try { db.close(); } 
 process.stdout.on('error', e => { if (e.code === 'EPIPE') process.exit(0); throw e; });
 
 const handle = serveStdio(() => {
-  const server = boardMcpServer({ db, rw, dir, sessions, store: storeIsSource(dir), skills, version: '0.2.0' });
+  const server = boardMcpServer({ db, rw, dir, sessions, store: !files, skills, version: '0.2.0' });
   server.server.onclose = closeDbs;
   return server;
 });

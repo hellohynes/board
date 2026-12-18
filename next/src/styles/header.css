@@ -9,12 +9,33 @@
   .fresh--warn .fresh__ico { color: var(--dt-color-foreground-warning); }
   .fresh[data-state="connecting"] .fresh__ico { color: var(--dt-color-foreground-tertiary); }
   .refresh { flex: none; white-space: nowrap; }
+  /* the Columns menu: one row per column, name and count on the left, Auto / Show / Hide on the right */
+  .cols-menu { flex: none; position: relative; }
+  .cols-menu__hidden { font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); color: var(--dt-color-foreground-warning); white-space: nowrap; }
+  .cols-pop { inline-size: var(--dt-layout-500); max-inline-size: calc(100vw - var(--dt-spacing-400)); max-block-size: 70vh; overflow-y: auto; padding: var(--dt-spacing-50); }
+  .cols-pop__head { padding: var(--dt-spacing-25) var(--dt-spacing-100); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); text-transform: uppercase; color: var(--dt-color-foreground-tertiary); }
+  .cols-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--dt-spacing-25); }
+  .cols-row { display: flex; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-50) var(--dt-spacing-100); border-radius: var(--dt-size-radius-300); }
+  .cols-row:hover, .cols-row:has(:focus-visible) { background: var(--dt-color-surface-moderate); }
+  .cols-row__name { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cols-row__n { color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); font-variant-numeric: tabular-nums; min-inline-size: var(--dt-spacing-200); text-align: end; }
+  .cols-pop__note { margin: 0; padding: var(--dt-spacing-100); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .panel-mode__check { display: inline-flex; margin-inline-end: var(--dt-spacing-50); }
+
+  /* One row from 1240 px up: when the bar is tight the search field gives up room first (a stale or offline indicator adds a button). Narrower, the bar wraps to a second row so nothing is cut off. */
+  @media (min-width: 1280px) {
+    .top { flex-wrap: nowrap; }
+    .search { min-width: var(--dt-layout-200); }
+    .top .d-btn { white-space: nowrap; }
+  }
+  /* the card count is the first thing to go when the bar is tight (a stale indicator, a Columns chip): below 1400 px it shows only while a search or filter is on */
+  @media (max-width: 1399px) {
+    .shown:not([data-active]) { display: none; }
+  }
 
   @media (max-width: 760px) {
     .view-tabs { order: 1; }
-    .fresh, .waiting-count, #settings-btn, #chat-btn { order: 2; }
-    .fresh__when { display: none; }
+    .fresh, #menu-btn, #chat-btn { order: 2; }
     .panel-mode { display: none; } /* Beside and Over mean nothing on a phone: the panel is full screen */
   }
 

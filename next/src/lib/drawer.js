@@ -1,7 +1,8 @@
 // The drawer's state machine: which view is open, where focus goes on open and close, the #card= address, toasts, archive and restore.
 // Ported from app/src/board.js (openView, closeDrawer, syncHash, openFromHash, toast, setArchived).
 import { computed, nextTick, ref } from 'vue';
-import { cardById, effortCards, postJson, reloadState, ui } from '../store.js';
+import { atId, cardById, effortCards, laneCards, postJson, reloadState, ui } from '../store.js';
+import { stepIndex } from './step.js';
 import { findCard, format, parse } from './hash.js';
 import { isEffortId } from './effortcard.js';
 import { resolveCard } from './effortcards.js';
@@ -12,18 +13,19 @@ export const DRAWER_MIN = 320, DRAWER_SHARE = 0.33;
 export const winW = ref(window.innerWidth);
 window.addEventListener('resize', () => { winW.value = window.innerWidth; });
 const clampW = (n, max) => Math.max(DRAWER_MIN, Math.min(max, n));
-// A custom property is not resolved by getComputedStyle, so measure it once with a probe element.
-let cssDefault = 0;
+// A custom property is not resolved by getComputedStyle, so measure it with a probe element. Reading winW makes every caller measure again when the window is resized
+// (the default is a share of the window, so a width measured at 1440 must not be reused at 1100 or 2560).
 function drawerCssDefault() {
-  if (cssDefault || !document.body) return cssDefault || Math.round(window.innerWidth * DRAWER_SHARE);
+  const w = winW.value;
+  if (!document.body) return Math.round(w * DRAWER_SHARE);
   const probe = document.createElement('div');
   probe.style.cssText = `position: absolute; visibility: hidden; pointer-events: none; width: var(--board-drawer-width, ${DRAWER_SHARE * 100}vw)`;
   document.body.appendChild(probe);
-  cssDefault = probe.getBoundingClientRect().width;
+  const px = probe.getBoundingClientRect().width;
   probe.remove();
-  return cssDefault;
+  return px;
 }
-export const defaultWidth = max => clampW(Math.round(drawerCssDefault()), max);
+export const defaultWidth = max => clampW(Math.round(narrow.value ? winW.value * 0.5 : drawerCssDefault()), max); // floating over a narrow window it takes half of it, so a question still has room
 export const drawerWidth = max => (ui.drawerW > 0 ? clampW(ui.drawerW, max) : defaultWidth(max));
 
 // The phone layout (up to 760 px) shows the drawer full screen over the page, like Over.
@@ -31,7 +33,12 @@ const mq = window.matchMedia('(max-width: 760px)');
 export const mobile = ref(mq.matches);
 mq.addEventListener('change', e => { mobile.value = e.matches; });
 // While an Over drawer (or the phone's full-screen drawer) covers the page, the page behind it is inert: no hover, clicks or focus.
-export const overlayActive = computed(() => !!ui.view && (ui.mode === 'overlay' || mobile.value));
+// Up to 900 px the board is too narrow to share with a panel (one column would be left), so the panel floats over it, as Over does, whatever Settings says.
+const mqNarrow = window.matchMedia('(max-width: 900px)');
+const narrow = ref(mqNarrow.matches);
+mqNarrow.addEventListener('change', e => { narrow.value = e.matches; });
+export const panelMode = computed(() => (ui.mode === 'overlay' || narrow.value ? 'overlay' : 'push'));
+export const overlayActive = computed(() => !!ui.view && (panelMode.value === 'overlay' || mobile.value));
 
 let returnEl = null; // where focus goes back to when a view opened from a header button or a Streams row closes
 
@@ -62,7 +69,66 @@ export async function openView(view, from) {
   await nextTick();
   // The drawer itself takes focus (no ring, it is not a control); chat and new effort open on their text field.
   focusEl(document.getElementById(view.type === 'chat' ? 'chat-text' : view.type === 'effort' ? 'effort-text' : 'drawer'));
+  await afterLayout();
+  revealCard(atId.value);
 }
+
+// ---------- keep the open card in sight ----------
+// The panel narrows the board, so the card you clicked can end up under it. Two animation frames after the open the new width is laid out
+// (the panel measures its work area once mounted): then the card's column is scrolled into the board, and the card into its list.
+const afterLayout = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const REVEAL_PAD = 16; // px of air kept around the card
+export function revealCard(id) {
+  const btn = id && document.querySelector(`#board [data-open="${CSS.escape(id)}"]`);
+  const card = btn && btn.closest('.card'), col = card && card.closest('.col'), board = document.getElementById('board');
+  if (!card || !col || !board) return;
+  // sideways: the whole column, so the card is not cut by the board's edge or by the panel (a column wider than the board lines up with its left edge)
+  const b = board.getBoundingClientRect(), c = col.getBoundingClientRect();
+  if (c.width + 2 * REVEAL_PAD > b.width || c.left < b.left + REVEAL_PAD) board.scrollLeft += c.left - (b.left + REVEAL_PAD);
+  else if (c.right > b.right - REVEAL_PAD) board.scrollLeft += c.right - (b.right - REVEAL_PAD);
+  // up or down: the card inside its own list (a card taller than the list lines up with the list's top)
+  const list = card.closest('.col__cards');
+  if (list) {
+    const l = list.getBoundingClientRect(), k = card.getBoundingClientRect();
+    if (k.height > l.height || k.top < l.top) list.scrollTop += k.top - l.top;
+    else if (k.bottom > l.bottom) list.scrollTop += k.bottom - l.bottom;
+  }
+}
+// ---------- step through the cards, and move on after an answer ----------
+// The cards in the order the board draws them: columns left to right, cards top to bottom. A closed or hidden column draws none, so its cards are skipped.
+const drawnButtons = () => [...document.querySelectorAll('#board .card [data-open]')];
+// Opens the next (dir 1) or previous (dir -1) card and keeps focus on the list, so the next press carries on; the card is scrolled into view (revealCard, run by the open).
+// Returns false when there is no such card.
+export async function stepCard(dir) {
+  const btns = drawnButtons(), ids = btns.map(b => b.getAttribute('data-open'));
+  const i = stepIndex(btns.length, atId.value ? ids.indexOf(atId.value) : -1, dir);
+  if (i < 0) return false;
+  await openCard(ids[i]);
+  const back = document.querySelector(`#board [data-open="${CSS.escape(ids[i])}"]`);
+  if (back) focusEl(back);
+  return true;
+}
+// Settings, "Open the next waiting card after I answer": when an answer to the open card has gone out, remember the waiting cards in the order they are drawn;
+// once the board's next update moves the answered card out of Waiting, open the first one after it that still waits (else the nearest one before it).
+// It does nothing if you opened another card meanwhile, or if the card still waits on you (more questions to answer).
+let advance = null; // { id: the card on the board, sel: the open card, order: waiting card ids, at }
+export function armAdvance(cardId) {
+  if (!ui.advance || ui.sel !== cardId) return;
+  const drawn = [...document.querySelectorAll('#col-waiting .card [data-open]')].map(b => b.getAttribute('data-open'));
+  advance = { id: atId.value || cardId, sel: cardId, order: drawn.length ? drawn : laneCards.value.filter(c => c.col === 'waiting').map(c => c.id), at: Date.now() };
+}
+export function checkAdvance() {
+  const a = advance; if (!a) return;
+  if (ui.sel !== a.sel || Date.now() - a.at > 120000) { advance = null; return; }
+  const lane = id => laneCards.value.find(c => c.id === id);
+  const here = lane(a.id);
+  if (here && here.col === 'waiting') return;
+  advance = null;
+  const i = a.order.indexOf(a.id);
+  const next = [...a.order.slice(i + 1), ...a.order.slice(0, Math.max(i, 0)).reverse()].find(id => { const c = lane(id); return c && c.col === 'waiting'; });
+  if (next) openCard(next);
+}
+
 // An older round that was folded into its effort opens the effort's card, with that round named so its History group opens.
 // An effort whose only open item is one question waiting on you opens straight to that question (its header links back to the effort).
 export function soleQuestion(effortId) {
@@ -80,7 +146,7 @@ export const openCard = id => {
 
 export async function closeDrawer() {
   if (!ui.view) return;
-  const id = ui.sel, ret = returnEl;
+  const id = atId.value || ui.sel, ret = returnEl; // the board card that stands for the open view (an effort with one question: the effort card)
   ui.view = null; ui.sel = null; returnEl = null;
   syncHash();
   await nextTick(); // the page must be live again (not inert) before focus goes back

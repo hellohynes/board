@@ -4,7 +4,8 @@
 // The panel itself never changes with the view; the aside keeps the label "Card details" for every view, as the current page does.
 // Props: chat (the body does not scroll as a whole, the chat thread does). Slot: default = DrawerHead + the view's sections.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { DRAWER_MIN, drawerWidth } from '../../lib/drawer.js';
+import { DRAWER_MIN, drawerWidth, overlayActive } from '../../lib/drawer.js';
+import { atId } from '../../store.js';
 import DrawerHandle from './DrawerHandle.vue';
 
 defineProps({ chat: { type: Boolean, default: false } });
@@ -27,6 +28,16 @@ function syncSticky() {
   body.style.setProperty('--drawer-foot-h', (foot ? foot.offsetHeight : 0) + 'px');
   sticky.disconnect(); if (head) sticky.observe(head); if (foot) sticky.observe(foot);
 }
+// Shift+Tab from the panel's first stop (the panel itself, or its resize handle) goes back to the card it opened from, not to the last control on the board.
+function onKeydown(e) {
+  if (e.key !== 'Tab' || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || overlayActive.value) return;
+  const first = root.value.querySelector('[role="separator"]');
+  if (e.target !== root.value && e.target !== first) return;
+  const back = atId.value && document.querySelector(`#board [data-open="${CSS.escape(atId.value)}"]`);
+  if (!back) return;
+  e.preventDefault();
+  back.focus({ preventScroll: true });
+}
 const queueSync = () => { if (!raf) raf = requestAnimationFrame(syncSticky); };
 onMounted(() => {
   work = root.value.parentElement;
@@ -44,7 +55,7 @@ onBeforeUnmount(() => { if (ro) ro.disconnect(); if (sticky) sticky.disconnect()
 </script>
 
 <template>
-  <aside id="drawer" ref="root" class="drawer" tabindex="-1" role="complementary" aria-label="Card details" :style="{ '--drawer-w': width + 'px' }">
+  <aside id="drawer" ref="root" class="drawer" tabindex="-1" role="complementary" aria-label="Card details" :style="{ '--drawer-w': width + 'px' }" @keydown="onKeydown">
     <drawer-handle :max="max" />
     <div id="drawer-body" ref="bodyEl" class="drawer__body" :class="{ 'drawer__body--chat': chat, 'drawer__body--scrolled': scrolled }" @scroll.passive="scrolled = $event.target.scrollTop > 0">
       <slot />

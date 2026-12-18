@@ -48,7 +48,7 @@ import { codeBook, resolveCardRef, looksLikeCode } from './lib/cardcodes.mjs';
 import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, holdStalePending, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
 import { runDoneArchive } from './lib/donearchive.mjs';
@@ -94,7 +94,7 @@ import { markRead, readMarks } from './lib/briefing/read.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
-import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
+import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder, expireStale } from './lib/agents.mjs';
 import { workerStatusByCard } from './lib/workerstatus.mjs';
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
@@ -103,11 +103,13 @@ import { createSpawner } from './lib/spawn.mjs';
 import { readSpawnSettings, saveSpawnSettings } from './lib/spawnsettings.mjs';
 import { createSweeper } from './lib/sweeper.mjs';
 import { runOp, runBatch, listOps } from './lib/ops.mjs';
+import { backupIfDue, backupsDirOf } from './lib/backup.mjs';
 import { addIdeaAndAsk, ideasByEffort } from './lib/ideas.mjs';
 import { findMatches, findEfforts, resolveEffort, survivorOf } from './lib/matches.mjs';
 import { applyModelToCards, modelInUse, modelPayload } from './lib/modelstate.mjs';
 import { rollupFromCards, saveEffortCols } from './lib/rollup.mjs';
 import { planCommand, runCommand } from './lib/command.mjs';
+import { writeFileAtomic } from './lib/atomic.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
@@ -176,6 +178,7 @@ export async function startBoard(opts = {}) {
   const mirrors = useDb() ? createMirrors({ db, dir: DIR, log }) : null;
   const flushNow = () => { if (mirrors) mirrors.flush(); };
   if (mirrors) { const r = flushMirrors(db, { dir: DIR, verify: true }); for (const f of r.failed) log(`mirror ${f.kind} not written: ${f.error}`); } // a hand-edited copy is put back
+  if (useDb()) { const cut = holdStalePending(db); if (cut.length) log('held', cut.length, 'send(s) a restart had cut off:', cut.join(', ')); } // a send still pending at start has no hc call behind it: the sweep sends it again
   const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
 
   // ---- the agent registry (lib/agents.mjs): cards point at roles; a role resolves to its current live holder when a send is typed.
@@ -476,15 +479,14 @@ export async function startBoard(opts = {}) {
     const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
     if (useDb()) {
       try {
-        const q = terms.map(t => '"' + t.replace(/"/g, '""') + '"*').join(' AND ');
-        return { events: searchEvents(db, q, Math.min(Math.max(limit, 1), 50)).map(e => ({ seq: e.seq, at: e.at, kind: e.kind, taskId: e.task_id, streamId: e.stream_id, snippet: e.snippet })) };
+        return { events: searchEvents(db, terms.join(' '), Math.min(Math.max(limit, 1), 50)).map(e => ({ seq: e.seq, at: e.at, kind: e.kind, taskId: e.task_id, streamId: e.stream_id, snippet: e.snippet })) };
       } catch (e) { return { events: [], error: 'search failed: ' + e.message }; }
     }
     const { events } = readEvents(join(DIR, 'events.jsonl'));
     return { events: events.filter(e => terms.every(t => (String(e.facts) + ' ' + e.kind + ' ' + e.card).toLowerCase().includes(t))).slice(-limit).reverse().map(e => ({ at: e.at, kind: e.kind, taskId: e.card, snippet: clip(e.facts, 160) })) };
   }
   // Store mode keeps the derived state in one cache row (the scribe reads it there); file mode keeps live.json for the file-mode scribe.
-  function persistLive() { if (useDb()) { try { writeLiveCache(db, liveObject()); } catch (e) { log('live cache write failed:', e.message); } return; } try { const t = LIVE_FILE + '.tmp'; writeFileSync(t, JSON.stringify(liveObject(), null, 1) + '\n'); renameSync(t, LIVE_FILE); } catch (e) { log('live.json write failed:', e.message); } }
+  function persistLive() { if (useDb()) { try { writeLiveCache(db, liveObject()); } catch (e) { log('live cache write failed:', e.message); } return; } try { writeFileAtomic(LIVE_FILE, JSON.stringify(liveObject(), null, 1) + '\n'); } catch (e) { log('live.json write failed:', e.message); } }
   let stateRev = 0; // moves on every state push: the briefing cache is keyed on it
   function broadcast() {
     stateRev += 1;
@@ -1020,7 +1022,40 @@ export async function startBoard(opts = {}) {
     }).finally(() => { stuckSweep = null; });
     return stuckSweep;
   }
-  const heldTimer = setInterval(() => { (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); sweepStuck().catch(e => log('stuck sweep failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  // A holder whose terminal hc no longer lists (or lists as finished) stops being the role's holder (lib/agents.mjs expireStale), so routing and the registry skip it.
+  // hc is asked at most once a minute; when it cannot answer nothing expires.
+  let lastExpire = 0;
+  async function expireStaleHolders({ force = false } = {}) {
+    if (!useDb() || (!force && Date.now() - lastExpire < 60000)) return [];
+    lastExpire = Date.now();
+    const ls = await hcLs();
+    if (!ls.ok) return [];
+    const gone = expireStale(regDb, { terminals: ls.terminals });
+    for (const g of gone) log('expired holder', g.role, g.address, g.why);
+    return gone;
+  }
+  // A pending send that nothing is sending now (not in flight) and is older than 30 s is a cut-off one: hold it so releaseHeld retries it.
+  function holdCutOffSends() {
+    if (!useDb()) return;
+    const cut = holdStalePending(db, { skip: inflight });
+    if (cut.length) { log('held', cut.length, 'cut-off send(s):', cut.join(', ')); afterWrite(reloadInbox); }
+  }
+  const heldTimer = setInterval(() => { holdCutOffSends(); expireStaleHolders().catch(e => log('holder expiry failed:', e.message)); (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); sweepStuck().catch(e => log('stuck sweep failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  expireStaleHolders({ force: true }).then(() => releaseHeld()).catch(e => log('holder expiry failed:', e.message));
+
+  // ---- a daily copy of the store (lib/backup.mjs): shortly after start (unless one under 23 h old exists) and every 24 h, into <board dir>/backups,
+  // then copies older than 14 days go (the newest 3 are kept whatever their age). A failed copy is logged and tried again at the next tick.
+  const NO_BACKUP = opts.noBackup ?? process.env.BOARD_NO_BACKUP === '1';
+  const backupDir = backupsDirOf(DB_FILE);
+  function dailyBackup() {
+    if (!useDb() || NO_BACKUP || closing) return;
+    try {
+      const r = backupIfDue(DB_FILE, backupDir);
+      if (r.file) log('backup', r.file, r.removed.length ? `(rotated away ${r.removed.join(', ')})` : '');
+    } catch (e) { log('backup failed:', e.message); }
+  }
+  const backupFirst = setTimeout(dailyBackup, opts.backupDelayMs ?? 5000); backupFirst.unref();
+  const backupTimer = setInterval(dailyBackup, opts.backupEveryMs ?? 24 * 3600e3); backupTimer.unref();
 
   // ---- POST /api/hooks/stop: the Claude Code Stop hook. The body is the hook's JSON (session_id, stop_hook_active, ...), X-Hc-Terminal the caller's terminal (may be empty).
   // The answer is an empty 200 (nothing to deliver, caller unknown, loop guard, kill switch off, any error: it fails open) or { decision: 'block', reason }
@@ -1827,7 +1862,7 @@ export async function startBoard(opts = {}) {
     log(`board on http://127.0.0.1:${boundPort}/  dir=${DIR}  chief=${CHIEF}${NO_DERIVE ? '  (no live derive)' : ''}${useDb() ? '  (store)' : ''}`);
     spawner.start(); // reconciles runs that ended while the board was down, then watches the running ones
     rules.start(); // marks a job the last run left running as interrupted, then runs the queued jobs
-    ok({ port: boundPort, dir: DIR, mirrors, boardBuilds: () => boardBuilds, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearInterval(briefingTimer); clearTimeout(summaryEventTimer); if (summaryWriter) summaryWriter.stop(); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
+    ok({ port: boundPort, dir: DIR, mirrors, boardBuilds: () => boardBuilds, scribe: NO_SCRIBE ? null : { stop: () => { clearInterval(scribeLoopTimer); scribeLoopTimer = null; clearInterval(sweepTimer); clearTimeout(sweepFirst); } }, close: () => { closing = true; spawner.close(); rules.stop(); if (sweeper) sweeper.stop(); refStopped = true; clearTimeout(refTimer); clearInterval(timer); clearTimeout(notifyTimer); for (const t of userEventTimers.values()) clearTimeout(t); clearInterval(beat); clearInterval(heldTimer); clearTimeout(backupFirst); clearInterval(backupTimer); clearInterval(briefingTimer); clearTimeout(summaryEventTimer); if (summaryWriter) summaryWriter.stop(); clearInterval(connectorTimer); clearTimeout(connectorFirst); for (const t of directTimers) { clearTimeout(t); clearInterval(t); } clearInterval(scanPoll); clearInterval(scribeLoopTimer); clearInterval(sweepTimer); clearTimeout(sweepFirst); clearTimeout(scanTimer); clearTimeout(streamTimer); clearTimeout(repliesTimer); clearTimeout(archiveTimer); clearTimeout(cardsTimer); clearTimeout(storeTimer); clearInterval(externalTimer); if (mirrors) mirrors.close(); if (cardsWatcher) cardsWatcher.close(); if (streamsWatcher) streamsWatcher.close(); watcher.close(); if (sessionsWatcher) sessionsWatcher.close(); for (const r of clients) r.end(); return Promise.resolve(mcpHandler.close()).catch(() => {}).then(() => Promise.all([rules.idle(), spawner.close(), sweeper ? sweeper.idle() : null])).then(() => new Promise(done => server.close(() => { for (const c of mcpOwn) { try { c.close(); } catch (e) { /* already closed */ } } try { if (db) db.close(); } catch (e) { /* already closed */ } done(); }))); }, state: S });
   }));
 }
 

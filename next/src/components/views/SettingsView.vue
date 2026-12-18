@@ -5,7 +5,7 @@
 import { onMounted, reactive, ref, watch } from 'vue';
 import { DtButton, DtButtonGroup, DtCheckbox, DtInput, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconCheckCircleFilled, DtIconMonitor, DtIconMoon, DtIconSun } from '@dialpad/dialtone-icons/vue';
-import { HDR, persist, server, setColAsk, stages, ui } from '../../store.js';
+import { HDR, persist, server, setAdvance, setColAsk, stages, ui } from '../../store.js';
 import { KIND_LABELS, STAGE_KINDS } from '../../lib/columns.js';
 import { setColor, setMode, themeList } from '../../lib/theme.js';
 import { hasCustomSort, resetSorts } from '../../lib/lanes.js';
@@ -157,10 +157,12 @@ async function addStage() {
         <template #startIcon><dt-icon-check-circle-filled v-if="ui.mode === id" size="200" class="panel-mode__check" /></template>{{ name }}
       </dt-button>
     </dt-button-group>
-    <p class="settings-note">Beside opens cards next to the board. Over opens them over the board.</p>
+    <p class="settings-note">Beside opens cards next to the board. Over opens them over the board. In a window 900 px wide or less, cards always open over the board.</p>
   </section>
   <section>
     <h3>Board</h3>
+    <dt-checkbox :model-value="ui.advance" label="Open the next waiting card after I answer" @update:model-value="setAdvance" />
+    <p class="settings-note">When an answer goes out and the card leaves Waiting on you, the panel opens the next card that is waiting. Off by default. J, K and the up and down arrows step through the cards whenever a card is open.</p>
     <dt-checkbox :model-value="ui.colAsk" label="Ask before applying a column width to every column" @update:model-value="setColAsk" />
     <p class="settings-note">The question shown after you resize a column. Turn it back on here if you chose "Don't ask me again".</p>
     <dt-button importance="outlined" size="200" class="reset-sorts" :disabled="!hasCustomSort()" @click="resetSorts">Reset sorts</dt-button>

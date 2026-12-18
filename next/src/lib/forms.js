@@ -8,6 +8,7 @@ import { draftOf, drafts, flushDrafts, holdDrafts } from './draftsSync.js';
 import { compactDec } from './drafts.js';
 import { countOpen, describeSend, formItems, isNoteOnly, readAnswers } from './rounds.js';
 import { attList, takeAtt } from './attachments.js';
+import { armAdvance } from './drawer.js';
 
 // ---------- drafts: kept in lib/draftsSync.js, so a state push or a soft re-render never loses what was typed ----------
 export { draftOf };
@@ -84,7 +85,7 @@ export async function sendEntry(entry) {
     const r = await fetch('/api/' + entry.kind, { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, HDR), body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (j.saved) entry.saved = true; if (j.second) entry.second = true;
-    if (r.ok && j.ok) { entry.status = 'sent'; entry.deliveredTo = j.delivery && j.delivery.label; if (entry.effort && j.record) entry.cardId = j.record.cardId; } else { entry.status = j.delivery && j.delivery.status === 'held' ? 'held' : 'failed'; entry.error = j.error || ('HTTP ' + r.status); }
+    if (r.ok && j.ok) { entry.status = 'sent'; entry.deliveredTo = j.delivery && j.delivery.label; if (entry.effort && j.record) entry.cardId = j.record.cardId; if (entry.kind === 'answer') armAdvance(entry.cardId); } else { entry.status = j.delivery && j.delivery.status === 'held' ? 'held' : 'failed'; entry.error = j.error || ('HTTP ' + r.status); }
   } catch (e) { entry.status = 'failed'; entry.error = (e && e.message) || 'network error'; }
 }
 // The entry joins the pending list (until the server's record shows up in live.inbox) and is sent. Mutations go through the reactive copy so the page follows them.
