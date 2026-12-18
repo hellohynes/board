@@ -20,7 +20,7 @@ const onSearch = v => { raw.value = v; ui.q = String(v).trim().toLowerCase(); };
 
 const shown = computed(() => {
   const all = drawnCount.value;
-  return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
+  return filtering.value ? `${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
 const GROUPS = [['stage', 'Stage'], ['area', 'Area']]; // "Columns:" is in the group's label; each button says what the columns are
@@ -71,7 +71,6 @@ watch(() => fresh.value.needButton, (now, was) => {
     </div>
     <stream-filter />
     <chip-filters />
-    <span v-if="ui.page === 'board'" class="groupby__l" aria-hidden="true">Columns</span>
     <dt-button-group v-if="ui.page === 'board'" class="groupby" role="group" aria-label="Columns: Stage or Area">
       <dt-button v-for="[id, name] in GROUPS" :key="id" importance="outlined" size="200" :data-group-by="id" :aria-pressed="String(ui.groupBy === id)" :active="ui.groupBy === id" :title="`Columns: ${name}`" @click="setGroupBy(id)">{{ name }}</dt-button>
     </dt-button-group>

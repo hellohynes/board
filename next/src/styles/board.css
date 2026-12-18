@@ -208,6 +208,11 @@
   .lane-group__n { color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
   .new-mark { flex: none; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); }
   /* a closed column is a narrow strip: one button with the dot, the name (turned sideways) and the count */
+  /* The stage view fits its columns to the board: they share what is there down to a floor, so five stages (Done is a strip until opened) show without sideways scrolling beside the panel.
+     The Area view has nine, keeps full width and scrolls. */
+  @media (min-width: 761px) {
+    .board[data-group="stage"] .col:not(.is-collapsed) { flex: 0 1 var(--w, var(--board-column-width)); min-width: var(--board-col-fit-min, var(--dt-layout-300)); }
+  }
   .col.is-collapsed { flex-basis: var(--dt-layout-75); width: var(--dt-layout-75); }
   .col.is-collapsed .col__head { flex-direction: column; padding: var(--dt-spacing-200) 0; gap: var(--dt-spacing-200); }
   .col.is-collapsed .col__title { writing-mode: vertical-rl; }
@@ -269,7 +274,7 @@
   .card__progress { display: block; flex: none; width: var(--board-progress-width); }
   /* the tray is 6px tall (the design's tray), thinner than Dialtone's default progress bar */
   .card__progress .d-progress-bar { --progress-bar-size: var(--dt-spacing-75); }
-  .card__row-right { display: flex; align-items: center; gap: var(--dt-spacing-100); margin-inline-start: auto; min-width: 0; }
+  .card__row-right { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--dt-spacing-25) var(--dt-spacing-100); margin-inline-start: auto; min-width: 0; }
   .prs__more { align-self: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); white-space: nowrap; }
   .card__row .age { white-space: nowrap; flex: none; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
   .card__row-right .d-badge { flex: none; }

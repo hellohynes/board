@@ -78,8 +78,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) ui.n
 const board = computed(() => server.value.board);
 // The board's columns: the server's stages when it sends them, else the hand list (COLS). Ordered by sort, Done closed by default.
 export const stages = computed(() => stageCols(server.value.stages));
-// What the board draws: no Done column. Finished work is archived, and search finds it (a done card stays in the data, just not on the board).
-export const boardStages = computed(() => stages.value.filter(s => s.kind !== 'done'));
+// What the board draws: every stage, Done included. Done starts as a narrow strip (closedByDefault) and its cards leave by the Done auto-archive.
+export const boardStages = computed(() => stages.value);
 export const live = computed(() => server.value.live);
 export const streamById = computed(() => Object.fromEntries(board.value.streams.map(s => [s.id, s])));
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
@@ -272,7 +272,7 @@ export function setColMode(id, mode) {
   persist();
 }
 export const colHidden = id => colMode(id) === 'hide';
-// The columns of the current mode: the stages without Done, or the areas. The Columns menu lists these, and Show, Auto and Hide apply to them.
+// The columns of the current mode: the five stages, or the areas. The Columns menu lists these, and Show, Auto and Hide apply to them.
 export const boardCols = computed(() => (ui.groupBy === 'area' ? AREA_COLS : boardStages.value));
 // The columns the board draws: every column of the mode except the ones you hid.
 export const shownCols = computed(() => boardCols.value.filter(c => !colHidden(c.id)));
@@ -292,7 +292,7 @@ export function stageChipOf(c) {
   return { id: c.col, kind: c.col, title: String(c.col || ''), color: PAUSED_COL.color };
 }
 // cards that match the search and the stream filter, whether or not their column is open
-// The cards the board draws. Stage view: the stages without Done and without the columns you hid, plus Paused and On hold. Area view: every card (Done last in its column) in a column you did not hide.
+// The cards the board draws. Stage view: the stages you did not hide (a Done strip counts), plus Paused and On hold. Area view: every card (Done last in its column) in a column you did not hide.
 // The header counts these.
 const drawnIds = computed(() => new Set([...shownCols.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
 const drawn = c => (ui.groupBy === 'area' ? !colHidden(areaColOf(c)) : drawnIds.value.has(c.col));

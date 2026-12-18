@@ -31,7 +31,7 @@ test('a payload from before the five stages does not crash and lands in the five
   assert.deepEqual([by.chief.col, by.chief.status], ['progress', 'Chief replying']);
   assert.deepEqual([by.park.col, by.ready.col, by.ready.status], ['todo', 'review', 'Ready to merge']);
   assert.equal(by.odd.col, 'no-such-column', 'a column the page does not know is left as it came');
-  assert.deepEqual(S.boardStages.value.map(c => c.id), ['todo', 'progress', 'blocked', 'review'], 'five stages, Done is not a lane');
+  assert.deepEqual(S.boardStages.value.map(c => c.id), ['todo', 'progress', 'blocked', 'review', 'done'], 'five stages, Done is the last (a strip until opened)');
 });
 
 test('a current payload comes back untouched', () => {
@@ -84,7 +84,7 @@ test('Columns: Area regroups the same tasks by area, Unplaced holds the area-les
   ]));
   S.setGroupBy('stage');
   assert.equal(S.columnOf(S.cardById.value.ada), 'progress', 'Stage is the default view: the column is the stage');
-  assert.deepEqual(S.shownCols.value.map(c => c.id), ['todo', 'progress', 'blocked', 'review']);
+  assert.deepEqual(S.shownCols.value.map(c => c.id), ['todo', 'progress', 'blocked', 'review', 'done']);
 
   S.setGroupBy('area');
   assert.equal(S.ui.groupBy, 'area');

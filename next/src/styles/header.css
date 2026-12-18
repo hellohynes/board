@@ -11,9 +11,11 @@
   .refresh { flex: none; white-space: nowrap; }
   /* the Columns menu: one row per column, name and count on the left, Auto / Show / Hide on the right */
   .cols-menu { flex: none; position: relative; }
-  .groupby__l { flex: none; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .navbtns { display: flex; flex: none; gap: var(--dt-spacing-25); }
-  .chipf { display: flex; flex: 0 1 auto; align-items: center; gap: var(--dt-spacing-50); min-width: 0; }
+  .chipf { display: flex; flex: none; align-items: center; }
+  .groupby { flex: none; }
+  .filterbar { display: flex; align-items: center; gap: var(--dt-spacing-100); padding: var(--dt-spacing-50) var(--dt-spacing-200); border-bottom: var(--dt-size-border-100) solid var(--dt-color-border-subtle); min-width: 0; }
+  .filterbar__l { flex: none; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); }
   .chipf__on { display: flex; align-items: center; gap: var(--dt-spacing-50); margin: 0; padding: 0; list-style: none; min-width: 0; }
   .chipf__on li { min-width: 0; display: flex; }
   .chip--on { display: inline-flex; align-items: center; gap: var(--dt-spacing-50); border-color: var(--dt-color-border-brand); background: var(--dt-color-surface-moderate); color: var(--dt-color-foreground-primary); max-inline-size: var(--dt-layout-300); }

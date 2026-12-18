@@ -19,6 +19,7 @@ import AppHeader from './components/AppHeader.vue';
 import BoardView from './components/BoardView.vue';
 import NowPanel from './components/NowPanel.vue';
 import CommandBar from './components/CommandBar.vue';
+import FilterBar from './components/FilterBar.vue';
 import DrawerShell from './components/drawer/DrawerShell.vue';
 import CardDrawer from './components/drawer/CardDrawer.vue';
 import ToastHost from './components/drawer/ToastHost.vue';
@@ -110,6 +111,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
 <template>
   <div id="app-shell" class="app">
     <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" @command="ui.cmdOpen = !ui.cmdOpen" />
+    <filter-bar />
     <command-bar />
     <div id="work" class="work" :data-mode="panelMode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
       <now-panel v-if="ui.nowOpen" />
