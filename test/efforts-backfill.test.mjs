@@ -20,16 +20,16 @@ function store(file = ':memory:') {
     db.prepare("INSERT INTO streams (id, name, status, description) VALUES (?, ?, 'active', ?)").run(id, name, id === 'tooltip' ? 'ticket DLT-4053' : '');
   }
   const t = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, ref, source, updated_at, archived_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  t.run('a', 'tooltip', 'building', 'Tooltip card', null, 'scribe', '2026-12-10T10:00:00.000Z', null, '{}');
+  t.run('a', 'tooltip', 'progress', 'Tooltip card', null, 'scribe', '2026-12-10T10:00:00.000Z', null, '{}');
   t.run('b', null, 'review', 'A PR card', null, 'scribe', '2026-12-10T11:00:00.000Z', null, JSON.stringify({ stream: 'other' }));
-  t.run('c', null, 'waiting', 'Nobody knows | where', null, 'card-file', '2026-12-10T12:00:00.000Z', null, '{}');
+  t.run('c', null, 'blocked', 'Nobody knows | where', null, 'card-file', '2026-12-10T12:00:00.000Z', null, '{}');
   t.run('d', null, 'done', 'Old and archived', null, 'scribe', '2026-11-01T12:00:00.000Z', '2026-11-02T00:00:00.000Z', '{}');
-  t.run('e', 'lint', 'building', 'Lint card with a tooltip ticket', 'DLT-4053', 'scribe', '2026-12-10T13:00:00.000Z', null, '{}');
-  t.run('f', null, 'building', 'Field card', null, 'scribe', '2026-12-10T14:00:00.000Z', null, JSON.stringify({ stream: 'lint' }));
+  t.run('e', 'lint', 'progress', 'Lint card with a tooltip ticket', 'DLT-4053', 'scribe', '2026-12-10T13:00:00.000Z', null, '{}');
+  t.run('f', null, 'progress', 'Field card', null, 'scribe', '2026-12-10T14:00:00.000Z', null, JSON.stringify({ stream: 'lint' }));
   t.run('g', null, 'review', 'Finished PR card', null, 'card-file', '2026-12-10T15:00:00.000Z', null, '{}');
-  t.run('decision:2026-12-03/ask-ada-surface-proposal', 'ada-config-agent', 'waiting', 'Ask Ada surface', null, 'decision', '2026-12-10T16:00:00.000Z', null, JSON.stringify({ stream: 'ada-config-agent' }));
-  t.run('decision:2026-12-09/chat-r1', 'board', 'waiting', 'Chat', null, 'decision', '2026-12-09T10:00:00.000Z', null, '{}');
-  t.run('decision:2026-12-10/chat-r2', 'board', 'waiting', 'Chat round 2', null, 'decision', '2026-12-10T10:00:00.000Z', null, '{}');
+  t.run('decision:2026-12-03/ask-ada-surface-proposal', 'ada-config-agent', 'blocked', 'Ask Ada surface', null, 'decision', '2026-12-10T16:00:00.000Z', null, JSON.stringify({ stream: 'ada-config-agent' }));
+  t.run('decision:2026-12-09/chat-r1', 'board', 'blocked', 'Chat', null, 'decision', '2026-12-09T10:00:00.000Z', null, '{}');
+  t.run('decision:2026-12-10/chat-r2', 'board', 'blocked', 'Chat round 2', null, 'decision', '2026-12-10T10:00:00.000Z', null, '{}');
   const pr = db.prepare('INSERT INTO prs (task_id, repo, n, state) VALUES (?, ?, ?, ?)');
   pr.run('a', 'o/r', 5, 'open'); pr.run('b', 'o/r', 5, 'open'); pr.run('g', 'o/r', 9, 'merged');
   return db;
@@ -50,7 +50,7 @@ test('the plan stores only cards whose own stream names an effort; a PR, ticket 
   assert.deepEqual(plan.conflicts.map(r => [r.cardId, r.conflict.stream.effortId, r.conflict.fact.effortId]), [['e', 'lint', 'tooltip']]);
   assert.equal(plan.hidden.archived, 1);
   const text = renderReport(plan);
-  assert.match(text, /\| c \| Nobody knows \\\| where \| Waiting on you \|/, 'a pipe in a title cannot break the table');
+  assert.match(text, /\| c \| Nobody knows \\\| where \| Blocked \|/, 'a pipe in a title cannot break the table');
   assert.match(text, /\| e \| Lint card with a tooltip ticket \| lint \(stream\) \| tooltip \|/);
   db.close();
 });
@@ -114,7 +114,7 @@ test('apply never overwrites a link a person set, and never touches a tracker st
 test('an alias pair: either id resolves to one effort, the alias is stored, and the canonical id may differ from the stream id', () => {
   const db = store();
   db.prepare("INSERT INTO streams (id, name, status) VALUES ('skills-and-plugins', 'Skills and plugins', 'active')").run();
-  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, source, updated_at, data) VALUES ('s1', 'skills-and-plugins', 'building', 'Skills card', 'scribe', '2026-12-10T10:00:00.000Z', '{}'), ('s2', NULL, 'building', 'Skills card 2', 'scribe', '2026-12-10T10:00:00.000Z', ?)")
+  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, source, updated_at, data) VALUES ('s1', 'skills-and-plugins', 'progress', 'Skills card', 'scribe', '2026-12-10T10:00:00.000Z', '{}'), ('s2', NULL, 'progress', 'Skills card 2', 'scribe', '2026-12-10T10:00:00.000Z', ?)")
     .run(JSON.stringify({ stream: 'skills' }));
   // canonical = skills-and-plugins: both streams exist, so the one effort is the canonical stream's, and skills is the alias
   const plan = planBackfill(db, { now: when, aliases: [['skills', 'skills-and-plugins']] });

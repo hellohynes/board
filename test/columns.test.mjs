@@ -33,22 +33,22 @@ test('PR table: every row of the column rules', () => {
   row(d([2]), 'done', 'Closed, not merged', /PR #2 closed/);
   row(d([3]), 'review', 'Draft, awaiting review', /draft with no agent working/);
   row(d([15]), 'review', 'Draft, awaiting review');                    // failing checks do not make a draft Working
-  row(d([3], 't1'), 'building', 'Working', /agent is working/);        // a draft with an agent on the card stays Working
+  row(d([3], 't1'), 'progress', 'Working', /agent is working/);        // a draft with an agent on the card stays Working
   row(d([3], 't2'), 'review', 'Draft, awaiting review');               // an idle agent is not working
-  row(d([4]), 'ready', 'Mergeable', /approved and mergeable/);
-  row(d([14]), 'ready', 'Mergeable');                                  // no mergeState yet: mergeable=true counts as clean
-  row(d([5]), 'needs', 'Changes requested', /changes requested by automated review/); assert.equal(d([5]).blockedBy, 'automated review'); assert.equal(d([5]).stale, undefined);
-  row(d([6]), 'needs', 'Changes requested', /by human.*20 days \(stale\)/); assert.equal(d([6]).blockedBy, 'human'); assert.equal(d([6]).stale, true);
-  row(d([7]), 'needs', 'Conflicts', /merge conflicts/);
-  row(d([8]), 'needs', 'Checks failing', /failing checks/);
+  row(d([4]), 'review', 'Ready to merge', /approved and mergeable/);
+  row(d([14]), 'review', 'Ready to merge');                                  // no mergeState yet: mergeable=true counts as clean
+  row(d([5]), 'progress', 'Changes requested', /changes requested by automated review/); assert.equal(d([5]).blockedBy, 'automated review'); assert.equal(d([5]).stale, undefined);
+  row(d([6]), 'progress', 'Changes requested', /by human.*20 days \(stale\)/); assert.equal(d([6]).blockedBy, 'human'); assert.equal(d([6]).stale, true);
+  row(d([7]), 'progress', 'Conflicts', /merge conflicts/);
+  row(d([8]), 'progress', 'Checks failing', /failing checks/);
   row(d([9]), 'review', 'Awaiting review');                            // open, no decision, merge blocked only by the missing review
   row(d([10]), 'review', 'Awaiting review');                           // checks pending
   row(d([11]), 'review', 'Approved, waiting for checks');
-  row(d([12]), 'needs', 'Conflicts');                                  // approved but conflicting needs the author
+  row(d([12]), 'progress', 'Conflicts');                                  // approved but conflicting needs the author
   row(d([13]), 'review', 'Approved, not mergeable yet');
   // CLEAN counts required checks only: an optional check still running or failing must not read as Mergeable
-  row(d([16]), 'ready', 'Approved, checks running', /checks are still running/);
-  row(d([17]), 'ready', 'Approved, checks failing', /a check is failing/);   // failing wins over running
+  row(d([16]), 'review', 'Approved, checks running', /checks are still running/);
+  row(d([17]), 'review', 'Approved, checks failing', /a check is failing/);   // failing wins over running
 });
 
 test('stale applies to the Needs changes column only', () => {
@@ -62,16 +62,16 @@ test('several PRs: all merged -> Done; any open decides; the furthest-behind ope
   row(d([1, 1]), 'done', 'Done');
   row(d([1, 2]), 'done', 'Done', /merged/);                           // merged plus closed, none open
   row(d([2, 2]), 'done', 'Closed, not merged');
-  row(d([1, 6]), 'needs', 'Changes requested');                        // one merged, one open: the open one decides
+  row(d([1, 6]), 'progress', 'Changes requested');                        // one merged, one open: the open one decides
   row(d([2, 9]), 'review', 'Awaiting review');
   row(d([4, 9]), 'review', 'Awaiting review');                         // ready + review -> review
-  row(d([4, 4]), 'ready', 'Mergeable');
-  row(d([4, 16]), 'ready', 'Approved, checks running');              // one PR still running speaks for the card, whatever order they are listed in
-  row(d([16, 4]), 'ready', 'Approved, checks running');
-  row(d([16, 17]), 'ready', 'Approved, checks failing');
-  row(d([4, 17, 16]), 'ready', 'Approved, checks failing');
-  row(d([4, 7, 9]), 'needs', 'Conflicts');
-  row(d([3, 9], 't1'), 'building', 'Working');                        // a draft with its agent working is furthest behind
+  row(d([4, 4]), 'review', 'Ready to merge');
+  row(d([4, 16]), 'review', 'Approved, checks running');              // one PR still running speaks for the card, whatever order they are listed in
+  row(d([16, 4]), 'review', 'Approved, checks running');
+  row(d([16, 17]), 'review', 'Approved, checks failing');
+  row(d([4, 17, 16]), 'review', 'Approved, checks failing');
+  row(d([4, 7, 9]), 'progress', 'Conflicts');
+  row(d([3, 9], 't1'), 'progress', 'Working');                        // a draft with its agent working is furthest behind
   assert.equal(d([3, 9]).col, 'review', 'a draft and an open PR, nobody working: both are in review');
   assert.equal(d([99]).col, 'review', 'a PR with no live data but last seen open goes to review, never Done');
   const lastSeenMerged = deriveColumn({ ...card([99]), prs: [{ n: 99, repo: 'o/r', state: 'merged' }] }, live, NOW_MS);
@@ -79,9 +79,9 @@ test('several PRs: all merged -> Done; any open decides; the furthest-behind ope
 });
 
 test('terminals: working -> Building, finished terminal -> Idle, a PR beats the terminal', () => {
-  assert.equal(d([], 't1').col, 'building');
-  for (const t of ['t2', 't3', 't4']) assert.equal(d([], t).col, 'idle');
-  assert.equal(d([], 't5', { col: 'building' }).col, 'idle'); assert.match(d([], 't5', { col: 'building' }).from, /ended/);
+  assert.equal(d([], 't1').col, 'progress');
+  for (const t of ['t2', 't3', 't4']) assert.equal(d([], t).col, 'todo');
+  assert.equal(d([], 't5', { col: 'building' }).col, 'todo'); assert.match(d([], 't5', { col: 'building' }).from, /ended/);
   assert.equal(d([], 't5', { col: 'idle' }), null, 'a gone terminal moves only a card that claims to be Building');
   assert.equal(d([], 't5', { col: 'done' }), null);
   assert.equal(d([9], 't1').col, 'review');
@@ -93,9 +93,9 @@ test('applyColumns: evidence beats the stored col; pin and terminal-only moves o
     { ...card([6]), id: 'n', col: 'review', status: 'Awaiting review' }, { ...card([2]), id: 'x', col: 'review', status: 'Awaiting review' }, { ...card([5]), id: 'p', pin: true, col: 'review' }];
   const by = Object.fromEntries(applyColumns(cs, live, NOW_MS).map(c => [c.id, c]));
   assert.equal(by.a.col, 'done'); assert.equal(by.a.status, 'Done'); assert.equal(by.a.colFrom, 'PR #1 merged'); assert.equal(by.a.colHand, 'building');
-  assert.equal(by.b.col, 'building'); assert.equal(by.b.colFrom, undefined);
-  assert.equal(by.w.col, 'done', 'a Waiting card with no options whose PR merged is finished'); assert.equal(by.d.col, 'done'); assert.equal(by.i.col, 'idle'); assert.equal(by.i.status, 'Parked');
-  assert.equal(by.n.col, 'needs'); assert.equal(by.n.status, 'Changes requested'); assert.equal(by.n.stale, true); assert.equal(by.n.blockedBy, 'human'); assert.equal(by.n.colHand, 'review');
+  assert.equal(by.b.col, 'progress'); assert.equal(by.b.colFrom, undefined);
+  assert.equal(by.w.col, 'done', 'a Waiting card with no options whose PR merged is finished'); assert.equal(by.d.col, 'done'); assert.equal(by.i.col, 'todo'); assert.equal(by.i.status, 'Parked');
+  assert.equal(by.n.col, 'progress'); assert.equal(by.n.status, 'Changes requested'); assert.equal(by.n.stale, true); assert.equal(by.n.blockedBy, 'human'); assert.equal(by.n.colHand, 'review');
   assert.equal(by.x.col, 'done'); assert.equal(by.x.status, 'Closed, not merged'); assert.match(by.x.colFrom, /PR #2 closed/);
   assert.equal(by.p.col, 'review', 'pinned PR card keeps its column'); assert.equal(by.p.status, 'Working'); assert.equal(by.p.colFrom, undefined);
 });
@@ -109,12 +109,12 @@ test('applyColumns: a Waiting card follows its PR evidence; one with none stays 
   assert.equal(by.merged.col, 'done'); assert.equal(by['both-finished'].col, 'done');
   // A merged PR finishes the work a Waiting card was about: it leaves Waiting marked stale, even with options.
   for (const id of ['options', 'decision']) { assert.equal(by[id].col, 'done', id); assert.equal(by[id].stale, true, id); }
-  assert.notEqual(by.mixed.col, 'waiting', 'an open PR puts it in a PR column, not on your list');
-  assert.equal(by.nopr.col, 'waiting'); assert.equal(by.nopr.status, 'Awaiting you');
-  assert.equal(applyColumns([w('nopr', [])], {}, NOW_MS)[0].col, 'waiting', 'a Waiting card that asks nothing is a Do card and stays, even with no live data');
+  assert.notEqual(by.mixed.col, 'blocked', 'an open PR puts it in a PR column, not on your list');
+  assert.equal(by.nopr.col, 'blocked'); assert.equal(by.nopr.status, 'Needs decision');
+  assert.equal(applyColumns([w('nopr', [])], {}, NOW_MS)[0].col, 'blocked', 'a Waiting card that asks nothing is a Do card and stays, even with no live data');
   const quiet = applyColumns([w('quiet', [], { terminal: 't2' })], live, NOW_MS)[0];
-  assert.equal(quiet.col, 'waiting', 'an idle terminal is the normal state of a card handed to you');
-  assert.equal(applyColumns([w('options', [], { drawer: { options: [{ id: 'a', label: 'A' }] } })], {}, NOW_MS)[0].col, 'waiting', 'a card with options still waits');
+  assert.equal(quiet.col, 'blocked', 'an idle terminal is the normal state of a card handed to you');
+  assert.equal(applyColumns([w('options', [], { drawer: { options: [{ id: 'a', label: 'A' }] } })], {}, NOW_MS)[0].col, 'blocked', 'a card with options still waits');
 });
 test('a card is Blocked only when it names what it waits on, and never on a paused effort', () => {
   const idle = (id, status, extra = {}) => ({ ...card([]), id, col: 'idle', status, ...extra });
@@ -126,23 +126,23 @@ test('a card is Blocked only when it names what it waits on, and never on a paus
     idle('paused', 'Blocked', { stream: 'pz', drawer: { waitingOn: 'a deploy' } }),
     idle('hand-idle', 'Idle'),
   ], live, NOW_MS, { pausedStreams: new Set(['pz']) }).map(c => [c.id, c]));
-  assert.equal(by.bare.col, 'idle'); assert.equal(by.bare.status, 'Parked', 'a bare Blocked names nothing');
-  assert.equal(by.term.col, 'idle'); assert.equal(by.term.status, 'Parked', 'a blocked terminal with no named blocker is Parked');
-  assert.equal(by.me.col, 'idle', 'waiting on me is not an external blocker');
+  assert.equal(by.bare.col, 'todo'); assert.equal(by.bare.status, 'Parked', 'a bare Blocked names nothing');
+  assert.equal(by.term.col, 'todo'); assert.equal(by.term.status, 'Parked', 'a blocked terminal with no named blocker is Parked');
+  assert.equal(by.me.col, 'todo', 'waiting on me is not an external blocker');
   assert.equal(by.deploy.col, 'blocked', 'a deploy is specific');
   assert.equal(by.pr.col, 'blocked', 'another PR is specific');
   assert.equal(by.person.col, 'blocked', 'a person is specific');
   assert.equal(by.pinned.col, 'blocked', 'a pinned card is split too: Blocked is how the board draws that status, not a move');
-  assert.equal(by.paused.col, 'idle'); assert.equal(by.paused.status, 'Parked', 'a paused effort is never Blocked');
-  assert.equal(by['hand-idle'].col, 'idle');
+  assert.equal(by.paused.col, 'todo'); assert.equal(by.paused.status, 'Parked', 'a paused effort is never Blocked');
+  assert.equal(by['hand-idle'].col, 'todo');
 });
 test('Building only while a working agent terminal is attached; otherwise Idle', () => {
   const b = (id, terminal, extra = {}) => ({ ...card([]), id, col: 'building', status: 'Working', terminal, ...extra });
   const by = Object.fromEntries(applyColumns([b('working', 't1'), b('idle', 't2'), b('none', undefined), b('gone', 't5')], live, NOW_MS).map(c => [c.id, c]));
-  assert.equal(by.working.col, 'building');
-  assert.equal(by.idle.col, 'idle'); assert.equal(by.idle.status, 'Parked');
-  assert.equal(by.none.col, 'idle', 'no terminal attached: the stored Building column is not evidence');
-  assert.equal(by.gone.col, 'idle');
+  assert.equal(by.working.col, 'progress');
+  assert.equal(by.idle.col, 'todo'); assert.equal(by.idle.status, 'Parked');
+  assert.equal(by.none.col, 'todo', 'no terminal attached: the stored Building column is not evidence');
+  assert.equal(by.gone.col, 'todo');
 });
 test('a Waiting card whose PRs are all merged and tickets done is marked stale, not left waiting', () => {
   const done = { prs: { 'o/r#1': pr('merged'), 'o/r#2': pr('closed') }, jira: { 'DT-1': { status: 'Done' } }, agents: {} };
@@ -151,7 +151,7 @@ test('a Waiting card whose PRs are all merged and tickets done is marked stale, 
   assert.equal(out.col, 'done'); assert.equal(out.stale, true);
   // unknown ticket state is not "done": the card keeps waiting
   const unknown = applyColumns([c], { ...done, jira: {} }, NOW_MS)[0];
-  assert.equal(unknown.col, 'waiting'); assert.notEqual(unknown.stale, true);
+  assert.equal(unknown.col, 'blocked'); assert.notEqual(unknown.stale, true);
 });
 
 test('allLinkedFinished finds tickets in the title, drawer and comments, not only ref; an unknown ticket never finishes', () => {
@@ -169,7 +169,7 @@ test('allLinkedFinished finds tickets in the title, drawer and comments, not onl
 test('a structured review request keeps a Waiting card; an open PR alone does not', () => {
   const c = { ...card([]), id: 'r', col: 'waiting', status: 'Awaiting you', prs: [{ n: 1, repo: 'o/r', state: 'open' }] };
   assert.equal(applyColumns([c], { prs: { 'o/r#1': pr('open') }, agents: {} }, NOW_MS)[0].col, 'review', 'no explicit request: it follows the PR');
-  assert.equal(applyColumns([{ ...c, reviewRequested: true }], { prs: { 'o/r#1': pr('open') }, agents: {} }, NOW_MS)[0].col, 'waiting');
+  assert.equal(applyColumns([{ ...c, reviewRequested: true }], { prs: { 'o/r#1': pr('open') }, agents: {} }, NOW_MS)[0].col, 'blocked');
 });
 
 test('deriveColumn: a merged PR does not finish a card while another PR on it has no live answer yet', () => {
@@ -187,8 +187,8 @@ test('a PR unknown to live but last seen open keeps the card in review, never Bu
 
 test('a Waiting card that asks something still moves to Building while its agent is working', () => {
   const c = { ...card([], 't1'), id: 'w', col: 'waiting', status: 'Awaiting you', drawer: { options: [{ id: 'a', label: 'A' }] } };
-  assert.equal(applyColumns([c], live, NOW_MS)[0].col, 'building');
-  assert.equal(applyColumns([c], { ...live, agents: { t1: { state: 'idle' } } }, NOW_MS)[0].col, 'waiting', 'an idle agent leaves it waiting');
+  assert.equal(applyColumns([c], live, NOW_MS)[0].col, 'progress');
+  assert.equal(applyColumns([c], { ...live, agents: { t1: { state: 'idle' } } }, NOW_MS)[0].col, 'blocked', 'an idle agent leaves it waiting');
 });
 
 const NOW = Date.parse('2026-11-16T20:00:00Z'), H = 3600e3;
@@ -207,7 +207,7 @@ test('agent cards: named agents only, live, not done for over six hours, not alr
     term('e', 'board-server', 'working', 1), term('f', 'shell', 'working', 1), term('g', 'researcher-x', 'blocked', 1), term('h', 'worker-taken', 'working', 1), term('i', 'lead-callout-ui', 'working', 1)];
   assert.deepEqual(selectAgents(terms, NOW).map(t => t.address), ['a', 'b', 'g', 'h', 'i']);
   const cards = agentCards(terms, [{ terminal: 'h' }], [{ id: 'callout', lead: { terminal: 'i' } }], NOW);
-  assert.deepEqual(cards.map(c => [c.id, c.col, c.status, c.stream]), [['agent:a', 'building', 'Working', 'other'], ['agent:b', 'idle', 'Parked', 'other'], ['agent:g', 'blocked', 'Blocked', 'other'], ['agent:i', 'building', 'Working', 'callout']]);
+  assert.deepEqual(cards.map(c => [c.id, c.col, c.status, c.stream]), [['agent:a', 'progress', 'Working', 'other'], ['agent:b', 'todo', 'Parked', 'other'], ['agent:g', 'blocked', 'Blocked', 'other'], ['agent:i', 'progress', 'Working', 'callout']]);
   assert.equal(cards[0].title, 'worker-one'); assert.equal(cards[0].line, 'brief worker-one'); assert.equal(cards[0].updatedAt, new Date(NOW - H).toISOString());
 });
 
@@ -236,7 +236,7 @@ test('the deriver asks GitHub again when the merge state is still UNKNOWN, so a 
   await d.refresh(true);
   assert.equal(calls, 2); assert.equal(d.snapshot().prs['o/r#5'].mergeState, 'CLEAN');
   const c = deriveColumn({ id: 'x', col: 'review', prs: [{ n: 5, repo: 'o/r', state: 'open' }] }, d.snapshot(), NOW_MS);
-  row(c, 'ready', 'Mergeable');
+  row(c, 'review', 'Ready to merge');
 });
 
 test('a PR kept as merged is live at once after a restart, so its card leaves In review without a reconcile; only merged or closed PRs are kept', async () => {
@@ -359,7 +359,7 @@ test('a PR named as work to do is not a blocker; one named as what the card wait
     idle('blocked-pr', { drawer: { changed: 'Blocked by #456 until the fix lands.' } }),
     idle('plain-blocked', { title: 'Something', drawer: { waitingOn: 'you' } }),
   ], live, NOW_MS).map(c => [c.id, c]));
-  assert.equal(by['merge-todo'].col, 'idle');
+  assert.equal(by['merge-todo'].col, 'todo');
   assert.equal(by['merge-todo'].status, 'Parked', 'merge #88156 is your work, not a dependency');
   assert.equal(by['waiting-pr'].col, 'blocked');
   assert.equal(by['blocked-pr'].col, 'blocked');
@@ -370,14 +370,14 @@ test('Local review: a stored local-review card stays with its terminal working o
   const card = extra => ({ id: 'c1', col: 'local-review', status: 'Working', title: 'Built, not pushed', stream: 's', prs: [], terminal: 't1', ...extra });
   const place = c => applyColumns([c], live, NOW_MS)[0];
   const working = place(card());
-  assert.equal(working.col, 'local-review', 'a working terminal is not a reason to leave');
+  assert.equal(working.col, 'progress', 'a working terminal is not a reason to leave');
   assert.equal(working.status, 'Local, not pushed');
-  assert.equal(place(card({ terminal: 't2' })).col, 'local-review', 'a quiet terminal does not park it either');
-  assert.equal(place(card({ terminal: null })).col, 'local-review');
+  assert.equal(place(card({ terminal: 't2' })).col, 'progress', 'a quiet terminal does not park it either');
+  assert.equal(place(card({ terminal: null })).col, 'progress');
   // once a PR exists the normal PR rules win
-  assert.equal(place(card({ prs: [{ n: 4, repo: 'o/r', state: 'open' }] })).col, 'ready', 'approved and clean');
+  assert.equal(place(card({ prs: [{ n: 4, repo: 'o/r', state: 'open' }] })).col, 'review', 'approved and clean');
   assert.equal(place(card({ prs: [{ n: 9, repo: 'o/r', state: 'open' }] })).col, 'review');
-  assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }] })).col, 'building', 'a draft PR with its agent working');
+  assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }] })).col, 'progress', 'a draft PR with its agent working');
   assert.equal(place(card({ prs: [{ n: 3, repo: 'o/r', state: 'open' }], terminal: 't2' })).col, 'review', 'a draft PR with a quiet agent');
   assert.equal(place(card({ prs: [{ n: 1, repo: 'o/r', state: 'open' }] })).col, 'done', 'a merged PR');
   assert.equal(place(card({ prs: [{ n: 99, repo: 'o/r', state: 'open' }] })).col, 'review', 'a PR live has not answered for, last seen open, is no longer local');
@@ -395,6 +395,6 @@ test('a live terminal registered through start_effort gets a card whatever its n
   const seen = d.snapshot().terminals;
   assert.deepEqual(seen.map(t => t.address).sort(), ['t8', 't9']);
   const cards = agentCards(seen, [], [{ id: 'skills', name: 'Skills' }], Date.now());
-  assert.deepEqual(cards.map(c => [c.terminal, c.stream, c.col]).sort(), [['t8', 'other', 'building'], ['t9', 'skills', 'building']]);
+  assert.deepEqual(cards.map(c => [c.terminal, c.stream, c.col]).sort(), [['t8', 'other', 'progress'], ['t9', 'skills', 'progress']]);
   assert.equal(cards.find(c => c.terminal === 't9').title, 'claude');
 });

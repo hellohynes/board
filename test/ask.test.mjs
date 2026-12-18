@@ -120,7 +120,7 @@ test('oneClick: kept on the question, choice only, and only as the single open q
 test('board_ask in store mode writes the event to the store and refuses an archived card from the store', () => {
   const f = fixture();
   f.db.prepare("INSERT INTO streams (id, name, status) VALUES ('chat', 'Chat', 'active')").run();
-  f.db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, updated_at) VALUES (?, 'chat', 'waiting', 'Chat record', '2026-12-10T09:00:00.000Z')").run(ID);
+  f.db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, updated_at) VALUES (?, 'chat', 'blocked', 'Chat record', '2026-12-10T09:00:00.000Z')").run(ID);
   const r = ask(f, { questions: [choice('q3')] }, { store: true });
   assert.ok(!r.isError, r.text);
   const row = f.db.prepare("SELECT kind, facts, task_id FROM events WHERE kind = 'card_round'").get();

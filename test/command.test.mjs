@@ -35,7 +35,7 @@ test('a name that matches several efforts asks which; text the box does not know
 
 test('a command the box runs is a human op: it changes state only after the person runs it, and archiving an effort with open items needs confirm', () => {
   const db = fixture();
-  db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES ('t', 'board', 'building', 't', 'test', '{}', 'todo', '2026-12-10')").run();
+  db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES ('t', 'board', 'progress', 't', 'test', '{}', 'todo', '2026-12-10')").run();
   const state = () => db.prepare("SELECT state FROM efforts WHERE id = 'board'").get().state;
   planCommand(db, 'archive board');
   assert.equal(state(), 'open', 'a preview changes nothing');

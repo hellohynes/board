@@ -88,7 +88,7 @@ test('a report needs an existing effort, a title, a verdict from the list and a 
 
 test('without report fields post_update is the same ledger fact as before and still needs card, kind and facts; board_event takes a report too', async () => {
   const w = world();
-  w.db.prepare("INSERT INTO tasks (id, stage_id, title, status, owner, updated_at) VALUES ('t1', 'building', 't1', 'Building', 'agent', '2026-12-11T10:00:00.000Z')").run();
+  w.db.prepare("INSERT INTO tasks (id, stage_id, title, status, owner, updated_at) VALUES ('t1', 'progress', 't1', 'Building', 'agent', '2026-12-11T10:00:00.000Z')").run();
   assert.equal((await tool(w, 'post_update', { card: 't1', kind: 'note', facts: 'a fact' })).error, false);
   const missing = await tool(w, 'post_update', { card: 't1', kind: 'note' }); assert.equal(missing.error, true); assert.match(missing.text, /facts/);
   assert.equal((await tool(w, 'board_event', { effort: 'rebuild', title: 'Old name', verdict: 'pass', body: 'b' })).error, false);

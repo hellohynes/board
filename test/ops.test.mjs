@@ -10,7 +10,7 @@ function seed() {
   const effort = (id, title, state = 'open') => db.prepare("INSERT INTO efforts (id, title, created_at, source, state, state_at) VALUES (?, ?, '2026-12-01', 'test', ?, '2026-12-01')").run(id, title, state);
   effort('town', 'Town lighting'); effort('board', 'Board app'); effort('old-town', 'Town prototype', 'archived');
   const item = (id, effortId, title, kind, keys = []) => {
-    db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, 'idle', ?, 'test', '{}', ?, '2026-12-10')").run(id, effortId, title, kind);
+    db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, 'todo', ?, 'test', '{}', ?, '2026-12-10')").run(id, effortId, title, kind);
     for (const [k, key] of keys) db.prepare("INSERT INTO item_keys (kind, key, item_id, added_at) VALUES (?, ?, ?, '2026-12-10')").run(k, key, id);
   };
   item('pr-design-17299', 'town', 'Keep a repeated move in order', 'pr', [['pr', 'dialpad/design#17299'], ['ticket', 'DDT-100']]);

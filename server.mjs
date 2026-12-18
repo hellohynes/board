@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { loadStreamFiles, mergeStreams } from './lib/streams.mjs';
 import { agentCards } from './lib/columns.mjs';
-import { applyColumns, applyPauseOrHold } from './lib/placement.mjs';
+import { applyColumns, applyPauseOrHold, finalizeColumn } from './lib/placement.mjs';
 import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards, sendContext } from './lib/decisions.mjs';
 import { parseBoard } from './lib/validate.mjs';
 import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs';
@@ -51,6 +51,7 @@ import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHME
 import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
+import { runDoneArchive } from './lib/donearchive.mjs';
 import { listDocuments, getDocument } from './lib/documents.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
@@ -301,6 +302,7 @@ export async function startBoard(opts = {}) {
     const withLive = cs => cs.map(c => (c.prs && c.prs.length ? { ...c, prs: c.prs.map(p => { const v = p.repo && live.prs && live.prs[`${p.repo}#${p.n}`]; return v && v.state !== p.state ? { ...p, state: v.state } : p; }) } : c)); // a stored PR state never outranks live
     const streamNames = new Map(streams.map(s => [s.id, s.name || s.id]));
     const cards = applyArchive(withLive(applyAnswered(applyResponding(mergeReplies([...hand, ...S.decisions.cards, ...agents], S.replies), S.inbox), S.inbox, live)), S.archive)
+      .map(finalizeColumn) // every card is in a stage by now; this is the net for the ones no rule touched (a decision card, a card file with an old column id)
       .map(c => umbrellaOutOfReview(c, isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamNames.get(c.stream) : null)));
     // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
@@ -651,6 +653,10 @@ export async function startBoard(opts = {}) {
       broadcast();
     }
     await refreshLive(force);
+    if (useDb() && S.derived) { // the Done auto-archive (lib/donearchive.mjs); card_cols is only trusted once live data has loaded
+      try { const r = runDoneArchive(db); if (r.archived.length) { log('done auto-archive:', r.archived.length, 'cards archived (setting', r.setting + ')'); afterWrite(reloadArchive); } if (r.failed.length) log('done auto-archive: refused', r.failed.length, '-', r.failed[0].error); }
+      catch (e) { log('done auto-archive failed:', e.message); }
+    }
     lastReconcileAt = new Date().toISOString();
     return lastReconcileAt;
   }

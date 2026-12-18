@@ -9,9 +9,9 @@ function store() {
   const db = openDb(':memory:');
   for (const [id, name] of [['board', 'Board'], ['tooltip', 'Tooltip']]) db.prepare("INSERT INTO streams (id, name, status) VALUES (?, ?, 'active')").run(id, name);
   const t = db.prepare('INSERT INTO tasks (id, stream_id, effort_id, stage_id, title, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)');
-  t.run('a', 'tooltip', null, 'building', 'Tooltip card', '2026-12-10T10:00:00.000Z', '{}');
-  t.run('b', null, null, 'building', 'A card with only a stream field', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'tooltip' }));
-  t.run('c', null, null, 'waiting', 'Nobody holds me', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'other' }));
+  t.run('a', 'tooltip', null, 'progress', 'Tooltip card', '2026-12-10T10:00:00.000Z', '{}');
+  t.run('b', null, null, 'progress', 'A card with only a stream field', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'tooltip' }));
+  t.run('c', null, null, 'blocked', 'Nobody holds me', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'other' }));
   return db;
 }
 const addEfforts = db => {
@@ -44,7 +44,7 @@ test('with efforts rows the list is the efforts; a stored link wins and a later 
 
 test('a sub-effort nests one level under its parent, in step order, and its cards queue under the parent', () => {
   const db = store(); addEfforts(db);
-  db.prepare("UPDATE tasks SET effort_id = 'board-rebuild-2', stage_id = 'waiting', owner = 'you' WHERE id = 'a'").run();
+  db.prepare("UPDATE tasks SET effort_id = 'board-rebuild-2', stage_id = 'blocked', owner = 'you' WHERE id = 'a'").run();
   const list = buildEfforts(db, { now });
   assert.ok(!list.some(e => e.id.startsWith('board-rebuild-')), 'sub-efforts are not top-level rows');
   const parent = list.find(e => e.id === 'board-rebuild');
@@ -82,8 +82,8 @@ test('a conflict card is held by no effort: it is in Unassigned with both candid
   db.prepare("INSERT INTO efforts (id, stream_id, title, created_at, source) VALUES ('lint', 'lint', 'Lint', '2026-12-11', 'test')").run();
   db.prepare("INSERT INTO effort_aliases (alias, effort_id) VALUES ('dialtone-lint-burndown', 'lint')").run();
   const t = db.prepare('INSERT INTO tasks (id, stream_id, effort_id, stage_id, title, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)');
-  t.run('x', 'lint', null, 'building', 'Lint card sharing a tooltip PR', '2026-12-10T10:00:00.000Z', '{}');
-  t.run('y', null, null, 'building', 'Card of the old lint id', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'dialtone-lint-burndown' }));
+  t.run('x', 'lint', null, 'progress', 'Lint card sharing a tooltip PR', '2026-12-10T10:00:00.000Z', '{}');
+  t.run('y', null, null, 'progress', 'Card of the old lint id', '2026-12-10T10:00:00.000Z', JSON.stringify({ stream: 'dialtone-lint-burndown' }));
   db.prepare("INSERT INTO prs (task_id, repo, n, state) VALUES ('a', 'o/r', 5, 'open'), ('x', 'o/r', 5, 'open'), ('y', 'o/r', 6, 'open')").run();
   const by = Object.fromEntries(buildEfforts(db, { now }).map(e => [e.id, e]));
   assert.deepEqual(by.lint.tasks.map(u => u.id), ['y'], 'x is not on lint; y names the alias');

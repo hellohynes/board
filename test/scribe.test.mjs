@@ -55,12 +55,12 @@ test('tick: one model call for a new event, none when nothing changed, one more 
   const run = () => tick({ dir, streamsDir: streams, callModel: m.callModel, now: () => now, sleep: async () => {} });
   let r = await run(); assert.deepEqual(r.called, ['ddt-2616']); assert.equal(m.calls.length, 1);
   const card = JSON.parse(readFileSync(join(dir, 'cards', 'ddt-2616.json'), 'utf8'));
-  assert.equal(card.title, 'Round 3b chat records'); assert.equal(card.drawer.waitingOn, 'Review'); assert.equal(card.ref, 'DDT-2616'); assert.equal(card.terminal, 't185'); assert.equal(card.stream, 'dm'); assert.equal(card.col, 'building'); assert.equal(card.status, 'Working');
+  assert.equal(card.title, 'Round 3b chat records'); assert.equal(card.drawer.waitingOn, 'Review'); assert.equal(card.ref, 'DDT-2616'); assert.equal(card.terminal, 't185'); assert.equal(card.stream, 'dm'); assert.equal(card.col, 'progress'); assert.equal(card.status, 'Working');
   assert.equal(card.updatedAt, '2026-11-16T11:00:00.000Z'); assert.equal(card.scribed.at, new Date(T0).toISOString());
   assert.ok(m.calls[0].includes('Builder t185 is on round 3b.') && m.calls[0].includes('Never invent a fact'), 'facts and the style rules are in the prompt');
   now += 3600e3; r = await run(); assert.equal(r.called.length, 0); assert.equal(m.calls.length, 1, 'inputs unchanged: no call');
   ev(dir, 'ddt-2616', 'blocked', 'Waiting on review.', {}, '2026-11-16T12:30:00Z'); r = await run(); assert.equal(m.calls.length, 2);
-  const c2 = JSON.parse(readFileSync(join(dir, 'cards', 'ddt-2616.json'), 'utf8')); assert.equal(c2.col, 'idle'); assert.equal(c2.status, 'Blocked');
+  const c2 = JSON.parse(readFileSync(join(dir, 'cards', 'ddt-2616.json'), 'utf8')); assert.equal(c2.col, 'todo'); assert.equal(c2.status, 'Blocked');
   const st = loadState(dir); assert.equal(st.calls.length, 2); assert.equal(st.calls[0].inTok, 900); assert.equal(st.calls[0].ok, true);
 });
 test('tick: invalid model output keeps the old card, is logged, and shows up for the banner; a retry is held back by the per-card limit', async () => {

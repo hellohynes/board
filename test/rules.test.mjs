@@ -125,7 +125,7 @@ test('a refused cleanup leaves the dirty worktree, keeps the card in Needs you, 
   const item = w.q("SELECT title, snippet FROM items WHERE source = 'card' AND task_id = 'c1'");
   assert.equal(item.length, 1); assert.match(item[0].title, /Cleanup blocked on Widget polish/); assert.match(item[0].snippet, /scratch\.txt/);
   const shown = w.rules.decorate({ board: { cards: [{ id: 'c1', col: 'done', status: 'Done' }] } }).board.cards[0];
-  assert.equal(shown.col, 'waiting'); assert.match(shown.cleanupBlocked, /scratch\.txt/); assert.equal(shown.cleanup.jobs[0].status, 'refused');
+  assert.equal(shown.col, 'blocked'); assert.match(shown.cleanupBlocked, /scratch\.txt/); assert.equal(shown.cleanup.jobs[0].status, 'refused');
   assert.equal(shown.moves[0].by, 'rule');
 
   assert.equal(w.rules.retry(wt.id).job.status, 'queued');
@@ -287,7 +287,7 @@ test('through the server: gh says the PR merged, the item is marked done by the 
   const board = await startBoard({ port: 0, dir: root, streamsDir: w.streams, sessions: join(root, 'sessions'), store: 'sqlite', db: dbFile, noBuild: true, noScribe: true, noDerive: true, runner, rules: { rememberBin: w.bin, worktreesRoot: w.root, hc: { get: async () => ({ ok: false, error: 'not_found' }), kill: async () => ({ ok: true }) } } });
   try {
     const st = await call(board.port, '/api/rules/settings');
-    assert.deepEqual(st.settings, { archive_on_merge: true, stream_line_on_archive: true, cleanup_after_archive: true, inbox_hook: true, dryRun: false });
+    assert.deepEqual(st.settings, { archive_on_merge: true, stream_line_on_archive: true, cleanup_after_archive: true, inbox_hook: true, doneArchive: '24h', dryRun: false });
     assert.equal((await call(board.port, '/api/repo-event', 'POST', { repo: 'acme/widgets', branch: 'feat/x' })).status, 200); // open: nothing moves
     assert.equal((await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1').archived, undefined);
 
@@ -297,7 +297,7 @@ test('through the server: gh says the PR merged, the item is marked done by the 
     assert.match(blocked.detail, /scratch\.txt/);
     const card = (await call(board.port, '/api/state')).board.cards.find(c => c.id === 'c1');
     assert.equal(card.archived, undefined, 'never archived');
-    assert.equal(card.col, 'waiting'); assert.equal(card.status, 'Cleanup blocked');
+    assert.equal(card.col, 'blocked'); assert.equal(card.status, 'Cleanup blocked');
     assert.ok(card.moves.every(m => m.by === 'rule') && card.moves.length >= 2);
 
     unlinkSync(join(dir, 'scratch.txt'));

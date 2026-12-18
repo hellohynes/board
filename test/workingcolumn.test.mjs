@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveColumn, applyColumns } from '../lib/placement.mjs';
-import { openDb, migrate } from '../lib/db.mjs';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z'), fresh = new Date(NOW - 864e5).toISOString();
 const open = branch => ({ state: 'open', mergeable: null, checks: { pass: 5, fail: 0, pending: 0 }, updatedAt: fresh, branch });
@@ -13,7 +12,7 @@ const live = (terminals, worktrees) => ({
 });
 const trees = [{ path: '~/wt/x', branch: 'feat/x' }, { path: '~/wt/y', branch: 'feat/y' }, { path: '~/wt/w', branch: 'feat/other' }, { path: '~/wt/v', branch: 'feat/v' }];
 
-test('an open PR goes to Working while an agent works in a worktree on its branch', () => {
+test('an agent on a PR branch is activity, not a stage: the card stays where its PR says', () => {
   const l = live([
     term('a', 'working', '~/wt/x'),         // the worktree folder itself
     term('b', 'working', '~/wt/y/src/lib'), // a subfolder of it
@@ -21,33 +20,26 @@ test('an open PR goes to Working while an agent works in a worktree on its branc
     term('d', 'idle', '~/wt/v'),            // right branch, but the agent is idle
   ], trees);
   const out = Object.fromEntries(applyColumns([prCard('x', 1, 'feat/x'), prCard('y', 2, 'feat/y'), prCard('z', 3, 'feat/z'), prCard('w', 4, 'feat/w'), prCard('v', 5, 'feat/v')], l, NOW).map(c => [c.id, c]));
-  for (const id of ['x', 'y']) { assert.equal(out[id].col, 'building', id); assert.equal(out[id].status, 'Working'); assert.match(out[id].colFrom, /agent working on its branch/); }
-  for (const id of ['z', 'w', 'v']) { assert.equal(out[id].col, 'review', id + ' stays in review'); assert.equal(out[id].status, 'Awaiting review'); }
+  for (const id of ['x', 'y']) { assert.equal(out[id].col, 'review', id); assert.equal(out[id].status, 'Awaiting review'); assert.equal(out[id].activity, 'working'); assert.match(out[id].colFrom, /awaiting review/); }
+  for (const id of ['z', 'w', 'v']) { assert.equal(out[id].col, 'review', id + ' stays in review'); assert.equal(out[id].status, 'Awaiting review'); assert.equal(out[id].activity, undefined); }
 });
 
-test('the card falls back to the PR rules once the agent stops, and a sibling folder name does not match', () => {
+test('the activity goes once the agent stops, and a sibling folder name does not match', () => {
   const card = prCard('x', 1, 'feat/x');
-  assert.equal(deriveColumn(card, live([term('a', 'working', '~/wt/x')], trees), NOW).col, 'building');
-  assert.equal(deriveColumn(card, live([term('a', 'idle', '~/wt/x')], trees), NOW).col, 'review');
-  assert.equal(deriveColumn(card, live([term('a', 'working', '~/wt/x-other')], trees), NOW).col, 'review', '~/wt/x-other is not inside ~/wt/x');
+  assert.equal(deriveColumn(card, live([term('a', 'working', '~/wt/x')], trees), NOW).activity, 'working');
+  assert.equal(deriveColumn(card, live([term('a', 'idle', '~/wt/x')], trees), NOW).activity, undefined);
+  assert.equal(deriveColumn(card, live([term('a', 'working', '~/wt/x-other')], trees), NOW).activity, undefined, '~/wt/x-other is not inside ~/wt/x');
 });
 
-test('an approved or draft PR with an agent on its branch is Working too; a merged PR is not touched', () => {
+test('an approved clean PR with an agent on its branch is Review, Ready to merge, activity working; a draft with an agent is In Progress; a merged PR is not touched', () => {
   const l = live([term('a', 'working', '~/wt/x')], trees);
   l.prs['o/r#1'] = { ...open('feat/x'), state: 'approved', mergeState: 'CLEAN', mergeable: true };
-  assert.equal(deriveColumn(prCard('x', 1, 'feat/x'), l, NOW).col, 'building');
+  const ready = deriveColumn(prCard('x', 1, 'feat/x'), l, NOW);
+  assert.equal(ready.col, 'review'); assert.equal(ready.status, 'Ready to merge'); assert.equal(ready.activity, 'working');
+  l.prs['o/r#1'] = { ...open('feat/x'), draft: true };
+  const draft = deriveColumn(prCard('x', 1, 'feat/x'), l, NOW);
+  assert.equal(draft.col, 'progress'); assert.equal(draft.status, 'Working'); assert.equal(draft.activity, 'working');
   l.prs['o/r#1'] = { ...open('feat/x'), state: 'merged' };
-  assert.equal(deriveColumn(prCard('x', 1, 'feat/x'), l, NOW).col, 'done');
-});
-
-test('the migration renames the Building column only while it still has its old name', () => {
-  const db = openDb(':memory:');
-  assert.equal(db.prepare("SELECT name FROM stages WHERE id = 'building'").get().name, 'Working');
-  db.prepare("UPDATE stages SET name = 'Building' WHERE id = 'building'").run();
-  migrate(db);
-  assert.equal(db.prepare("SELECT name FROM stages WHERE id = 'building'").get().name, 'Working');
-  db.prepare("UPDATE stages SET name = 'In progress' WHERE id = 'building'").run();
-  migrate(db);
-  assert.equal(db.prepare("SELECT name FROM stages WHERE id = 'building'").get().name, 'In progress', 'a name the user chose is left alone');
-  assert.equal(db.prepare("SELECT kind FROM stages WHERE id = 'building'").get().kind, 'building');
+  const done = deriveColumn(prCard('x', 1, 'feat/x'), l, NOW);
+  assert.equal(done.col, 'done'); assert.equal(done.activity, undefined);
 });

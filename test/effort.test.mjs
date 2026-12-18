@@ -50,12 +50,12 @@ test('a New effort send opens one card for the chosen chief and tells the chief 
     let card = (await state()).board.cards.find(c => c.id === id);
     assert.equal(card.title, 'Plan the Byron cleanup'); assert.equal(card.stream, 'other');
     assert.equal(card.comments[0].who, 'You'); assert.match(card.comments[0].text, /^Plan the Byron cleanup\s+more detail here$/);
-    assert.equal(card.col, 'responding', 'waiting on the chief until it replies'); assert.equal(card.route.owner, 'ada', 'later comments on it go to the Ada chief');
+    assert.equal(card.col, 'progress', 'waiting on the chief until it replies'); assert.equal(card.route.owner, 'ada', 'later comments on it go to the Ada chief');
 
     assert.equal(appendReply({ dir, sessions: sess, id, text: '**Done.**\n\nFirst steps.' }).where, 'replies.json');
     // replies.json is watched: poll the state until the reply shows
     for (let i = 0; i < 40 && !(card = (await state()).board.cards.find(c => c.id === id)).comments.some(m => m.who !== 'You'); i += 1) await new Promise(ok => setTimeout(ok, 150));
-    assert.ok(card.comments.some(m => m.who === 'Chief of staff'), 'the chief reply shows on the new card'); assert.notEqual(card.col, 'responding');
+    assert.ok(card.comments.some(m => m.who === 'Chief of staff'), 'the chief reply shows on the new card'); assert.notEqual(card.activity, 'chief-replying');
   } finally { await srv.close(); if (old === undefined) delete process.env.HC_BIN; else process.env.HC_BIN = old; }
 });
 

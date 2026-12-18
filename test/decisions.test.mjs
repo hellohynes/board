@@ -34,7 +34,7 @@ test('open decision folders become waiting cards; _closed, _held and decided one
   const { cards, errors } = scanDecisions(fixture(), { streams: STREAMS, mapping: { 'dlt-3825-recheck': 'dttext-slide' } });
   assert.deepEqual(cards.map(c => c.id).sort(), ['decision:2026-11-13/dlt-3825-recheck', 'decision:2026-11-15/callout-2b-review']);
   const c = cards.find(x => x.id.endsWith('callout-2b-review'));
-  assert.equal(c.col, 'waiting'); assert.equal(c.title, 'Title callout-2b-review'); assert.equal(c.need, 'Q x'); assert.equal(c.stream, 'callout');
+  assert.equal(c.col, 'blocked'); assert.equal(c.title, 'Title callout-2b-review'); assert.equal(c.need, 'Q x'); assert.equal(c.stream, 'callout');
   assert.equal(c.updatedAt, '2026-11-16T10:00:00.000Z');
   assert.equal(c.decision.blocks.length, 1, 'a block without "for" belongs to the page');
   assert.equal(c.decision.items[0].blocks.length, 1, 'a block with "for" belongs to its decision');

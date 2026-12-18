@@ -11,7 +11,7 @@ import { boardMcpServer, callTool, TOOLS } from '../lib/mcp.mjs';
 function fixture() {
   const db = openDb(':memory:');
   db.prepare("INSERT INTO streams (id, name, status, next) VALUES ('other', 'Other', 'active', 'keep going')").run();
-  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES ('t1', 'other', 'waiting', 'Fix the sidebar', 'Awaiting you', 'you', '2026-12-01T10:00:00.000Z')").run();
+  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES ('t1', 'other', 'blocked', 'Fix the sidebar', 'Awaiting you', 'you', '2026-12-01T10:00:00.000Z')").run();
   db.prepare("INSERT INTO events (at, kind, task_id, stream_id, facts) VALUES ('2026-12-01T11:00:00.000Z', 'note', 't1', 'other', 'Sidebar width changed')").run();
   db.prepare("INSERT INTO memory (kind, scope, text, tags, status, created_at) VALUES ('preference', 'global', 'Use FTS5 before embeddings', 'search,sqlite', 'active', '2026-12-01T12:00:00.000Z')").run();
   return db;
@@ -54,9 +54,9 @@ test('HTTP handler: initialize and the full tool list', async () => {
 
 test('HTTP handler: tools/call returns the same compact text as the plain function', async () => {
   const db = fixture();
-  const r = await httpRpc(db, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'board_tasks', arguments: { stage: 'waiting' } } });
+  const r = await httpRpc(db, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'board_tasks', arguments: { stage: 'blocked' } } });
   assert.equal(r.result.isError, undefined);
-  assert.match(r.result.content[0].text, /^1 tasks\nwaiting · Other · Fix the sidebar · you · 2026-12-01 · t1/);
+  assert.match(r.result.content[0].text, /^1 tasks\nblocked · Other · Fix the sidebar · you · 2026-12-01 · t1/);
   const bad = await httpRpc(db, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'board_query', arguments: { sql: 'DELETE FROM tasks' } } });
   assert.equal(bad.result.isError, true);
   assert.match(bad.result.content[0].text, /only SELECT/);
@@ -77,8 +77,8 @@ test('board_tasks and board_task: filters by stage and owner, and one task in fu
   const db = fixture();
   const all = call(db, 'board_tasks');
   assert.match(all.text, /^1 tasks\n/);
-  assert.match(all.text, /waiting · Other · Fix the sidebar · you · 2026-12-01 · t1/);
-  assert.match(call(db, 'board_tasks', { stage: 'waiting' }).text, /Fix the sidebar/);
+  assert.match(all.text, /blocked · Other · Fix the sidebar · you · 2026-12-01 · t1/);
+  assert.match(call(db, 'board_tasks', { stage: 'blocked' }).text, /Fix the sidebar/);
   assert.match(call(db, 'board_tasks', { owner: 'chief' }).text, /^0 tasks/);
   const one = call(db, 'board_task', { id: 't1' }).data;
   assert.equal(one.title, 'Fix the sidebar');

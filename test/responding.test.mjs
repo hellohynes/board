@@ -34,10 +34,10 @@ test('two cards are independent; a pinned card keeps its column but still shows 
   const out = applyResponding([card('a'), card('b'), card('c', { pin: true, col: 'review', status: 'Awaiting review' }), card('d', { col: 'waiting' })],
     [rec('a', T('10:00')), rec('c', T('10:00')), rec('d', T('10:00'))]);
   const by = Object.fromEntries(out.map(c => [c.id, c]));
-  assert.equal(by.a.col, 'responding'); assert.equal(by.a.status, 'Responding'); assert.deepEqual(by.a.was, { col: 'building', from: '' }); assert.match(by.a.colFrom, /no reply yet/);
+  assert.equal(by.a.col, 'progress'); assert.equal(by.a.status, 'Chief replying'); assert.equal(by.a.activity, 'chief-replying'); assert.equal(by.a.was.col, 'building'); assert.equal(by.a.was.from, ''); assert.match(by.a.colFrom, /no reply yet/);
   assert.equal(by.b.col, 'building'); assert.equal(by.b.respond, undefined);
   assert.equal(by.c.col, 'review'); assert.equal(by.c.status, 'Awaiting review'); assert.equal(by.c.respond.text, 'please check');
-  assert.equal(by.d.col, 'responding', 'a Waiting card moves too; its form stays in the drawer');
+  assert.equal(by.d.col, 'progress', 'a Waiting card moves too; its form stays in the drawer');
 });
 test('a reply returns the card to the column it derives from and marks it for the new-reply dot', () => {
   const [c] = applyResponding([card('a', { comments: [reply(T('10:30'))] })], [rec('a', T('10:00'))]);
@@ -46,7 +46,7 @@ test('a reply returns the card to the column it derives from and marks it for th
 test('a decision answer keeps the card Responding until a reply, even when only board-answers.json remembers it', () => {
   const d = card('decision:2026-11-16/x', { col: 'waiting', decision: { answered: { sends: [{ recordId: 'old', at: T('09:00'), delivery: { status: 'sent' } }] } } });
   const [r1] = applyResponding([d], []);
-  assert.equal(r1.col, 'responding'); assert.equal(r1.respond.kind, 'answer');
+  assert.equal(r1.col, 'progress'); assert.equal(r1.status, 'Chief replying'); assert.equal(r1.respond.kind, 'answer');
   const [r2] = applyResponding(mergeReplies([d], { [d.id]: [reply(T('09:30'))] }), []);
   assert.equal(r2.col, 'waiting');
   const [r3] = applyResponding([d], [{ id: 'old', kind: 'answer', at: T('09:00'), card: { id: d.id }, answers: [], text: '', delivery: { status: 'sent' } }]);

@@ -85,9 +85,9 @@ test('audit: an open PR with no card (a merged one needs none), a chip that live
   const cards = [
     { id: 'ok', col: 'done', prs: [{ n: 1, repo: 'o/r', state: 'merged' }] },
     { id: 'stale-chip', col: 'done', prs: [{ n: 2, repo: 'o/r', state: 'open' }] },
-    { id: 'waiting', col: 'waiting', prs: [{ n: 3, repo: 'o/r', state: 'merged' }] },
+    { id: 'waiting', col: 'blocked', prs: [{ n: 3, repo: 'o/r', state: 'merged' }] },
     { id: 'open-in-review', col: 'review', prs: [{ n: 4, repo: 'o/r', state: 'approved' }] },
-    { id: 'answering', col: 'responding', prs: [{ n: 5, repo: 'o/r', state: 'merged' }] },
+    { id: 'answering', col: 'progress', activity: 'chief-replying', prs: [{ n: 5, repo: 'o/r', state: 'merged' }] },
   ];
   const r = auditPrs([...prs, { repo: 'o/r', number: 6, state: 'merged', title: 'swept without a card' }, { repo: 'o/r', number: 7, state: 'open', title: 'nobody has this' }], cards);
   assert.deepEqual(r.missing.map(p => p.number), [7]);

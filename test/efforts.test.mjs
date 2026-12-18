@@ -22,13 +22,13 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   const insS = db.prepare('INSERT INTO streams (id, name, status) VALUES (?, ?, ?)');
   insS.run('a', 'Alpha', 'active'); insS.run('b', 'Beta', 'paused'); insS.run('c', 'Gamma', 'active');
   const insT = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-  insT.run('a1', 'a', 'building', 'Build it', 'Working', 'agent', '2026-12-06T10:00:00.000Z');
-  insT.run('a2', 'a', 'waiting', 'Answer me', 'Awaiting you', 'you', '2026-12-05T10:00:00.000Z');
+  insT.run('a1', 'a', 'progress', 'Build it', 'Working', 'agent', '2026-12-06T10:00:00.000Z');
+  insT.run('a2', 'a', 'blocked', 'Answer me', 'Awaiting you', 'you', '2026-12-05T10:00:00.000Z');
   insT.run('a3', 'a', 'done', 'Shipped', 'Done', null, '2026-12-07T10:00:00.000Z');
-  insT.run('a4', 'a', 'idle', 'Old', null, null, '2026-12-01T10:00:00.000Z');
+  insT.run('a4', 'a', 'todo', 'Old', null, null, '2026-12-01T10:00:00.000Z');
   insT.run('a5', 'a', 'review', 'Archived', null, null, '2026-12-06T10:00:00.000Z');
-  insT.run('a6', 'a', 'building', 'Build it later', 'Working', 'agent', '2026-12-07T09:00:00.000Z');
-  insT.run('b1', 'b', 'waiting', 'Beta wait', 'Awaiting you', 'you', '2026-12-06T10:00:00.000Z');
+  insT.run('a6', 'a', 'progress', 'Build it later', 'Working', 'agent', '2026-12-07T09:00:00.000Z');
+  insT.run('b1', 'b', 'blocked', 'Beta wait', 'Awaiting you', 'you', '2026-12-06T10:00:00.000Z');
   db.prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run('2026-12-06T00:00:00.000Z', 'a5');
   const insP = db.prepare('INSERT INTO prs (task_id, repo, n, state) VALUES (?, ?, ?, ?)');
   insP.run('a1', 'o/r', 1, 'open'); insP.run('a1', 'o/r', 2, 'approved'); insP.run('a1', 'o/r', 3, 'merged');
@@ -47,10 +47,10 @@ test('efforts count the window, open work, open PRs and waiting, then rank by sc
   assert.deepEqual(a.counts, { events: 2, openTasks: 4, openPrs: 2, waiting: 1 });
   assert.equal(a.score, 2 + 8 + 6 + 4);
   assert.equal(a.name, 'Alpha'); assert.equal(a.status, 'active');
-  assert.deepEqual(a.tasks.map(t => t.id), ['a6', 'a1', 'a2', 'a4', 'a3'], 'stage order, then recency inside a stage; archived left out');
+  assert.deepEqual(a.tasks.map(t => t.id), ['a4', 'a6', 'a1', 'a2', 'a3'], 'stage order, then recency inside a stage; archived left out');
   assert.deepEqual(Object.keys(a.tasks[0]).sort(), ['activityAt', 'carriedOver', 'done', 'hasDecision', 'id', 'laterAt', 'mine', 'owner', 'required', 'review', 'stage', 'stale', 'status', 'title', 'umbrella', 'updatedAt', 'waitingSince', 'waitsOnUser']);
-  assert.equal(a.tasks[0].stage, 'Working');
-  assert.equal(a.tasks[2].owner, 'you');
+  assert.equal(a.tasks[0].stage, 'To Do');
+  assert.equal(a.tasks[3].owner, 'you');
 
   const b = efforts[1];
   assert.deepEqual(b.counts, { events: 1, openTasks: 1, openPrs: 0, waiting: 1 });
@@ -164,8 +164,8 @@ test('a superseded round leaves its effort, the card queue and the review sessio
   db.prepare("INSERT INTO streams (id, name, status, window) VALUES ('s1', 'One', 'active', 'today')").run();
   const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, updated_at, data) VALUES (?, ?, ?, ?, ?, ?)');
   const dec = at => JSON.stringify({ title: 'Onboarding', updatedAt: at, decision: { items: [{ id: 'q1', title: 'Which?' }], questionIds: ['q1'] } });
-  ins.run('onboarding-rev1', 's1', 'waiting', 'Onboarding', '2026-12-08T10:00:00Z', dec('2026-12-08T10:00:00Z'));
-  ins.run('onboarding-rev4', 's1', 'waiting', 'Onboarding', '2026-12-08T14:00:00Z', dec('2026-12-08T14:00:00Z'));
+  ins.run('onboarding-rev1', 's1', 'blocked', 'Onboarding', '2026-12-08T10:00:00Z', dec('2026-12-08T10:00:00Z'));
+  ins.run('onboarding-rev4', 's1', 'blocked', 'Onboarding', '2026-12-08T14:00:00Z', dec('2026-12-08T14:00:00Z'));
   const efforts = buildEfforts(db, { now: new Date('2026-12-08T15:00:00Z') });
   assert.deepEqual(efforts[0].tasks.map(t => t.id), ['onboarding-rev4']);
   assert.deepEqual(cardQueue(efforts).map(r => r.cardId), ['onboarding-rev4']);
@@ -180,10 +180,10 @@ test('the queue counts a card assigned to me and a blocked card that asks me que
   insS.run('lint', 'Dialtone lint burndown', 'active', 'today');
   const insT = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   // The real GitHub test card: your text says it is yours to do, it sits in Waiting, two days old.
-  insT.run('s8', 'apps', 'waiting', 'Real GitHub test of apps in Beacon (S8)', 'Awaiting you', null, '2026-12-06T00:00:00Z',
+  insT.run('s8', 'apps', 'blocked', 'Real GitHub test of apps in Beacon (S8)', 'Awaiting you', null, '2026-12-06T00:00:00Z',
     JSON.stringify({ id: 's8', drawer: { summary: 'This one is yours to do.' }, updatedAt: '2026-12-06T00:00:00Z' }));
   // The real typography card: Blocked for 22 days, waiting on you to answer 8 questions.
-  insT.run('typography-live-review', 'lint', 'idle', 'Typography live review', 'Blocked', null, '2026-11-16T00:00:00Z',
+  insT.run('typography-live-review', 'lint', 'todo', 'Typography live review', 'Blocked', null, '2026-11-16T00:00:00Z',
     JSON.stringify({ id: 'typography-live-review', drawer: { waitingOn: 'you', need: 'Review batch 1 and answer the 8 questions.' }, updatedAt: '2026-11-16T00:00:00Z' }));
   // A required open question joins whatever column the card is in.
   insT.run('qcard', 'lint', 'blocked', 'Question card', 'Blocked', null, '2026-12-08T00:00:00Z',
@@ -219,11 +219,11 @@ function reinDb() {
   const db = openDb(':memory:');
   db.prepare("INSERT INTO streams (id, name, status, window) VALUES ('s1', 'Alpha', 'active', 'today'), ('s2', 'Beta', 'active', 'live')").run();
   const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  ins.run('answered', 's1', 'idle', 'Answered card', 'Idle', 'you', '2026-12-08T10:00:00Z', DEC_ANSWERED('2026-12-08T10:00:00Z')); // owner is you, nothing left to answer
-  ins.run('fresh-q', 's1', 'waiting', 'Fresh question', 'Awaiting you', 'you', '2026-12-08T10:00:00Z', DEC_OPEN('2026-12-08T10:00:00Z'));
-  ins.run('old-q1', 's1', 'waiting', 'Old question one', 'Awaiting you', 'you', '2026-11-20T10:00:00Z', DEC_OPEN('2026-11-20T10:00:00Z'));
-  ins.run('old-q2', 's2', 'waiting', 'Old question two', 'Awaiting you', 'you', '2026-11-22T10:00:00Z', DEC_OPEN('2026-11-22T10:00:00Z'));
-  ins.run('plain-mine', 's1', 'idle', 'No decision page', 'Idle', 'you', '2026-11-01T10:00:00Z', JSON.stringify({ updatedAt: '2026-11-01T10:00:00Z' })); // not a decision card: owner still counts
+  ins.run('answered', 's1', 'todo', 'Answered card', 'Idle', 'you', '2026-12-08T10:00:00Z', DEC_ANSWERED('2026-12-08T10:00:00Z')); // owner is you, nothing left to answer
+  ins.run('fresh-q', 's1', 'blocked', 'Fresh question', 'Awaiting you', 'you', '2026-12-08T10:00:00Z', DEC_OPEN('2026-12-08T10:00:00Z'));
+  ins.run('old-q1', 's1', 'blocked', 'Old question one', 'Awaiting you', 'you', '2026-11-20T10:00:00Z', DEC_OPEN('2026-11-20T10:00:00Z'));
+  ins.run('old-q2', 's2', 'blocked', 'Old question two', 'Awaiting you', 'you', '2026-11-22T10:00:00Z', DEC_OPEN('2026-11-22T10:00:00Z'));
+  ins.run('plain-mine', 's1', 'todo', 'No decision page', 'Idle', 'you', '2026-11-01T10:00:00Z', JSON.stringify({ updatedAt: '2026-11-01T10:00:00Z' })); // not a decision card: owner still counts
   return db;
 }
 const NOW9 = new Date('2026-12-09T12:00:00Z');
@@ -256,8 +256,8 @@ test('a touch within 7 days keeps an open-question card out of the batch; a supe
   db.prepare("INSERT INTO events (at, kind, task_id, stream_id, facts) VALUES ('2026-12-04T10:00:00Z', 'note', 'old-q1', 's1', 'touched')").run();
   // an earlier round of the same work, with an open question and no activity for weeks: superseded, so it counts nowhere
   const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  ins.run('round-rev1', 's1', 'waiting', 'Round', 'Awaiting you', 'you', '2026-10-01T10:00:00Z', DEC_OPEN('2026-10-01T10:00:00Z'));
-  ins.run('round-rev2', 's1', 'idle', 'Round', 'Idle', 'you', '2026-12-08T10:00:00Z', DEC_ANSWERED('2026-12-08T10:00:00Z'));
+  ins.run('round-rev1', 's1', 'blocked', 'Round', 'Awaiting you', 'you', '2026-10-01T10:00:00Z', DEC_OPEN('2026-10-01T10:00:00Z'));
+  ins.run('round-rev2', 's1', 'todo', 'Round', 'Idle', 'you', '2026-12-08T10:00:00Z', DEC_ANSWERED('2026-12-08T10:00:00Z'));
   const q = combinedQueue(buildEfforts(db, { now: NOW9 }), [], { now: NOW9 });
   const batch = q.find(r => r.kind === 'batch');
   assert.deepEqual(batch.cards.map(c => c.cardId), ['old-q2'], 'old-q1 was touched; round-rev1 is superseded');
@@ -282,12 +282,12 @@ test('a card the board now draws in Done shows as Done in its effort, not in the
   const insT = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
   insT.run('merged-pr', 'a', 'review', 'Merged PR', 'Awaiting review', '2026-12-06T10:00:00.000Z'); // filed In review, its PR has since merged
   insT.run('still-open', 'a', 'review', 'Open PR', 'Awaiting review', '2026-12-06T09:00:00.000Z');
-  insT.run('paused-card', 'a', 'building', 'Paused', 'Working', '2026-12-06T08:00:00.000Z');
+  insT.run('paused-card', 'a', 'progress', 'Paused', 'Working', '2026-12-06T08:00:00.000Z');
   const up = db.prepare('INSERT INTO card_cols (task_id, col, since) VALUES (?, ?, ?)');
   up.run('merged-pr', 'done', '2026-12-07T09:00:00.000Z'); up.run('still-open', 'review', '2026-12-06T09:00:00.000Z'); up.run('paused-card', 'paused', '2026-12-07T09:00:00.000Z');
   const tasks = Object.fromEntries(buildEfforts(db, { now: new Date('2026-12-07T12:00:00.000Z') })[0].tasks.map(t => [t.id, t]));
   assert.equal(tasks['merged-pr'].stage, 'Done'); assert.equal(tasks['merged-pr'].done, true);
-  assert.equal(tasks['still-open'].stage, 'In review');
-  assert.equal(tasks['paused-card'].stage, 'Working', 'a column that is not a stage (paused) falls back to the filed stage');
+  assert.equal(tasks['still-open'].stage, 'Review');
+  assert.equal(tasks['paused-card'].stage, 'In Progress', 'a column that is not a stage (paused) falls back to the filed stage');
   db.close();
 });
