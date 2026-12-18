@@ -48,7 +48,7 @@ import { codeBook, resolveCardRef, looksLikeCode } from './lib/cardcodes.mjs';
 import { buildAskMessage } from './lib/askchief.mjs';
 import { checkRequest } from './lib/origin.mjs';
 import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHMENT } from './lib/record.mjs';
-import { createInboxRecord, updateInboxDelivery, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
+import { createInboxRecord, updateInboxDelivery, holdStalePending, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
 import { listDocuments, getDocument } from './lib/documents.mjs';
@@ -93,7 +93,7 @@ import { markRead, readMarks } from './lib/briefing/read.mjs';
 import { readModel, setRule, RulesError } from './lib/briefing/rules.mjs';
 import { refileAll } from './lib/briefing/filing.mjs';
 import { readHolding, addHolding, markDone, routeInput, defaultHoldingPath } from './lib/briefing/holding.mjs';
-import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder } from './lib/agents.mjs';
+import { holderOf, addressesOf, reportsTo, resolve as resolveHolder, register as registerHolder, expireStale } from './lib/agents.mjs';
 import { workerStatusByCard } from './lib/workerstatus.mjs';
 import { seedAgents } from './lib/agentschema.mjs';
 import { createAgentsApi, agentRoutes } from './lib/agentroutes.mjs';
@@ -175,6 +175,7 @@ export async function startBoard(opts = {}) {
   const mirrors = useDb() ? createMirrors({ db, dir: DIR, log }) : null;
   const flushNow = () => { if (mirrors) mirrors.flush(); };
   if (mirrors) { const r = flushMirrors(db, { dir: DIR, verify: true }); for (const f of r.failed) log(`mirror ${f.kind} not written: ${f.error}`); } // a hand-edited copy is put back
+  if (useDb()) { const cut = holdStalePending(db); if (cut.length) log('held', cut.length, 'send(s) a restart had cut off:', cut.join(', ')); } // a send still pending at start has no hc call behind it: the sweep sends it again
   const inboxFromDb = () => dbInbox(db).map(r => ({ ...r, _file: join(INBOX, r.id + '.json') }));
 
   // ---- the agent registry (lib/agents.mjs): cards point at roles; a role resolves to its current live holder when a send is typed.
@@ -1014,7 +1015,26 @@ export async function startBoard(opts = {}) {
     }).finally(() => { stuckSweep = null; });
     return stuckSweep;
   }
-  const heldTimer = setInterval(() => { (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); sweepStuck().catch(e => log('stuck sweep failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  // A holder whose terminal hc no longer lists (or lists as finished) stops being the role's holder (lib/agents.mjs expireStale), so routing and the registry skip it.
+  // hc is asked at most once a minute; when it cannot answer nothing expires.
+  let lastExpire = 0;
+  async function expireStaleHolders({ force = false } = {}) {
+    if (!useDb() || (!force && Date.now() - lastExpire < 60000)) return [];
+    lastExpire = Date.now();
+    const ls = await hcLs();
+    if (!ls.ok) return [];
+    const gone = expireStale(regDb, { terminals: ls.terminals });
+    for (const g of gone) log('expired holder', g.role, g.address, g.why);
+    return gone;
+  }
+  // A pending send that nothing is sending now (not in flight) and is older than 30 s is a cut-off one: hold it so releaseHeld retries it.
+  function holdCutOffSends() {
+    if (!useDb()) return;
+    const cut = holdStalePending(db, { skip: inflight });
+    if (cut.length) { log('held', cut.length, 'cut-off send(s):', cut.join(', ')); afterWrite(reloadInbox); }
+  }
+  const heldTimer = setInterval(() => { holdCutOffSends(); expireStaleHolders().catch(e => log('holder expiry failed:', e.message)); (S.inbox.some(r => isHeld(r) && r.kind !== 'message') ? releaseHeld() : nudgeUnread()).catch(e => log('held release failed:', e.message)); sweepStuck().catch(e => log('stuck sweep failed:', e.message)); }, HELD_SWEEP_MS); heldTimer.unref();
+  expireStaleHolders({ force: true }).then(() => releaseHeld()).catch(e => log('holder expiry failed:', e.message));
 
   // ---- POST /api/hooks/stop: the Claude Code Stop hook. The body is the hook's JSON (session_id, stop_hook_active, ...), X-Hc-Terminal the caller's terminal (may be empty).
   // The answer is an empty 200 (nothing to deliver, caller unknown, loop guard, kill switch off, any error: it fails open) or { decision: 'block', reason }
