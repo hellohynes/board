@@ -82,6 +82,7 @@ test('a decision effort leaves exactly one visible card, one resolution event, a
   writeFileSync(join(streams, 's.md'), '---\ntype: stream\nname: s\nstatus: active\nnext: go\n---\n\n## Now\n');
   const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
   importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions, docs: true }); db.close();
+  const oldHc = process.env.HC_BIN; process.env.HC_BIN = '/usr/bin/true'; // the ask-chief call below must never type into a real terminal
   const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions, streamsDir: streams, store: 'sqlite', db: dbFile });
   let st;
   try {
@@ -96,7 +97,7 @@ test('a decision effort leaves exactly one visible card, one resolution event, a
     assert.ok(old.code, 'the older round has a short code');
     assert.equal(ask.status, 200, 'the old round still opens by its short code');
     assert.equal((await ask.json()).code, old.code);
-  } finally { await board.close(); }
+  } finally { await board.close(); if (oldHc === undefined) delete process.env.HC_BIN; else process.env.HC_BIN = oldHc; }
   const check = openDb(dbFile);
   try {
     const resolved = check.prepare("SELECT task_id FROM events WHERE kind = 'card_resolved' ORDER BY task_id").all().map(r => r.task_id);

@@ -27,6 +27,7 @@ test('the payload folds an older round into the newest card: flagged, still addr
   const { dir, sessions, streams } = fixture();
   const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
   importBoard(db, { dir, streamsDir: streams, sessionsDir: sessions }); db.close();
+  const oldHc = process.env.HC_BIN; process.env.HC_BIN = '/usr/bin/true'; // the ask-chief call below must never type into a real terminal
   const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions, streamsDir: streams, store: 'sqlite', db: dbFile });
   try {
     const st = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
@@ -43,5 +44,5 @@ test('the payload folds an older round into the newest card: flagged, still addr
     assert.notEqual(ask.status, 404, 'a collapsed card still resolves by its short code');
     // a hand card waiting on you with nothing to decide stays in Waiting on you
     assert.equal(by['github-test'].col, 'blocked');
-  } finally { await board.close(); }
+  } finally { await board.close(); if (oldHc === undefined) delete process.env.HC_BIN; else process.env.HC_BIN = oldHc; }
 });
