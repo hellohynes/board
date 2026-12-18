@@ -157,7 +157,7 @@ async function addStage() {
         <template #startIcon><dt-icon-check-circle-filled v-if="ui.mode === id" size="200" class="panel-mode__check" /></template>{{ name }}
       </dt-button>
     </dt-button-group>
-    <p class="settings-note">Beside opens cards next to the board. Over opens them over the board.</p>
+    <p class="settings-note">Beside opens cards next to the board. Over opens them over the board. In a window 900 px wide or less, cards always open over the board.</p>
   </section>
   <section>
     <h3>Board</h3>

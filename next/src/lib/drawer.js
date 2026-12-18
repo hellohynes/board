@@ -12,18 +12,19 @@ export const DRAWER_MIN = 320, DRAWER_SHARE = 0.33;
 export const winW = ref(window.innerWidth);
 window.addEventListener('resize', () => { winW.value = window.innerWidth; });
 const clampW = (n, max) => Math.max(DRAWER_MIN, Math.min(max, n));
-// A custom property is not resolved by getComputedStyle, so measure it once with a probe element.
-let cssDefault = 0;
+// A custom property is not resolved by getComputedStyle, so measure it with a probe element. Reading winW makes every caller measure again when the window is resized
+// (the default is a share of the window, so a width measured at 1440 must not be reused at 1100 or 2560).
 function drawerCssDefault() {
-  if (cssDefault || !document.body) return cssDefault || Math.round(window.innerWidth * DRAWER_SHARE);
+  const w = winW.value;
+  if (!document.body) return Math.round(w * DRAWER_SHARE);
   const probe = document.createElement('div');
   probe.style.cssText = `position: absolute; visibility: hidden; pointer-events: none; width: var(--board-drawer-width, ${DRAWER_SHARE * 100}vw)`;
   document.body.appendChild(probe);
-  cssDefault = probe.getBoundingClientRect().width;
+  const px = probe.getBoundingClientRect().width;
   probe.remove();
-  return cssDefault;
+  return px;
 }
-export const defaultWidth = max => clampW(Math.round(drawerCssDefault()), max);
+export const defaultWidth = max => clampW(Math.round(narrow.value ? winW.value * 0.5 : drawerCssDefault()), max); // floating over a narrow window it takes half of it, so a question still has room
 export const drawerWidth = max => (ui.drawerW > 0 ? clampW(ui.drawerW, max) : defaultWidth(max));
 
 // The phone layout (up to 760 px) shows the drawer full screen over the page, like Over.
@@ -31,7 +32,12 @@ const mq = window.matchMedia('(max-width: 760px)');
 export const mobile = ref(mq.matches);
 mq.addEventListener('change', e => { mobile.value = e.matches; });
 // While an Over drawer (or the phone's full-screen drawer) covers the page, the page behind it is inert: no hover, clicks or focus.
-export const overlayActive = computed(() => !!ui.view && (ui.mode === 'overlay' || mobile.value));
+// Up to 900 px the board is too narrow to share with a panel (one column would be left), so the panel floats over it, as Over does, whatever Settings says.
+const mqNarrow = window.matchMedia('(max-width: 900px)');
+const narrow = ref(mqNarrow.matches);
+mqNarrow.addEventListener('change', e => { narrow.value = e.matches; });
+export const panelMode = computed(() => (ui.mode === 'overlay' || narrow.value ? 'overlay' : 'push'));
+export const overlayActive = computed(() => !!ui.view && (panelMode.value === 'overlay' || mobile.value));
 
 let returnEl = null; // where focus goes back to when a view opened from a header button or a Streams row closes
 

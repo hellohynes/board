@@ -5,7 +5,7 @@ import { enteredAt } from './lib/lanesort.js';
 import { markLaneSeen } from './lib/lanes.js';
 import { clock } from './lib/clock.js';
 import { healthItems } from './lib/health.js';
-import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, setArchived } from './lib/drawer.js';
+import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, panelMode, setArchived } from './lib/drawer.js';
 import { installAttachmentListeners } from './lib/attachments.js';
 import { onArchiveKey } from './lib/archiveKey.js';
 import { archiveEffort } from './lib/model.js';
@@ -96,7 +96,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
   <div id="app-shell" class="app">
     <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" @command="ui.cmdOpen = !ui.cmdOpen" />
     <command-bar />
-    <div id="work" class="work" :data-mode="ui.mode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
+    <div id="work" class="work" :data-mode="panelMode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
       <now-panel v-if="ui.nowOpen" />
       <div :id="`dt-panel-${ui.page}`" class="pages" role="tabpanel" :aria-labelledby="`dt-tab-${ui.page}`" :inert="overlayActive" :aria-hidden="overlayActive ? 'true' : null"> <!-- ids are the ones DtTab points at (aria-controls) -->
         <board-view v-if="ui.page === 'board'" @open="openCard" />
