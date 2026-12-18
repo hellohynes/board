@@ -7,6 +7,7 @@ import { activeCards, agentOf, live } from '../../store.js';
 import { day } from '../../lib/clock.js';
 import { md } from '../../lib/views/md.js';
 import { sOpen } from '../../lib/views/state.js';
+import { isWaitingOnYou } from '../../lib/stages.js';
 
 const props = defineProps({ stream: { type: Object, required: true } });
 const emit = defineEmits(['show', 'chat']);
@@ -19,9 +20,9 @@ const counts = computed(() => {
   const n = { waiting: 0, building: 0, responding: 0, open: 0 };
   activeCards.value.forEach(c => {
     if (c.stream !== s.value.id) return;
-    if (c.col === 'waiting') n.waiting += 1;
-    if (c.col === 'building') n.building += 1;
-    if (c.col === 'responding') n.responding += 1;
+    if (isWaitingOnYou(c)) n.waiting += 1;
+    if (c.activity === 'working') n.building += 1;
+    if (c.activity === 'chief-replying') n.responding += 1;
     if (c.col !== 'done') n.open += 1;
   });
   return n;

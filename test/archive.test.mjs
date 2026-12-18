@@ -60,7 +60,7 @@ test('POST /api/archive hides any kind of card in the state, keeps it listed wit
     assert.equal((await post('hand', true)).ok, true); assert.equal((await post(decId, true)).ok, true);
     const s = await state(), by = Object.fromEntries(s.board.cards.map(c => [c.id, c]));
     assert.ok(by.hand.archived.at && by[decId].archived.at, 'both are marked archived and still listed (the Archived view needs them)');
-    assert.equal(by.hand.col, 'waiting', 'archiving does not change the column: it is not Done');
+    assert.equal(by.hand.col, 'blocked', 'archiving does not change the column: it is not Done');
     assert.equal(before, readFileSync(join(dec, 'decisions.json'), 'utf8') + readFileSync(join(dec, 'state.json'), 'utf8') + readFileSync(join(dir, 'board.json'), 'utf8'));
     assert.equal((await post('nope', true)).ok, false);
     assert.equal((await post('hand', false)).archived, false);

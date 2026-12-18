@@ -9,6 +9,7 @@ import { checkAdvance, closeDrawer, closeZoom, openCard, openChat, openFromHash,
 import { installAttachmentListeners } from './lib/attachments.js';
 import { inTextOrMenu, onArchiveKey } from './lib/archiveKey.js';
 import { stepDirection } from './lib/step.js';
+import { bindNav, currentNav, nav } from './lib/history.js';
 import { archiveEffort } from './lib/model.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
@@ -18,6 +19,7 @@ import AppHeader from './components/AppHeader.vue';
 import BoardView from './components/BoardView.vue';
 import NowPanel from './components/NowPanel.vue';
 import CommandBar from './components/CommandBar.vue';
+import FilterBar from './components/FilterBar.vue';
 import DrawerShell from './components/drawer/DrawerShell.vue';
 import CardDrawer from './components/drawer/CardDrawer.vue';
 import ToastHost from './components/drawer/ToastHost.vue';
@@ -50,9 +52,12 @@ const other = computed(() => (ui.view && ui.view.type !== 'card' ? drawerViews.v
 watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } checkAdvance(); });
 // Opening a card clears its New marker (lib/lanes.js).
 watch(card, c => { if (c) { markSeen(c); markLaneSeen(c.id, enteredAt(c, ageMs(c))); } });
-watch(() => ui.loaded, ok => { if (ok) openFromHash(setPage); });
+// The first load applies the address (a copied link, a reload), then history starts recording: from here each change of card, tab or chip filter is one entry.
+watch(() => ui.loaded, ok => { if (ok) { openFromHash(setPage, { initial: true }); nav.start(currentNav()); } });
+bindNav();
 
 const onHash = () => openFromHash(setPage);
+const onPop = () => { nav.popped(); openFromHash(setPage); }; // the browser's Back and Forward, and the header's buttons
 // Esc closes the topmost layer: the image preview, then the stream filter (which closes itself and returns focus), then the drawer.
 // Esc does nothing while a field has focus: a person typing a comment or an answer must not lose the panel by reaching for Esc.
 const inField = el => !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
@@ -94,11 +99,11 @@ const stepKey = e => {
 let stopAtt = null;
 onMounted(() => {
   connect(); stopAtt = installAttachmentListeners();
-  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', stepKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
+  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', stepKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash); window.addEventListener('popstate', onPop);
 });
 onUnmounted(() => {
   if (stopAtt) stopAtt();
-  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', stepKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
+  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', stepKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash); window.removeEventListener('popstate', onPop);
 });
 const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDrawer(); else openView({ type }, el); };
 </script>
@@ -106,6 +111,7 @@ const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDr
 <template>
   <div id="app-shell" class="app">
     <app-header :settings-ready="!!drawerViews.settings" :effort-ready="!!drawerViews.effort" @page="setPage" @settings="toggleView('settings', $event)" @effort="toggleView('effort', $event)" @command="ui.cmdOpen = !ui.cmdOpen" />
+    <filter-bar />
     <command-bar />
     <div id="work" class="work" :data-mode="panelMode" :style="ui.nowOpen && ui.nowW ? { '--now-w': ui.nowW + 'px' } : null">
       <now-panel v-if="ui.nowOpen" />

@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyAnswered, isAnswered } from '../lib/answered.mjs';
-import { WITH_CHIEF_COL, WITH_CHIEF_STATUS } from '../lib/placement.mjs';
+const WITH_CHIEF_COL = 'progress', WITH_CHIEF_STATUS = 'Chief replying'; // the answer-caused case of Chief replying: In Progress
 import { applyResponding } from '../lib/responding.mjs';
 import { readFolder, contentKey } from '../lib/decisions.mjs';
 
@@ -22,7 +22,7 @@ const run = (c, records = []) => applyAnswered(applyResponding([c], records), re
 
 test('all open questions answered and the chief has NOT replied -> With chief, in the one named column (the answer-caused Responding case)', () => {
   const w = run(card([send('09', both)]));
-  assert.equal(w.col, WITH_CHIEF_COL); assert.equal(w.status, WITH_CHIEF_STATUS); assert.equal(w.status, 'With chief'); assert.equal(w.colHand, 'waiting');
+  assert.equal(w.col, WITH_CHIEF_COL); assert.equal(w.status, WITH_CHIEF_STATUS); assert.equal(w.status, 'Chief replying'); assert.equal(w.activity, 'chief-replying'); assert.equal(w.colHand, 'waiting');
   assert.deepEqual(w.decision.open, []); assert.equal(w.respond.kind, 'answer'); assert.equal(w.was.col, 'done', 'it goes to Done as Answered once the chief replies');
   assert.equal(run(card([send('11', both)], { comments: [reply('10')] })).col, WITH_CHIEF_COL, 'a reply older than the answer does not count');
 });
@@ -39,14 +39,14 @@ test('answered AND the chief replied at or after the answer -> not With chief: I
   // a live PR or terminal puts it where that evidence says
   const hand = { ...card([send('09', both)], { comments: [reply('10')], terminal: 't9' }) };
   const live = { agents: { t9: { state: 'working' } } };
-  assert.equal(applyAnswered(applyResponding([hand], []), [], live)[0].col, 'building');
+  assert.equal(applyAnswered(applyResponding([hand], []), [], live)[0].col, 'progress');
 });
 
 test('With chief and Responding never disagree: With chief is exactly an answered card whose Responding came from an answer', () => {
   const c = card([send('09', both)]);
   const rec = { kind: 'comment', card: { id: c.id }, at: T('11'), text: 'one more thing', delivery: { status: 'sent' } };
   assert.equal(run(c).col, WITH_CHIEF_COL);
-  assert.equal(run(c, [rec]).col, 'responding', 'a newer comment is Responding, not With chief');
+  assert.equal(run(c, [rec]).col, 'progress', 'a newer comment is Chief replying');
   const w = run(c); assert.ok(w.respond);
 });
 
@@ -89,15 +89,15 @@ test('an information request is not an answer (by id or by label)', () => {
 test('a partly answered card with no reply after the send stays Responding; a fully answered one is With chief', () => {
   const part = [{ id: 'q1', option: 'a' }];
   const r = run(card([send('11', part)], { comments: [reply('10')] }));
-  assert.equal(r.col, 'responding'); assert.equal(r.status, 'Responding');
-  assert.equal(run(card([send('09', part)])).col, 'responding', 'no reply at all');
+  assert.equal(r.col, 'progress'); assert.equal(r.status, 'Chief replying');
+  assert.equal(run(card([send('09', part)])).col, 'progress', 'no reply at all');
   assert.equal(run(card([send('11', both)], { comments: [reply('10')] })).col, WITH_CHIEF_COL);
 });
 
 test('a new comment after the reply sends it back to Responding', () => {
   const c = card([send('09', both)], { comments: [reply('10')] });
   const rec = { kind: 'comment', card: { id: c.id }, at: T('11'), text: 'one more thing', delivery: { status: 'sent' } };
-  assert.equal(run(c, [rec]).col, 'responding');
+  assert.equal(run(c, [rec]).col, 'progress');
 });
 
 test('a page key change keeps answers that still fit; a send without a key is trusted', () => {
@@ -153,7 +153,7 @@ test('a send that only asks for more information waits With chief, and the chief
   const afterReply = run(card([send('09', info)], { comments: [reply('10')] }));
   assert.equal(afterReply.col, 'waiting', 'the follow-up reply returns it to Waiting for the next round');
   // a send with a real answer is not an information request: it stays Responding while q2 is open
-  assert.equal(run(card([send('09', [{ id: 'q1', option: 'a' }, { id: 'q2', option: 'info' }])])).col, 'responding');
+  assert.equal(run(card([send('09', [{ id: 'q1', option: 'a' }, { id: 'q2', option: 'info' }])])).col, 'progress');
   // a failed information request never moves it
   assert.equal(run(card([send('09', info, { delivery: { status: 'failed' } })])).col, 'waiting');
 });

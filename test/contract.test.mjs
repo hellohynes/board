@@ -34,7 +34,7 @@ const tool = async (w, name, args, extra = {}) => {
   const r = await callTool({ db: w.db, store: true, dir: w.dir, sessions: w.sessions, ...extra }, name, args);
   return { error: !!r.isError, text: r.content[0].text };
 };
-const card = (db, id, o = {}) => db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, effort_id) VALUES (?, 'other', 'building', ?, 'Building', 'agent', '2026-12-11T10:00:00.000Z', ?)").run(id, o.title || id, o.effort || null);
+const card = (db, id, o = {}) => db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at, effort_id) VALUES (?, 'other', 'progress', ?, 'Building', 'agent', '2026-12-11T10:00:00.000Z', ?)").run(id, o.title || id, o.effort || null);
 const calls = (db, where = '1 = 1', ...p) => db.prepare(`SELECT tool, source, role, terminal, args, ok, error FROM mcp_calls WHERE ${where} ORDER BY id`).all(...p).map(r => ({ ...r }));
 
 // ---- call log ----

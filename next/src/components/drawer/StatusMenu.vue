@@ -1,6 +1,6 @@
 <script setup>
 // One Status menu per card: hold, pause, archive and their undo, as a plain Dialtone menu (DtDropdown, DtListItemGroup, DtListItem). The card's derived
-// status (In review, Needs changes, Done ...) is the group heading, read-only: it comes from live evidence, not from a click.
+// status (Working, Ready to merge, Done ...) is the group heading, read-only: it comes from live evidence, not from a click.
 // Pause and the quick holds act at once. "Hold until a date" needs a date, so it opens a modal; nothing is swapped inside the menu.
 import { computed, ref } from 'vue';
 import { DtButton, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtListItemGroup, DtModal } from '@dialpad/dialtone-vue';

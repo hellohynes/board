@@ -1,6 +1,6 @@
 <script setup>
 // The line under a card's title that says where the card lives and where it stands: "In effort: <name>" (a link back to the effort's drawer)
-// and the card's own column ("Waiting on you", "Needs changes", ...). A card on no effort shows only its column; the No effort yet row places it.
+// and the card's own column ("Blocked", "Review", ...). A card on no effort shows only its column; the No effort yet row places it.
 import { computed } from 'vue';
 import { effortCardById, stages } from '../../store.js';
 import { openEffort } from '../../lib/drawer.js';

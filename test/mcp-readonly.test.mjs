@@ -13,7 +13,7 @@ const SNEAKY = 'WITH x AS (SELECT 1) DELETE FROM tasks';
 const seed = file => {
   const db = openDb(file);
   db.prepare("INSERT INTO streams (id, name, status, next) VALUES ('s', 'S', 'active', 'go')").run();
-  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES ('t1', 's', 'waiting', 'Keep me', 'Awaiting you', 'you', '2026-12-01T10:00:00.000Z')").run();
+  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES ('t1', 's', 'blocked', 'Keep me', 'Awaiting you', 'you', '2026-12-01T10:00:00.000Z')").run();
   return db;
 };
 const tasksLeft = file => { const db = openDb(file); try { return db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n; } finally { db.close(); } };

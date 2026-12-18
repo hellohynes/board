@@ -1,11 +1,13 @@
 <script setup>
 // The header: brand, view tabs, Now (with its one waiting count), search, stream filter, then (right) card count, freshness indicator, a menu (Command box, Settings) and New effort. One row, each fact once.
 import { computed, nextTick, ref, watch } from 'vue';
-import { DtBadge, DtButton, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
-import { DtIconAlertCircle, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconMoreHorizontal, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconCommand, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
-import { drawnCount, filtering, nowQueueCount, reconnectNow, shownCount, toggleNow, ui } from '../store.js';
+import { DtBadge, DtButton, DtButtonGroup, DtDropdown, DtInput, DtKeyboardShortcut, DtListItem, DtTab, DtTabGroup, DtTooltip } from '@dialpad/dialtone-vue';
+import { DtIconAlertCircle, DtIconArrowLeft, DtIconArrowRight, DtIconCheckCircleFilled, DtIconEdit, DtIconInbox, DtIconMoreHorizontal, DtIconRefresh, DtIconSearch, DtIconSettings, DtIconCommand, DtIconWifiOff } from '@dialpad/dialtone-icons/vue';
+import { drawnCount, filtering, nowQueueCount, reconnectNow, setGroupBy, shownCount, toggleNow, ui } from '../store.js';
 import { refresh } from '../lib/refresh.js';
 import { fresh, onRefreshIntent, sayKey, sayText } from '../lib/fresh.js';
+import { nav } from '../lib/history.js';
+import ChipFilters from './ChipFilters.vue';
 import StreamFilter from './StreamFilter.vue';
 import ColumnsMenu from './ColumnsMenu.vue';
 import SearchResults from './SearchResults.vue';
@@ -18,9 +20,10 @@ const onSearch = v => { raw.value = v; ui.q = String(v).trim().toLowerCase(); };
 
 const shown = computed(() => {
   const all = drawnCount.value;
-  return filtering.value ? `Showing ${shownCount.value} of ${all} cards` : `${all} cards`;
+  return filtering.value ? `${shownCount.value} of ${all} cards` : `${all} cards`;
 });
 
+const GROUPS = [['stage', 'Stage'], ['area', 'Area']]; // "Columns:" is in the group's label; each button says what the columns are
 const PAGES = [['board', 'Board'], ['efforts', 'Efforts'], ['organize', 'Organize'], ['streams', 'Streams'], ['archived', 'Archived']];
 // DtTabGroup: manual activation (arrows move focus and wrap, Home/End, Enter or Space open the focused tab), roving tabindex.
 const onTabs = e => { if (e.selected && e.selected !== ui.page) emit('page', e.selected); };
@@ -45,6 +48,10 @@ watch(() => fresh.value.needButton, (now, was) => {
 <template>
   <header class="top">
     <h1 class="brand"><span class="brand__mark" aria-hidden="true" /><span class="brand__name">Agents Board</span></h1>
+    <div class="navbtns" role="group" aria-label="History">
+      <dt-button id="nav-back" kind="muted" importance="clear" size="200" aria-label="Back" title="Back to what you had open" :disabled="!nav.canBack" @click="nav.back()"><template #startIcon><dt-icon-arrow-left size="200" /></template></dt-button>
+      <dt-button id="nav-forward" kind="muted" importance="clear" size="200" aria-label="Forward" title="Forward" :disabled="!nav.canForward" @click="nav.forward()"><template #startIcon><dt-icon-arrow-right size="200" /></template></dt-button>
+    </div>
     <dt-tab-group class="view-tabs" label="View" size="100" borderless :selected="ui.page" @change="onTabs">
       <template #tabs>
         <dt-tab v-for="[id, name] in PAGES" :key="id" :id="id" :panel-id="id" :title="id === 'archived' ? 'Cards you chose not to move forward with' : undefined">
@@ -63,6 +70,10 @@ watch(() => fresh.value.needButton, (now, was) => {
       <search-results />
     </div>
     <stream-filter />
+    <chip-filters />
+    <dt-button-group v-if="ui.page === 'board'" class="groupby" role="group" aria-label="Columns: Stage or Area">
+      <dt-button v-for="[id, name] in GROUPS" :key="id" importance="outlined" size="200" :data-group-by="id" :aria-pressed="String(ui.groupBy === id)" :active="ui.groupBy === id" :title="`Columns: ${name}`" @click="setGroupBy(id)">{{ name }}</dt-button>
+    </dt-button-group>
     <columns-menu />
     <span class="top__spacer" />
     <span id="shown" class="shown" aria-live="polite" :data-active="filtering ? '' : null">{{ shown }}</span>

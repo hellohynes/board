@@ -8,7 +8,7 @@ const seed = () => JSON.parse(readFileSync(new URL('../board.json', import.meta.
 test('the real board.json is valid', () => { assert.deepEqual(validateBoard(seed()), []); });
 test('a bad column is named with its path', () => {
   const b = seed(); b.cards[2].col = 'doing';
-  assert.match(validateBoard(b)[0], /^\$\.cards\[2\]\.col: must be one of building, waiting/);
+  assert.match(validateBoard(b)[0], /^\$\.cards\[2\]\.col: must be one of todo, progress, blocked/);
 });
 test('a card pointing at a missing stream is rejected', () => {
   const b = seed(); b.cards[0].stream = 'nope';

@@ -24,7 +24,7 @@ function world() {
   setMirrors(db, false);
   for (const [id, title] of [['sidebar', 'Sidebar'], ['town', 'Town lighting']]) db.prepare("INSERT INTO efforts (id, title, created_at, source, state, state_at) VALUES (?, ?, '2026-12-01', 'test', 'open', '2026-12-01')").run(id, title);
   const item = (id, effort, title, kind, keys = []) => {
-    db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, 'idle', ?, 'store', '{}', ?, '2026-12-10')").run(id, effort, title, kind);
+    db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, 'todo', ?, 'store', '{}', ?, '2026-12-10')").run(id, effort, title, kind);
     for (const [k, key] of keys) db.prepare("INSERT INTO item_keys (kind, key, item_id, added_at) VALUES (?, ?, ?, '2026-12-10')").run(k, key, id);
   };
   item('pr-o-r-612', 'sidebar', 'Sidebar tokens', 'pr', [['pr', 'o/r#612']]);

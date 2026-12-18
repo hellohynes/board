@@ -1,13 +1,15 @@
 // The board's state and the rules the page applies on top of what the server sends (see DATA-FLOW.md).
 // Pure rules are ported unchanged from app/src/board.js; rendering lives in the components.
-import { computed, nextTick, reactive, shallowRef } from 'vue';
+import { computed, nextTick, reactive, shallowRef, watch } from 'vue';
 import { columnOpen, stageCols } from './lib/columns.js';
 import { nowRows, queueCount } from './lib/items.js';
 import { stamp, span } from './lib/clock.js';
 import { confirmSend, draftIsLive, fitDrafts, pruneDrafts } from './lib/draftsSync.js';
 import { isNoteOnly } from './lib/rounds.js';
-import { sameEffort } from './lib/efforts.js';
-import { asLaneCard, effortMatchText } from './lib/effortcard.js';
+import { canonicalId, sameEffort } from './lib/efforts.js';
+import { AREAS, UNPLACED, areaName, cardAreaId, cardEffortId, passesChipFilters } from './lib/areas.js';
+import { normalizeCard } from './lib/stages.js';
+import { AREA_COLS, areaColId, groupOrDefault } from './lib/areaview.js';
 
 export const HDR = { 'x-board-request': '1' };
 
@@ -49,8 +51,13 @@ export const ui = reactive({
   view: null, chatTo: lget('board.chat.to') || 'chief', toast: null, lightbox: null,
   cmdOpen: false, // the command box under the header
   opsRev: 0, tags: {}, // opsRev counts operations run from a menu (History lists re-read when it changes); tags is the board's tag filter
+  // The two chip filters: click an effort chip or an area chip on a card and the board narrows in place. Each is an id, or null when off (area may be 'unplaced').
+  fEffort: null, fArea: null,
+  // How the board's columns are grouped: 'stage' (the five stages) or 'area' (one column per area). Kept in this browser (localStorage) and named in the address.
+  groupBy: groupOrDefault(lget('board.groupBy')),
 });
 export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, colMode: ui.colMode, advance: ui.advance, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
+export function setGroupBy(v) { ui.groupBy = groupOrDefault(v); lput('board.groupBy', ui.groupBy); }
 export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
 export function setColAsk(v) { ui.colAsk = !!v; persist(); }
 export function setAdvance(v) { ui.advance = !!v; persist(); }
@@ -71,8 +78,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) ui.n
 const board = computed(() => server.value.board);
 // The board's columns: the server's stages when it sends them, else the hand list (COLS). Ordered by sort, Done closed by default.
 export const stages = computed(() => stageCols(server.value.stages));
-// What the board draws: no Done column. Finished work is archived, and search finds it (a done card stays in the data, just not on the board).
-export const boardStages = computed(() => stages.value.filter(s => s.kind !== 'done'));
+// What the board draws: every stage, Done included. Done starts as a narrow strip (closedByDefault) and its cards leave by the Done auto-archive.
+export const boardStages = computed(() => stages.value);
 export const live = computed(() => server.value.live);
 export const streamById = computed(() => Object.fromEntries(board.value.streams.map(s => [s.id, s])));
 export const cardById = computed(() => Object.fromEntries(board.value.cards.map(c => [c.id, c])));
@@ -80,21 +87,16 @@ export const cardById = computed(() => Object.fromEntries(board.value.cards.map(
 // Umbrella cards (one card for a whole effort) are hidden from the board too: the Efforts tab lists them.
 // An older round folded into its effort's card (collapsedInto) is in none of them either: the head shows its questions and answers on its History.
 export const activeCards = computed(() => board.value.cards.filter(c => !c.archived && !c.umbrella && !c.collapsedInto));
-// One card per effort (the server rolls it up from its items), then the items that sit on no effort. An item that belongs to an effort with a card is drawn
-// in that card's drawer, not as a card of its own. Without effort cards (an older server, or no efforts) every item is a card, as before.
+// The lanes draw tasks, one card each. An effort is not a card on the board: it is a chip on its tasks, and the Efforts tab rolls it up.
 export const effortCards = computed(() => server.value.effortCards || []);
-export const workerStatus = computed(() => server.value.workerStatus || {}); // { card id: { agents, lastEvent } } for the status strip (lib/workerstatus.js)
+export const workerStatus = computed(() => server.value.workerStatus || {}); // { card id: { agents, lastEvent } } for the worker rows in the drawer (lib/workerstatus.js)
 export const effortCardById = computed(() => Object.fromEntries(effortCards.value.map(e => [e.id, e])));
-const carded = computed(() => new Set(effortCards.value.flatMap(e => [e.id, ...(e.sections || []).map(s => s.id)])));
-// An effort with nothing live in it (the server flags it `empty`) is not a card on the columns: the Efforts table lists it with an Empty tag, and its drawer still opens.
-export const laneCards = computed(() => [...activeCards.value.filter(c => !c.effortId || !carded.value.has(c.effortId)), ...effortCards.value.filter(e => !e.empty).map(asLaneCard)]);
-// The lane card that stands for what the panel shows: the card itself, or its effort card when the open card is an item inside one (an effort with one
-// waiting question opens as that question). Null when nothing on the board stands for it. Highlight, scroll-into-view and focus return all use this id.
+export const laneCards = activeCards;
+// The lane card that stands for what the panel shows: the open card itself. Null when nothing on the board stands for it (an effort opened from the Efforts tab, a done card).
+// Highlight, scroll-into-view and focus return all use this id.
 export const atId = computed(() => {
   const id = ui.sel; if (!id) return null;
-  if (laneCards.value.some(c => c.id === id)) return id;
-  const e = effortCards.value.find(x => (x.itemIds || []).includes(id) || (x.sections || []).some(sec => (sec.itemIds || []).includes(id)));
-  return e && laneCards.value.some(c => c.id === 'effort:' + e.id) ? 'effort:' + e.id : null;
+  return laneCards.value.some(c => c.id === id) ? id : null;
 });
 // The Now panel's rows, and the one queue number the Now tab badge, the header count and
 // "N more need you" + 1 all read.
@@ -199,16 +201,36 @@ export function matchKind(c) { // 'card', 'detail' or ''
 export const sameStream = (a, b) => sameEffort(server.value.effortAliases, a, b);
 const streamOk = c => { const keys = Object.keys(ui.streams); return !keys.length || keys.some(k => sameStream(k, c.stream)); };
 const tagOk = c => { const keys = Object.keys(ui.tags); return !keys.length || keys.some(k => (c.effortTags || []).includes(k)); };
-// An effort card matches when its own text does, or any item inside it does (a stream filter keeps it when one of its items is in that stream).
-function effortVisible(c) {
-  const mine = board.value.cards.filter(x => (c.itemIds || []).includes(x.id));
-  const ts = terms.value;
-  const textOk = !ts.length || hasAll(effortMatchText(c) + ' \n ' + mine.map(x => cardText(x)).join(' \n '), ts);
-  const streamsOn = Object.keys(ui.streams).length > 0;
-  return textOk && tagOk(c) && (!streamsOn || mine.some(streamOk));
+// ---------- chips: effort and area ----------
+// Each task shows the effort it belongs to and that effort's area; the server sends the area on every card (`area`, from the Organize page's saved choice, else the draft file's).
+const effortIds = computed(() => new Set([...(server.value.model.efforts || []).map(e => e.id), ...effortCards.value.map(e => e.id), ...(server.value.efforts || []).map(e => e.id)]));
+const effortTitles = computed(() => {
+  const m = {};
+  (server.value.efforts || []).forEach(e => { m[e.id] = e.name || e.title || e.id; });
+  (server.value.model.efforts || []).forEach(e => { m[e.id] = e.title || m[e.id] || e.id; });
+  effortCards.value.forEach(e => { m[e.id] = e.title || m[e.id] || e.id; });
+  return m;
+});
+export const effortTitle = id => (id && (effortTitles.value[id] || effortTitles.value[canonicalId(server.value.effortAliases, id)])) || '';
+const chipCtx = computed(() => ({ effortIds: effortIds.value, aliases: server.value.effortAliases }));
+// { effort: { id, title } | null, area: { id, name } | null } for one card face.
+export function chipsOf(c) {
+  const ctx = chipCtx.value, eid = cardEffortId(c, ctx.effortIds, ctx.aliases), aid = cardAreaId(c);
+  return { effort: eid && effortTitle(eid) ? { id: eid, title: effortTitle(eid) } : null, area: aid ? { id: aid, name: areaName(aid) } : null };
 }
-export const visible = c => (c.isEffort ? effortVisible(c) : streamOk(c) && tagOk(c) && matchKind(c) !== '');
-export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0 || Object.keys(ui.tags).length > 0);
+export const areaOptions = computed(() => [...AREAS.map(a => ({ id: a.id, name: a.name })), { id: UNPLACED, name: areaName(UNPLACED) }]);
+// The chips filter the board in place: no page change. Clicking the same value again leaves it on. The header lists the active ones, each removable.
+export function setChipFilter(kind, id) { if (kind === 'effort') ui.fEffort = id || null; else if (kind === 'area') ui.fArea = id || null; }
+export function clearChipFilter(kind) { setChipFilter(kind, null); }
+export function clearChipFilters() { ui.fEffort = null; ui.fArea = null; }
+export const chipFilters = computed(() => [
+  ...(ui.fEffort ? [{ kind: 'effort', id: ui.fEffort, label: effortTitle(ui.fEffort) || ui.fEffort, title: 'Effort' }] : []),
+  ...(ui.fArea ? [{ kind: 'area', id: ui.fArea, label: areaName(ui.fArea) || ui.fArea, title: 'Area' }] : []),
+]);
+const chipOk = c => passesChipFilters(c, { effort: ui.fEffort, area: ui.fArea }, chipCtx.value);
+
+export const visible = c => streamOk(c) && tagOk(c) && chipOk(c) && matchKind(c) !== '';
+export const filtering = computed(() => !!ui.q || Object.keys(ui.streams).length > 0 || Object.keys(ui.tags).length > 0 || !!ui.fEffort || !!ui.fArea);
 
 // text split into plain and matched parts, for the highlight
 export function highlightParts(text) {
@@ -219,7 +241,16 @@ export function highlightParts(text) {
 }
 
 // ---------- columns ----------
-const totals = computed(() => { const n = {}; stages.value.forEach(c => { n[c.id] = 0; }); laneCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; }); return n; });
+// A card's column key in each mode: its stage id, or its area's column (Unplaced when its effort has none).
+const areaColOf = c => areaColId((chipsOf(c).area || {}).id);
+export const columnOf = c => (ui.groupBy === 'area' ? areaColOf(c) : c.col);
+// Counts for both modes at once (the keys never collide), so switching mode never needs a recount.
+const totals = computed(() => {
+  const n = {};
+  stages.value.forEach(c => { n[c.id] = 0; }); AREA_COLS.forEach(c => { n[c.id] = 0; });
+  laneCards.value.forEach(c => { if (c.col in n) n[c.col] += 1; n[areaColOf(c)] += 1; });
+  return n;
+});
 export const colTotal = id => totals.value[id];
 export const colMode = id => ui.colMode[id] || 'show';
 // Open or a narrow strip. Your click on a header wins for this page. Paused and On hold (closedByDefault) stay strips until you open them. Otherwise 'show' is open and
@@ -235,20 +266,32 @@ export function setColMode(id, mode) {
   persist();
 }
 export const colHidden = id => colMode(id) === 'hide';
-// The columns the board draws: every stage except Done and the ones you hid.
-export const shownStages = computed(() => boardStages.value.filter(c => !colHidden(c.id)));
-export const hiddenStages = computed(() => boardStages.value.filter(c => colHidden(c.id)));
+// The columns of the current mode: the five stages, or the areas. The Columns menu lists these, and Show, Auto and Hide apply to them.
+export const boardCols = computed(() => (ui.groupBy === 'area' ? AREA_COLS : boardStages.value));
+// The columns the board draws: every column of the mode except the ones you hid.
+export const shownCols = computed(() => boardCols.value.filter(c => !colHidden(c.id)));
+export const hiddenCols = computed(() => boardCols.value.filter(c => colHidden(c.id)));
 export const colWidth = id => Math.max(COL_MIN, Math.min(COL_MAX, ui.colW[id] || colDefault()));
 // An 'auto' column looks only at the cards it had the first time the board saw it (the first load, or a stage added later).
 function seedAutoOpen() {
   if (!ui.loaded) return;
-  stages.value.forEach(col => { if (!(col.id in ui.autoOpen)) ui.autoOpen[col.id] = (totals.value[col.id] || 0) > 0; });
+  [...stages.value, ...AREA_COLS].forEach(col => { if (!(col.id in ui.autoOpen)) ui.autoOpen[col.id] = (totals.value[col.id] || 0) > 0; });
+}
+// The stage a card is in, for its chip in the Area view: the stage's name and color. A card out of its stage (paused, on hold) says so.
+export function stageChipOf(c) {
+  const st = stages.value.find(s => s.id === c.col);
+  if (st) return { id: st.id, kind: st.kind, title: st.title, color: st.color };
+  if (c.col === PAUSED_COL.id) return { id: c.col, kind: 'paused', title: PAUSED_COL.title, color: PAUSED_COL.color };
+  if (c.col === HOLD_COL.id) return { id: c.col, kind: 'hold', title: HOLD_COL.title, color: HOLD_COL.color };
+  return { id: c.col, kind: c.col, title: String(c.col || ''), color: PAUSED_COL.color };
 }
 // cards that match the search and the stream filter, whether or not their column is open
-// The cards the board draws: the stages without Done and without the columns you hid, plus Paused and On hold. The header counts these.
-const drawnIds = computed(() => new Set([...shownStages.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
-export const drawnCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col)).length);
-export const shownCount = computed(() => laneCards.value.filter(c => drawnIds.value.has(c.col) && visible(c)).length);
+// The cards the board draws. Stage view: the stages you did not hide (a Done strip counts), plus Paused and On hold. Area view: every card (Done last in its column) in a column you did not hide.
+// The header counts these.
+const drawnIds = computed(() => new Set([...shownCols.value.map(c => c.id), PAUSED_COL.id, HOLD_COL.id]));
+const drawn = c => (ui.groupBy === 'area' ? !colHidden(areaColOf(c)) : drawnIds.value.has(c.col));
+export const drawnCount = computed(() => laneCards.value.filter(drawn).length);
+export const shownCount = computed(() => laneCards.value.filter(c => drawn(c) && visible(c)).length);
 // There is no second "needs you" count: the header and the Now tab both read nowQueueCount.
 
 // ---------- applying the server's state ----------
@@ -275,7 +318,7 @@ export function applyState(p) {
     stages: p.stages === undefined ? cur.stages : p.stages,
     items: p.items === undefined ? cur.items : p.items,
     efforts: p.efforts === undefined ? cur.efforts : p.efforts,
-    effortCards: p.effortCards === undefined ? cur.effortCards : p.effortCards,
+    effortCards: p.effortCards === undefined ? cur.effortCards : (p.effortCards || []).map(normalizeCard),
     workerStatus: p.workerStatus === undefined ? cur.workerStatus : p.workerStatus,
     cardQueue: p.cardQueue === undefined ? cur.cardQueue : p.cardQueue,
     reviewSession: p.reviewSession === undefined ? cur.reviewSession : p.reviewSession,
@@ -289,14 +332,13 @@ export function applyState(p) {
     board: cur.board,
   };
   if (p.board) {
-    // A server started before the Blocked and With chief columns still sends both inside Idle: place them here too.
-    p.board.cards.forEach(c => { if (c.col === 'idle' && c.status === 'With chief') c.col = 'chief'; else if (c.col === 'idle' && c.status === 'Blocked') c.col = 'blocked'; });
-    next.board = p.board;
+    // A payload from before the five stages still names old columns and labels: read them as the five (lib/stages.js). A current payload comes back untouched.
+    next.board = { ...p.board, cards: p.board.cards.map(normalizeCard) };
     ui.loaded = true;
     // drafts follow the card as it is now; a card that is gone takes its drafts with it, but only after a clean read
-    const byId = Object.fromEntries(p.board.cards.map(c => [c.id, c]));
+    const byId = Object.fromEntries(next.board.cards.map(c => [c.id, c]));
     fitDrafts(id => byId[id]);
-    if (!next.error) pruneDrafts(draftIsLive(p.board.cards, next.effortCards));
+    if (!next.error) pruneDrafts(draftIsLive(next.board.cards, next.effortCards));
   }
   server.value = next;
   if (focused) nextTick(() => restoreFocus(focused));

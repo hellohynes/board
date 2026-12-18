@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { loadStreamFiles, mergeStreams } from './lib/streams.mjs';
 import { agentCards } from './lib/columns.mjs';
-import { applyColumns, applyPauseOrHold } from './lib/placement.mjs';
+import { applyColumns, applyPauseOrHold, finalizeColumn } from './lib/placement.mjs';
 import { scanDecisions, validateAnswers, writeBoardAnswers, hiddenHandCards, sendContext } from './lib/decisions.mjs';
 import { parseBoard } from './lib/validate.mjs';
 import { loadReplies, mergeReplies, applyResponding } from './lib/responding.mjs';
@@ -51,12 +51,13 @@ import { writeRecord, updateDelivery, readInbox, summary, safeName, MAX_ATTACHME
 import { createInboxRecord, updateInboxDelivery, holdStalePending, setArchivedInStore, setTaskPaused, setTaskLater, setTaskHold, setTaskEffort, setTasksEffort } from './lib/storewrites.mjs';
 import { cardTimes, withCardTimes } from './lib/cardtimes.mjs';
 import { trackColSince } from './lib/colsince.mjs';
+import { runDoneArchive } from './lib/donearchive.mjs';
 import { listDocuments, getDocument } from './lib/documents.mjs';
 import { deriveItems, listItems, releaseItems, setItemState, setLook, getLook, getSeenAt } from './lib/items.mjs';
 import { supersededCards } from './lib/supersede.mjs';
 import { collapseEfforts } from './lib/collapse.mjs';
 import { loadPrLinks, withLinkedPrs } from './lib/prlinks.mjs';
-import { buildOrganize } from './lib/organize.mjs';
+import { buildOrganize, effortAreaMap } from './lib/organize.mjs';
 import { buildEfforts, cardQueue, combinedQueue, effortOptions, reviewSession, unassignedCards } from './lib/efforts.mjs';
 import { effortLinks, hasEfforts, readPlacement } from './lib/effortlink.mjs';
 import { loadAliases } from './lib/effortalias.mjs';
@@ -304,6 +305,7 @@ export async function startBoard(opts = {}) {
     const withLive = cs => cs.map(c => (c.prs && c.prs.length ? { ...c, prs: c.prs.map(p => { const v = p.repo && live.prs && live.prs[`${p.repo}#${p.n}`]; return v && v.state !== p.state ? { ...p, state: v.state } : p; }) } : c)); // a stored PR state never outranks live
     const streamNames = new Map(streams.map(s => [s.id, s.name || s.id]));
     const cards = applyArchive(withLive(applyAnswered(applyResponding(mergeReplies([...hand, ...S.decisions.cards, ...agents], S.replies), S.inbox), S.inbox, live)), S.archive)
+      .map(finalizeColumn) // every card is in a stage by now; this is the net for the ones no rule touched (a decision card, a card file with an old column id)
       .map(c => umbrellaOutOfReview(c, isUmbrellaCard(c, (c.prs || []).length, c.stream, c.stream ? streamNames.get(c.stream) : null)));
     // A paused card is held out of its column (and so out of the counts and the waiting total) without losing its stage:
     // resuming only clears the pause and it is drawn in its stage again. The page groups these under Paused.
@@ -443,7 +445,10 @@ export async function startBoard(opts = {}) {
     const efforts = useDb() ? buildEfforts(db, { placement }) : [];
     // Each card says which effort holds it (null when none does). `stream` is unchanged; a decision card folded from several rounds keeps its own `effort` object.
     const links = placement ? effortLinks(db, placement) : new Map();
-    const withEffort = board && { ...board, cards: board.cards.map(c => ({ ...c, effortId: links.get(c.id) || null })) };
+    // `area` is the Organize area of the card's effort (its stream when the stream names an effort and no link is stored), null when neither is known.
+    let areaOf = new Map();
+    if (efforted) { try { areaOf = effortAreaMap(db, opts.organizeFile); } catch (e) { log('card areas failed:', e.message); } }
+    const withEffort = board && { ...board, cards: board.cards.map(c => { const effortId = links.get(c.id) || null; return { ...c, effortId, area: areaOf.get(effortId) || areaOf.get(c.stream) || null }; }) };
     // One card per effort, rolled up from its items (lib/rollup.mjs). The page reads `cards` until it draws these; effort_cols caches each card's column and since.
     let effortCards = [];
     if (withEffort && efforted) { try { effortCards = rollupFromCards(db, withEffort.cards); saveEffortCols(db, effortCards); } catch (e) { log('effort roll-up failed:', e.message); } }
@@ -653,6 +658,10 @@ export async function startBoard(opts = {}) {
       broadcast();
     }
     await refreshLive(force);
+    if (useDb() && S.derived) { // the Done auto-archive (lib/donearchive.mjs); card_cols is only trusted once live data has loaded
+      try { const r = runDoneArchive(db); if (r.archived.length) { log('done auto-archive:', r.archived.length, 'cards archived (setting', r.setting + ')'); afterWrite(reloadArchive); } if (r.failed.length) log('done auto-archive: refused', r.failed.length, '-', r.failed[0].error); }
+      catch (e) { log('done auto-archive failed:', e.message); }
+    }
     lastReconcileAt = new Date().toISOString();
     return lastReconcileAt;
   }

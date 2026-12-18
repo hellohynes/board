@@ -11,7 +11,7 @@ function seed() {
     db.prepare("INSERT INTO streams (id, name, status, updated_at, source) VALUES (?, ?, ?, '2026-12-01', 'test')").run(id, id, status);
     db.prepare("INSERT INTO efforts (id, stream_id, title, created_at, source, state, state_at) VALUES (?, ?, ?, '2026-12-01', 'test', 'open', '2026-12-01')").run(id, id, id[0].toUpperCase() + id.slice(1));
   }
-  const item = (id, effort, kind, title = id) => db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, 'idle', ?, 'test', '{}', ?, '2026-12-10')").run(id, effort, title, kind);
+  const item = (id, effort, kind, title = id) => db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, 'todo', ?, 'test', '{}', ?, '2026-12-10')").run(id, effort, title, kind);
   item('town-build', null, 'todo'); item('board-skin-phase1', null, 'todo'); item('decision:2026-12-13/board-skin-phase1', null, 'decision'); item('board', null, 'todo');
   item('work', 'board', 'todo');
   return db;

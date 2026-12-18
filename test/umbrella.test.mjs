@@ -40,7 +40,7 @@ test('an umbrella never enters the queue or the review session; a review card fi
 test('an umbrella in In review is moved to Parked; a normal card and an umbrella in another column are left alone', async () => {
   const { umbrellaOutOfReview } = await import('../lib/umbrella.mjs');
   const moved = umbrellaOutOfReview({ id: 'e', col: 'review', status: 'Awaiting review' }, true);
-  assert.equal(moved.col, 'idle'); assert.equal(moved.status, 'Parked'); assert.equal(moved.colHand, 'review');
+  assert.equal(moved.col, 'todo'); assert.equal(moved.status, 'Parked'); assert.equal(moved.colHand, 'review');
   const normal = { id: 'c', col: 'review', status: 'Awaiting review' };
   assert.equal(umbrellaOutOfReview(normal, false), normal);
   const waiting = { id: 'e', col: 'waiting' };

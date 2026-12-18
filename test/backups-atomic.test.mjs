@@ -40,7 +40,7 @@ test('a copy is taken only when none under the minimum age exists, then rotation
 function fileStore() {
   const dir = tmp('bulk-'), file = join(dir, 'board.db'), db = openDb(file);
   for (const [id, t] of [['town', 'Town'], ['board', 'Board']]) db.prepare("INSERT INTO efforts (id, title, created_at, source, state, state_at) VALUES (?, ?, '2026-12-01', 'test', 'open', '2026-12-01')").run(id, t);
-  db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES ('a', 'town', 'idle', 'A', 'test', '{}', 'todo', '2026-12-10')").run();
+  db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at) VALUES ('a', 'town', 'todo', 'A', 'test', '{}', 'todo', '2026-12-10')").run();
   return { dir, file, db };
 }
 

@@ -19,7 +19,7 @@ const rows = dir => { const db = openDb(join(dir, 'board.db')); try { return db.
 
 function seed(cardId = 'decision:2026-12-10/footer') {
   const dir = mkdtempSync(join(tmpdir(), 'board-worker-')), db = openDb(join(dir, 'board.db'));
-  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES (?, 'waiting', 'Footer')").run(cardId);
+  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES (?, 'blocked', 'Footer')").run(cardId);
   const code = codeFor(db, cardId);
   db.close();
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));

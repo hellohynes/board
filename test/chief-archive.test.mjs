@@ -15,12 +15,12 @@ const CHIEF = { role: 'chief:dialpad', address: 't1' };
 function seed(db = openDb(':memory:')) {
   const effort = (id, title) => db.prepare("INSERT INTO efforts (id, title, created_at, source, state, state_at) VALUES (?, ?, '2026-12-01', 'test', 'open', '2026-12-01')").run(id, title);
   const item = (id, effortId, title, kind, extra = {}) => db.prepare("INSERT INTO tasks (id, effort_id, stage_id, title, source, data, item_kind, updated_at, done_at) VALUES (?, ?, ?, ?, 'test', '{}', ?, '2026-12-10', ?)")
-    .run(id, effortId, extra.stage || 'idle', title, kind, extra.done || null);
+    .run(id, effortId, extra.stage || 'todo', title, kind, extra.done || null);
   effort('shipped', 'Shipped work'); effort('busy', 'Busy work'); effort('empty', 'Nothing yet');
   item('s-pr', 'shipped', 'Fix the sidebar', 'pr', { done: '2026-12-10T10:00:00Z' });
   item('s-worker', 'shipped', 'Worker for the sidebar', 'worker', { stage: 'done' });
   item('b-worker', 'busy', 'Worker still going', 'worker');
-  item('b-decision', 'busy', 'Pick a color', 'decision', { stage: 'waiting' });
+  item('b-decision', 'busy', 'Pick a color', 'decision', { stage: 'blocked' });
   item('b-done', 'busy', 'Earlier step', 'todo', { done: '2026-12-09T10:00:00Z' });
   return db;
 }
@@ -94,7 +94,7 @@ test('a worker, a lead, an unregistered agent and a role or address mismatch are
   assert.match(refused(chiefOp(db, 'archive_effort', args, { role: 'chief:ada', address: 't1' })), /not held by t1/);
   assert.match(refused(chiefOp(db, 'archive_effort', args, { role: 'worker', address: 't1' })), /chief:dialpad or chief:ada/);
   refused(chiefOp(db, 'archive_effort', args, { role: 'chief:dialpad' }));
-  refused(runOp(db, { op: 'archive_item', actorKind: 'rule', actor: 'board', args: { item: 's-pr', reason: 'x' }, chief: CHIEF }));
+  refused(runOp(db, { op: 'archive_item', actorKind: 'rule', actor: 'board', args: { item: 'b-decision', reason: 'x' }, chief: CHIEF }));
   assert.equal(effort(db, 'shipped').state, 'open');
   // a chief that stepped down is no longer one
   db.prepare("UPDATE agents SET status = 'gone' WHERE role = 'chief:dialpad'").run();

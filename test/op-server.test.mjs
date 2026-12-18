@@ -47,7 +47,7 @@ test('parking an effort puts its cards in Parked; archiving needs a confirm whil
   try {
     assert.equal((await op({ op: 'park_effort', args: { effort: 'tooltip', reason: 'waiting on design' } })).status, 200);
     let cards = (await state()).board.cards;
-    assert.deepEqual(cards.filter(c => c.stream === 'tooltip').map(c => [c.col, c.status, c.effortParked && c.effortParked.reason]), [['idle', 'Parked', 'waiting on design'], ['idle', 'Parked', 'waiting on design']]);
+    assert.deepEqual(cards.filter(c => c.stream === 'tooltip').map(c => [c.col, c.status, c.effortParked && c.effortParked.reason]), [['todo', 'Parked', 'waiting on design'], ['todo', 'Parked', 'waiting on design']]);
     assert.equal(cards.find(c => c.id === 'c').effortParked, undefined, 'other efforts are untouched');
     const ask = await op({ op: 'archive_effort', args: { effort: 'tooltip' } });
     assert.equal(ask.status, 409); assert.equal((await ask.json()).code, 'confirm');

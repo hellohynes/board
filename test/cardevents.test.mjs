@@ -71,17 +71,17 @@ test('file mode: opening writes card_opened once, a send writes card_answered/ca
     assert.equal(count(ev, 'card_needs_info'), 1);
     assert.equal(count(ev, 'card_answered'), 0);
     const withChief = (await state()).board.cards.find(c => c.id === cardId);
-    assert.equal(withChief.col, 'chief'); assert.equal(withChief.status, 'With chief');
+    assert.equal(withChief.col, 'progress'); assert.equal(withChief.status, 'Chief replying');
 
     // The chief's follow-up reply brings it back to Waiting for the next round.
     assert.equal(appendReply({ dir, sessions, id: cardId, text: 'Pick A, it is the only option.' }).where, 'replies.json');
     let back = null;
     for (let i = 0; i < 60; i += 1) {
       back = (await state()).board.cards.find(c => c.id === cardId);
-      if (back.col === 'waiting') break;
+      if (back.col === 'blocked') break;
       await new Promise(ok => setTimeout(ok, 150));
     }
-    assert.equal(back.col, 'waiting');
+    assert.equal(back.col, 'blocked');
 
     // A send with a real answer: card_answered, and card_resolved once every required question is answered.
     const real = await post('/api/answer', { clientId: 'send-real-1', cardId, answers: [{ id: 'q1', option: 'a' }, { id: 'q2', option: 'a' }] });
@@ -109,7 +109,7 @@ test('store mode: every card kind lands in the store, more-info waits With chief
     assert.equal((await post('/api/card-event', { cardId, kind: 'card_opened' })).written, false);
     assert.equal((await post('/api/answer', { clientId: 'send-info-1', cardId, answers: [{ id: 'q1', option: 'info' }] })).ok, true);
     const withChief = (await state()).board.cards.find(c => c.id === cardId);
-    assert.equal(withChief.col, 'chief'); assert.equal(withChief.status, 'With chief');
+    assert.equal(withChief.col, 'progress'); assert.equal(withChief.status, 'Chief replying');
     assert.equal((await post('/api/answer', { clientId: 'send-real-1', cardId, answers: [{ id: 'q1', option: 'a' }, { id: 'q2', option: 'a' }] })).ok, true);
     assert.equal((await post('/api/archive', { cardId, archived: true })).ok, true);
   });

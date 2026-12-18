@@ -219,13 +219,14 @@ paths:
                 cleanup_after_archive: { type: boolean }
                 stream_line_on_archive: { type: boolean }
                 inbox_hook: { type: boolean }
+                doneArchive: { type: string, enum: [never, immediately, 1h, 24h, 7d], description: How long a card sits in Done before it is archived }
       responses:
         '200':
           description: The settings after the change
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RuleSettings' }
-        '400': { description: An unknown setting or a value that is not true or false }
+        '400': { description: An unknown setting, a switch that is not true or false, or a doneArchive value that is not listed }
   /api/spawn/settings:
     get:
       summary: The settings for agents the board starts (store mode)
@@ -568,6 +569,7 @@ components:
             cleanup_after_archive: { type: boolean, description: Queue worktree, branch and review server cleanup after a rule archive }
             stream_line_on_archive: { type: boolean, description: Add a Done line under Where it stands when a card is archived }
             inbox_hook: { type: boolean, description: Kill switch for POST /api/hooks/stop; off, it answers empty }
+            doneArchive: { type: string, enum: [never, immediately, 1h, 24h, 7d], default: 24h, description: 'How long a card sits in Done before the server archives it (through archive_item, actor system:done-archive; Undo and Restore work). Checked on every reconcile.' }
             dryRun: { type: boolean, description: BOARD_RULES_DRY_RUN is set; read only }
     CleanupJob:
       type: object

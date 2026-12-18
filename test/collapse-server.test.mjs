@@ -42,6 +42,6 @@ test('the payload folds an older round into the newest card: flagged, still addr
     const ask = await fetch(`http://127.0.0.1:${board.port}/api/ask-chief`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${board.port}`, 'x-board-request': '1' }, body: JSON.stringify({ cardId: old.code }) });
     assert.notEqual(ask.status, 404, 'a collapsed card still resolves by its short code');
     // a hand card waiting on you with nothing to decide stays in Waiting on you
-    assert.equal(by['github-test'].col, 'waiting');
+    assert.equal(by['github-test'].col, 'blocked');
   } finally { await board.close(); }
 });

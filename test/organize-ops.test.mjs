@@ -15,7 +15,7 @@ function seed(db) {
   db.prepare('INSERT INTO streams (id, name) VALUES (?, ?)').run('beta', 'Beta');
   const eff = db.prepare("INSERT INTO efforts (id, title, created_at, source, state, state_at, parent_id) VALUES (?, ?, '2026-12-01', 'test', 'open', '2026-12-01', ?)");
   eff.run('alpha', 'Alpha', null); eff.run('beta', 'Beta', null); eff.run('beta-1', 'Beta phase', 'beta');
-  const task = db.prepare("INSERT INTO tasks (id, effort_id, stream_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, ?, 'idle', ?, 'test', '{}', 'todo', '2026-12-10')");
+  const task = db.prepare("INSERT INTO tasks (id, effort_id, stream_id, stage_id, title, source, data, item_kind, updated_at) VALUES (?, ?, ?, 'todo', ?, 'test', '{}', 'todo', '2026-12-10')");
   task.run('a1', 'alpha', null, 'Alpha one'); task.run('a2', 'alpha', null, 'Alpha two'); task.run('loose', null, 'beta', 'Loose card');
 }
 const where = (db, id) => db.prepare('SELECT effort_id FROM tasks WHERE id = ?').get(id).effort_id;

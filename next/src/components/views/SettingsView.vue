@@ -13,6 +13,7 @@ import { themeNow } from '../../lib/views/theme-state.js';
 import DrawerHead from '../drawer/DrawerHead.vue';
 import ThemeChip from './ThemeChip.vue';
 import { formFromSettings, patchFromForm } from '../../lib/spawnsettings.js';
+import { DONE_ARCHIVE_OPTIONS, doneArchiveOf, saveRuleSettings } from '../../lib/rulesettings.js';
 
 const PANELS = [['push', 'Beside'], ['overlay', 'Over']];
 const setPanel = m => { ui.mode = m; persist(); }; // same saved key as before (board.layout, mode)
@@ -43,13 +44,11 @@ async function loadRules() {
 }
 async function saveRule(patch) {
   ruleError.value = '';
-  try {
-    const r = await fetch('/api/rules/settings', { method: 'POST', headers: { 'content-type': 'application/json', ...HDR }, body: JSON.stringify(patch) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.ok === false) ruleError.value = j.error || 'The setting could not be saved.'; else ruleSettings.value = j.settings;
-  } catch { ruleError.value = 'The board server is not reachable.'; }
+  const r = await saveRuleSettings(patch, HDR);
+  if (r.error) ruleError.value = r.error; else ruleSettings.value = r.settings;
 }
 const setRule = (key, on) => saveRule({ [key]: !!on });
+const setDoneArchive = v => saveRule({ doneArchive: v });
 // ---------- agents the board starts ----------
 // Where they run and how many (lib/spawnsettings.mjs on the server). The server refuses your home folder, or a folder above it, and says so in plain words.
 const spawnSaved = ref(null), spawnForm = reactive({ worktreeRoot: '', allowedFolders: '', maxRuns: '', runMinutes: '', path: '', claudeBin: '' });
@@ -80,7 +79,7 @@ watch(stages, list => {
   for (const id of Object.keys(names)) if (!list.some(s => s.id === id)) delete names[id];
 }, { immediate: true });
 const stageError = ref('');
-const newName = ref(''), newKind = ref('building');
+const newName = ref(''), newKind = ref('progress');
 
 async function saveStage(body) {
   stageError.value = '';
@@ -162,7 +161,7 @@ async function addStage() {
   <section>
     <h3>Board</h3>
     <dt-checkbox :model-value="ui.advance" label="Open the next waiting card after I answer" @update:model-value="setAdvance" />
-    <p class="settings-note">When an answer goes out and the card leaves Waiting on you, the panel opens the next card that is waiting. Off by default. J, K and the up and down arrows step through the cards whenever a card is open.</p>
+    <p class="settings-note">When an answer goes out and the card leaves Needs decision, the panel opens the next card that needs one. Off by default. J, K and the up and down arrows step through the cards whenever a card is open.</p>
     <dt-checkbox :model-value="ui.colAsk" label="Ask before applying a column width to every column" @update:model-value="setColAsk" />
     <p class="settings-note">The question shown after you resize a column. Turn it back on here if you chose "Don't ask me again".</p>
     <dt-button importance="outlined" size="200" class="reset-sorts" :disabled="!hasCustomSort()" @click="resetSorts">Reset sorts</dt-button>
@@ -172,7 +171,8 @@ async function addStage() {
     <h3>Rules</h3>
     <template v-if="ruleSettings">
       <dt-checkbox v-for="[key, label] in RULE_SWITCHES" :key="key" :model-value="ruleSettings[key]" :label="label" :data-rule="key" @update:model-value="v => setRule(key, v)" />
-      <p class="settings-note">A card is archived by an action, never by time: its PR merges, a newer round replaces it, or you archive it. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs you. Messages between agents wait in the inbox; with "Hand agents their messages" off, the board no longer hands them over at the end of a turn, and agents read them with check_inbox.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
+      <dt-select-menu class="done-archive" :model-value="doneArchiveOf(ruleSettings)" :options="DONE_ARCHIVE_OPTIONS" label="Archive Done cards" size="200" data-done-archive @update:model-value="setDoneArchive" />
+      <p class="settings-note">Cards in Done are archived after this long. Archived cards stay in Archive, and Undo brings one back. Apart from that, a card is archived by an action: its PR merges, a newer round replaces it, or you archive it. The worktree is removed only through the guard, which refuses a dirty tree or unpushed commits; a refusal brings the card back to Needs decision. Messages between agents wait in the inbox; with "Hand agents their messages" off, the board no longer hands them over at the end of a turn, and agents read them with check_inbox.<template v-if="ruleSettings.dryRun"> Dry run is on: the rules only log what they would do.</template></p>
     </template>
     <p v-if="ruleError" class="settings-note settings-note--error" role="alert">{{ ruleError }}</p>
   </section>

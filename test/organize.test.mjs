@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
+import { importBoard } from '../lib/importer.mjs';
 import { startBoard } from '../server.mjs';
 
 test('GET /api/organize returns the areas, counts and unplaced cards for a tiny store, and writes nothing', async () => {
@@ -46,5 +47,33 @@ test('GET /api/organize returns the areas, counts and unplaced cards for a tiny 
       assert.deepEqual(j.noEffortNoStream.map(c => c.id), ['t5']);
     } finally { await board.close(); }
     const after = openDb(dbFile); try { assert.equal(after.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, before); } finally { after.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('every card in /api/state carries the area of its effort: saved choice, else the draft file, phases take the parent\'s, none stays null', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'board-card-area-'));
+  try {
+    for (const d of ['cards', 'inbox', 'streams', 'sessions']) mkdirSync(join(dir, d), { recursive: true });
+    const card = id => ({ id, title: id, col: 'idle', status: 'Idle', updatedAt: '2026-12-05T07:00:00.000Z', drawer: { changed: 'x' } });
+    writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, asOf: '2026-12-16T08:00:00.000Z', streams: [], cards: [...['c-alpha', 'c-phase', 'c-saved', 'c-stray', 'c-none'].map(card)] }));
+    const areas = join(dir, 'areas.json');
+    writeFileSync(areas, JSON.stringify({ unsortedArea: 'unsorted', areas: [
+      { id: 'a', name: 'Area A', efforts: [{ id: 'alpha' }, { id: 'saved' }] }, { id: 'b', name: 'Area B', efforts: [] }, { id: 'unsorted', name: 'Unsorted', efforts: [] },
+    ] }));
+    const dbFile = join(dir, 'board.db'), db = openDb(dbFile);
+    importBoard(db, { dir, streamsDir: join(dir, 'streams'), sessionsDir: join(dir, 'sessions') });
+    const eff = db.prepare('INSERT INTO efforts (id, title, state, parent_id, organize_area) VALUES (?, ?, ?, ?, ?)');
+    eff.run('alpha', 'Alpha', 'open', null, null); eff.run('alpha-1', 'Phase', 'open', 'alpha', null); eff.run('saved', 'Saved', 'open', null, 'b'); eff.run('stray', 'Stray', 'open', null, null);
+    const link = db.prepare('UPDATE tasks SET effort_id = ? WHERE id = ?');
+    link.run('alpha', 'c-alpha'); link.run('alpha-1', 'c-phase'); link.run('saved', 'c-saved'); link.run('stray', 'c-stray');
+    db.close();
+    const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions: join(dir, 'sessions'), streamsDir: join(dir, 'streams'), store: 'sqlite', db: dbFile, organizeFile: areas });
+    try {
+      const st = await (await fetch(`http://127.0.0.1:${board.port}/api/state`)).json();
+      const got = Object.fromEntries(st.board.cards.map(c => [c.id, c.area]));
+      assert.deepEqual(got, { 'c-alpha': 'a', 'c-phase': 'a', 'c-saved': 'b', 'c-stray': 'unsorted', 'c-none': null });
+      const org = await (await fetch(`http://127.0.0.1:${board.port}/api/organize`)).json();
+      for (const a of org.areas) for (const e of a.efforts) assert.equal(st.board.cards.find(c => c.effortId === e.id).area, a.id, 'the card area is the Organize page area');
+    } finally { await board.close(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

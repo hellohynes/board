@@ -6,10 +6,12 @@
 import { computed } from 'vue';
 import { DtCollapsible, DtSelectMenu } from '@dialpad/dialtone-vue';
 import { DtIconChevronDown } from '@dialpad/dialtone-icons/vue';
-import { laneCards, ageMs, colOpen, colWidth, filtering, server, streamById, toggleCol, ui, visible } from '../store.js';
+import { laneCards, ageMs, colOpen, colWidth, columnOf, filtering, server, stageChipOf, streamById, toggleCol, ui, visible } from '../store.js';
 import { SORTS, enteredAt, sortLane } from '../lib/lanesort.js';
 import { setSort, sortOf } from '../lib/lanes.js';
 import { laneShowsType } from '../lib/effortcards.js';
+import { orderByStage } from '../lib/areaview.js';
+import { isWaitingOnYou } from '../lib/stages.js';
 import LaneCards from './LaneCards.vue';
 import Hl from './Hl.vue';
 import ColumnHandle from './ColumnHandle.vue';
@@ -19,15 +21,16 @@ const emit = defineEmits(['open']);
 
 const open = computed(() => colOpen(props.col));
 const mode = computed(() => sortOf(props.col.id));
-const list = computed(() => laneCards.value.filter(c => c.col === props.col.id && visible(c)));
-// Cards waiting on you: the card queue's rows, plus any card whose own state says it awaits you.
+const byArea = computed(() => props.col.kind === 'area'); // the Area view: tasks run by stage, then newest first, and each card says its stage
+const list = computed(() => laneCards.value.filter(c => columnOf(c) === props.col.id && visible(c)));
+// Cards that need you: the card queue's rows, plus any card whose own state says it needs a decision.
 const mine = computed(() => new Set((server.value.cardQueue || []).map(r => r.cardId)));
-const needsMe = c => mine.value.has(c.id) || c.status === 'Awaiting you';
+const needsMe = c => mine.value.has(c.id) || isWaitingOnYou(c);
 // The sorts use the time the card shows, so the order always matches the age labels.
 const shownAt = c => { const t = ageMs(c); return Number.isFinite(t) ? t : enteredAt(c, null); };
 const sorted = ls => sortLane(ls, mode.value, { at: shownAt, needsMe, streamName: id => (streamById.value[id] || {}).name });
-const groups = computed(() => sorted(list.value));
-// Waiting on you holds Decide and Do cards; a lane that holds only one of them does not repeat it on every card.
+const groups = computed(() => (byArea.value ? [{ key: '', title: null, cards: orderByStage(list.value, c => stageChipOf(c).kind, shownAt) }] : sorted(list.value)));
+// Blocked holds Decide and Do cards (the ones that need a decision); a lane that holds only one of them does not repeat it on every card.
 const showType = computed(() => laneShowsType(list.value));
 const split = computed(() => {
   if (props.col.kind !== 'done') return null;
@@ -50,11 +53,11 @@ const label = computed(() => `${props.col.title}, ${list.value.length} ${list.va
       </button>
     </h2>
     <template v-if="open">
-      <div class="col__tools">
+      <div v-if="!byArea" class="col__tools">
         <dt-select-menu class="col__sort" :model-value="mode" :options="SORTS" :label="`Sort ${col.title}`" :show-label="false" size="100" :data-sort="col.id" @update:model-value="v => setSort(col.id, v)" />
       </div>
       <ul v-if="!split" :id="`col-${col.id}-cards`" class="col__cards">
-        <lane-cards :groups="groups" :mode="mode" :show-type="showType" @open="emit('open', $event)" />
+        <lane-cards :groups="groups" :mode="byArea ? 'newest' : mode" :show-type="showType" @open="emit('open', $event)" />
         <li v-if="!list.length" class="empty"><hl :text="empty" /></li>
       </ul>
       <ul v-else :id="`col-${col.id}-cards`" class="col__cards">

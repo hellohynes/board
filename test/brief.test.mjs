@@ -63,7 +63,7 @@ test('the top sentence: a short subject (effort or ticket id, never the title), 
   assert.equal(topSentence({ item: { id: 1 }, card: { ...one, ref: 'DDT-1768' } }), 'DDT-1768 needs one call from you: is it OK that the reports now include Firespotter source snippets?', 'no effort: the ticket id');
   assert.equal(subjectOf({ card: one }), 'A card', 'neither effort nor ticket: never the title');
   assert.equal(topSentence({ item: { id: 5, payload: { reasons: ['failed'] } }, card: { id: 'x', title: 'A long card title' }, effort }), 'The send on Dialtone KPIs failed and needs a retry.');
-  assert.equal(topSentence({ card: { id: 'x', title: 'A long card title' }, effort }), 'Dialtone KPIs is waiting on you.', 'an owner-only card still gets a sentence, never the card title');
+  assert.equal(topSentence({ card: { id: 'x', title: 'A long card title' }, effort }), 'Dialtone KPIs needs a decision from you.', 'an owner-only card still gets a sentence, never the card title');
   assert.equal(topSentence({ item: { id: 2, payload: { kind: 'threads', pr: 13, count: 1, threads: [{ text: 'Why 240px?' }] } } }), 'PR #13 has 1 review thread waiting on a call from you: Why 240px?');
   assert.match(topSentence({ item: { id: 3, payload: { kind: 'merge', count: 2 } } }), /^Merge 2 approved PRs/);
   assert.equal(needsConfirm('merge'), true);

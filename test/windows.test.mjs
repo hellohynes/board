@@ -60,7 +60,7 @@ function effortWithCard(db, { window, hoursAgo, review = false, id = 'c1', strea
   const at = new Date(Date.now() - hoursAgo * 3600e3).toISOString();
   const decision = { items: [{ id: 'q1', title: review ? 'Try the prototype?' : 'Which one?' }], questionIds: ['q1'], updatedAt: at };
   db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, stream, 'waiting', 'A card', 'Awaiting you', at, JSON.stringify({ id, title: 'A card', decision }));
+    .run(id, stream, 'blocked', 'A card', 'Awaiting you', at, JSON.stringify({ id, title: 'A card', decision }));
 }
 
 test('a today card waiting more than 24 hours is carried over', () => {
@@ -144,11 +144,11 @@ test('the card queue keeps only cards waiting on me: open, not archived, not sta
   const answered = { ...open, answered: { sends: [{ at: '2026-12-07T00:00:00Z', key: 'k', answers: [{ id: 'q1', option: 'yes' }] }] } };
   const insT = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, updated_at, archived_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const at = '2026-12-07T00:00:00Z';
-  insT.run('open', 's1', 'waiting', 'Open', at, null, JSON.stringify({ id: 'open', title: 'Open', decision: { ...open, items: [{ id: 'q1', title: 'Which one?', options: [{ id: 'yes' }] }] } }));
-  insT.run('resolved', 's1', 'waiting', 'Resolved', at, null, JSON.stringify({ id: 'resolved', title: 'Resolved', decision: { ...answered, items: [{ id: 'q1', title: 'Which one?', options: [{ id: 'yes' }] }] } }));
-  insT.run('stale', 's1', 'waiting', 'Stale', at, null, JSON.stringify({ id: 'stale', title: 'Stale', decision: open }));
-  insT.run('archived', 's1', 'waiting', 'Archived', at, at, JSON.stringify({ id: 'archived', title: 'Archived', decision: open }));
-  insT.run('pausedcard', 'paused', 'waiting', 'Paused card', at, null, JSON.stringify({ id: 'pausedcard', title: 'Paused card', decision: open }));
+  insT.run('open', 's1', 'blocked', 'Open', at, null, JSON.stringify({ id: 'open', title: 'Open', decision: { ...open, items: [{ id: 'q1', title: 'Which one?', options: [{ id: 'yes' }] }] } }));
+  insT.run('resolved', 's1', 'blocked', 'Resolved', at, null, JSON.stringify({ id: 'resolved', title: 'Resolved', decision: { ...answered, items: [{ id: 'q1', title: 'Which one?', options: [{ id: 'yes' }] }] } }));
+  insT.run('stale', 's1', 'blocked', 'Stale', at, null, JSON.stringify({ id: 'stale', title: 'Stale', decision: open }));
+  insT.run('archived', 's1', 'blocked', 'Archived', at, at, JSON.stringify({ id: 'archived', title: 'Archived', decision: open }));
+  insT.run('pausedcard', 'paused', 'blocked', 'Paused card', at, null, JSON.stringify({ id: 'pausedcard', title: 'Paused card', decision: open }));
   db.prepare('INSERT INTO prs (task_id, repo, n, state) VALUES (?, ?, ?, ?)').run('stale', 'o/r', 1, 'merged');
   const efforts = buildEfforts(db, { now });
   assert.deepEqual(cardQueue(efforts, { now }).map(r => r.cardId), ['open']);
@@ -160,7 +160,7 @@ test('a stream with no window but an open card counts as today', () => {
   const db = openDb(':memory:');
   db.prepare('INSERT INTO streams (id, name, status, window) VALUES (?, ?, ?, ?)').run('s1', 'One', 'active', null);
   db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, updated_at, data) VALUES (?, ?, ?, ?, ?, ?)')
-    .run('c1', 's1', 'waiting', 'Look at it', '2026-12-07T00:00:00Z', JSON.stringify({ id: 'c1', title: 'Try it' }));
+    .run('c1', 's1', 'blocked', 'Look at it', '2026-12-07T00:00:00Z', JSON.stringify({ id: 'c1', title: 'Try it' }));
   const efforts = buildEfforts(db, { now });
   const row = cardQueue(efforts, { now })[0];
   assert.equal(row.window, null);

@@ -5,12 +5,13 @@ import { computed } from 'vue';
 import { DtButton, DtCollapsible } from '@dialpad/dialtone-vue';
 import { activeCards, server, ui } from '../../store.js';
 import { sGroups, sOpen } from '../../lib/views/state.js';
+import { isWaitingOnYou } from '../../lib/stages.js';
 import StreamsTable from './StreamsTable.vue';
 import './streams.css';
 
 const emit = defineEmits(['chat']);
 
-const waiting = computed(() => { const n = {}; activeCards.value.forEach(c => { if (c.col === 'waiting') n[c.stream] = (n[c.stream] || 0) + 1; }); return n; });
+const waiting = computed(() => { const n = {}; activeCards.value.forEach(c => { if (isWaitingOnYou(c)) n[c.stream] = (n[c.stream] || 0) + 1; }); return n; });
 const order = (a, b) => ((waiting.value[b.id] > 0) - (waiting.value[a.id] > 0)) || ((b.staleDays || 0) - (a.staleDays || 0)) || a.name.localeCompare(b.name);
 const list = computed(() => server.value.board.streams.slice().sort(order));
 const groups = computed(() => ({

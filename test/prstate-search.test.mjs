@@ -20,7 +20,7 @@ test('ftsQuery: a ticket key, a PR written three ways, a branch and a phrase bec
 
 test('search_history, memory_search and the other searches return hits for DLT-4053, #1918, pr-1918 and feature/foo instead of throwing', () => {
   const db = memDb();
-  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES ('c1', 'waiting', 'Tooltip review DLT-4053')").run();
+  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES ('c1', 'blocked', 'Tooltip review DLT-4053')").run();
   addEvent(db, { at: '2026-12-01T10:00:00.000Z', kind: 'pr', card: 'c1', facts: 'PR #1918 opened for DLT-4053 on branch feature/foo' });
   addMemory(db, { kind: 'learning', scope: 'x', text: 'Branch feature/foo carried DLT-4053 and pr 1918' });
   for (const q of ['DLT-4053', '#1918', 'pr-1918', 'feature/foo']) {

@@ -208,6 +208,11 @@
   .lane-group__n { color: var(--dt-color-foreground-tertiary); font-weight: var(--dt-font-weight-normal); font-variant-numeric: tabular-nums; }
   .new-mark { flex: none; color: var(--dt-color-foreground-secondary); font-size: var(--dt-font-size-100); font-weight: var(--dt-font-weight-semi-bold); }
   /* a closed column is a narrow strip: one button with the dot, the name (turned sideways) and the count */
+  /* The stage view fits its columns to the board: they share what is there down to a floor, so five stages (Done is a strip until opened) show without sideways scrolling beside the panel.
+     The Area view has nine, keeps full width and scrolls. */
+  @media (min-width: 761px) {
+    .board[data-group="stage"] .col:not(.is-collapsed) { flex: 0 1 var(--w, var(--board-column-width)); min-width: var(--board-col-fit-min, var(--dt-layout-300)); }
+  }
   .col.is-collapsed { flex-basis: var(--dt-layout-75); width: var(--dt-layout-75); }
   .col.is-collapsed .col__head { flex-direction: column; padding: var(--dt-spacing-200) 0; gap: var(--dt-spacing-200); }
   .col.is-collapsed .col__title { writing-mode: vertical-rl; }
@@ -261,10 +266,6 @@
   .agent--working .agent__dot { background: var(--dt-color-surface-info-strong); }
   .agent--blocked .agent__dot { background: var(--dt-color-surface-critical-strong); }
   .agent--done .agent__dot { background: var(--dt-color-surface-positive-strong); }
-  .resp-line { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--dt-spacing-25) var(--dt-spacing-50); font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-secondary); }
-  .resp-chip { display: inline-flex; align-items: center; gap: var(--dt-spacing-25); font-weight: var(--dt-font-weight-medium); color: var(--dt-color-foreground-primary); }
-  .resp-text { grid-column: 1 / -1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .resp-at { color: var(--dt-color-foreground-tertiary); font-variant-numeric: tabular-nums; }
   .card__head { display: flex; flex-direction: column; min-width: 0; }
   .card__title { margin: 0; font-family: var(--dt-text-headline-md-font-family); font-size: var(--board-title-size); font-weight: var(--dt-font-weight-medium); line-height: var(--dt-font-line-height-300); }
   .card__stream { font: inherit; font-size: var(--dt-font-size-100); color: var(--dt-color-link-muted); text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -273,7 +274,7 @@
   .card__progress { display: block; flex: none; width: var(--board-progress-width); }
   /* the tray is 6px tall (the design's tray), thinner than Dialtone's default progress bar */
   .card__progress .d-progress-bar { --progress-bar-size: var(--dt-spacing-75); }
-  .card__row-right { display: flex; align-items: center; gap: var(--dt-spacing-100); margin-inline-start: auto; min-width: 0; }
+  .card__row-right { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--dt-spacing-25) var(--dt-spacing-100); margin-inline-start: auto; min-width: 0; }
   .prs__more { align-self: center; font-size: var(--dt-font-size-100); color: var(--dt-color-foreground-tertiary); white-space: nowrap; }
   .card__row .age { white-space: nowrap; flex: none; color: var(--dt-color-foreground-tertiary); font-size: var(--dt-font-size-100); }
   .card__row-right .d-badge { flex: none; }

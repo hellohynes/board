@@ -42,8 +42,8 @@ test('a superseded card never becomes an item', () => {
   db.prepare("INSERT INTO streams (id, name, status) VALUES ('ada', 'Ada', 'active')").run();
   const ins = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, status, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const dec = (title, at) => JSON.stringify({ title, updatedAt: at, decision: { items: [{ id: 'q1', title: 'Which?' }], questionIds: ['q1'] } });
-  ins.run('onboarding-rev1', 'ada', 'waiting', 'Onboarding', 'Awaiting you', '2026-12-08T10:00:00Z', dec('Onboarding', '2026-12-08T10:00:00Z'));
-  ins.run('onboarding-rev4', 'ada', 'waiting', 'Onboarding', 'Awaiting you', '2026-12-08T14:00:00Z', dec('Onboarding', '2026-12-08T14:00:00Z'));
+  ins.run('onboarding-rev1', 'ada', 'blocked', 'Onboarding', 'Awaiting you', '2026-12-08T10:00:00Z', dec('Onboarding', '2026-12-08T10:00:00Z'));
+  ins.run('onboarding-rev4', 'ada', 'blocked', 'Onboarding', 'Awaiting you', '2026-12-08T14:00:00Z', dec('Onboarding', '2026-12-08T14:00:00Z'));
   deriveItems(db);
   const ids = listItems(db).map(i => i.taskId);
   assert.deepEqual(ids, ['onboarding-rev4'], 'only the newest round is on the panel');

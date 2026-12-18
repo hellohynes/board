@@ -10,7 +10,7 @@ function seed() {
   const db = openDb(':memory:');
   const put = (id, stage, source) => db.prepare("INSERT INTO tasks (id, stage_id, title, source, data, updated_at) VALUES (?, ?, ?, ?, '{}', '2026-12-15')").run(id, stage, id, source);
   put('pr-dialpad-dialtone-1856', 'review', 'scribe');
-  put('decision:2026-12-15/pr1856-push-and-reply', 'waiting', 'decision');
+  put('decision:2026-12-15/pr1856-push-and-reply', 'blocked', 'decision');
   put('pr-dialtone-1856', 'review', 'scribe'); // the old sweep id for the same PR
   for (const item of ['pr-dialpad-dialtone-1856', 'decision:2026-12-15/pr1856-push-and-reply', 'pr-dialtone-1856']) {
     const r = runOp(db, { op: 'attach_key', actorKind: 'agent', actor: 'test', args: { item, kind: 'pr', key: 'dialpad/dialtone#1856' } });

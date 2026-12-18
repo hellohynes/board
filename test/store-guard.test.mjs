@@ -31,7 +31,7 @@ test('BOARD_STORE=files is the one escape hatch: the same call then writes the f
 test('with a store, the script finds the board folder from BOARD_DIR and works from any working folder', () => {
   const dir = mkdtempSync(join(tmpdir(), 'board-store-')), elsewhere = mkdtempSync(join(tmpdir(), 'board-cwd-'));
   const db = openDb(join(dir, 'board.db'));
-  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES ('t1', 'waiting', 'A card')").run(); db.close();
+  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES ('t1', 'blocked', 'A card')").run(); db.close();
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));
   const r = run({ BOARD_DIR: dir }, 'event.mjs', ['t1', 'note', 'from another folder'], elsewhere);
   assert.equal(r.status, 0, r.stderr);

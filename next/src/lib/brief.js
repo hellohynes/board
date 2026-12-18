@@ -143,7 +143,7 @@ export function topParts({ item = null, card = null, effort = null } = {}) {
   if (p.reasons && p.reasons.includes('merge')) return { subject, rest: ': the PR is approved and only needs your merge.' };
   if (item && item.title) return whole(item.title.replace(/\.$/, '') + '.');
   // A card that waits on you only because you own it has no item and no question: say so, with the short subject.
-  if (card) return { subject, rest: ' is waiting on you.' };
+  if (card) return { subject, rest: ' needs a decision from you.' };
   return whole('');
 }
 // The top item, in one sentence: the subject, what is stuck, then the first required question verbatim.

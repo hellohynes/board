@@ -60,7 +60,7 @@ test('resolveCardRef: an id passes through, a code works in any case, an unknown
 function mcpFixture() {
   const db = openDb(':memory:');
   db.prepare("INSERT INTO streams (id, name, status, next) VALUES ('other', 'Other', 'active', 'x')").run();
-  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES ('t1', 'other', 'waiting', 'Fix the sidebar', 'Awaiting you', 'you', '2026-12-01T10:00:00.000Z')").run();
+  db.prepare("INSERT INTO tasks (id, stream_id, stage_id, title, status, owner, updated_at) VALUES ('t1', 'other', 'blocked', 'Fix the sidebar', 'Awaiting you', 'you', '2026-12-01T10:00:00.000Z')").run();
   db.prepare("INSERT INTO events (at, kind, task_id, stream_id, facts) VALUES ('2026-12-01T11:00:00.000Z', 'note', 't1', 'other', 'Sidebar width changed')").run();
   return { db, code: codeFor(db, 't1') };
 }
@@ -83,7 +83,7 @@ test('MCP tools take a card code wherever they take a card id', () => {
 test('event.mjs and reply.mjs take a code and write under the long id; an unknown code writes nothing', () => {
   const dir = mkdtempSync(join(tmpdir(), 'board-codes-cli-'));
   const db = openDb(join(dir, 'board.db')), id = 'decision:2026-12-10/chat-record-plan', code = codeFor(db, id);
-  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES (?, 'waiting', 'Chat record plan')").run(id);
+  db.prepare("INSERT INTO tasks (id, stage_id, title) VALUES (?, 'blocked', 'Chat record plan')").run(id);
   db.close();
   writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, streams: [], cards: [] }));
   const run = (env, script, ...args) => spawnSync(process.execPath, [join(ROOT, 'bin', script), ...args], { env: { ...process.env, BOARD_DIR: dir, BOARD_SESSIONS: join(dir, 's'), ...env }, encoding: 'utf8' });

@@ -37,7 +37,7 @@ const rowPrs = c => itemPrs(c, prsOf);
 // One plain sentence on what the list below is: the items inside, and what answering one does to this effort.
 const itemCount = computed(() => groups.value.reduce((n, g) => n + g.cards.length, 0) + sections.value.reduce((n, x) => n + x.groups.reduce((m, g) => m + g.cards.length, 0), 0));
 const waitingN = computed(() => (ec.value && ec.value.counts && ec.value.counts.waiting) || 0);
-const intro = computed(() => `${itemCount.value === 1 ? 'This effort holds 1 item' : `This effort holds ${itemCount.value} items`}, each with its own status. Open one to act on it.` + (waitingN.value ? ` Answering a question updates that item; when nothing here waits on you, this effort leaves Waiting on you.` : ''));
+const intro = computed(() => `${itemCount.value === 1 ? 'This effort holds 1 item' : `This effort holds ${itemCount.value} items`}, each with its own status. Open one to act on it.` + (waitingN.value ? ` Answering a question updates that item; when nothing here waits on you, this effort has nothing left that needs a decision.` : ''));
 
 // The lifecycle buttons act at once and the toast carries an Undo (Archive too, even with items open: Undo puts it back).
 const busy = ref(false), error = ref('');

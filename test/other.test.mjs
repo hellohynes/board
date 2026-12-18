@@ -23,11 +23,11 @@ test('otherSuggestions lists each card filed under Other with where it may belon
   const task = db.prepare('INSERT INTO tasks (id, stream_id, stage_id, title, ref, data) VALUES (?, ?, ?, ?, ?, ?)');
   task.run('owner-pr', 'dialtone', 'review', 'Owner PR', null, JSON.stringify({ id: 'owner-pr', stream: 'dialtone', title: 'Owner PR' }));
   db.prepare("INSERT INTO prs (task_id, repo, n, state) VALUES ('owner-pr', 'o/r', 1, 'open')").run();
-  task.run('owner-ticket', 'dm', 'waiting', 'Owner ticket', 'DT-9', JSON.stringify({ id: 'owner-ticket', stream: 'dm', title: 'Owner ticket', ref: 'DT-9' }));
+  task.run('owner-ticket', 'dm', 'blocked', 'Owner ticket', 'DT-9', JSON.stringify({ id: 'owner-ticket', stream: 'dm', title: 'Owner ticket', ref: 'DT-9' }));
   task.run('other-pr', 'other', 'review', 'Other PR card', null, JSON.stringify({ id: 'other-pr', stream: 'other', title: 'Other PR card', prs: [{ repo: 'o/r', n: 1, state: 'open' }] }));
-  task.run('other-ticket', 'other', 'idle', 'Other ticket card', null, JSON.stringify({ id: 'other-ticket', stream: 'other', title: 'Other ticket card', ref: 'DT-9' }));
-  task.run('other-topic', 'other', 'idle', 'Dialtone combobox fix', null, JSON.stringify({ id: 'other-topic', stream: 'other', title: 'Dialtone combobox fix' }));
-  task.run('other-none', 'other', 'idle', 'Untitled mystery', null, JSON.stringify({ id: 'other-none', stream: 'other', title: 'Untitled mystery' }));
+  task.run('other-ticket', 'other', 'todo', 'Other ticket card', null, JSON.stringify({ id: 'other-ticket', stream: 'other', title: 'Other ticket card', ref: 'DT-9' }));
+  task.run('other-topic', 'other', 'todo', 'Dialtone combobox fix', null, JSON.stringify({ id: 'other-topic', stream: 'other', title: 'Dialtone combobox fix' }));
+  task.run('other-none', 'other', 'todo', 'Untitled mystery', null, JSON.stringify({ id: 'other-none', stream: 'other', title: 'Untitled mystery' }));
 
   const list = otherSuggestions(db);
   const by = Object.fromEntries(list.map(s => [s.cardId, s]));
