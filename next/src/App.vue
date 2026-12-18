@@ -5,9 +5,10 @@ import { enteredAt } from './lib/lanesort.js';
 import { markLaneSeen } from './lib/lanes.js';
 import { clock } from './lib/clock.js';
 import { healthItems } from './lib/health.js';
-import { closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, panelMode, setArchived } from './lib/drawer.js';
+import { checkAdvance, closeDrawer, closeZoom, openCard, openChat, openFromHash, openView, overlayActive, panelMode, setArchived, stepCard } from './lib/drawer.js';
 import { installAttachmentListeners } from './lib/attachments.js';
-import { onArchiveKey } from './lib/archiveKey.js';
+import { inTextOrMenu, onArchiveKey } from './lib/archiveKey.js';
+import { stepDirection } from './lib/step.js';
 import { archiveEffort } from './lib/model.js';
 import * as registry from './views-registry.js';
 import './styles/drawer.css';
@@ -46,7 +47,7 @@ const card = computed(() => (ui.view && ui.view.type === 'card' ? cardById.value
 const other = computed(() => (ui.view && ui.view.type !== 'card' ? drawerViews.value[ui.view.type] || null : null));
 
 // The open card follows every state push: it closes if the card is gone, and its replies count as seen.
-watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } });
+watch(server, () => { if (ui.view && ui.view.type === 'card') { const c = cardById.value[ui.view.id]; if (!c) closeDrawer(); else markSeen(c); } checkAdvance(); });
 // Opening a card clears its New marker (lib/lanes.js).
 watch(card, c => { if (c) { markSeen(c); markLaneSeen(c.id, enteredAt(c, ageMs(c))); } });
 watch(() => ui.loaded, ok => { if (ok) openFromHash(setPage); });
@@ -80,14 +81,24 @@ const archiveKey = e => onArchiveKey(e, {
   cardById: cardById.value, effortCardById: effortCardById.value,
   archiveCard: id => setArchived(id, true), archiveEffort,
 });
+// J or Down opens the next card, K or Up the previous one (lib/drawer.js stepCard), while a card is open beside the board. Only from the board, the panel itself or the page:
+// with focus on a control inside the panel the arrows belong to that control (a choice group), and typing never steps.
+const stepKey = e => {
+  const dir = stepDirection(e);
+  if (!dir || e.repeat || e.defaultPrevented || !ui.view || !['card', 'effortcard'].includes(ui.view.type) || overlayActive.value) return;
+  const t = e.target;
+  if (inTextOrMenu(t) || !(t === document.body || t === document.getElementById('drawer') || (t.closest && t.closest('#board')))) return;
+  e.preventDefault(); // the arrows would also scroll the page
+  stepCard(dir);
+};
 let stopAtt = null;
 onMounted(() => {
   connect(); stopAtt = installAttachmentListeners();
-  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
+  document.addEventListener('keydown', slash); document.addEventListener('keydown', newEffort); document.addEventListener('keydown', archiveKey); document.addEventListener('keydown', stepKey); document.addEventListener('keydown', onEscape, true); window.addEventListener('hashchange', onHash);
 });
 onUnmounted(() => {
   if (stopAtt) stopAtt();
-  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
+  document.removeEventListener('keydown', slash); document.removeEventListener('keydown', newEffort); document.removeEventListener('keydown', archiveKey); document.removeEventListener('keydown', stepKey); document.removeEventListener('keydown', onEscape, true); window.removeEventListener('hashchange', onHash);
 });
 const toggleView = (type, el) => { if (ui.view && ui.view.type === type) closeDrawer(); else openView({ type }, el); };
 </script>

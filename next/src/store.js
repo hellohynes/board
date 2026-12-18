@@ -40,6 +40,7 @@ export const ui = reactive({
   // How each column is drawn, saved in board.layout: 'show' (the default: always open at full width, even with no cards), 'auto' (open at page load only if it has
   // cards; a card arriving never opens it) or 'hide' (not drawn; the header says how many are hidden). A stage added later starts as 'show'.
   colMode: Object.fromEntries(Object.entries(saved.colMode || {}).filter(([, v]) => COL_MODES.includes(v))),
+  advance: saved.advance === true, // after you answer a card, open the next card that is waiting on you (Settings, off by default)
   colTouch: {}, // columns you opened or closed by clicking their header: true or false, this page only (a reload goes back to the mode)
   autoOpen: {}, // for 'auto' columns: whether each had cards when it was first seen, which is all 'auto' ever looks at
   pending: [], seen: seenMap, refreshNote: '', refreshWarn: false, refreshing: false,
@@ -49,9 +50,10 @@ export const ui = reactive({
   cmdOpen: false, // the command box under the header
   opsRev: 0, tags: {}, // opsRev counts operations run from a menu (History lists re-read when it changes); tags is the board's tag filter
 });
-export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, colMode: ui.colMode, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
+export function persist() { lput('board.layout', JSON.stringify({ mode: ui.mode, drawerW: ui.drawerW, colW: ui.colW, colDefault: ui.colDefault, colAsk: ui.colAsk, colMode: ui.colMode, advance: ui.advance, nowOpen: ui.nowOpen, nowW: ui.nowW, nowWeak: ui.nowWeak })); }
 export function toggleNow() { ui.nowOpen = !ui.nowOpen; persist(); }
 export function setColAsk(v) { ui.colAsk = !!v; persist(); }
+export function setAdvance(v) { ui.advance = !!v; persist(); }
 // The width every column starts from: the saved default, else the board CSS value (--board-column-width, 320 px).
 export const colDefault = () => (ui.colDefault > 0 ? ui.colDefault : COL_DEFAULT);
 // "Use for all columns" from a resize: save it and clear every per-column width, so all columns read the one value.

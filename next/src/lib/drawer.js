@@ -1,7 +1,8 @@
 // The drawer's state machine: which view is open, where focus goes on open and close, the #card= address, toasts, archive and restore.
 // Ported from app/src/board.js (openView, closeDrawer, syncHash, openFromHash, toast, setArchived).
 import { computed, nextTick, ref } from 'vue';
-import { atId, cardById, effortCards, postJson, reloadState, ui } from '../store.js';
+import { atId, cardById, effortCards, laneCards, postJson, reloadState, ui } from '../store.js';
+import { stepIndex } from './step.js';
 import { findCard, format, parse } from './hash.js';
 import { isEffortId } from './effortcard.js';
 import { resolveCard } from './effortcards.js';
@@ -93,6 +94,41 @@ export function revealCard(id) {
     else if (k.bottom > l.bottom) list.scrollTop += k.bottom - l.bottom;
   }
 }
+// ---------- step through the cards, and move on after an answer ----------
+// The cards in the order the board draws them: columns left to right, cards top to bottom. A closed or hidden column draws none, so its cards are skipped.
+const drawnButtons = () => [...document.querySelectorAll('#board .card [data-open]')];
+// Opens the next (dir 1) or previous (dir -1) card and keeps focus on the list, so the next press carries on; the card is scrolled into view (revealCard, run by the open).
+// Returns false when there is no such card.
+export async function stepCard(dir) {
+  const btns = drawnButtons(), ids = btns.map(b => b.getAttribute('data-open'));
+  const i = stepIndex(btns.length, atId.value ? ids.indexOf(atId.value) : -1, dir);
+  if (i < 0) return false;
+  await openCard(ids[i]);
+  const back = document.querySelector(`#board [data-open="${CSS.escape(ids[i])}"]`);
+  if (back) focusEl(back);
+  return true;
+}
+// Settings, "Open the next waiting card after I answer": when an answer to the open card has gone out, remember the waiting cards in the order they are drawn;
+// once the board's next update moves the answered card out of Waiting, open the first one after it that still waits (else the nearest one before it).
+// It does nothing if you opened another card meanwhile, or if the card still waits on you (more questions to answer).
+let advance = null; // { id: the card on the board, sel: the open card, order: waiting card ids, at }
+export function armAdvance(cardId) {
+  if (!ui.advance || ui.sel !== cardId) return;
+  const drawn = [...document.querySelectorAll('#col-waiting .card [data-open]')].map(b => b.getAttribute('data-open'));
+  advance = { id: atId.value || cardId, sel: cardId, order: drawn.length ? drawn : laneCards.value.filter(c => c.col === 'waiting').map(c => c.id), at: Date.now() };
+}
+export function checkAdvance() {
+  const a = advance; if (!a) return;
+  if (ui.sel !== a.sel || Date.now() - a.at > 120000) { advance = null; return; }
+  const lane = id => laneCards.value.find(c => c.id === id);
+  const here = lane(a.id);
+  if (here && here.col === 'waiting') return;
+  advance = null;
+  const i = a.order.indexOf(a.id);
+  const next = [...a.order.slice(i + 1), ...a.order.slice(0, Math.max(i, 0)).reverse()].find(id => { const c = lane(id); return c && c.col === 'waiting'; });
+  if (next) openCard(next);
+}
+
 // An older round that was folded into its effort opens the effort's card, with that round named so its History group opens.
 // An effort whose only open item is one question waiting on you opens straight to that question (its header links back to the effort).
 export function soleQuestion(effortId) {
