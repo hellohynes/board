@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { needsGoOrArchive, openAsk } from '../src/lib/openask.js';
+import { decisionKind, needsGoOrArchive, openAsk } from '../src/lib/openask.js';
 
 const items = [
   { id: 'a', title: '1. Size', question: 'Keep the  figure\nat true size?' },
@@ -26,4 +26,11 @@ test('a To Do card with no open question needs Go or Archive; others do not', ()
   assert.equal(needsGoOrArchive({ col: 'progress' }), false);
   assert.equal(needsGoOrArchive({ col: 'done' }), false);
   assert.equal(needsGoOrArchive({ col: 'todo', archived: true }), false);
+});
+
+test('an In Progress card with no open question needs Proceed, Research or Archive', () => {
+  assert.equal(decisionKind({ col: 'progress' }), 'progress');
+  assert.equal(decisionKind({ col: 'progress', decision: { items, open: ['a'] } }), null);
+  assert.equal(decisionKind({ col: 'review' }), null);
+  assert.equal(decisionKind({ col: 'blocked' }), null);
 });

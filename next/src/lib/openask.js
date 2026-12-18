@@ -11,11 +11,11 @@ export function openAsk(card) {
   return text ? { text, title: first.title || '', more: items.length - 1 } : null;
 }
 
-// A card that waits in To Do and carries no open question has no decision on it yet. The face then offers Go or Archive.
-// Cards that are done, being worked, blocked or in review are left alone, as are cards already waiting on a question.
-export function needsGoOrArchive(card) {
-  if (!card || card.archived) return false;
+// The decision a card still needs from you when no question is open on it. To Do: Go or Archive. In Progress: Proceed, Research or Archive.
+// Cards that are done, blocked or in review are left alone, as are cards already waiting on a question and archived cards.
+export function decisionKind(card) {
+  if (!card || card.archived || openAsk(card)) return null;
   const col = card.ownCol || card.col;
-  if (col !== 'todo') return false;
-  return !openAsk(card);
+  return col === 'todo' ? 'todo' : col === 'progress' ? 'progress' : null;
 }
+export const needsGoOrArchive = card => decisionKind(card) === 'todo';
