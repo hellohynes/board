@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupsWithIdeas, upcomingIdeas } from '../src/lib/effortcard.js';
+import { groupsWithIdeas, ideaRows, needsDecision, upcomingIdeas } from '../src/lib/effortcard.js';
 
 const idea = (id, status) => ({ id, title: id, status });
 const group = (key, n) => ({ key, title: key, cards: Array.from({ length: n }, (_, i) => ({ id: `${key}${i}` })) });
@@ -20,4 +20,12 @@ test('an effort with active ideas but no item in progress gets an In Progress gr
   assert.deepEqual(groups.map(g => g.key), ['you', 'progress', 'todo']);
   assert.equal(groups[1].n, 1);
   assert.deepEqual(groupsWithIdeas([group('todo', 1)], [idea('x', 'archived')]).map(g => g.key), ['todo'], 'an archived idea makes no group');
+});
+
+test('Upcoming ideas list at most three rows, the one waiting on a decision first, and all of them on request', () => {
+  const ideas = [idea('a', 'potential'), idea('b', 'evaluating'), idea('c', 'potential'), idea('d', 'evaluated'), idea('e', 'potential')];
+  assert.deepEqual(ideaRows(ideas).map(i => i.id), ['d', 'a', 'b'], 'the evaluated idea leads; the rest keep their order');
+  assert.deepEqual(ideaRows(ideas, true).map(i => i.id), ['d', 'a', 'b', 'c', 'e']);
+  assert.deepEqual(ideas.filter(needsDecision).map(i => i.id), ['d']);
+  assert.equal(ideaRows(ideas.slice(0, 2)).length, 2);
 });
