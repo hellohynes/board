@@ -47,8 +47,8 @@
   .ideas__more:hover { text-decoration: underline; }
   .ideas__form { display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
   .idea-line { display: flex; flex-direction: column; gap: var(--dt-spacing-50); min-width: 0; padding: var(--dt-spacing-50) var(--dt-spacing-100); border: var(--dt-size-border-100) solid var(--dt-color-border-subtle); border-radius: var(--board-radius); }
-  .idea-line__row { display: flex; align-items: center; gap: var(--dt-spacing-100); min-width: 0; }
-  .idea-line__toggle { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--dt-spacing-50); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .idea-line__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dt-spacing-50) var(--dt-spacing-100); min-width: 0; }
+  .idea-line__toggle { flex: 1 1 12ch; min-width: 12ch; display: flex; align-items: center; gap: var(--dt-spacing-50); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
   .idea-line__chev { flex: none; color: var(--dt-color-foreground-tertiary); }
   .idea-line__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--dt-font-weight-bold); font-size: var(--dt-font-size-200); }
   .idea-line__title--wrap { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
