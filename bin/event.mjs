@@ -5,15 +5,16 @@
 // With the store (board.db beside the board, or BOARD_STORE=sqlite) the fact is one row in the store's events table (the FTS index follows by trigger),
 // written first; events.jsonl is a read-only copy that follows at once. It opens the database itself, so it works with the board server stopped.
 // A card the board does not have yet needs --effort: it becomes an item on that effort through the operations layer (lib/writers.mjs), never a bare id.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendEvent, makeEvent, validateEvent, KINDS } from '../lib/events.mjs';
 import { postFact } from '../lib/writers.mjs';
-import { openDb, storeIsSource } from '../lib/db.mjs';
+import { openDb } from '../lib/db.mjs';
 import { flushMirrors } from '../lib/mirrors.mjs';
 import { resolveCardRefAt } from '../lib/cardcodes.mjs';
 import { logScriptCall } from '../lib/calllog.mjs';
+import { requireStore } from '../lib/storeguard.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2), pos = [], refs = {};
@@ -21,16 +22,15 @@ for (let i = 0; i < args.length; i += 1) { const m = /^--(pr|jira|terminal|strea
 const effort = refs.effort; delete refs.effort;
 const [card, kind, factsArg] = pos;
 if (!card || !kind || factsArg === undefined) { console.error(`usage: event.mjs <card> <${KINDS.join('|')}> "<facts>" [--pr owner/repo#n] [--jira KEY-n] [--terminal tNN] [--stream id] [--effort id]`); process.exit(2); }
-const dbPath = resolve(process.env.BOARD_DB || join(resolve(process.env.BOARD_DIR || HERE), 'board.db'));
+const { dir: boardDir, dbFile: dbPath, files } = requireStore(HERE, 'event.mjs'); // no store and no BOARD_STORE=files: refuse before anything is written
 // The call log: every run is one row, the same as an MCP call (source script).
 const logged = (ok, error, id = card) => logScriptCall(dbPath, { tool: 'board_event', args: { card: id, kind, facts: factsArg === '-' ? '(stdin)' : factsArg, ...refs, ...(effort ? { effort } : {}) }, ok, error });
 const fail = msg => { logged(false, msg); console.error('event not written: ' + msg); process.exit(1); };
 const ref = resolveCardRefAt(dbPath, card); // a short code (C-4F2A) works like the long id
 if (ref.error) fail(ref.error);
 const event = makeEvent(ref.id, kind, factsArg === '-' ? readFileSync(0, 'utf8') : factsArg, refs);
-if (storeIsSource(resolve(process.env.BOARD_DIR || HERE))) {
-  const dir = resolve(process.env.BOARD_DIR || HERE), dbFile = resolve(process.env.BOARD_DB || join(dir, 'board.db'));
-  if (!existsSync(dbFile)) fail('no database at ' + dbFile);
+if (!files) {
+  const dir = boardDir, dbFile = dbPath;
   const errs = validateEvent(event);
   if (errs.length) fail(errs.join('; '));
   const db = openDb(dbFile);
@@ -42,7 +42,7 @@ if (storeIsSource(resolve(process.env.BOARD_DIR || HERE))) {
     flushMirrors(db, { dir });
   } finally { db.close(); }
 } else {
-  const r = appendEvent(join(resolve(process.env.BOARD_DIR || HERE), 'events.jsonl'), event);
+  const r = appendEvent(join(boardDir, 'events.jsonl'), event);
   if (r.error) fail(r.error);
 }
 logged(true, null, event.card);
