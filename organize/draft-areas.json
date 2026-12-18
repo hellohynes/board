@@ -1,6 +1,6 @@
 {
   "note": "Draft sorting of efforts into areas, read by lib/organize.mjs. Suggested only: nothing reads this into the effort's `area` column (that column is the login org). An effort not listed here lands in the last area (unsortedArea). An id listed here that has no effort is skipped.",
-  "unsortedArea": "unsorted",
+  "unsortedArea": "miscellaneous",
   "areas": [
     { "id": "dialtone", "name": "Dialtone", "efforts": [
       { "id": "dialtone" }, { "id": "dialtone-combobox-refresh" }, { "id": "dialtone-content-casing" }, { "id": "dialtone-kpis" },
@@ -9,9 +9,11 @@
       { "id": "notification-kit", "tags": ["kits"] }, { "id": "dialtone-mcp", "tags": ["agent-skills"] }
     ] },
     { "id": "ada", "name": "Ada", "efforts": [
-      { "id": "ada-byron-dialtone", "tags": ["dialtone"] }, { "id": "ada-byron-review" }, { "id": "ada-config-agent" },
-      { "id": "ada-harbourline-agent" }, { "id": "ada-harbourline-seed" }, { "id": "ada-react19" },
+      { "id": "ada-config-agent" }, { "id": "ada-harbourline-agent" }, { "id": "ada-harbourline-seed" },
       { "id": "ada-sim-banner-overlap" }, { "id": "ask-ada-surface" }
+    ] },
+    { "id": "ada-byron", "name": "Ada Byron", "efforts": [
+      { "id": "ada-byron-dialtone", "tags": ["dialtone"] }, { "id": "ada-byron-review" }, { "id": "ada-react19" }
     ] },
     { "id": "beacon", "name": "Beacon", "efforts": [
       { "id": "apps-and-connect" }, { "id": "beacon-live-data" }, { "id": "beacon-test-slimdown" }, { "id": "beacon-updates" },
@@ -19,18 +21,19 @@
       { "id": "agent-studio-design" }
     ] },
     { "id": "studio", "name": "Studio (prototypes)", "efforts": [
-      { "id": "studio" }, { "id": "data-model", "tags": ["beacon"] }, { "id": "mock-engine", "tags": ["beacon"] }
+      { "id": "studio" }
     ] },
     { "id": "board", "name": "Board (Personal)", "efforts": [
       { "id": "board" }, { "id": "board-rebuild" }, { "id": "town" }, { "id": "herdr-decisions-inbox" }, { "id": "ryte" },
       { "id": "agent-character" }
     ] },
-    { "id": "dialpad", "name": "Dialpad (Firespotter and web-clients)", "efforts": [
+    { "id": "dialpad", "name": "Dialpad", "efforts": [
       { "id": "edit-hours-popover" }, { "id": "uc-27688" }, { "id": "local-setup-guide", "tags": ["design-tools"] }
     ] },
-    { "id": "meetings", "name": "Dialpad Meetings", "efforts": [] },
     { "id": "agent-skills", "name": "Agent Skills", "efforts": [ { "id": "skills" }, { "id": "cos-skill" } ] },
-    { "id": "design-tools", "name": "Design Tools", "efforts": [ { "id": "callout" } ] },
-    { "id": "unsorted", "name": "Unsorted", "efforts": [ { "id": "arctic-launch" } ] }
+    { "id": "design-tools", "name": "Design Tools", "efforts": [
+      { "id": "callout" }, { "id": "data-model", "tags": ["beacon", "studio"] }, { "id": "mock-engine", "tags": ["beacon", "studio"] }
+    ] },
+    { "id": "miscellaneous", "name": "Miscellaneous", "efforts": [ { "id": "arctic-launch" } ] }
   ]
 }
