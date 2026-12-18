@@ -30,7 +30,7 @@ import { defaultStages, listStages, upsertStage, removeStage } from './lib/stage
 import { importBoard } from './lib/importer.mjs';
 import { ingestStreamFiles } from './lib/streamingest.mjs';
 import { adoptMirrors } from './lib/adopt.mjs';
-import { townEffortResponse } from './lib/townapi.mjs';
+import { townEffortResponse, townEffortsFromDb } from './lib/townapi.mjs';
 import { ingestDecisionFolders, recordSend } from './lib/decisiondocs.mjs';
 import { createMirrors, flushMirrors } from './lib/mirrors.mjs';
 import { getEnvelope } from './lib/envelope.mjs';
@@ -1774,6 +1774,7 @@ export async function startBoard(opts = {}) {
     if (!gate.ok) { res.writeHead(403, { 'content-type': 'text/plain' }); return res.end('Forbidden: ' + gate.reason); }
     try {
       if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, statePayload());
+      if (req.method === 'GET' && url.pathname === '/api/town/efforts') return useDb() ? json(res, 200, townEffortsFromDb(db)) : json(res, 503, { ok: false, error: 'no database store' });
       if (req.method === 'GET' && url.pathname.startsWith('/api/town/effort/')) { const r = townEffortResponse(statePayload(), url.pathname.slice('/api/town/effort/'.length)); return json(res, r.code, r.body); }
       if (req.method === 'GET' && url.pathname === '/api/briefing') return json(res, 200, briefingPayload());
       if (req.method === 'GET' && url.pathname === '/api/briefing/sources') return json(res, 200, sourceTable(briefingInputs(), connectorRuns()));

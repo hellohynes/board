@@ -64,7 +64,7 @@ export function createPanel({ snap, cards, onClose, fetchJson = u => fetch(u).th
   }
 
   function show(html, effort, which, others, { focusTitle = true } = {}) {
-    const s = snap(), keep = el.querySelector('.body')?.scrollTop || 0;
+    const s = (snap && snap()) || { efforts: [], runs: [], regions: [] }, keep = el.querySelector('.body')?.scrollTop || 0;
     el.dataset.effortId = effort.id; el.dataset.which = which;
     el.innerHTML = html;
     el.hidden = false; place();
@@ -119,6 +119,48 @@ export function createPanel({ snap, cards, onClose, fetchJson = u => fetch(u).th
       redraw = opts => sampleView(effort, { question, others, note: `Could not reach the board (${err.message}). Showing sample data instead.` }, opts); redraw();
     }
   }
+  // A building opened by effort id (the Denver town): the board's real tasks, fetched on click. `known` is the effort's row from the efforts
+  // list, which stands in for the tasks, with a plain note, when the board cannot be reached.
+  function listFacts(known) {
+    if (!known) return '';
+    const rows = [['State', STATE[known.state] || known.state], ['Merged PRs', String(known.mergedPrs || 0)], ['Tasks', String(known.tasks || 0)]];
+    return `<dl>${rows.map(([k, v]) => `<div data-fact="${esc(k)}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  }
+  async function openEffort(id, { known = null } = {}) {
+    const my = ++seq, name = (known && known.title) || id, stub = { id, name, cardId: id };
+    current = { effort: stub, question: false };
+    const view = (note, body) => frame({
+      tier: 0, name, initials: initialsOf(name), area: capital((known && (known.areaName || known.area)) || 'Dialpad'), code: (known && known.code) || '', since: known && known.createdAt,
+      metaHtml: `<span class="code">${esc((known && known.code) || id)}</span><span>${esc(known ? STATE[known.state] || known.state : '')}</span>`,
+      bodyHtml: `<p class="note" role="status" data-note="${note.key}">${esc(note.text)}</p>${body}${linkHtml('effort', id)}`,
+    });
+    redraw = null; show(view({ key: 'loading', text: 'Loading this effort from the board…' }, listFacts(known)), stub, 'effort', []);
+    try {
+      const real = await fetchJson(REAL_EFFORT_URL + encodeURIComponent(id));
+      if (!real || !real.ok || !Array.isArray(real.tasks) || !real.effort) throw new Error('unexpected answer');
+      if (my !== seq) return;
+      redraw = opts => realView(stub, real, { others: [] }, opts); redraw();
+    } catch (err) {
+      if (my !== seq) return;
+      redraw = opts => show(view({ key: 'fallback', text: `Could not reach the board (${err.message}). Showing the facts from the effort list instead.` }, listFacts(known)), stub, 'effort', [], opts); redraw();
+    }
+  }
+  // A building that stands for several efforts (a parent and the sub-efforts that serve it, or a merged block): each effort with its code and a link.
+  function openShared(building) {
+    const members = building.members || [], stub = { id: building.id, name: building.name, cardId: null };
+    ++seq; current = { effort: stub, question: false }; redraw = null;
+    const rows = members.map(m => `<li class="task" data-effort="${esc(m.id)}"><span class="task__title">${m.parentId ? '<span aria-hidden="true">&#8627; </span>' : ''}${esc(m.title)}</span><span class="task__meta"><span class="code">${esc(m.code || m.id)}</span><span>${esc(STATE[m.state] || m.state)}</span><span>${m.mergedPrs || 0} merged ${m.mergedPrs === 1 ? 'PR' : 'PRs'}</span><a class="open-card" href="/#card=${encodeURIComponent(m.id)}">Open card</a></span></li>`).join('');
+    show(frame({
+      tier: tierFor(members.length), name: building.name, initials: initialsOf(building.name), area: building.areaName || capital(building.area || 'Dialpad'), code: '', since: null,
+      metaHtml: `<span>${members.length} efforts</span><span>${building.prs || 0} merged PRs</span><span data-source="live">Live from the board</span>`,
+      bodyHtml: `<p class="intro" data-count="${members.length}">${members.length} efforts share this building.</p><ul class="tasks" data-shared="${esc(building.id)}">${rows}</ul>`,
+    }), stub, 'effort', []);
+  }
+  // One entry for the page: a building with one effort opens that effort; a shared one lists its efforts.
+  function openBuilding(building) {
+    const m = building.members || [];
+    return m.length > 1 ? openShared(building) : openEffort(building.effortIds[0], { known: m[0] || null });
+  }
   function close() { if (el.hidden) return; seq++; el.hidden = true; current = null; redraw = null; onClose?.(); }
-  return { open, close, get current() { return current; }, el };
+  return { open, openEffort, openShared, openBuilding, close, get current() { return current; }, el };
 }

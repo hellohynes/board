@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { openDb } from '../lib/db.mjs';
 import { importBoard } from '../lib/importer.mjs';
 import { startBoard } from '../server.mjs';
-import { townEffort, townEffortResponse } from '../lib/townapi.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { townEffort, townEffortResponse, townEffortsFromDb } from '../lib/townapi.mjs';
 
 process.env.HC_BIN = '/usr/bin/false';
 
@@ -66,5 +67,60 @@ test('the board server answers GET /api/town/effort/<id> from its own state, in 
     assert.ok(body.tasks[0].stage && body.tasks[0].label, 'the board rules pick the column, so only that both are set is fixed');
     const missing = await fetch(`${base}/api/town/effort/nope`);
     assert.equal(missing.status, 404);
+  } finally { await board.close(); }
+});
+
+// A temp board with efforts, cards and PRs, and a small draft-areas file, for the efforts list.
+function effortsBoard() {
+  const dir = mkdtempSync(join(tmpdir(), 'board-town-efforts-')), file = join(dir, 'board.db'), areas = join(dir, 'areas.json');
+  writeFileSync(areas, JSON.stringify({ unsortedArea: 'misc', areas: [{ id: 'a1', name: 'Area One', efforts: [{ id: 'e-one' }, { id: 'e-closed' }] }, { id: 'misc', name: 'Misc', efforts: [] }] }));
+  const db = openDb(file);
+  const eff = db.prepare('INSERT INTO efforts (id, title, state, parent_id, created_at, merged_into) VALUES (?, ?, ?, ?, ?, ?)');
+  eff.run('e-one', 'Effort one', 'open', null, '2026-12-01', null);
+  eff.run('e-sub', 'Sub effort', 'parked', 'e-one', '2026-12-02', null);
+  eff.run('e-closed', 'Closed and shipped', 'archived', null, '2026-11-01', null);
+  eff.run('e-empty', 'Closed, nothing shipped', 'done', null, '2026-11-02', null);
+  eff.run('e-gone', 'Merged away', 'merged', null, '2026-11-03', 'e-one');
+  const task = db.prepare('INSERT INTO tasks (id, title, effort_id, archived_at) VALUES (?, ?, ?, ?)');
+  task.run('t1', 'one', 'e-one', null); task.run('t2', 'two', 'e-one', null); task.run('t3', 'old', 'e-one', '2026-12-05'); task.run('t4', 'sub task', 'e-sub', null); task.run('t5', 'shipped', 'e-closed', '2026-12-05');
+  const pr = db.prepare('INSERT INTO prs (task_id, repo, n, state) VALUES (?, ?, ?, ?)');
+  pr.run('t1', 'o/r', 1, 'merged'); pr.run('t2', 'o/r', 1, 'merged'); pr.run('t2', 'o/r', 2, 'merged'); pr.run('t3', 'o/r', 3, 'merged'); pr.run('t2', 'o/r', 4, 'open'); pr.run('t2', 'o/r', 5, 'closed');
+  pr.run('t4', 'o/r', 6, 'merged'); pr.run('t5', 'o/r', 7, 'merged'); pr.run('t5', 'o/r', 8, 'merged');
+  db.close();
+  return { dir, file, areas };
+}
+
+test('the efforts list carries each effort with its area, state, distinct merged PRs and live task count', () => {
+  const { file, areas } = effortsBoard(), db = new DatabaseSync(file, { readOnly: true });
+  const r = townEffortsFromDb(db, areas), by = Object.fromEntries(r.efforts.map(e => [e.id, e]));
+  db.close();
+  assert.equal(r.ok, true);
+  assert.deepEqual(Object.keys(r.efforts[0]), ['id', 'title', 'code', 'area', 'areaName', 'state', 'mergedPrs', 'tasks', 'parentId', 'createdAt']);
+  assert.deepEqual(r.efforts.map(e => e.id), ['e-closed', 'e-empty', 'e-one', 'e-sub'], 'the effort merged into another is not listed');
+  assert.equal(by['e-one'].mergedPrs, 3, 'one PR linked from two cards counts once; open and closed PRs do not count; an archived card keeps its merged PR');
+  assert.equal(by['e-one'].tasks, 2, 'the archived card is not a live task');
+  assert.deepEqual([by['e-one'].state, by['e-sub'].state, by['e-closed'].state, by['e-empty'].state], ['active', 'paused', 'closed', 'closed']);
+  assert.equal(by['e-closed'].mergedPrs, 2); assert.equal(by['e-closed'].tasks, 0); assert.equal(by['e-empty'].mergedPrs, 0);
+  assert.equal(by['e-sub'].parentId, 'e-one'); assert.equal(by['e-one'].parentId, null);
+  assert.deepEqual([by['e-one'].area, by['e-one'].areaName, by['e-sub'].area, by['e-empty'].area], ['a1', 'Area One', 'a1', 'misc'], 'a sub-effort takes its parent area; an unlisted effort is unsorted');
+});
+
+test('reading the efforts list writes nothing', () => {
+  const { file, areas } = effortsBoard(), db = new DatabaseSync(file, { readOnly: true });
+  assert.doesNotThrow(() => townEffortsFromDb(db, areas));
+  db.close();
+});
+
+test('the board server answers GET /api/town/efforts from its database', async () => {
+  const { dir, file } = effortsBoard(), sessions = join(dir, 'sessions'), streams = join(dir, 'streams');
+  for (const d of ['cards', 'inbox', 'streams', 'sessions']) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, asOf: '2026-12-10T08:00:00.000Z', streams: [], cards: [] }));
+  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions, streamsDir: streams, store: 'sqlite', db: file, chief: 't-test-chief', adaChief: 't-test-ada' });
+  try {
+    const res = await fetch(`http://127.0.0.1:${board.port}/api/town/efforts`), body = await res.json();
+    assert.equal(res.status, 200); assert.equal(body.ok, true);
+    const one = body.efforts.find(e => e.id === 'e-one');
+    assert.equal(one.mergedPrs, 3); assert.equal(one.tasks, 2);
+    assert.equal(body.efforts.some(e => e.id === 'e-gone'), false);
   } finally { await board.close(); }
 });
