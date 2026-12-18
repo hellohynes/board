@@ -475,8 +475,7 @@ export async function startBoard(opts = {}) {
     const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
     if (useDb()) {
       try {
-        const q = terms.map(t => '"' + t.replace(/"/g, '""') + '"*').join(' AND ');
-        return { events: searchEvents(db, q, Math.min(Math.max(limit, 1), 50)).map(e => ({ seq: e.seq, at: e.at, kind: e.kind, taskId: e.task_id, streamId: e.stream_id, snippet: e.snippet })) };
+        return { events: searchEvents(db, terms.join(' '), Math.min(Math.max(limit, 1), 50)).map(e => ({ seq: e.seq, at: e.at, kind: e.kind, taskId: e.task_id, streamId: e.stream_id, snippet: e.snippet })) };
       } catch (e) { return { events: [], error: 'search failed: ' + e.message }; }
     }
     const { events } = readEvents(join(DIR, 'events.jsonl'));
