@@ -1,13 +1,11 @@
 <script setup>
 // One card face, concise: the title area (title, stream and ticket), the content area (up to two PRs and a count,
 // the ask, then a row with the decision progress, age and the one state badge), and nothing else: the drawer holds the rest.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { DtBadge, DtBox, DtButton, DtLink, DtProgressBar, DtText } from '@dialpad/dialtone-vue';
 import { DtIconArchive, DtIconBranch } from '@dialpad/dialtone-icons/vue';
 import { ageMs, atId, chipsOf, decProgress, effortCards, hasNewReply, isAnswered, jiraOf, live, matchKind, prsOf, rel, setChipFilter, stageChipOf, streamById, ui } from '../store.js';
-import { setArchived, toast } from '../lib/drawer.js';
-import { sendComment } from '../lib/forms.js';
-import { decisionKind } from '../lib/openask.js';
+import { setArchived } from '../lib/drawer.js';
 import { drag, dragEnd, dragLeave, dragOver, dragStart, drop } from '../lib/dragmerge.js';
 import Hl from './Hl.vue';
 import { COL_STATUS } from '../lib/columns.js';
@@ -55,16 +53,6 @@ const summary = computed(() => {
 });
 // A decision card says the question it is waiting on, so the face shows what to answer; the summary is only the fallback.
 const ask = computed(() => openAsk(props.card));
-// A To Do card nobody has asked a question on still needs your word: Go sends the chief a comment to start it, Archive drops it.
-const decide = computed(() => decisionKind(props.card));
-const sentGo = ref(''); // the word of the decision already sent from this face
-const WORDS = { Go: 'Go: start this.', Proceed: 'Go: carry on with this.', Research: 'Research this first and report back on the card.' };
-function send(word) {
-  const warn = sendComment(props.card, WORDS[word]);
-  if (warn) { toast(warn); return; }
-  sentGo.value = word;
-  toast(`Sent to the chief: ${word}.`);
-}
 // The two PRs that matter most: open ones before merged or closed ones, in their own order.
 const shownPrs = computed(() => [...prs.value].sort((a, b) => rank(a) - rank(b)).slice(0, 2));
 const morePrs = computed(() => prs.value.length - shownPrs.value.length);
@@ -120,10 +108,6 @@ function filterStream() {
           <span v-if="ask.more > 0" class="card__ask-more" :title="`${ask.more} more in the drawer`">+{{ ask.more }} more {{ ask.more === 1 ? 'question' : 'questions' }}</span>
         </div>
         <dt-text v-else-if="summary" as="p" variant="body-sm" size="100" tone="secondary" :max-lines="2" class="card__line" :title="summary"><hl :text="summary" /></dt-text>
-        <div v-if="decide" class="card__decide" data-decide>
-          <dt-button v-for="w in (decide === 'todo' ? ['Go'] : ['Proceed', 'Research'])" :key="w" size="200" importance="outlined" kind="muted" :data-decide-go="w" :disabled="!!sentGo" @click.stop="send(w)">{{ sentGo === w ? `${w} sent` : w }}</dt-button>
-          <dt-button size="200" importance="outlined" kind="muted" data-decide-archive @click.stop="setArchived(card.id, true)">Archive</dt-button>
-        </div>
         <div class="card__row">
           <span v-if="isNew" class="new-mark">New</span>
           <span class="age" :data-ts="t || ''"><hl :text="waiting || (t ? rel(t) : '')" /></span>

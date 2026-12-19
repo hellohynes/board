@@ -26,6 +26,7 @@ import CardMenu from './CardMenu.vue';
 import HistorySection from './HistorySection.vue';
 import RuleNotes from './RuleNotes.vue';
 import WorkerStrip from './WorkerStrip.vue';
+import IdleActions from './IdleActions.vue';
 import Markdown from './Markdown.vue';
 import Hl from '../Hl.vue';
 
@@ -87,6 +88,7 @@ onMounted(() => {
   </section>
   <place-effort v-if="unplaced" :card="c" />
   <worker-strip :entry="workerStatus[c.id]" :now="ui.now" />
+  <idle-actions :card="c" />
   <rule-notes :card="c" />
   <p v-if="c.scribed" class="muted scribe-note"><hl :text="`Card text written automatically ${stamp(c.scribed.at)} from the recorded facts.`" /></p>
   <component :is="body" :card="c" />

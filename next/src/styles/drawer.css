@@ -112,6 +112,10 @@
   /* worker status strip: one row per linked agent, the card's newest event under them. The state is always a text label; the dot only repeats it. */
   .worker-strip { margin-block-end: var(--dt-spacing-200); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
   .worker-strip p { margin: 0; }
+  .idle-actions { margin-block-end: var(--dt-spacing-200); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .idle-actions__row { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-200); }
+  .idle-actions { margin-block-end: var(--dt-spacing-200); padding: var(--dt-spacing-100) var(--dt-spacing-200); border: var(--dt-size-border-100) solid var(--dt-color-border-default); border-radius: var(--dt-size-radius-300); display: flex; flex-direction: column; gap: var(--dt-spacing-100); }
+  .idle-actions__row { display: flex; flex-wrap: wrap; gap: var(--dt-spacing-200); }
   .worker-strip__rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--dt-spacing-50); }
   .worker-strip__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--dt-spacing-100); }
   .worker-strip__dot { align-self: center; flex: none; width: var(--dt-layout-8px); height: var(--dt-layout-8px); border-radius: var(--dt-size-radius-circle); background: var(--dt-color-surface-bold); }
@@ -234,7 +238,6 @@
 
 @layer board {
   /* the Archive button on a card: shown on hover, on focus, and always on touch screens */
-  .card__decide { position: relative; z-index: 2; display: flex; gap: var(--dt-spacing-200); }
   .card__archive { z-index: 2; position: absolute; inset-block-start: var(--board-card-padding); inset-inline-end: var(--board-card-padding); opacity: 0; }
   .card:hover .card__archive, .card:focus-within .card__archive, .card__archive:focus-visible { opacity: 1; }
   .card__title { padding-inline-end: var(--dt-spacing-300); }

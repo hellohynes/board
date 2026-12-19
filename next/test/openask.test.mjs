@@ -31,6 +31,10 @@ test('a To Do card with no open question needs Go or Archive; others do not', ()
 test('an In Progress card with no open question needs Proceed, Research or Archive', () => {
   assert.equal(decisionKind({ col: 'progress' }), 'progress');
   assert.equal(decisionKind({ col: 'progress', decision: { items, open: ['a'] } }), null);
+  assert.equal(decisionKind({ col: 'progress', activity: 'working' }), null);
+  assert.equal(decisionKind({ col: 'todo', respond: { kind: 'comment' } }), null);
+  assert.equal(decisionKind({ col: 'progress', activity: 'working' }), null);
+  assert.equal(decisionKind({ col: 'todo', respond: { kind: 'comment' } }), null);
   assert.equal(decisionKind({ col: 'review' }), null);
   assert.equal(decisionKind({ col: 'blocked' }), null);
 });

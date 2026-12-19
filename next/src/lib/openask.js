@@ -11,10 +11,10 @@ export function openAsk(card) {
   return text ? { text, title: first.title || '', more: items.length - 1 } : null;
 }
 
-// The decision a card still needs from you when no question is open on it. To Do: Go or Archive. In Progress: Proceed, Research or Archive.
-// Cards that are done, blocked or in review are left alone, as are cards already waiting on a question and archived cards.
+// What an idle card still needs from you, shown in its drawer only. To Do: Go or Archive. In Progress: Proceed, Research or Archive.
+// A card is idle when no question is open on it and nobody is working on it or replying to it. Done, blocked and review cards, and archived cards, are left alone.
 export function decisionKind(card) {
-  if (!card || card.archived || openAsk(card)) return null;
+  if (!card || card.archived || openAsk(card) || card.activity || card.respond) return null;
   const col = card.ownCol || card.col;
   return col === 'todo' ? 'todo' : col === 'progress' ? 'progress' : null;
 }
