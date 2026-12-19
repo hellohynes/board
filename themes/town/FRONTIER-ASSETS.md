@@ -18,7 +18,16 @@ The frontier sample (`/town/frontier.html`) loads its models from a local cache,
 node themes/town/tools/sync-pack.mjs              # verify the locked zip and make it the active cache
 node themes/town/tools/sync-pack.mjs --from <zip> # the same zip from somewhere else
 node themes/town/tools/sync-pack.mjs --check      # re-verify the active cache only
+node themes/town/tools/sync-pack.mjs --r2-check   # download from R2 to a temp folder, check the hash, list it, delete it
 ```
+
+On a machine without the `source` file, the script fetches the zip from the private R2 bucket `town-art` (it tries the `--from` file, the `source` file and a verified cache first). The one line it runs, with wrangler 4 already logged in to the personal Cloudflare account (never `wrangler login` from here; the bucket stays private, no public URL):
+
+```sh
+npx --yes wrangler r2 object get town-art/town-models-2.0.7.zip --file <zip> --remote
+```
+
+The download is hashed against the lock's `sha256` before anything is extracted; a mismatch stops with a plain message and leaves the cache as it was. A fresh checkout also needs `npm ci` in `themes/town/tools` (the validator's ajv).
 
 It switches the active cache only after every check passes:
 
