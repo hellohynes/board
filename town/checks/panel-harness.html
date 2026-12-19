@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town panel by effort id (check page)</title>
+<link rel="stylesheet" href="../town.css">
+<link rel="stylesheet" href="../look4.css">
+<style>
+  body { background: #cdbf9a; }
+  #buildings { position: fixed; left: 12px; top: 40px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 40vw; }
+  #buildings button { font: 12px system-ui, sans-serif; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div id="state" role="status">Loading the board's efforts…</div>
+<div id="buildings"></div>
+<script type="module">
+// A bare page for the check: the real panel and the real adapter, one button per building. The Denver page does the same from a click on a building.
+import { createPanel } from '../panel.js';
+import { loadTown } from '../efforts.js';
+const j = u => fetch(u).then(r => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); });
+const panel = createPanel({ cards: { open() {} }, onClose() {} });
+const sample = await j('../data/sample.json'), areas = (await j('../data/areas-standin.json')).areas;
+const town = await loadTown({ fetchJson: j, sample, areas });
+document.getElementById('state').textContent = town.note || `Live from the board: ${town.buildings.length} buildings.`;
+const host = document.getElementById('buildings'), byId = new Map(town.list.map(e => [e.id, e]));
+for (const b of town.buildings) {
+  const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.building = b.id; btn.textContent = `${b.name} (${b.step})`;
+  btn.onclick = () => panel.openBuilding({ ...b, members: b.members.map(m => byId.get(m.id) || m) });
+  host.append(btn);
+}
+window.harness = { panel, town, ready: true };
+</script>
+</body>
+</html>

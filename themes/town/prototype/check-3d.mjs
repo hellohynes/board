@@ -20,14 +20,14 @@ try {
   if (parts.includes('load')) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage(), errors = errorsOf(page);
-    out.gpu = await (async () => { await page.goto(`${base}/town/`); await ready(page); return page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl'), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'n/a'; }); })();
+    out.gpu = await (async () => { await page.goto(`${base}/town/region.html`); await ready(page); return page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl'), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'n/a'; }); })();
     // Fresh cache for the cold numbers.
     await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('town-terrain'); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
     out.load = [];
     for (const r of ['ada', 'dialpad', 'tools']) {
       const row = { region: r };
       for (const pass of ['cold', 'warm']) {
-        await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+        await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
         const s = await page.evaluate(() => ({ load: window.townReview.load, clearance: window.townReview.S.terrain.clearance, towns: window.townReview.S.layout.towns.length, dress: { ...window.townReview.S.terrain.country.stats, stands: window.townReview.S.terrain.country.forest.counts } }));
         row[pass] = { source: s.load.terrainSource, terrainMs: s.load.terrainMs, sceneMs: s.load.totalMs, genMs: s.load.genMs?.totalMs };
         if (pass === 'cold') await page.waitForTimeout(3000); // let the cache write finish
@@ -40,7 +40,7 @@ try {
   }
   if (parts.includes('camera')) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}/town/#r=ada`); await ready(page);
+    await page.goto(`${base}/town/region.html#r=ada`); await ready(page);
     out.camera = await page.evaluate(() => {
       const { cam } = window.townReview, a0 = cam.angles();
       let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -66,7 +66,7 @@ try {
     out.plotfit = [];
     for (const [width, height] of [[1440, 900], [2560, 1440]]) {
       const page = await browser.newPage({ viewport: { width, height } });
-      await page.goto(`${base}/town/#r=ada`); await ready(page);
+      await page.goto(`${base}/town/region.html#r=ada`); await ready(page);
       const measure = () => page.evaluate(async () => {
         const { TILE_M: TM, SITE_U: SU, SITE_V: SV } = await import(new URL('engine/region.js', location.href).href);
         const R = window.townReview, c = R.cam.camera, L = R.S.layout, seat = L.all.find(t => t.kind === 'seat') || L.all[0];
@@ -91,7 +91,7 @@ try {
   if (parts.includes('world')) {
     const probe = name => readFileSync(new URL(`./probes/${name}.js`, import.meta.url), 'utf8');
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
+    await page.goto(`${base}/town/region.html#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
     const w = {};
     for (const name of ['relief', 'mineral', 'roads', 'rail', 'water', 'banks', 'river', 'walls']) w[name] = await page.evaluate(probe(name));
     const r1 = w.rail.zoom1;
@@ -103,7 +103,7 @@ try {
   }
   if (parts.includes('telegram')) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}/town/#r=ada`); await ready(page);
+    await page.goto(`${base}/town/region.html#r=ada`); await ready(page);
     const measure = () => page.evaluate(() => {
       const { telegrams, cam } = window.townReview, T = window.townReview.scene.constructor;
       const tg = telegrams[0], b = tg.button.getBoundingClientRect();
@@ -130,7 +130,7 @@ try {
     // at the default view a storefront's frontage is measured in pixels.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.models = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       out.models[r] = await page.evaluate(() => {
         const sf = window.townReview.storefronts || { placements: [], misses: [] }, bad = [];
         const scales = []; window.townReview.scene.traverse(o => { if (o.isInstancedMesh && /^storefront /.test(o.name)) for (let i = 0; i < o.count; i++) { const e = o.instanceMatrix.array.slice(i * 16, i * 16 + 16); scales.push(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])); } });
@@ -163,7 +163,7 @@ try {
     // stations running depot to depot, and the bed level (grade along the line, flat station tracks, no cross slope).
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.rail = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       out.rail[r] = await page.evaluate(({ RMIN, GRADE }) => {
         const R = window.townReview.rail, g = R.ground, bad = [];
         const onBridge = (x, z) => g(x, z, 1) > -4 || R.bridges.some(b => b.kind === 'rail' && Math.abs((x - b.at[0]) * b.dir[1] - (z - b.at[1]) * b.dir[0]) < 3 && Math.abs((x - b.at[0]) * b.dir[0] + (z - b.at[1]) * b.dir[1]) < b.len / 2 + 8); // the bridge, its approaches and the bank (item 4 checks those)
@@ -230,7 +230,7 @@ try {
     // deck, or a step down off the deck end). A valley (both sides climbing away) is fine; valleyTrough reports it.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.bridges = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       out.bridges[r] = await page.evaluate(async ({ TOL, DIP }) => {
         const T = await import('/town/vendor/three/three.module.js'), WATER = (await import('/town/engine/terrain-gen.js')).WATER_LEVEL;
         const TR = window.townReview, g = TR.rail.ground, net = TR.rail.network, bad = [], rows = [];
@@ -347,7 +347,7 @@ try {
     // from the rail's center) is within 0.08 m of it and climbs to it no steeper than 10% over the next 8 m.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.crossings = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       out.crossings[r] = await page.evaluate(async () => {
         const T = await import('/town/vendor/three/three.module.js');
         const TR = window.townReview, g = TR.rail.ground, net = TR.rail.network, bad = [], rows = [];
@@ -394,7 +394,7 @@ try {
     // street end at another route.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.grading = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       out.grading[r] = await page.evaluate(({ RISE, GRADE, CROSS }) => {
         const TR = window.townReview, g = TR.rail.ground, net = TR.rail.network, kit = TR.S.storefrontKit, bad = [];
         const rise = (x0, z0, x1, z1) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const h = g(x0 + (x1 - x0) * i / 6, z0 + (z1 - z0) * j / 6); lo = Math.min(lo, h); hi = Math.max(hi, h); } return hi - lo; };
@@ -453,7 +453,7 @@ try {
     const END_M = 0.8, SNAP_M = 0.6, SIM_S = 90; out.walkers = {};
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page); await settled(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page); await settled(page);
       out.walkers[r] = await page.evaluate(({ END_M, SNAP_M, SIM_S }) => new Promise(res => {
         const TR = window.townReview, S = TR.S, mv = S.built.movers, figs = S.built.figures, walks = TR.walks.walks, steps = TR.walks.steps || [];
         const doors = TR.picks.filter(p => p.info?.entrance).map(p => p.info.entrance), saloon = (S.built.stations || []).filter(x => x.kind === 'doors').map(x => [x.at[0], x.at[2]]);
@@ -516,7 +516,7 @@ try {
     out.shadow = []; const SHARE = 0.4, TEXEL_CM = 9;
     for (const [w, h] of [[1440, 900], [2560, 1600]]) {
       const page = await browser.newPage({ viewport: { width: w, height: h } });
-      await page.goto(`${base}/town/#r=ada`); await ready(page);
+      await page.goto(`${base}/town/region.html#r=ada`); await ready(page);
       for (const z of ['1', 'max', 'max-pan']) {
         const r = await page.evaluate(async z => {
           const { cam, scene } = window.townReview, c = cam.camera, V = c.position.constructor;
@@ -541,7 +541,7 @@ try {
     // Every fence run is closed, or each of its two ends meets a post on a building or a gate.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.fences = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       const runs = await page.evaluate(() => window.townReview.fences);
       const bad = runs.filter(f => !(f.closed && f.corners.length > 3 && f.corners[0].join() === f.corners.at(-1).join()) && !(f.ends.length === 2 && f.ends.every(e => ['building', 'gate'].includes(e))));
       // ... and holds something: a corral its horse (a 'corral horse' figure inside the run), a field its crops.
@@ -557,7 +557,7 @@ try {
   if (parts.includes('props')) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); out.props = {};
     for (const r of ['ada', 'dialpad', 'tools']) {
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=${r}`); await ready(page);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=${r}`); await ready(page);
       out.props[r] = await page.evaluate(() => {
         const S = window.townReview.S, byTown = {}; for (const g of S.built.props) (byTown[g.town] ||= []).push(g);
         let wagonsOver = [], same = 0; const gaps = [];
@@ -615,7 +615,7 @@ try {
   if (parts.includes('reduced')) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(800);
+    await page.goto(`${base}/town/region.html#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(800);
     out.reduced = await page.evaluate(() => new Promise(res => {
       const { S } = window.townReview, L = S.layout, towns = L.towns.filter(t => t.kind === 'town');
       const e = towns[0].effort, far = towns.at(-1).effort, figs = () => { const o = []; S.built.figures && window.townReview.scene.traverse(m => { if (m.isSkinnedMesh) for (const x of [m.material].flat()) if (x.transparent && x.opacity < 1) o.push(x.opacity); }); return o; };
@@ -665,7 +665,7 @@ try {
     out.edgefill = [];
     for (const [speed, dir] of [[20, 1], [60, -1], [20, -1], [60, 1]]) {
       // a fresh page each pass, so the pan uncovers chunks not built yet
-      await page.goto('about:blank'); await page.goto(`${base}/town/#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
+      await page.goto('about:blank'); await page.goto(`${base}/town/region.html#r=ada`); await ready(page); await settled(page); await page.waitForTimeout(1500);
       out.edgefill.push(await page.evaluate(({ speed, dir }) => import('/town/vendor/three/three.module.js').then(T => new Promise(res => {
         const { cam, scene } = window.townReview, chunks = [];
         scene.traverse(o => { if (/^country -?\d+,-?\d+$/.test(o.name)) chunks.push(o); });
@@ -697,7 +697,7 @@ try {
     const PAD_PX = 8, LABELS = ['State', 'Open questions', 'Merged PRs', 'Workers', 'Part of', 'Sub-efforts', 'Started', 'Closed'];
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    await page.goto(`${base}/town/#r=ada`); await ready(page);
+    await page.goto(`${base}/town/region.html#r=ada`); await ready(page);
     await page.evaluate(() => { const t = window.townReview.S.layout.towns.find(t => t.id === 'ada-byron'); window.townReview.cam.centerOn((t.origin[0] + 10) * 3, (t.origin[1] + 11) * 3, 0); window.townReview.cam.setZoom(1.05); }); await page.waitForTimeout(150);
     const panelState = () => page.evaluate(() => { const el = document.getElementById('panel'); if (!el || el.hidden) return null; return { effort: el.dataset.effortId, which: el.dataset.which, title: el.querySelector('h2')?.textContent, rows: [...el.querySelectorAll('dl > div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent, d.className]), link: el.querySelector('a.open-card')?.getAttribute('href'), linkText: el.querySelector('a.open-card')?.textContent }; });
     // Buildings on screen with effort, and test points just outside each projected box where no box is.

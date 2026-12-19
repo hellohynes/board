@@ -117,7 +117,7 @@ try {
     const A = await openBaseline('file://' + SRC_DIR + '/scene.html');
     const rp = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 });
     const rerr = []; rp.on('pageerror', e => rerr.push(e.message));
-    await rp.goto(`http://127.0.0.1:${port}/town/#r=${region}`);
+    await rp.goto(`http://127.0.0.1:${port}/town/region.html#r=${region}`);
     await rp.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
     await rp.waitForFunction(() => window.townReview.S.terrain.country.todo === 0, null, { timeout: 60000 });
     await rp.evaluate(() => { for (const s of ['#regions', '#inset', 'footer.bar', '#state', '#tip', '#debug']) { const e = document.querySelector(s); if (e) e.style.visibility = 'hidden'; } });

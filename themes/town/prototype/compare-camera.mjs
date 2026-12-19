@@ -36,7 +36,7 @@ try {
   out.asset = await a.evaluate(`(${facts})(window.sceneReview.camera, 0.82)`);
   await a.screenshot({ path: `${outDir}/camera-asset.png` }); await a.close();
   const b = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });
-  await b.goto(`http://127.0.0.1:${port}/town/#r=ada`); await b.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
+  await b.goto(`http://127.0.0.1:${port}/town/region.html#r=ada`); await b.waitForFunction(() => window.townReview?.ready, null, { timeout: 90000 });
   await b.waitForTimeout(2500);
   const gy = await b.evaluate(() => { const c = window.townReview.cam; return c.focus.y ?? 0; });
   out.town = await b.evaluate(`(${facts})(window.townReview.cam.camera, ${gy})`);

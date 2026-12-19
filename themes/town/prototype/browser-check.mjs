@@ -13,7 +13,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`); });
   page.on('request', r => reqs.push(new URL(r.url()).pathname));
-  await page.goto(`http://127.0.0.1:${port}/town/`, { waitUntil: 'load' });
+  await page.goto(`http://127.0.0.1:${port}/town/region.html`, { waitUntil: 'load' });
   await page.waitForSelector('.pin', { timeout: 10000 });
   const pinsText = await page.$$eval('.pin', ps => ps.map(p => p.textContent));
   await page.screenshot({ path: `${out}/map.png` });
