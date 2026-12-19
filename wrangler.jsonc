@@ -1,7 +1,0 @@
-{
-  // A static site on Workers: no worker code, just the files in site/ served as assets.
-  // Deploy with: npx wrangler deploy (from the repo root)
-  "name": "board",
-  "compatibility_date": "2026-12-07",
-  "assets": { "directory": "./site" }
-}
