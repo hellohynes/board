@@ -50,6 +50,19 @@ test('cli: the event goes on the effort whose stored worktree link names the fol
   assert.equal(ev.length, 1); assert.equal(ev[0].stream_id, 'ex'); assert.equal(ev[0].task_id, null); assert.equal(ev[0].refs.scope, 'effort');
 });
 
+test('cli: a removal deletes the effort_worktrees row for that folder and leaves other efforts\' rows; a refusal keeps the row', () => {
+  const gone = r.worktree('cli-row-a'), other = r.worktree('cli-row-b'), dirty = r.worktree('cli-row-c');
+  const link = (w, t) => db.prepare("INSERT INTO effort_worktrees (effort_id, path, branch, terminal, created_at) VALUES ('ex', ?, ?, ?, '2026-12-13')").run(w.dir, w.branch, t);
+  const rows = () => db.prepare('SELECT path FROM effort_worktrees WHERE path IN (?, ?, ?)').all(gone.dir, other.dir, dirty.dir).map(x => x.path).sort();
+  link(gone, 'tr1'); link(other, 'tr2'); link(dirty, 'tr3');
+  writeFileSync(join(dirty.dir, 'a.txt'), 'dirty');
+  assert.equal(cli(dirty.dir, { BOARD_APPROVED_BY: 'chief' }).status, 2);
+  assert.deepEqual(rows(), [gone.dir, other.dir, dirty.dir].sort(), 'a refused removal leaves every row');
+  assert.equal(cli(gone.dir, { BOARD_APPROVED_BY: 'chief' }).status, 0);
+  assert.deepEqual(rows(), [other.dir, dirty.dir].sort(), 'only the removed folder\'s row goes');
+  assert.equal(events().at(-1).stream_id, 'ex', 'the event still lands on the effort the row named');
+});
+
 test('cli: without BOARD_APPROVED_BY the worktree is still removed, the event says unrecorded and a warning is printed', () => {
   const w = r.worktree('cli-c'), at = mark();
   const res = cli(w.dir, { BOARD_APPROVED_BY: undefined });

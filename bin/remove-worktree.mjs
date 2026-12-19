@@ -42,6 +42,9 @@ let note;
 if (!db) note = `the removal event was not written: ${dbError}`;
 else {
   const ev = recordRemoval(db, { kind: 'worktree', what, via: 'cli', approvedBy, outcome: r.ok ? 'removed' : r.refused ? 'refused' : 'error', reasons: r.ok ? [] : r.refused ? r.reasons : [r.error], effort: effortForPath(db, what.path) });
+  // After the event, which reads the link to place itself on the effort. A refused or failed removal leaves the row. The stored path may be the
+  // path as reported (not its realpath), so match both spellings in one statement.
+  if (r.ok) { try { db.prepare('DELETE FROM effort_worktrees WHERE path IN (?, ?)').run(r.removed, resolve(args[0])); } catch (e) { note = `the worktree link was not deleted: ${String(e.message).slice(0, 120)}`; } }
   if (ev.ok) { try { flushMirrors(db, { dir }); } catch { /* the copy catches up on the next write */ } } else note = `the removal event was not written: ${ev.error}`;
 }
 if (db) { try { db.close(); } catch { /* already closed */ } }
