@@ -48,7 +48,7 @@ const banksOf = (line, halfAt) => [1, -1].map(sg => line.map((p, i) => { const a
 try {
   for (const region of ['ada', 'dialpad', 'tools']) {
     const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
-    await page.goto(`http://127.0.0.1:${port}/town/#r=${region}`);
+    await page.goto(`http://127.0.0.1:${port}/town/region.html#r=${region}`);
     await page.waitForFunction(() => window.townReview?.ready === true, null, { timeout: 120000 });
     const D = await page.evaluate(async () => {
       const Rg = await import(new URL('engine/region.js', location.href).href), G = await import(new URL('engine/terrain-gen.js', location.href).href);

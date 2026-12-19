@@ -1,31 +1,42 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-layout="denver">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Board town</title>
 <link rel="stylesheet" href="./town.css">
 <link rel="stylesheet" href="./look4.css">
+<style>
+  #legend { position: fixed; right: 12px; top: 12px; background: rgba(28, 24, 18, .82); color: #efe6d2; font: 12px/1.5 system-ui, sans-serif; padding: 8px 10px; border-radius: 6px; max-width: 280px; }
+  #legend[hidden] { display: none; }
+  #legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  #views { position: fixed; left: 12px; top: 12px; display: flex; gap: 6px; }
+  #views a { background: rgba(28, 24, 18, .82); color: #efe6d2; font: 12px system-ui, sans-serif; padding: 5px 9px; border-radius: 5px; text-decoration: none; }
+  #views a[aria-current="true"] { background: #efe6d2; color: #2a241b; }
+  #views button { background: rgba(28, 24, 18, .82); color: #efe6d2; font: 12px system-ui, sans-serif; padding: 5px 9px; border: 0; border-radius: 5px; cursor: pointer; }
+  #views button[hidden] { display: none; }
+  #state.note { top: 12px; left: 50%; right: auto; transform: translateX(-50%); background: rgba(28, 24, 18, .82); color: #efe6d2; font: 13px system-ui, sans-serif; padding: 6px 12px; border-radius: 6px; max-width: 70vw; }
+</style>
 </head>
 <body>
-<canvas id="screen" tabindex="0" aria-label="The region: a fixed view of its towns. Drag or use the arrow keys to pan; scroll to zoom a little."></canvas>
-<div id="markers"></div>
-<nav id="regions" aria-label="Regions"></nav>
-<figure id="inset" aria-label="Map of this region">
-  <canvas id="inset-map" width="200" height="200"></canvas>
-  <figcaption>Click a town to go there</figcaption>
-</figure>
-<div id="state" role="status">Surveying the region…</div>
+<canvas id="screen" tabindex="0" aria-label="The town: one district per Area, one building per effort. Click a building for its details. Drag or use the arrow keys to pan; right-drag or Q and E to turn the view, N to put it back north-up; scroll to zoom."></canvas>
+<nav id="views" aria-label="Views">
+  <a href="#" data-view="town">Town</a>
+  <a href="#diag=1" data-view="diag">Diagnostic</a>
+  <a href="#overview=1" data-view="overview">Overview</a>
+  <button id="north" type="button" hidden aria-label="Put the view back north-up">North up</button>
+  <a href="./region.html">Region map</a>
+</nav>
+<aside id="legend" hidden></aside>
+<div id="state" role="status">Surveying the town…</div>
 <div id="tip" hidden></div>
 <footer class="bar">
-  <label>Data <select id="source"></select></label>
-  <button id="replay" type="button" title="Reset to the sample's starting state and play its scripted changes">Play sample script</button>
-  <span class="hint">Drag or arrow keys to pan · scroll to zoom · D for details</span>
+  <span class="hint">Click a building for its details · drag or arrow keys to pan · right-drag or Q E to turn (N: north up) · scroll to zoom · D for details</span>
 </footer>
 <aside id="debug" hidden>
   <pre id="stats"></pre>
   <pre id="log"></pre>
 </aside>
-<script type="module" src="./main.js"></script>
+<script type="module" src="./scene/frontier/page.js"></script>
 </body>
 </html>

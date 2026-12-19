@@ -1841,12 +1841,13 @@ export async function startBoard(opts = {}) {
         const img = /\.(png|jpe?g|gif|webp)$/i.test(p);
         return serveFile(res, p, { 'content-security-policy': 'sandbox', 'content-disposition': img ? 'inline' : 'attachment', 'cache-control': 'private, max-age=3600' });
       }
-      // The town view: its own page and assets under /town/, apart from the main page's bundle, loaded only when opened.
+      // The town view: its own page and assets under /town/, apart from the main page's bundle, loaded only when opened. /town/ is the Denver page;
+      // the older region map is /town/region.html.
       if (req.method === 'GET' && url.pathname === '/town') { res.writeHead(302, { location: '/town/' }); return res.end(); }
       if (req.method === 'GET' && url.pathname.startsWith('/town/')) {
         const rel = decodeURIComponent(url.pathname.slice('/town/'.length)) || 'index.html';
         const p = inside(TOWN, rel); if (!p || rel.startsWith('checks/') || rel.split('/').some(s => s.startsWith('.'))) { res.writeHead(404); return res.end('not found'); }
-        return serveFile(res, p, rel === 'index.html' ? { 'content-security-policy': CSP, 'cache-control': 'no-store', 'x-frame-options': 'DENY' } : { 'cache-control': 'no-cache' });
+        return serveFile(res, p, rel === 'index.html' || rel === 'region.html' ? { 'content-security-policy': CSP, 'cache-control': 'no-store', 'x-frame-options': 'DENY' } : { 'cache-control': 'no-cache' });
       }
       // The agent reference page, built from the sources each time it is opened (bin/agent-reference.mjs); nothing is written.
       if (req.method === 'GET' && url.pathname === '/agents') {

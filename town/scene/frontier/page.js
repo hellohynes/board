@@ -50,7 +50,7 @@ const DENVER_FRAME = [-70, 30], DENVER_ZOOM = 0.3;                  // the downt
 const THEME = (() => { let stored = null; try { stored = localStorage.getItem(THEME_KEY); } catch { /* private mode */ } const t = pickTheme(location.hash, stored); if (t.remember) try { localStorage.setItem(THEME_KEY, t.theme.id); } catch { /* private mode: this visit only */ } return t; })();
 const themeChanged = () => { const asked = hashOpts().get('theme'); return asked !== null && asked !== THEME.theme.id && asked !== THEME.unknown; };
 // the view links keep the layout, so a click in D3 does not drop back to today's town
-if (LAYOUT !== DEFAULT_LAYOUT) for (const a of document.querySelectorAll('#views a')) a.setAttribute('href', `#layout=${LAYOUT}${a.hash.slice(1) ? '&' + a.hash.slice(1) : ''}`);
+if (LAYOUT !== DEFAULT_LAYOUT) for (const a of document.querySelectorAll('#views a[data-view]')) a.setAttribute('href', `#layout=${LAYOUT}${a.hash.slice(1) ? '&' + a.hash.slice(1) : ''}`);
 
 // ---- f9: a building's stage is recorded once, when it first appears, and kept across reloads and reopenings. The
 // ledger lives in this browser's storage; #reset-ledger=1 clears it (the checks use it to start clean).
@@ -313,7 +313,7 @@ let overview = null;
 function applyView() {
   const h = hashOpts(), diag = h.get('diag') === '1', over = h.get('overview') === '1';
   if (S.diag) { S.diag.group.visible = diag || over; S.diag.setMode(over); }
-  for (const a of document.querySelectorAll('#views a')) a.setAttribute('aria-current', String(a.dataset.view === (over ? 'overview' : diag ? 'diag' : 'town')));
+  for (const a of document.querySelectorAll('#views a[data-view]')) a.setAttribute('aria-current', String(a.dataset.view === (over ? 'overview' : diag ? 'diag' : 'town')));
   const legend = $('#legend'); legend.hidden = !(diag || over); if (S.diag) legend.innerHTML = S.diag.legend;
   if (over && S.plan) {
     const s = S.plan.site, w = s.x1 - s.x0, d = s.z1 - s.z0, a = innerWidth / innerHeight, half = Math.max(w / 2 / a, d / 2) * 1.04;

@@ -124,3 +124,29 @@ test('the board server answers GET /api/town/efforts from its database', async (
     assert.equal(body.efforts.some(e => e.id === 'e-gone'), false);
   } finally { await board.close(); }
 });
+
+test('/town/ is the Denver page, the region map is /town/region.html, and every link and script on both pages resolves', async () => {
+  const { dir, file } = effortsBoard(), sessions = join(dir, 'sessions'), streams = join(dir, 'streams');
+  for (const d of ['cards', 'inbox', 'streams', 'sessions']) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, 'board.json'), JSON.stringify({ version: 1, asOf: '2026-12-10T08:00:00.000Z', streams: [], cards: [] }));
+  const board = await startBoard({ port: 0, noBuild: true, noDerive: true, noScribe: true, dir, sessions, streamsDir: streams, store: 'sqlite', db: file, chief: 't-test-chief', adaChief: 't-test-ada' });
+  try {
+    const base = `http://127.0.0.1:${board.port}`;
+    const redirect = await fetch(`${base}/town`, { redirect: 'manual' });
+    assert.equal(redirect.status, 302); assert.equal(redirect.headers.get('location'), '/town/');
+    const pages = {};
+    for (const [path, mark] of [['/town/', 'data-layout="denver"'], ['/town/region.html', 'id="regions"']]) {
+      const res = await fetch(base + path), html = await res.text();
+      assert.equal(res.status, 200, path); assert.ok(html.includes(mark), `${path} should hold ${mark}`);
+      assert.match(res.headers.get('content-security-policy') || '', /default-src 'self'/, `${path} carries the page policy`);
+      pages[path] = html;
+    }
+    // every relative href and src, resolved the way the browser does (the page is under /town/)
+    for (const [path, html] of Object.entries(pages)) for (const m of html.matchAll(/(?:href|src)="(\.\/[^"#]*)(?:#[^"]*)?"/g)) {
+      const res = await fetch(new URL(m[1], base + path)); assert.equal(res.status, 200, `${path} links to ${m[1]}`);
+    }
+    // the Denver page and the region map point at each other
+    assert.ok(pages['/town/'].includes('href="./region.html"')); assert.ok(pages['/town/region.html'].includes('href="./"'));
+    assert.equal((await fetch(`${base}/town/frontier.html`)).status, 200);
+  } finally { await board.close(); }
+});

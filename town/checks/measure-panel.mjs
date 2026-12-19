@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Measures the town panel with boxes, in a hidden headless Chrome: placement, overlap with the scene controls, type size and the header band, at 1440 and 2560 wide.
 // It clicks the real building with a real pointer event, so it checks the whole path: click, fetch, panel.
-// usage: node town/checks/measure-panel.mjs [town-url=http://127.0.0.1:7360/town/]
+// usage: node town/checks/measure-panel.mjs [town-url=http://127.0.0.1:7360/town/region.html]
 // One hidden Chrome at a time, a hard timeout, killed by pid at the end. It opens no window.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const URL_ = process.argv[2] || 'http://127.0.0.1:7360/town/';
+const URL_ = process.argv[2] || 'http://127.0.0.1:7360/town/region.html';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const dir = mkdtempSync(join(tmpdir(), 'town-measure-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Browser check for the Denver page (town/frontier.html#layout=denver, and /town/ once it is the Denver page), at 1440 and 2560 wide,
+// Browser check for the Denver page (/town/, which is town/index.html; town/frontier.html#layout=denver is the same page), at 1440 and 2560 wide,
 // in one hidden headless Chrome. Measured, never judged from a picture:
 //   every building stands inside its district's block, no two footprints overlap, nothing leaves the map;
 //   a click on each building opens the panel for it, and the panel stays inside the window; a click on empty ground closes it;
 //   no console errors or exceptions.
 // By default it serves town/ and a stub board API itself on a random port (needs the art cache: themes/town/tools/sync-pack.mjs).
-// usage: node town/checks/denver-page.mjs [--url http://127.0.0.1:7360/town/frontier.html#layout=denver] [--shot <png>]
+// usage: node town/checks/denver-page.mjs [--url http://127.0.0.1:7360/town/] [--shot <png>]
 //   --url   check a page that is already served (a review server) instead of the stub; --shot writes a picture for your own look, not for review.
 // One hidden Chrome at a time, a hard timeout, killed by pid at the end. It opens no window.
 import { spawn } from 'node:child_process';
@@ -40,12 +40,12 @@ const server = createServer(async (req, res) => {
   if (p === '/api/town/efforts') return failEfforts ? send(502, { ok: false }) : send(200, { ok: true, efforts: EFFORTS });
   if (p.startsWith('/api/town/effort/')) { const b = effortBody(decodeURIComponent(p.slice('/api/town/effort/'.length))); return b ? send(200, b) : send(404, { ok: false }); }
   if (!p.startsWith('/town/')) return send(404, 'not found', 'text/plain');
-  const abs = normalize(join(TOWN, decodeURIComponent(p.slice('/town/'.length))));
+  const abs = normalize(join(TOWN, decodeURIComponent(p.slice('/town/'.length)) || 'index.html'));
   if (!abs.startsWith(TOWN + sep)) return send(404, 'not found', 'text/plain');
   try { send(200, await readFile(abs), MIME[extname(abs)] || 'application/octet-stream'); } catch (e) { send(404, 'not found', 'text/plain'); }
 });
 if (!opt('--url')) await new Promise(r => server.listen(0, '127.0.0.1', r));
-const BASE = opt('--url') || `http://127.0.0.1:${server.address().port}/town/frontier.html#layout=denver`;
+const BASE = opt('--url') || `http://127.0.0.1:${server.address().port}/town/`;
 
 const dir = mkdtempSync(join(tmpdir(), 'town-denver-page-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
