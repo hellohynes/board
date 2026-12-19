@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,4 +151,27 @@ test('/town/ is the Denver page, the region map is /town/region.html, and every 
     assert.ok(pages['/town/'].includes('href="./region.html"')); assert.ok(pages['/town/region.html'].includes('href="./"'));
     assert.equal((await fetch(`${base}/town/frontier.html`)).status, 200);
   } finally { await board.close(); }
+});
+
+// The review proxy (tools/town-serve.mjs) answers the efforts list in the board's own shape, from a database copy or from nothing (502, which the page turns into its sample-data note).
+async function serveTown(...args) {
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../tools/town-serve.mjs', import.meta.url)), ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const port = await new Promise((ok, no) => { let buf = ''; child.stdout.on('data', d => { buf += d; const m = /127\.0\.0\.1:(\d+)\/town/.exec(buf); if (m) ok(Number(m[1])); }); child.on('exit', () => no(new Error('town-serve exited'))); });
+  return { port, stop: () => child.kill('SIGKILL') };
+}
+test('tools/town-serve.mjs serves /api/town/efforts in the board route\'s shape from a database, and a 502 with no source', async () => {
+  const { file, areas } = effortsBoard(), db = new DatabaseSync(file, { readOnly: true }), want = townEffortsFromDb(db, areas); db.close();
+  const withDb = await serveTown('0', 'http://127.0.0.1:1', file);
+  try {
+    const res = await fetch(`http://127.0.0.1:${withDb.port}/api/town/efforts`), body = await res.json();
+    assert.equal(res.status, 200); assert.equal(body.ok, true);
+    assert.deepEqual(body.efforts.map(e => Object.keys(e)), want.efforts.map(e => Object.keys(e)), 'the same keys, in the same order, as the board route');
+    assert.ok(body.efforts.some(e => e.id === 'e-one' && e.mergedPrs === 3));
+    assert.equal((await fetch(`http://127.0.0.1:${withDb.port}/town/`)).status, 200);
+  } finally { withDb.stop(); }
+  const none = await serveTown('0', 'http://127.0.0.1:1');
+  try {
+    const res = await fetch(`http://127.0.0.1:${none.port}/api/town/efforts`), body = await res.json();
+    assert.equal(res.status, 502); assert.equal(body.ok, false); assert.match(body.error, /not reachable/);
+  } finally { none.stop(); }
 });
