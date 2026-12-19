@@ -61,6 +61,11 @@
   .etable { inline-size: 100%; border-collapse: collapse; }
   .etable th { text-align: start; font-weight: var(--dt-font-weight-semi-bold, 600); color: var(--dt-color-foreground-secondary); padding: var(--dt-spacing-200) var(--dt-spacing-300); border-block-end: var(--dt-size-border-100) solid var(--dt-color-border-default); }
   .etable td { padding: var(--dt-spacing-200) var(--dt-spacing-300); border-block-end: var(--dt-size-border-100) solid var(--dt-color-border-subtle); vertical-align: middle; }
+  .etable__filters td { padding-block: var(--dt-spacing-100); border-block-end: var(--dt-size-border-100) solid var(--dt-color-border-default); }
+  .etable__fsel { inline-size: 100%; min-inline-size: 0; }
+  .etable__sort { max-inline-size: 100%; }
+  /* The arrow slot is always there, so a sort never moves a column edge. */
+  .etable__arrow { display: inline-flex; inline-size: var(--dt-size-300, 1.2rem); block-size: var(--dt-size-300, 1.2rem); }
   .etable__check { inline-size: var(--dt-size-700, 3.2rem); }
   .etable__n { text-align: end; }
   .etable__row--on { background: var(--dt-color-surface-secondary); }

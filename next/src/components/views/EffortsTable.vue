@@ -3,11 +3,13 @@
 // The bar's actions are the existing operations run as one batch: one transaction, one toast, one Undo that reverses the whole batch (lib/model.js runBatch).
 // It is also the keyboard way to merge and move cards: tick rows, then act. A refusal changes nothing and says which row failed.
 import { computed, reactive, ref, watch } from 'vue';
-import { DtButton, DtCheckbox, DtInput } from '@dialpad/dialtone-vue';
+import { DtButton, DtCheckbox, DtInput, DtSelectMenu } from '@dialpad/dialtone-vue';
+import { DtIconArrowDown, DtIconArrowUp } from '@dialpad/dialtone-icons/vue';
 import { activeCards, effortCardById, prsOf, stages } from '../../store.js';
 import { isOpenPr } from '../../lib/effortcards.js';
 import { modelEfforts, runBatch } from '../../lib/model.js';
 import { toast } from '../../lib/drawer.js';
+import { ariaSort, applyControls, filterOptions, nextSort } from '../../lib/tablecontrols.js';
 import PickModal from '../menu/PickModal.vue';
 import TextModal from '../menu/TextModal.vue';
 import ConfirmModal from '../menu/ConfirmModal.vue';
@@ -28,17 +30,37 @@ const emptyIds = computed(() => modelEfforts.value.filter(e => ['open', 'parked'
 const effortTitle = id => (modelEfforts.value.find(e => e.id === id) || {}).title || '';
 const match = (hay) => { const ts = q.value.toLowerCase().split(/\s+/).filter(Boolean); const h = hay.join(' ').toLowerCase(); return ts.every(t => h.includes(t)); };
 
-const rows = computed(() => (props.scope === 'items'
-  ? activeCards.value.filter(c => match([c.title, c.id, c.code, c.ref, effortTitle(c.effortId)])).map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '', prs: prsOf(c).filter(isOpenPr).map(p => p.n) }))
-  : modelEfforts.value.filter(e => (showArchived.value || ['open', 'parked'].includes(e.state)) && match([e.title, e.id, e.area, ...e.tags]))
-    .map(e => ({ id: e.id, title: e.title, state: e.state === 'done' ? 'archived' : e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0, empty: isEmpty(e.id) }))));
+// Columns: every one sorts; the ones with `filter` (its "all" label) also get a select in the second header row. Tags (a list) filter by one entry.
+const COLUMNS = {
+  efforts: [{ key: 'title', label: 'Effort' }, { key: 'state', label: 'State', filter: 'All states' }, { key: 'area', label: 'Area', filter: 'All areas' }, { key: 'tags', label: 'Tags', filter: 'All tags' }, { key: 'open', label: 'Open items', num: true }],
+  items: [{ key: 'title', label: 'Item' }, { key: 'effort', label: 'Effort', filter: 'All efforts' }, { key: 'where', label: 'Column', filter: 'All columns' }],
+};
+const TYPES = { tags: { type: 'list' }, open: { type: 'number' } };
+const columns = computed(() => COLUMNS[props.scope] || COLUMNS.efforts);
+const sort = ref(null);
+const filters = reactive({});
+
+// `hay` is what the text filter searches; it stays off the displayed fields.
+const poolAll = computed(() => (props.scope === 'items'
+  ? activeCards.value.map(c => ({ id: c.id, title: c.title, effort: effortTitle(c.effortId) || 'No effort', where: stageName(c.col), code: c.code || '', prs: prsOf(c).filter(isOpenPr).map(p => p.n), hay: [c.title, c.id, c.code, c.ref, effortTitle(c.effortId)] }))
+  : modelEfforts.value.map(e => ({ id: e.id, title: e.title, state: e.state === 'done' ? 'archived' : e.state, area: e.area || '', tags: e.tags, open: count.value[e.id] || 0, empty: isEmpty(e.id), hay: [e.title, e.id, e.area, ...e.tags] }))));
+// Picking a state is a decision about archived efforts, so it overrides the Archived box rather than showing nothing.
+const pool = computed(() => (props.scope === 'efforts' && !showArchived.value && !filters.state ? poolAll.value.filter(r => ['open', 'parked'].includes(r.state)) : poolAll.value));
+const options = computed(() => Object.fromEntries(columns.value.filter(c => c.filter).map(c => [c.key, [{ value: '', label: c.filter }, ...filterOptions(c.key === 'state' ? poolAll.value : pool.value, c.key, TYPES)]])));
+const rows = computed(() => applyControls(pool.value.filter(r => match(r.hay)), { filters, sort: sort.value, cols: TYPES }));
+const filtered = computed(() => Object.values(filters).some(Boolean));
+const sortBy = key => { sort.value = nextSort(sort.value, key); };
+const clearFilters = () => { for (const k of Object.keys(filters)) delete filters[k]; };
+// A choice that is no longer on offer (its rows were archived or renamed) is dropped, not left selecting nothing.
+watch(options, o => { for (const k of Object.keys(filters)) if (filters[k] && !(o[k] || []).some(x => x.value === filters[k])) delete filters[k]; });
 const ids = computed(() => rows.value.map(r => r.id));
 const chosen = computed(() => ids.value.filter(id => picked[id]));
 const all = computed(() => !!ids.value.length && chosen.value.length === ids.value.length);
 const some = computed(() => chosen.value.length > 0 && !all.value);
 const tickAll = on => { for (const id of ids.value) { if (on) picked[id] = true; else delete picked[id]; } };
 // A selection never outlives its rows: a filter or a scope change drops the ticks that are no longer shown.
-watch([() => props.scope, q, showArchived], () => { for (const k of Object.keys(picked)) if (!ids.value.includes(k)) delete picked[k]; });
+watch([() => props.scope, q, showArchived, filters], () => { for (const k of Object.keys(picked)) if (!ids.value.includes(k)) delete picked[k]; });
+watch(() => props.scope, () => { sort.value = null; clearFilters(); });
 const stateOf = id => (modelEfforts.value.find(e => e.id === id) || {}).state;
 const parkable = computed(() => chosen.value.filter(id => stateOf(id) === 'open'));
 const archivable = computed(() => chosen.value.filter(id => ['open', 'parked'].includes(stateOf(id))));
@@ -83,15 +105,30 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
     <div class="etable__tools">
       <dt-input v-model="q" class="etable__filter" label="Filter rows" :show-label="false" :placeholder="scope === 'items' ? 'Filter items by title, code or effort' : 'Filter efforts by title, tag or area'" />
       <dt-checkbox v-if="scope === 'efforts'" :model-value="showArchived" data-show-archived @update:model-value="showArchived = $event">Archived</dt-checkbox>
+      <dt-button v-if="filtered" size="200" importance="clear" kind="muted" data-etable-clear-filters @click="clearFilters">Clear filters</dt-button>
       <dt-button v-if="scope === 'efforts' && emptyIds.length" size="200" importance="outlined" kind="muted" data-bulk="archive-empty" :disabled="busy" title="Archive every open or parked effort with nothing live in it. One Undo brings them all back." @click="archiveEmpty">Archive {{ emptyIds.length }} empty {{ emptyIds.length === 1 ? 'effort' : 'efforts' }}</dt-button>
     </div>
     <table class="etable" :data-scope="scope">
       <thead>
         <tr>
           <th scope="col" class="etable__check"><dt-checkbox :model-value="all" :indeterminate="some" data-etable-all @update:model-value="tickAll(!all)"><span class="sr-only">Select all {{ rows.length }} rows</span></dt-checkbox></th>
-          <th scope="col">{{ scope === 'items' ? 'Item' : 'Effort' }}</th>
-          <template v-if="scope === 'items'"><th scope="col">Effort</th><th scope="col">Column</th></template>
-          <template v-else><th scope="col">State</th><th scope="col">Area</th><th scope="col">Tags</th><th scope="col" class="etable__n">Open items</th></template>
+          <th v-for="c in columns" :key="c.key" scope="col" :class="{ etable__n: c.num }" :aria-sort="ariaSort(sort, c.key)" :data-col="c.key">
+            <dt-button class="etable__sort" importance="clear" kind="muted" size="200" :data-etable-sort="c.key" @click="sortBy(c.key)">
+              {{ c.label }}
+              <template #endIcon="{ iconSize }">
+                <span class="etable__arrow" aria-hidden="true">
+                  <dt-icon-arrow-up v-if="sort && sort.key === c.key && sort.dir === 'asc'" :size="iconSize" />
+                  <dt-icon-arrow-down v-else-if="sort && sort.key === c.key" :size="iconSize" />
+                </span>
+              </template>
+            </dt-button>
+          </th>
+        </tr>
+        <tr class="etable__filters">
+          <td class="etable__check" />
+          <td v-for="c in columns" :key="c.key">
+            <dt-select-menu v-if="c.filter" :model-value="filters[c.key] || ''" class="etable__fsel" :options="options[c.key]" :label="`Filter by ${c.label.toLowerCase()}`" :show-label="false" size="100" :data-etable-filter="c.key" @update:model-value="v => { if (v) filters[c.key] = v; else delete filters[c.key]; }" />
+          </td>
         </tr>
       </thead>
       <tbody>
@@ -101,7 +138,7 @@ const tag = t => run(chosen.value.map(effort => ({ op: 'add_tag', args: { effort
           <template v-if="scope === 'items'"><td>{{ r.effort }}</td><td>{{ r.where }}</td></template>
           <template v-else><td class="etable__state">{{ r.state }}</td><td>{{ r.area }}</td><td>{{ r.tags.join(', ') }}</td><td class="etable__n">{{ r.open }}</td></template>
         </tr>
-        <tr v-if="!rows.length"><td :colspan="scope === 'items' ? 4 : 6" class="etable__none">Nothing matches.</td></tr>
+        <tr v-if="!rows.length"><td :colspan="columns.length + 1" class="etable__none">Nothing matches.</td></tr>
       </tbody>
     </table>
 
